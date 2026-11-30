@@ -1302,6 +1302,9 @@ model Bot {
   archivedAt        DateTime?
   parentBotId       String?
   spawnKey          String?
+  /// "chief" marks the Space's Chief of Staff. A partial unique index, bots_chief_space_key, allows
+  /// one per Space; it is raw SQL because Prisma cannot express partial indexes.
+  kind              String?
   memoryScope       String?
   parent            Bot?              @relation("BotChildren", fields: [parentBotId], references: [id], onDelete: SetNull)
   children          Bot[]             @relation("BotChildren")
@@ -1450,6 +1453,9 @@ model Thread {
   messages                    Message[]
   prunedMessageNonces         PrunedMessageNonce[]
   events                      Event[]
+  logEntries                  ChatLogEntry[]
+  logNodes                    ChatLogNode[]
+  logView                     ChatLogView?
   tasks                       Task[]
   runs                        Run[]
   routines                    Routine[]
@@ -1506,6 +1512,7 @@ model Message {
   sourceRuns            Run[]             @relation("RunSourceMessage")
   externalTranscriptFor  ExternalMessage?
   steeringMessages SteeringMessage[]
+  logEntry         ChatLogEntry?
   createdAt        DateTime  @default(now())
 
   @@unique([threadId, seq])
@@ -1529,6 +1536,60 @@ model PrunedMessageNonce {
 
   @@id([threadId, clientNonce])
   @@map("pruned_message_nonces")
+}
+
+/// A message's place in its thread's conversation log: the dense leaf index the summary tree is
+/// built over. Insert-only; the message rows stay the source of truth.
+model ChatLogEntry {
+  id        String   @id @default(cuid())
+  threadId  String
+  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  spaceId   String
+  index     Int
+  messageId String   @unique
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([threadId, index])
+  @@map("chat_log_entries")
+}
+
+/// One built node of a thread's summary tree. Insert-only and never rewritten; `content` is
+/// encrypted and `size` is its UTF-8 byte length in plaintext.
+model ChatLogNode {
+  id             String   @id
+  threadId       String
+  thread         Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  spaceId        String
+  level          Int
+  index          Int
+  content        String
+  size           Int
+  /// How many summarizing tries it took to get the content within its line limit.
+  lengthTries Int      @default(1)
+  createdAt      DateTime @default(now())
+
+  @@unique([threadId, level, index])
+  @@map("chat_log_nodes")
+}
+
+/// The persisted view of a thread's conversation: the lines shown to the model and the compaction
+/// view, with the number of log entries they cover. One row per thread, changed only by
+/// compare-and-set on `version`.
+model ChatLogView {
+  threadId            String   @id
+  thread              Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  spaceId             String
+  leafCount           Int      @default(0)
+  lines               Json     @default("[]")
+  shrinking           Boolean  @default(false)
+  compactionLines     Json     @default("[]")
+  compactionShrinking Boolean  @default(false)
+  viewBytes           Int      @default(0)
+  version             Int      @default(0)
+  updatedAt           DateTime @updatedAt
+
+  @@map("chat_log_views")
 }
 
 model Event {

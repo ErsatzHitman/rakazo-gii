@@ -23,7 +23,8 @@ interface TableSpec {
     | "meetingSession"
     | "nativeCalendarRequest"
     | "pageReaderState"
-    | "task";
+    | "task"
+    | "chatLogNode";
   /** Scans return them in this order as `values`. */
   columns: string[];
   json: boolean;
@@ -162,6 +163,17 @@ const TABLES: TableSpec[] = [
       WHERE id > ${cursor} ORDER BY id LIMIT ${limit}`,
     writePlaintext: (id, row) =>
       Prisma.sql`UPDATE tasks SET prompt = ${row.prompt as string} WHERE id = ${id}`,
+  },
+  {
+    model: "ChatLogNode",
+    delegate: "chatLogNode",
+    columns: ["content"],
+    json: false,
+    scan: (cursor, limit) => Prisma.sql`
+      SELECT id, jsonb_build_array(content) AS values, "spaceId", "threadId" AS owner FROM chat_log_nodes
+      WHERE id > ${cursor} ORDER BY id LIMIT ${limit}`,
+    writePlaintext: (id, row) =>
+      Prisma.sql`UPDATE chat_log_nodes SET content = ${row.content as string} WHERE id = ${id}`,
   },
   {
     model: "BotEmailMessage",
@@ -415,6 +427,8 @@ export async function contentEncryptionStatus(
       count(*) FILTER (WHERE "historyCompactionSummary" NOT LIKE 'rkz1:%') FROM threads
     UNION ALL
     SELECT 'tasks', count(*), count(*) FILTER (WHERE prompt NOT LIKE 'rkz1:%') FROM tasks
+    UNION ALL
+    SELECT 'chat_log_nodes', count(*), count(*) FILTER (WHERE content NOT LIKE 'rkz1:%') FROM chat_log_nodes
     UNION ALL
     SELECT 'bot_email_messages', count(*), count(*) FILTER (WHERE NOT (text LIKE 'rkz1:%'
       AND subject LIKE 'rkz1:%' AND "fromAddress" LIKE 'rkz1:%' AND "fromName" LIKE 'rkz1:%'))
