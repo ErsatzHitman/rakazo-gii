@@ -9,10 +9,12 @@ import {
   sliceWellFormed,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { readLogNodes, storedMessageBlocks } from "@rakazo/db";
+import { readLogNodes, storedMessageBlocks, withOwnToolHistory } from "@rakazo/db";
 import { localDateTime } from "../runs/assembly/current-time.prompt.js";
+import { loadSpacePeople, personLineSpeaker } from "../runtime/context/history-speakers.js";
 import type { LogMessage } from "./leaf-text.js";
 import { leafSource } from "./leaf-text.js";
+import { replyWithToolCalls } from "./reply-tool-text.js";
 import {
   DATE_NO_MESSAGE,
   ZOOM_BAD_LINE,
@@ -25,13 +27,18 @@ import {
 /** Characters of a message or chat per result: the tool result limit leaves room for the JSON around them. */
 export const ZOOM_PAGE_CHARS = 6_000;
 
-export type LogLeaf = { index: number; seq: number; createdAt: Date; message: LogMessage };
+/** A message with the tool history its reply kept: whether a run may read it is the reader's call. */
+export type ZoomMessage = LogMessage & { toolHistory: string | null };
+
+export type LogLeaf = { index: number; seq: number; createdAt: Date; message: ZoomMessage };
 
 /** What zoom and date read of one conversation's log. */
 export interface ThreadLogReader {
   /** How many messages the log has. */
   leafCount(): Promise<number>;
   leaf(index: number): Promise<LogLeaf | undefined>;
+  /** Who spoke a user message, in a space several people share; undefined in a personal space. */
+  speakerOf(message: ZoomMessage): Promise<string | undefined>;
   /** The built nodes among `keys`, by `nodeId`. */
   nodeTexts(keys: readonly NodeKey[]): Promise<ReadonlyMap<string, string>>;
   /**
@@ -39,7 +46,7 @@ export interface ThreadLogReader {
    * this conversation, oldest first; undefined when none did. A specialist whose card comes at or
    * after `beforeSeq` is not in the conversation yet.
    */
-  specialistChat(name: string, beforeSeq: number | undefined): Promise<LogMessage[] | undefined>;
+  specialistChat(name: string, beforeSeq: number | undefined): Promise<ZoomMessage[] | undefined>;
 }
 
 /** What one run may read: its own conversation's log, as far as it was told. */
@@ -48,7 +55,10 @@ export type ZoomScope = {
   leafLimit?: number;
   /** The same limit as the sequence number of the first message left out. */
   seqLimit?: number;
-  /** Whether the tool calls of a reply show: the same rule as replaying a reply's tool history. */
+  /**
+   * Whether the tool calls of a reply show: the same rule as replaying a reply's tool history. The
+   * reader still hides those of replies to other members' turns.
+   */
   toolCalls: boolean;
   secrets?: readonly string[];
 };
@@ -75,18 +85,18 @@ function pageOf(text: string, page: number): { text: string; page: number; pages
   };
 }
 
-function readable(message: LogMessage, scope: ZoomScope): LogMessage {
-  return scope.toolCalls ? message : { ...message, toolHistory: null };
-}
-
-function wholeText(message: LogMessage, scope: ZoomScope): string {
+function wholeText(message: ZoomMessage, scope: ZoomScope, speaker?: string): string {
   return (
-    leafSource(readable(message, scope), scope.secrets ? { secrets: scope.secrets } : {})?.text ??
+    (scope.toolCalls ? replyWithToolCalls(message, scope.secrets) : undefined) ??
+    leafSource(message, {
+      ...(scope.secrets ? { secrets: scope.secrets } : {}),
+      ...(speaker ? { speaker } : {}),
+    })?.text ??
     ""
   );
 }
 
-function attachmentsOf(message: LogMessage) {
+function attachmentsOf(message: ZoomMessage) {
   return storedMessageBlocks(message).filter(
     (block): block is Extract<MessageBlock, { kind: "file" | "image" }> =>
       block.kind === "file" || block.kind === "image",
@@ -127,7 +137,7 @@ export async function zoomLog(
   if (n === 1) {
     const leaf = await reader.leaf(id);
     if (!leaf) return { error: ZOOM_PAST_THE_END(id, n, messages) };
-    const text = wholeText(leaf.message, scope);
+    const text = wholeText(leaf.message, scope, await reader.speakerOf(leaf.message));
     const found = pageOf(text, page);
     if (!found)
       return { error: ZOOM_PAGE_PAST_THE_END(page, Math.ceil(text.length / ZOOM_PAGE_CHARS)) };
@@ -173,6 +183,8 @@ const MESSAGE_SELECT = {
   authorUserId: true,
   blocks: true,
   clientNonce: true,
+  botId: true,
+  runId: true,
   toolHistory: true,
   createdAt: true,
 } as const;
@@ -180,10 +192,19 @@ const MESSAGE_SELECT = {
 /** How many of the conversation's latest specialists are searched for a name. */
 const SPECIALISTS_SEARCHED = 100;
 
+/**
+ * Reads one conversation's log for the member `userId`, who sees a reply's tool history only when
+ * their own turn made it, as when replaying a thread.
+ */
 export function prismaThreadLogReader(
   prisma: PrismaClient,
-  thread: { id: string; spaceId: string; botId: string },
+  thread: { id: string; spaceId: string; botId: string; userId: string },
 ): ThreadLogReader {
+  const asReadBy = async <
+    M extends { runId: string | null; botId: string | null; toolHistory: string | null },
+  >(
+    messages: M[],
+  ) => withOwnToolHistory(prisma, { botId: thread.botId, userId: thread.userId }, messages);
   return {
     leafCount: async () => {
       const last = await prisma.chatLogEntry.findFirst({
@@ -198,18 +219,24 @@ export function prismaThreadLogReader(
         where: { threadId_index: { threadId: thread.id, index } },
         select: { message: { select: MESSAGE_SELECT } },
       });
-      return entry
-        ? {
-            index,
-            seq: entry.message.seq,
-            createdAt: entry.message.createdAt,
-            message: entry.message,
-          }
-        : undefined;
+      if (!entry) return undefined;
+      const [message] = await asReadBy([entry.message]);
+      return {
+        index,
+        seq: entry.message.seq,
+        createdAt: entry.message.createdAt,
+        message: message!,
+      };
     },
     nodeTexts: async (keys) => {
       const nodes = await readLogNodes(prisma, thread.id, keys);
       return new Map([...nodes].map(([id, node]) => [id, node.content] as const));
+    },
+    speakerOf: async (message) => {
+      if (message.role !== "user") return undefined;
+      const members = await prisma.spaceMember.count({ where: { spaceId: thread.spaceId } });
+      const people = await loadSpacePeople(prisma, members, thread.userId, [message]);
+      return people ? personLineSpeaker(people, message) : undefined;
     },
     specialistChat: async (name, beforeSeq) => {
       const runs = await prisma.run.findMany({
@@ -235,11 +262,13 @@ export function prismaThreadLogReader(
           ),
       );
       if (!run) return undefined;
-      return prisma.message.findMany({
-        where: { threadId: run.threadId },
-        orderBy: { seq: "asc" },
-        select: MESSAGE_SELECT,
-      });
+      return asReadBy(
+        await prisma.message.findMany({
+          where: { threadId: run.threadId },
+          orderBy: { seq: "asc" },
+          select: MESSAGE_SELECT,
+        }),
+      );
     },
   };
 }

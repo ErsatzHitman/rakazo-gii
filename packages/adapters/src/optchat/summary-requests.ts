@@ -4,6 +4,7 @@ import { pollUntil } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { LeaseHeldError, runAsTenant, withLease } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
+import { CHIEF_THREAD_SELECT, isChiefThread } from "./chief-thread.js";
 import { leavesPendingBefore } from "./log-boundary.js";
 import type { SummarizedThread } from "./log-store.js";
 import { prismaLogStore } from "./log-store.js";
@@ -42,16 +43,21 @@ const HELD_WAIT_MS = 2_000;
 
 export type PassOutcome = ({ status: "ran" } & PassResult) | { status: "held" | "skipped" };
 
-/** Only a bot's own thread has a log: group, messaging and helper threads have none. */
+/**
+ * Only the Chief of Staff's own thread has a log, the one its runs read a view of: other bots',
+ * group, messaging and helper threads never do, so none of them is summarized.
+ */
 async function summarizedThread(
   prisma: PrismaClient,
   threadId: string,
 ): Promise<SummarizedThread | undefined> {
   const thread = await prisma.thread.findUnique({
     where: { id: threadId },
-    select: { id: true, spaceId: true, userId: true, botId: true },
+    select: { id: true, spaceId: true, userId: true, ...CHIEF_THREAD_SELECT },
   });
-  return thread?.botId ? { ...thread, botId: thread.botId } : undefined;
+  if (!thread?.botId || !isChiefThread(thread)) return undefined;
+  const { id, spaceId, userId, botId } = thread;
+  return { id, spaceId, userId, botId };
 }
 
 /**
@@ -111,7 +117,15 @@ export async function summarizePass(
   options: SummaryOptions = {},
 ): Promise<PassOutcome> {
   const thread = await summarizedThread(deps.prisma, threadId);
-  if (!thread) return { status: "skipped" };
+  return thread ? passOver(deps, thread, options) : { status: "skipped" };
+}
+
+async function passOver(
+  deps: OptChatDeps,
+  thread: SummarizedThread,
+  options: SummaryOptions,
+): Promise<PassOutcome> {
+  const threadId = thread.id;
   const deadline = options.deadline ?? Date.now() + OPTCHAT_PASS_TIMEOUT_MS;
   const ports: SummaryPorts = {
     store: prismaLogStore(deps.prisma, thread),
@@ -139,8 +153,8 @@ export async function summarizeThreadLog(
   deps: OptChatDeps,
   threadId: string,
   options: SummaryOptions = {},
-): Promise<void> {
-  await summarizePass(deps, threadId, options);
+): Promise<PassOutcome> {
+  return summarizePass(deps, threadId, options);
 }
 
 /**
@@ -175,29 +189,41 @@ export async function ensureThreadLogSummarized(
   return { complete: true };
 }
 
-/** Queues the backup job to run now: for a caller that has no model access of its own. */
+/**
+ * Queues the backup job to run now: for a caller that has no model access of its own. A thread
+ * that has no log is left alone.
+ */
 export async function enqueueThreadLogSummary(
-  jobs: Pick<JobPublisher, "enqueue">,
+  deps: { prisma: PrismaClient; jobs: Pick<JobPublisher, "enqueue"> },
   threadId: string,
   requesterId?: string,
 ): Promise<void> {
+  if (
+    !(await bestEffort("check the conversation has a log", summarizedThread(deps.prisma, threadId)))
+  )
+    return;
   await bestEffort(
     "queue the conversation log summary",
-    (async () => jobs.enqueue(optchatSummarizeJob(threadId, requesterId)))(),
+    (async () => deps.jobs.enqueue(optchatSummarizeJob(threadId, requesterId)))(),
   );
 }
 
 /**
  * Starts keeping a thread's log current after a message or reply is committed: queues the backup
- * job, due once a pass has had its time, then runs a pass here at once. A pass that ends cleanly
- * cancels the job; one that fails moves it to now, and one that left nodes unwritten leaves it to
- * run later.
+ * job, due once a pass has had its time, then runs a pass here at once. A pass that finishes all
+ * the work cancels the job; one that fails moves it to now, and one that left work undone (a
+ * deadline, a lost lease, a node a model call could not write) leaves it to run later.
  */
 export async function requestThreadLogSummary(
   deps: OptChatDeps,
   threadId: string,
   requesterId?: string,
 ): Promise<void> {
+  const thread = await bestEffort(
+    "check the conversation has a log",
+    summarizedThread(deps.prisma, threadId),
+  );
+  if (!thread) return;
   const backupAt = new Date(Date.now() + OPTCHAT_PASS_TIMEOUT_MS + BACKUP_MARGIN_MS);
   await bestEffort(
     "queue the conversation log summary",
@@ -205,14 +231,13 @@ export async function requestThreadLogSummary(
   );
   const outcome = await bestEffort(
     "summarize the conversation log",
-    summarizePass(deps, threadId, requesterId ? { requesterId } : {}),
+    passOver(deps, thread, requesterId ? { requesterId } : {}),
   );
   if (!outcome) {
-    await enqueueThreadLogSummary(deps.jobs, threadId, requesterId);
+    await enqueueThreadLogSummary(deps, threadId, requesterId);
     return;
   }
-  if (outcome.status === "ran" && outcome.failed > 0) return;
-  if (outcome.status === "held") return;
+  if (outcome.status === "held" || (outcome.status === "ran" && !outcome.complete)) return;
   await bestEffort(
     "cancel the conversation log summary backup",
     (async () => deps.jobs.cancel(optchatSummarizeJobKey(threadId)))(),

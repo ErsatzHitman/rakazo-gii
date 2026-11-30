@@ -48,9 +48,11 @@ async function main() {
 
     compose(["stop", "worker"]);
     cookie = await signup(baseUrl);
-    const bot = await rpc<{ id: string }>(baseUrl, cookie, "bots/create", {
-      name: "Topology",
-      title: "Topology smoke bot",
+    const bot = {
+      id: (await rpc<{ botId: string }>(baseUrl, cookie, "onboarding/firstBot", {})).botId,
+    };
+    await rpc(baseUrl, cookie, "bots/update", {
+      botId: bot.id,
       description: "Exercises the production-shaped test topology",
       instructions: "Use the file tool when asked to write a file.",
       notifyOnFinish: false,

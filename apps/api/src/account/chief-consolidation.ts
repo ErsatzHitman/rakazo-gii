@@ -2,7 +2,7 @@ import type { Actor } from "@rakazo/contracts";
 import { displayName } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { lockSpaceForContentCreation } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
+import { bestEffort, getLogger } from "@rakazo/logging";
 
 export type ConsolidationDeps = {
   prisma: PrismaClient;
@@ -22,10 +22,13 @@ export type ArchivedBot = {
 
 /**
  * Folds every other live bot of the Space into its Chief of Staff, then archives it. Routines,
- * connected servers, saved logins and secrets move to the Chief, and the old bot's notes are
- * copied under `legacy/<name>/` in the Chief's. Nothing is deleted, and the old chats stay as
- * they were. Safe to repeat and to run at once: the Space lock serializes the moves, and a bot
- * that could not be archived this time is found again next time.
+ * connected servers, saved logins, secrets, saved skills, the to-do list and every connected
+ * channel (messaging installations and identity, connected chats, the email address, the webhook
+ * secret, meeting calendar rules and sessions, the browser profile) move to the Chief so they
+ * keep working, and the old bot's notes are copied under `legacy/<name>/` in the Chief's. A
+ * single-slot connection the Chief already has stays with the old bot and is logged. Nothing is
+ * deleted, and the old chats stay as they were. Safe to repeat and to run at once: the Space lock
+ * serializes the moves, and a bot that could not be archived this time is found again next time.
  */
 export async function consolidateIntoChief(
   deps: ConsolidationDeps,
@@ -57,6 +60,8 @@ async function foldAndArchive(
   });
   if (current) await deps.archive(current, actor);
 }
+
+type Tx = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
 async function moveWork(
   prisma: PrismaClient,
@@ -140,6 +145,8 @@ async function moveWork(
       data: { botId: chiefId },
     });
 
+    await moveIntegrations(tx, { spaceId, chiefId, otherId: other.id });
+
     const folder = legacyFolder(other.name);
     const notes = await tx.memoryDocument.findMany({
       where: { spaceId, scope: "bot", botId: other.id },
@@ -168,6 +175,90 @@ async function moveWork(
       });
     }
   });
+}
+
+/**
+ * Re-points what the old bot was connected to at the Chief. Rows with a key that includes the bot
+ * move whole; connections with one slot per bot move only when the Chief's slot is empty.
+ */
+async function moveIntegrations(
+  tx: Tx,
+  { spaceId, chiefId, otherId }: { spaceId: string; chiefId: string; otherId: string },
+): Promise<void> {
+  const from = { botId: otherId };
+  const to = { botId: chiefId };
+  await tx.messagingInstallation.updateMany({ where: { ...from, spaceId }, data: to });
+  await tx.messagingInstallSession.updateMany({ where: { ...from, spaceId }, data: to });
+  await tx.externalConversation.updateMany({ where: { ...from, spaceId }, data: to });
+  await tx.meetingSession.updateMany({ where: { ...from, spaceId }, data: to });
+  await tx.meetingCalendarRule.updateMany({
+    where: { ...from, connection: { spaceId } },
+    data: to,
+  });
+  await tx.meetingCalendarAuthorization.updateMany({ where: { ...from, spaceId }, data: to });
+  await tx.scratchpadItem.updateMany({ where: { ...from, spaceId }, data: to });
+  // A recording in progress stays: a bot has at most one.
+  await tx.taughtSkill.updateMany({ where: { ...from, spaceId, status: "saved" }, data: to });
+
+  const granted = await tx.organizationLoginGrant.findMany({
+    where: to,
+    select: { loginId: true },
+  });
+  await tx.organizationLoginGrant.updateMany({
+    where: { ...from, loginId: { notIn: granted.map((row) => row.loginId) } },
+    data: to,
+  });
+
+  const left: string[] = [];
+  const slot = async (
+    label: string,
+    has: (botId: string) => Promise<boolean>,
+    move: () => Promise<unknown>,
+  ) => {
+    if (!(await has(otherId))) return;
+    if (await has(chiefId)) left.push(label);
+    else await move();
+  };
+  await slot(
+    "messaging identity",
+    async (botId) => Boolean(await tx.messagingIdentity.findUnique({ where: { botId } })),
+    () => tx.messagingIdentity.updateMany({ where: from, data: to }),
+  );
+  await slot(
+    "email address",
+    async (botId) => Boolean(await tx.botEmailAddress.findUnique({ where: { botId } })),
+    () => tx.botEmailAddress.updateMany({ where: from, data: to }),
+  );
+  await slot(
+    "browser profile",
+    async (botId) => Boolean(await tx.browserProfile.findUnique({ where: { botId } })),
+    () => tx.browserProfile.updateMany({ where: from, data: to }),
+  );
+  await slot(
+    "webhook secret",
+    async (botId) =>
+      Boolean(
+        (await tx.bot.findUnique({ where: { id: botId }, select: { webhookSecretId: true } }))
+          ?.webhookSecretId,
+      ),
+    async () => {
+      const old = await tx.bot.findUniqueOrThrow({
+        where: { id: otherId },
+        select: { webhookSecretId: true },
+      });
+      await tx.bot.update({ where: { id: otherId }, data: { webhookSecretId: null } });
+      await tx.bot.update({
+        where: { id: chiefId },
+        data: { webhookSecretId: old.webhookSecretId },
+      });
+    },
+  );
+  if (left.length)
+    getLogger().warn("chief.consolidation.connection_kept", {
+      "bot.id": otherId,
+      "chief.id": chiefId,
+      connections: left.join(", "),
+    });
 }
 
 /** One folder per old bot, safe as a path segment. */

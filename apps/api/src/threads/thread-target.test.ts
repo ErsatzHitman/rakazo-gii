@@ -1914,6 +1914,15 @@ describe("sendThreadMessage", () => {
     };
     const prisma = {
       message: { findUnique: vi.fn().mockResolvedValue(null) },
+      thread: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "thread-1",
+          spaceId: "workspace-1",
+          userId: "user-1",
+          botId: "bot-1",
+          bot: { kind: "chief" },
+        }),
+      },
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     } as unknown as PrismaClient;
     const actor = { spaceId: "workspace-1", userId: "user-1" } as Actor;

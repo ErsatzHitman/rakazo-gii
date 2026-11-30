@@ -23,14 +23,11 @@ export function KeyboardShortcutsDialog({
   const { t } = useLingui();
   const mod = host.apple ? "⌘" : "Ctrl";
   const shift = host.apple ? "⇧" : "Shift";
-  const ctrl = host.apple ? "⌃" : "Ctrl";
   // Browsers keep some chords for themselves, so those rows show only in the desktop app.
   const rows: (Row | false)[] = [
     { label: t`Command menu`, keys: [[mod, "K"]] },
-    { label: t`New`, keys: [[mod, "N"]] },
-    host.desktop && { label: t`New group chat`, keys: [[mod, shift, "N"]] },
     host.desktop && { label: t`Find in chat`, keys: [[mod, "F"]] },
-    host.desktop && { label: t`Search bots`, keys: [[mod, shift, "F"]] },
+    host.desktop && { label: t`Search`, keys: [[mod, shift, "F"]] },
     { label: t`Toggle sidebar`, keys: [[mod, "B"]] },
     { label: t`Focus message`, keys: [[mod, "I"]] },
     { label: t`Quote selection`, keys: [quoteShortcutKeys(host)] },
@@ -39,19 +36,6 @@ export function KeyboardShortcutsDialog({
     modelPicker && { label: t`Next thinking level`, keys: [[mod, shift, "E"]] },
     { label: t`Chat details`, keys: [[mod, shift, ","]] },
     host.desktop && { label: t`Connect apps`, keys: [[mod, shift, "A"]] },
-    host.desktop && { label: t`Go to bot`, keys: [[mod, "1–9"]] },
-    {
-      label: t`Next or previous bot`,
-      keys: host.desktop
-        ? [
-            [ctrl, "Tab"],
-            [ctrl, shift, "Tab"],
-          ]
-        : [
-            [mod, shift, "↓"],
-            [mod, shift, "↑"],
-          ],
-    },
     host.desktop && {
       label: t`Back or forward`,
       keys: host.apple

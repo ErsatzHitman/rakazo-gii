@@ -5,6 +5,7 @@ import type { SearchHit, ThreadSnapshot } from "@rakazo/contracts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
+import { chiefBot, legacyBot, legacyGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 
 type App = { request: (input: string, init?: RequestInit) => Response | Promise<Response> };
@@ -42,9 +43,8 @@ describeSearch("workspace search", () => {
 
   it("finds bots, messages, files, links, and routines within the workspace", async () => {
     const cookie = await signup(app, `search-${stamp}@rakazo.test`, "Search User");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Finder",
-      title: "Finder",
       description: "search fixture",
       instructions: "",
       notifyOnFinish: true,
@@ -114,9 +114,8 @@ describeSearch("workspace search", () => {
 
   it("finds literal message text without widening wildcard queries", async () => {
     const cookie = await signup(app, `search-literal-${stamp}@rakazo.test`, "Literal Search");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Literal Finder",
-      title: "Literal Finder",
       description: "",
       instructions: "",
       notifyOnFinish: true,
@@ -143,9 +142,8 @@ describeSearch("workspace search", () => {
 
   it("returns no hits for another workspace", async () => {
     const ownerCookie = await signup(app, `search-owner-${stamp}@rakazo.test`, "Owner");
-    const ownerBot = await rpc<{ id: string }>(app, ownerCookie, "bots/create", {
+    const ownerBot = await chiefBot((procedure, input) => rpc(app, ownerCookie, procedure, input), {
       name: "OwnerOnly",
-      title: "OwnerOnly",
       description: "private fixture token",
       instructions: "",
       notifyOnFinish: true,
@@ -161,24 +159,34 @@ describeSearch("workspace search", () => {
 
   it("finds group conversations, messages, and files", async () => {
     const cookie = await signup(app, `search-group-${stamp}@rakazo.test`, "Group Search User");
-    const botA = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Alpha",
-      title: "Alpha",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const botB = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Beta",
-      title: "Beta",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
-      name: "Squad",
-      botIds: [botA.id, botB.id],
-    });
+    const botA = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Alpha",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const botB = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Beta",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const group = await legacyGroup(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Squad",
+        botIds: [botA.id, botB.id],
+      },
+    );
     const groupToken = `squad-search-token-${stamp}`;
     await rpc(app, cookie, "threads/send", { groupId: group.id, text: groupToken });
     const artifact = await rpc<{ id: string }>(app, cookie, "artifacts/create", {

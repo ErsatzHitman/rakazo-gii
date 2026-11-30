@@ -190,7 +190,7 @@ async function earlierRoutineResults(
  * shared space another member's run of the bot sees the reply as everyone does, never what its
  * tools read (an owner's inbox, say).
  */
-async function withOwnToolHistory<
+export async function withOwnToolHistory<
   M extends { runId: string | null; botId: string | null; toolHistory: string | null },
 >(prisma: PrismaClient, run: { botId: string; userId: string }, messages: M[]): Promise<M[]> {
   const runIds = [...new Set(messages.flatMap((m) => (m.toolHistory && m.runId ? [m.runId] : [])))];

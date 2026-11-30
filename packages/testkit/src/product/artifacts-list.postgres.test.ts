@@ -43,13 +43,10 @@ describe.skipIf(!hasDb)("artifacts.listSpace made by bots", () => {
 
   it("keeps files whose newest version a bot made, page by page", async () => {
     const cookie = await signup(app, `artifacts-list-${Date.now()}@rakazo.test`);
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Analyst",
-      title: "Analyst",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    // The Space's one assistant is the Chief of Staff.
+    const bot = {
+      id: (await rpc<{ botId: string }>(app, cookie, "onboarding/firstBot", {})).botId,
+    };
     const upload = (name: string) =>
       rpc<{ id: string }>(app, cookie, "artifacts/create", {
         botId: bot.id,

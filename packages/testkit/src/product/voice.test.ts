@@ -117,13 +117,10 @@ describeVoice("voice credentials and speech HTTP", () => {
     expect(transcribed.status).toBe(200);
     expect(await transcribed.json()).toEqual({ text: SCRIPTED_TRANSCRIPT });
 
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Speaker",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    // The Space's one assistant is the Chief of Staff.
+    const bot = {
+      id: (await rpc<{ botId: string }>(app, cookie, "onboarding/firstBot", {})).botId,
+    };
     const stolen = await raw(app, other, "voice/prepare", {
       text: "stolen",
       botId: bot.id,

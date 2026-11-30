@@ -4,6 +4,7 @@ import path from "node:path";
 import { asSystem, createDb } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { startPostgres } from "../cli/postgres.js";
+import { createFixtureBot, fixtureOwnerOf } from "../fixture-bots.js";
 import { startIosScreenshotBackend } from "../screenshots/ios-screenshot-backend.js";
 import { ensurePlan, ensureUser, rpc } from "../screenshots/ios-screenshot-seed.js";
 import { startDelayProxy } from "./delay-proxy.js";
@@ -100,17 +101,14 @@ async function seed(backend: Awaited<ReturnType<typeof startIosScreenshotBackend
       name: "Second space",
     });
     const chats = [
-      ...["Alpha", "Bravo", ...numbered("Same")].map((name) => ({ name, headers })),
-      ...numbered("Other").map((name) => ({
-        name,
-        headers: { ...headers, "x-rakazo-space-id": second.id },
-      })),
+      ...["Alpha", "Bravo", ...numbered("Same")].map((name) => ({ name, spaceId: undefined })),
+      ...numbered("Other").map((name) => ({ name, spaceId: second.id })),
     ];
     for (const chat of chats) {
-      const bot = await rpc<{ id: string }>(
-        apiUrl,
-        chat.headers,
-        "bots/create",
+      // The API refuses a second assistant, so the chats are written as an older Space holds them.
+      const bot = await createFixtureBot(
+        db.prisma,
+        await fixtureOwnerOf(db.prisma, me.userId, chat.spaceId),
         benchmarkBot(chat.name),
       );
       await seedBenchmarkThread(db.prisma, bot.id, chat.name, MESSAGES_PER_CHAT);

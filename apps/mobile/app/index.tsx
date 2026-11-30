@@ -27,7 +27,7 @@ import { hasSignedInBefore, rememberSignedIn } from "../lib/auth/returning-user"
 import { offerSelfHostedSupportOnce } from "../lib/billing/self-hosted-support";
 import { useChief } from "../lib/chief/use-chief";
 import { native } from "../lib/native/native";
-import { forgetAppBadge, syncInboxAppBadge } from "../lib/notifications/app-badge";
+import { forgetAppBadge, syncInboxAppBadge, unreadChatCount } from "../lib/notifications/app-badge";
 import { registerPushToken } from "../lib/notifications/push";
 import { subscribeAppState } from "../lib/platform/app-foreground";
 import { askForReviewIfDue } from "../lib/platform/store-review";
@@ -59,6 +59,7 @@ function Home() {
     refreshing,
     loadFailure,
     creatingChief,
+    spaces,
     badgeLoad,
     loaded,
     load,
@@ -135,12 +136,23 @@ function Home() {
     const before = shownSelection.current;
     shownSelection.current = selection;
     if (!hasSession || !before || before === selection) return;
+    // A Space the route named is applied once: choosing another Space must not switch back to it.
+    if (typeof params.spaceId === "string" && params.spaceId !== selection)
+      router.setParams({ spaceId: undefined, messageId: undefined, threadId: undefined });
     setChief(null);
     void load();
   }, [selection]);
 
-  // The icon counts the Chief of Staff's unread replies, unless snoozed.
-  const unread = chief?.unread && !chatSnoozed(chief, Date.now()) ? 1 : 0;
+  // The icon counts the Chiefs of Staff with unread replies in every Space, unless snoozed.
+  const now = Date.now();
+  const unread = unreadChatCount(
+    [
+      chief,
+      ...spaces
+        .filter((space) => space.id !== chief?.spaceId)
+        .map((space) => space.bots.find((bot) => !bot.parentBotId)),
+    ].flatMap((bot) => (bot && !chatSnoozed(bot, now) ? [{ bots: [bot], groups: [] }] : [])),
+  );
   useEffect(() => {
     if (!chief || badgeLoad === null) return;
     void syncInboxAppBadge(unread, badgeLoad.generation);

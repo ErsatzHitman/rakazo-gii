@@ -4,18 +4,23 @@ import { userTurnInstructions } from "./run-instructions.prompt.js";
 import { optchatRunOf, ownTurnStartSeq } from "./run-optchat.js";
 import { optchatIdentityInstruction, optchatViewInstruction } from "./run-optchat.prompt.js";
 
-const chatThread = { id: "thread-1", botId: "bot-1", groupId: null, externalConversationId: null };
+const chatThread = {
+  id: "thread-1",
+  botId: "bot-1",
+  bot: { kind: "chief" },
+  groupId: null,
+  externalConversationId: null,
+};
 const base = {
   run: { trigger: "user", botId: "bot-1", sourceMessageId: "message-3" },
   conversationRun: { trigger: "user" },
   followUpFromUser: false,
   conversationThread: chatThread,
-  members: 1,
-  readsAsOwner: true,
+  readsAppConversation: true,
 };
 
 describe("which runs remember their conversation as a view", () => {
-  it("gives the owner's turns in the bot's own chat the view of that chat", () => {
+  it("gives a member's turns in the Chief of Staff's own chat the view of that chat, in a shared space too", () => {
     for (const trigger of ["user", "call_end"])
       expect(
         optchatRunOf({ ...base, run: { ...base.run, trigger }, conversationRun: { trigger } }),
@@ -58,7 +63,7 @@ describe("which runs remember their conversation as a view", () => {
   it.each([
     [
       "a run for someone else, in a connected chat or a routine with its owner's computer",
-      { readsAsOwner: false },
+      { readsAppConversation: false },
     ],
     [
       "a routine, which reads only what its owner wrote",
@@ -68,14 +73,16 @@ describe("which runs remember their conversation as a view", () => {
     ["a creation intro, which reads no history", { conversationRun: { trigger: "created" } }],
     ["a connected chat's message", { conversationRun: { trigger: "messaging" } }],
     ["a follow-up the bot wrote itself", { conversationRun: { trigger: "follow_up" } }],
-    ["a space several people share", { members: 2 }],
-    ["a space that reports no members", { members: 0 }],
     ["a group chat", { conversationThread: { ...chatThread, groupId: "group-1" } }],
     [
       "a connected chat's thread",
       { conversationThread: { ...chatThread, externalConversationId: "external-1" } },
     ],
     ["a thread that is not the bot's own", { conversationThread: { ...chatThread, botId: null } }],
+    [
+      "a bot's chat that is not the Chief of Staff's",
+      { conversationThread: { ...chatThread, bot: { kind: null } } },
+    ],
     ["another bot's chat", { conversationThread: { ...chatThread, botId: "bot-2" } }],
   ])("keeps replaying history for %s", (_name, change) => {
     expect(optchatRunOf({ ...base, ...change })).toBeUndefined();

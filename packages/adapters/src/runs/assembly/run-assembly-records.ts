@@ -190,6 +190,7 @@ export async function loadRunRecords(
     where: { id: run.threadId },
     include: {
       space: { select: { _count: { select: { memberships: true } } } },
+      bot: { select: { kind: true } },
     },
   });
   const conversationThread = origin?.thread ?? thread;
@@ -210,8 +211,7 @@ export async function loadRunRecords(
             )?.role === "user"
           : false),
     conversationThread,
-    members: thread.space?._count.memberships ?? 0,
-    readsAsOwner: !(
+    readsAppConversation: !(
       (isDelegatedRun(run.trigger) && !origin) ||
       messagingChannelRun ||
       ownerComputerRoutine

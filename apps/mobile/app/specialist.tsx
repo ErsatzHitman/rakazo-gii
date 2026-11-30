@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/native";
+import { errorCode } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams } from "expo-router";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -29,7 +30,13 @@ export default function SpecialistScreen() {
   const styles = useThemedStyles(createStyles);
   const colorScheme = useResolvedAppearance();
   const palette = mobileTokens();
-  const { detail, stop, runId: resolvedRunId } = useSpecialist({ runId, cardMessageId });
+  const {
+    detail,
+    list,
+    stop,
+    runId: resolvedRunId,
+    missing,
+  } = useSpecialist({ runId, cardMessageId });
   const specialist = detail.data;
   const active = specialist ? specialistIsActive(specialist.status) : false;
   useScreenHeader({
@@ -44,7 +51,8 @@ export default function SpecialistScreen() {
           }
         : null,
   });
-  const failed = detail.error ?? stop.error;
+  const notFound = missing || errorCode(detail.error) === "NOT_FOUND";
+  const failed = (notFound ? null : detail.error) ?? list.error ?? stop.error;
   return (
     <ScrollView
       style={[styles.screen, sideInsets]}
@@ -82,15 +90,19 @@ export default function SpecialistScreen() {
             </View>
           ) : null}
         </>
+      ) : notFound ? (
+        <Text style={styles.task}>{t`Specialist not found`}</Text>
       ) : failed ? null : (
         <ActivityIndicator color={native.secondaryLabel} />
       )}
       {failed ? (
         <LoadFailure
           message={errorText(failed)}
-          onRetry={() =>
-            detail.error ? void detail.refetch({ cancelRefetch: false }) : stop.reset()
-          }
+          onRetry={() => {
+            if (detail.error) void detail.refetch({ cancelRefetch: false });
+            else if (list.error) void list.refetch({ cancelRefetch: false });
+            else stop.reset();
+          }}
         />
       ) : null}
     </ScrollView>

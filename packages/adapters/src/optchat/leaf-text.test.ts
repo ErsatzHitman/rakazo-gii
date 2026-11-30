@@ -11,13 +11,11 @@ function message(role: string, blocks: MessageBlock[], extra: Partial<LogMessage
     blocks,
     authorUserId: null,
     clientNonce: null,
-    toolHistory: null,
     ...extra,
   } satisfies LogMessage;
 }
 
 const text = (value: string): MessageBlock => ({ kind: "text", text: value });
-const lines = (value: string | undefined) => value?.split("\n");
 
 describe("leafSource", () => {
   it("tags a message by its kind and names the speaker in a space several people share", () => {
@@ -41,55 +39,31 @@ describe("leafSource", () => {
     );
   });
 
-  it("folds a reply's kept tool calls into tool and echo lines, with the output clipped", () => {
-    const longOutput = `${"a".repeat(20_000)}${"z".repeat(20_000)}`;
-    const toolHistory = JSON.stringify({
-      steps: [
-        {
-          tool: "web_search",
-          calls: [
-            { arguments: '{"q":"rakazo"}', result: "3 hits" },
-            { arguments: '{"q":"missing"}', result: "no such page", failed: true },
-          ],
-        },
-        { tool: "read_file", calls: [{ arguments: '{"path":"a.txt"}', result: longOutput }] },
-      ],
-    });
-    const source = leafSource(
-      message(
-        "bot",
-        [
-          text("Let me look"),
-          { kind: "steps", steps: [{ label: "Web search", count: 2 }] },
-          { kind: "steps", steps: [{ label: "Read file", count: 1 }] },
-          text("Found it"),
-        ],
-        { toolHistory },
-      ),
-    );
-
-    const parts = lines(source?.text) ?? [];
-    expect(parts.slice(0, 5)).toEqual([
-      "agent: Let me look",
-      'tool: web_search({"q":"rakazo"})',
-      "echo: 3 hits",
-      'tool: web_search({"q":"missing"})',
-      "echo (failed): no such page",
-    ]);
-    expect(parts[5]).toBe('tool: read_file({"path":"a.txt"})');
-    const echo = parts[6] ?? "";
-    expect(echo).toBe(`echo: ${"a".repeat(15_000)}${"z".repeat(15_000)}`);
-    expect(parts.at(-1)).toBe("agent: Found it");
-  });
-
-  it("names a step whose calls were not kept by its label and outcome", () => {
+  it("tells a reply's tool steps by their labels, as every member of the conversation sees them", () => {
     const source = leafSource(
       message("bot", [
+        text("Let me look"),
         { kind: "steps", steps: [{ label: "Web search", count: 3, outcomes: { succeeded: 3 } }] },
-        text("Done"),
+        text("Found it"),
       ]),
     );
-    expect(lines(source?.text)).toEqual(["tool: Web search x3 (succeeded)", "agent: Done"]);
+    expect(source?.text.startsWith("agent: Let me look\n")).toBe(true);
+    expect(source?.text).toContain("Web search");
+    expect(source?.text.endsWith("Found it")).toBe(true);
+  });
+
+  it("leaves out a message only some runs of the conversation read", () => {
+    const channel: MessageBlock = {
+      kind: "channel_message",
+      provider: "slack",
+      channelId: "channel-1",
+      fromAddress: "ana@example.test",
+      fromLabel: "Ana",
+      text: "From the group",
+    };
+    expect(leafSource(message("user", [channel]))).toBeUndefined();
+    expect(leafSource(message("user", [text("Hello"), channel]))).toBeUndefined();
+    expect(leafSource(message("user", [], { blocks: "not a list" }))).toBeUndefined();
   });
 
   it("reads a specialist's card as its report, deferred while it works", () => {

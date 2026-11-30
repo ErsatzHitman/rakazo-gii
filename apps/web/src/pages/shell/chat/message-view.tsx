@@ -139,8 +139,6 @@ export const MessageView = memo(function MessageView({
     runId: string | undefined,
     reason: ComputerReleaseReason,
   ) => Promise<void>;
-  /** Opens where an imported item's setup is finished. */
-  /** Opens the agent import, for the option a first bot's opening question offers. */
   rpc: ReturnType<typeof createSpaceRpc>;
   showToolActivity: boolean;
   onReply: (message: ThreadMessage) => void;

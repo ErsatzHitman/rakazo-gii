@@ -39,7 +39,7 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
     seq: number,
     role: "user" | "bot",
     blocks: object[],
-    extra: { threadId?: string; botId?: string | null; toolHistory?: string } = {},
+    extra: { threadId?: string; botId?: string | null; runId?: string; toolHistory?: string } = {},
   ) => {
     const row = await db.message.create({
       data: {
@@ -48,6 +48,7 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
         role,
         blocks,
         ...(role === "bot" ? { botId } : {}),
+        ...(extra.runId ? { runId: extra.runId } : {}),
         ...(extra.toolHistory ? { toolHistory: extra.toolHistory } : {}),
       },
     });
@@ -96,7 +97,9 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
           createdAt: new Date(),
         },
       });
-      await db.bot.create({ data: { id: botId, spaceId, userId, name: "Chief", color: "ink" } });
+      await db.bot.create({
+        data: { id: botId, spaceId, userId, name: "Chief", color: "ink", kind: "chief" },
+      });
       await db.thread.create({ data: { id: threadId, spaceId, userId, botId } });
       await db.thread.create({ data: { id: helperThreadId, spaceId, userId, helperBotId: botId } });
       await addMessage(0, "user", text("Plan the launch"));
@@ -124,7 +127,7 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
           status: "completed",
         },
       });
-      await db.run.create({
+      const helperRun = await db.run.create({
         data: {
           spaceId,
           botId,
@@ -146,6 +149,7 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
         ],
         {
           threadId: helperThreadId,
+          runId: helperRun.id,
           toolHistory: JSON.stringify({
             steps: [
               { tool: "web_search", calls: [{ arguments: '{"q":"prices"}', result: "3 hits" }] },
@@ -292,7 +296,7 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
   });
 
   it("keeps a specialist's reading inside what it was told, however zoom is asked", async () => {
-    const reader = prismaThreadLogReader(db, { id: threadId, spaceId, botId });
+    const reader = prismaThreadLogReader(db, { id: threadId, spaceId, botId, userId });
     const scope = { leafLimit: 3, seqLimit: 3, toolCalls: true };
     const read = (input: Parameters<typeof zoomLog>[2]) =>
       asOwner(() => zoomLog(reader, scope, input));
@@ -307,7 +311,7 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
   });
 
   it("opens lines and messages of the whole conversation for the chief, and a specialist's chat by name", async () => {
-    const reader = prismaThreadLogReader(db, { id: threadId, spaceId, botId });
+    const reader = prismaThreadLogReader(db, { id: threadId, spaceId, botId, userId });
     const scope = { toolCalls: true };
     const read = (input: Parameters<typeof zoomLog>[2]) =>
       asOwner(() => zoomLog(reader, scope, input));
@@ -323,6 +327,14 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
         pages: 1,
       },
     });
+    // Another member of the space reads the same chat without the tool calls of a turn they did not start.
+    const colleague = prismaThreadLogReader(db, { id: threadId, spaceId, botId, userId: "other" });
+    const theirs = (await asOwner(() => zoomLog(colleague, scope, { agent: "scout" }))) as {
+      result: { text: string };
+    };
+    expect(theirs.result.text).toContain("Found three prices");
+    expect(theirs.result.text).not.toContain("3 hits");
+    expect(theirs.result.text).not.toContain("web_search");
     expect(await asOwner(() => dateOfMessage(reader, {}, 7, "UTC"))).toMatchObject({ id: 7 });
     expect(await asOwner(() => dateOfMessage(reader, {}, 8, "UTC"))).toHaveProperty("error");
   });

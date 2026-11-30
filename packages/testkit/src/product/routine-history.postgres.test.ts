@@ -42,13 +42,10 @@ describeHistory("routines.history late starts", () => {
 
   it("returns the due time a late run recorded, unchanged by later schedule edits", async () => {
     const cookie = await signup(app, `routine-late-${stamp}@rakazo.test`, "Late User");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Brief",
-      title: "Brief",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
+    // The Space's one assistant is the Chief of Staff.
+    const bot = {
+      id: (await rpc<{ botId: string }>(app, cookie, "onboarding/firstBot", {})).botId,
+    };
     const routine = await rpc<{ id: string }>(app, cookie, "routines/create", {
       botId: bot.id,
       name: "Morning brief",

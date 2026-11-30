@@ -94,7 +94,10 @@ describe("compaction view", () => {
       const merge = { level: 2, index: Math.floor((chat.leafCount - 1) / 4) };
       for (const target of [leaf, merge]) {
         if (nodeFirst(target) >= compaction.leafCount) continue;
-        const context = compactionContextFor(compaction, target, isBuilt);
+        const context = compactionContextFor(compaction, target, {
+          isBuilt,
+          isDeferred: () => false,
+        });
         const boundary = Math.min(
           compaction.leafCount,
           target.level === 0 ? nodeFirst(target) : nodeEnd(target),
@@ -122,17 +125,62 @@ describe("compaction view", () => {
       ],
       shrinking: false,
     };
+    const probe = (isBuilt: (key: NodeKey) => boolean) => ({ isBuilt, isDeferred: () => false });
     const isBuilt = (key: NodeKey) => key.level === 3 || key.index === 8;
-    expect(compactionContextFor(view, { level: 0, index: 9 }, isBuilt)).toEqual([
+    expect(compactionContextFor(view, { level: 0, index: 9 }, probe(isBuilt))).toEqual([
       { level: 3, index: 0 },
       { level: 0, index: 8 },
     ]);
-    expect(compactionContextFor(view, { level: 0, index: 9 }, (key) => key.level === 3)).toEqual([
-      { level: 3, index: 0 },
+    expect(
+      compactionContextFor(
+        view,
+        { level: 0, index: 9 },
+        probe((key) => key.level === 3),
+      ),
+    ).toEqual([{ level: 3, index: 0 }]);
+    expect(
+      compactionContextFor(
+        view,
+        { level: 1, index: 4 },
+        probe(() => true),
+      ),
+    ).toEqual(view.lines);
+    expect(
+      compactionContextFor(
+        view,
+        { level: 1, index: 2 },
+        probe(() => true),
+      ).map(nodeEnd),
+    ).toEqual([4, 6]);
+  });
+
+  it("skips a deferred line and keeps the built lines on both sides of it", () => {
+    const view: CompactionViewState = {
+      leafCount: 7,
+      lines: [
+        { level: 2, index: 0 },
+        { level: 0, index: 4 },
+        { level: 0, index: 5 },
+        { level: 0, index: 6 },
+      ],
+      shrinking: false,
+    };
+    const target = { level: 0, index: 6 };
+    const isDeferred = (key: NodeKey) => key.level === 0 && key.index === 4;
+    expect(
+      compactionContextFor(view, target, {
+        isBuilt: (key) => key.index !== 4 && key.index !== 6,
+        isDeferred,
+      }),
+    ).toEqual([
+      { level: 2, index: 0 },
+      { level: 0, index: 5 },
     ]);
-    expect(compactionContextFor(view, { level: 1, index: 4 }, () => true)).toEqual(view.lines);
-    expect(compactionContextFor(view, { level: 1, index: 2 }, () => true).map(nodeEnd)).toEqual([
-      4, 6,
-    ]);
+    expect(
+      compactionContextFor(view, target, {
+        isBuilt: (key) => key.level === 2,
+        isDeferred,
+      }),
+    ).toEqual([{ level: 2, index: 0 }]);
   });
 });

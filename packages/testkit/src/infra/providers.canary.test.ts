@@ -395,12 +395,12 @@ describePiApp("live OpenRouter product journey", () => {
     });
     expect(signup.status).toBeLessThan(400);
     const cookie = sessionCookieHeader(signup);
-    const botRes = await rpc<{ id: string }>(handles.app, cookie, "bots/create", {
-      name: "Chief",
-      title: "Chief of staff",
+    const chief = await rpc<{ botId: string }>(handles.app, cookie, "onboarding/firstBot", {});
+    const botRes = { id: chief.botId };
+    await rpc(handles.app, cookie, "bots/update", {
+      botId: botRes.id,
       description: "Canary",
       instructions: "Reply briefly. Prefer the write_file tool when asked to write a file.",
-      notifyOnFinish: true,
     });
     const sent = await rpc<{ runId: string }>(handles.app, cookie, "threads/send", {
       botId: botRes.id,

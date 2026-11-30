@@ -18,6 +18,7 @@ import type { PrismaClient } from "@rakazo/db";
 import { createThreadMessage } from "@rakazo/db";
 import { disposableDatabaseEnv } from "../cli/postgres.js";
 import { runProcess } from "../cli/process.js";
+import { createFixtureBot, createFixtureGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { ensureMcpServer } from "./mcp-server-fixture.js";
 
@@ -358,30 +359,28 @@ export function configureEnvironment() {
 
 async function seedFixture(app: App, prisma: PrismaClient) {
   const cookie = await signup(app);
-  const researcher = await rpc<{ id: string }>(app, cookie, "bots/create", {
+  // The API refuses a second assistant, so the other bots are written as an older Space holds them.
+  const owner = await rpc<{ userId: string; spaceId: string }>(app, cookie, "me");
+  const researcher = await createFixtureBot(prisma, owner, {
     name: "Researcher",
-    title: "Product research",
     description: "Finds evidence and keeps fixture notes organized.",
     instructions: "Find evidence and summarize it clearly.",
     notifyOnFinish: true,
   });
-  const writer = await rpc<{ id: string }>(app, cookie, "bots/create", {
+  const writer = await createFixtureBot(prisma, owner, {
     name: "Writer",
-    title: "Clear writing",
     description: "Turns research into concise drafts.",
     instructions: "Write concise drafts from the available evidence.",
     notifyOnFinish: true,
   });
-  const support = await rpc<{ id: string }>(app, cookie, "bots/create", {
+  const support = await createFixtureBot(prisma, owner, {
     name: "Support",
-    title: "Customer support",
     description: "Prepares friendly customer replies.",
     instructions: "Prepare accurate and friendly customer replies.",
     notifyOnFinish: false,
   });
-  const archived = await rpc<{ id: string }>(app, cookie, "bots/create", {
+  const archived = await createFixtureBot(prisma, owner, {
     name: "Archived fixture",
-    title: "Archived",
     description: "A recoverable archived bot for account screenshots.",
     instructions: "Remain archived.",
     notifyOnFinish: true,
@@ -391,7 +390,7 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     await rpc(app, cookie, "bots/update", { botId, pinned: true });
   }
 
-  const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
+  const group = await createFixtureGroup(prisma, owner, {
     name: "Launch team",
     botIds: [researcher.id, writer.id, support.id],
   });

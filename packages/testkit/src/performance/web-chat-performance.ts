@@ -11,6 +11,7 @@ import { abortableDelay, RESPONSE_STREAMING_STORAGE_KEY } from "@rakazo/core";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { createThreadEvents, runAsSystem } from "@rakazo/db";
+import { createFixtureBot, fixtureOwnerOf } from "../fixture-bots.js";
 import type { NumericSummary } from "./performance-report.js";
 import {
   checkBudgets,
@@ -295,11 +296,11 @@ async function prepareAccount(bench: Bench, sizes: number[]): Promise<Account> {
     );
     const space = await rpc<{ id: string }>(page, "spaces/create", { name: "Second space" });
     const seed = async (name: string, size: number, spaceId?: string) => {
-      const created = await rpc<{ id: string }>(
-        page,
-        "bots/create",
+      // The API refuses a second assistant, so the chats are written as an older Space holds them.
+      const created = await createFixtureBot(
+        bench.prisma,
+        await fixtureOwnerOf(bench.prisma, user.id, spaceId),
         benchmarkBot(name),
-        spaceId ? { "x-rakazo-space-id": spaceId } : undefined,
       );
       return seedBenchmarkThread(bench.prisma, created.id, name, size);
     };

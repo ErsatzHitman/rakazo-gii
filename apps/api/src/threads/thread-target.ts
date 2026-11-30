@@ -1193,8 +1193,7 @@ export async function sendThreadMessage(
       if (steersMessageFrom(run, actor)) await releaseTakeover(run.id);
     }
   }
-  if (target.kind === "bot")
-    await enqueueThreadLogSummary(deps.jobs, target.threadId, actor.userId);
+  if (target.kind === "bot") await enqueueThreadLogSummary(deps, target.threadId, actor.userId);
   await enqueueRunsNeedingContinue(deps.jobs, [...committed.routineRuns, ...committed.runs]);
   return sendResult(committed.message, committed.runs);
 }

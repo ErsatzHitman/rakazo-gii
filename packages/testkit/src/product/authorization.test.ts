@@ -25,6 +25,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
+import { legacyBot, legacyGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
 
@@ -95,8 +96,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
         createdAt: new Date(),
       },
     });
-    const ownBot = await rpc<Bot>(app, owner, "bots/create", botInput("Own"), space.id);
-    const peerBot = await rpc<Bot>(app, peer, "bots/create", botInput("Peer"), space.id);
+    const ownBot = await legacyBotFor(owner, "Own", space.id);
+    const peerBot = await legacyBotFor(peer, "Peer", space.id);
     const own = await rpc<{ id: string }>(
       app,
       owner,
@@ -193,11 +194,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
         createdAt: new Date(),
       },
     });
-    const own = await rpc<Bot>(app, owner, "bots/create", botInput("Own"), space.id);
-    const other = await rpc<Bot>(app, peer, "bots/create", botInput("Peer"), space.id);
-    const archived = await rpc<Bot>(app, owner, "bots/create", botInput("Archived"), space.id);
+    const own = await legacyBotFor(owner, "Own", space.id);
+    const other = await legacyBotFor(peer, "Peer", space.id);
+    const archived = await legacyBotFor(owner, "Archived", space.id);
     const second = await rpc<Space>(app, owner, "spaces/create", { name: "Second" });
-    const cross = await rpc<Bot>(app, owner, "bots/create", botInput("Cross"), second.id);
+    const cross = await legacyBotFor(owner, "Cross", second.id);
     for (const [cookie, bot, targetSpace] of [
       [owner, own, space.id],
       [peer, other, space.id],
@@ -767,8 +768,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const intruderActor = await rpc<Actor>(app, intruder, "me");
     expect(ownerActor.spaceId).not.toBe(intruderActor.spaceId);
 
-    const ownerBot = await rpc<Bot>(app, owner, "bots/create", botInput("Owner Bot"));
-    const intruderBot = await rpc<Bot>(app, intruder, "bots/create", botInput("Intruder Bot"));
+    const ownerBot = await legacyBotFor(owner, "Owner Bot");
+    const intruderBot = await legacyBotFor(intruder, "Intruder Bot");
     const ownerRoutine = await rpc<{ id: string }>(
       app,
       owner,
@@ -927,8 +928,8 @@ describeWithDatabase("API authorization and resource isolation", () => {
       botIdCalls.map(([procedure, input]) => expectDenied(app, intruder, procedure, input)),
     );
 
-    const ownerBot2 = await rpc<Bot>(app, owner, "bots/create", botInput("Owner Bot Two"));
-    const ownerGroup = await rpc<{ id: string }>(app, owner, "groups/create", {
+    const ownerBot2 = await legacyBotFor(owner, "Owner Bot Two");
+    const ownerGroup = await legacyGroupFor(owner, {
       name: "Owner Group",
       botIds: [ownerBot.id, ownerBot2.id],
     });
@@ -1422,7 +1423,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
   it("keeps space data and computers behind the selected space boundary", async () => {
     const cookie = await signup(app, `spaces-${stamp}@rakazo.test`, "Space Owner");
     const original = await rpc<Actor>(app, cookie, "me");
-    const originalBot = await rpc<Bot>(app, cookie, "bots/create", botInput("Open source"));
+    const originalBot = await legacyBotFor(cookie, "Open source");
     const support = await rpc<Space>(app, cookie, "spaces/create", {
       name: "Customer support",
     });
@@ -1486,7 +1487,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
 
     const supportMe = await rpc<Actor>(app, cookie, "me", {}, support.id);
     expect(supportMe.spaceId).toBe(support.id);
-    const supportBot = await rpc<Bot>(app, cookie, "bots/create", botInput("Support"), support.id);
+    const supportBot = await legacyBotFor(cookie, "Support", support.id);
 
     expect(await rpc<Array<{ id: string }>>(app, cookie, "bots/list")).toEqual([
       expect.objectContaining({ id: originalBot.id }),
@@ -1820,7 +1821,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
   it("deletes an owned non-default space with all of its content", async () => {
     const cookie = await signup(app, `space-delete-${stamp}@rakazo.test`, "Space Delete");
     const actor = await rpc<Actor>(app, cookie, "me");
-    const keepBot = await rpc<Bot>(app, cookie, "bots/create", botInput("Keep bot"));
+    const keepBot = await legacyBotFor(cookie, "Keep bot");
     const keepRoutine = await rpc<{ id: string }>(
       app,
       cookie,
@@ -1828,14 +1829,12 @@ describeWithDatabase("API authorization and resource isolation", () => {
       routineInput(keepBot.id),
     );
     const busy = await rpc<Space>(app, cookie, "spaces/create", { name: "Busy" });
-    const botA = await rpc<Bot>(app, cookie, "bots/create", botInput("Busy A"), busy.id);
-    const botB = await rpc<Bot>(app, cookie, "bots/create", botInput("Busy B"), busy.id);
-    const archived = await rpc<Bot>(app, cookie, "bots/create", botInput("Busy old"), busy.id);
+    const botA = await legacyBotFor(cookie, "Busy A", busy.id);
+    const botB = await legacyBotFor(cookie, "Busy B", busy.id);
+    const archived = await legacyBotFor(cookie, "Busy old", busy.id);
     await rpc(app, cookie, "bots/archive", { botId: archived.id }, busy.id);
-    const busyGroup = await rpc<{ id: string }>(
-      app,
+    const busyGroup = await legacyGroupFor(
       cookie,
-      "groups/create",
       { name: "Busy group", botIds: [botA.id, botB.id] },
       busy.id,
     );
@@ -1923,7 +1922,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
   it("lets only the owner rename or delete a shared space, removing its members", async () => {
     const cookie = await signup(app, `space-shared-${stamp}@rakazo.test`, "Space Owner");
     const shared = await rpc<Space>(app, cookie, "spaces/create", { name: "Shared" });
-    const ownerBot = await rpc<Bot>(app, cookie, "bots/create", botInput("Shared bot"), shared.id);
+    const ownerBot = await legacyBotFor(cookie, "Shared bot", shared.id);
     const sharedRow = await handles.prisma.space.findUniqueOrThrow({
       where: { id: shared.id },
       select: { organizationId: true },
@@ -2018,7 +2017,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const cookie = await signup(app, `space-strict-${stamp}@rakazo.test`, "Strict Teardown");
     const actor = await rpc<Actor>(app, cookie, "me");
     const space = await rpc<Space>(app, cookie, "spaces/create", { name: "Strict" });
-    const bot = await rpc<Bot>(app, cookie, "bots/create", botInput("Sandboxed"), space.id);
+    const bot = await legacyBotFor(cookie, "Sandboxed", space.id);
     const providerRef = `space-strict-provider-${stamp}`;
     await db.computer.upsert({
       where: { scopeKey: `bot:${bot.id}` },
@@ -2075,7 +2074,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     const cookie = await signup(app, `space-resume-${stamp}@rakazo.test`, "Space Resume");
     const actor = await rpc<Actor>(app, cookie, "me");
     const space = await rpc<Space>(app, cookie, "spaces/create", { name: "Resume" });
-    const bot = await rpc<Bot>(app, cookie, "bots/create", botInput("Resume bot"), space.id);
+    const bot = await legacyBotFor(cookie, "Resume bot", space.id);
     // A worker that claimed the space and then died.
     await runAsTenant({ spaceId: space.id, userId: actor.userId }, () =>
       claimSpaceDeletionForMember(handles.prisma, {
@@ -2179,7 +2178,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
     await expect(
       raw(app, cookie, "spaces/rename", { spaceId: space.id, name: "Blocked" }, space.id),
     ).resolves.toMatchObject({ status: 409 });
-    const blockedCreate = await raw(app, cookie, "bots/create", botInput("Racing bot"), space.id);
+    const blockedCreate = await raw(app, cookie, "onboarding/firstBot", {}, space.id);
     expect(blockedCreate.ok).toBe(false);
     expect(blockedCreate.status).toBe(409);
     expect(await asSystem(handles.prisma).bot.count({ where: { spaceId: space.id } })).toBe(0);
@@ -2236,7 +2235,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
         claimId: replacementClaim.claimId,
       }),
     );
-    const created = await raw(app, cookie, "bots/create", botInput("After retry"), space.id);
+    const created = await raw(app, cookie, "onboarding/firstBot", {}, space.id);
     expect(created.ok).toBe(true);
   });
 
@@ -2273,13 +2272,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
           select: { providerRef: true },
         }),
       ).toEqual({ providerRef: `space-teardown-provider-${stamp}` });
-      const blockedCreate = await raw(
-        app,
-        cookie,
-        "bots/create",
-        botInput("Blocked after teardown"),
-        space.id,
-      );
+      const blockedCreate = await raw(app, cookie, "onboarding/firstBot", {}, space.id);
       expect(blockedCreate.ok).toBe(false);
     } finally {
       destroy.mockRestore();
@@ -2326,13 +2319,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       });
       expect(lifecycle?.deletingAt).toBeInstanceOf(Date);
       expect(lifecycle?.deletionClaimId).toBeTruthy();
-      const blockedCreate = await raw(
-        app,
-        cookie,
-        "bots/create",
-        botInput("Blocked during teardown"),
-        space.id,
-      );
+      const blockedCreate = await raw(app, cookie, "onboarding/firstBot", {}, space.id);
       expect(blockedCreate.status).toBe(409);
     } finally {
       destroy.mockRestore();
@@ -2394,7 +2381,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
 
   it("validates custom thinking against the saved connection capability", async () => {
     const cookie = await signup(app, `custom-thinking-${stamp}@rakazo.test`, "Custom Thinking");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", botInput("Thinking Bot"));
+    const bot = await legacyBotFor(cookie, "Thinking Bot");
     const connection = {
       provider: "openai-compatible",
       modelId: "arbitrary-model",
@@ -2444,13 +2431,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
 
   it("validates per-bot model overrides against connected providers and catalog", async () => {
     const cookie = await signup(app, `bot-model-${stamp}@rakazo.test`, "Bot Model");
-    const bot = await rpc<
-      Bot & {
-        modelProvider: string | null;
-        modelId: string | null;
-        thinkingLevel: string | null;
-      }
-    >(app, cookie, "bots/create", botInput("Model Bot"));
+    const bot = (await legacyBotFor(cookie, "Model Bot")) as Bot & {
+      modelProvider: string | null;
+      modelId: string | null;
+      thinkingLevel: string | null;
+    };
     await rpc(app, cookie, "models/connect", {
       provider: "xai",
       apiKey: "fake-xai-key-not-real",
@@ -2686,6 +2671,27 @@ function botInput(name: string) {
     instructions: "",
     notifyOnFinish: false,
   };
+}
+
+// The API refuses a second assistant, so these are bots and groups as an older Space holds them.
+function legacyBotFor(cookie: string, name: string, spaceId?: string) {
+  return legacyBot(
+    botIntroHarness!.prisma,
+    (procedure, input) => rpc(botIntroHarness!.app, cookie, procedure, input, spaceId),
+    { name },
+  );
+}
+
+function legacyGroupFor(
+  cookie: string,
+  input: { name: string; botIds: string[] },
+  spaceId?: string,
+) {
+  return legacyGroup(
+    botIntroHarness!.prisma,
+    (procedure, call) => rpc(botIntroHarness!.app, cookie, procedure, call, spaceId),
+    input,
+  );
 }
 
 function routineInput(botId: string) {

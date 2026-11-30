@@ -31,6 +31,7 @@ import { hostOverMcp } from "../apps/mcp-host.js";
 import type { SignInMail } from "../apps/sign-in-site.js";
 import { SignInSite } from "../apps/sign-in-site.js";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
+import { createFixtureBot, createFixtureGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
 import type { EvalCase, Evidence, SettingsSnapshot } from "./cases.js";
@@ -275,14 +276,9 @@ export async function runTrial(
           provider,
           displayName: provider,
         });
-      const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
-        name: "Assistant",
-        title: "",
-        description: scenario.group?.roles?.Assistant ?? "",
-        instructions: scenario.group?.instructions?.Assistant ?? "",
-        notifyOnFinish: wakesRoutines(scenario),
-      });
-      botId = bot.id;
+      // The subject is the Space's one assistant, the Chief of Staff.
+      const chief = await rpc<{ botId: string }>(app, cookie, "onboarding/firstBot", {});
+      botId = chief.botId;
       const persistedBot = await prisma.bot.findUniqueOrThrow({
         where: { id: botId },
         select: { userId: true, spaceId: true },
@@ -290,8 +286,18 @@ export async function runTrial(
       // Register before discard so a timeout still reaches cleanupActors.
       actors.push({ botId, cookie, ...persistedBot });
       await discardBotIntroRun(trial, cookie, botId);
+      if (scenario.history) {
+        // Seeded messages are replayed only to a bot that remembers its chat as messages. The
+        // Chief remembers a view of its log instead, so the subject is an older bot of the Space.
+        botId = (await createFixtureBot(handles!.prisma, persistedBot, { name: "Assistant" })).id;
+        actors.push({ botId, cookie, ...persistedBot });
+      }
       await rpc(app, cookie, "bots/update", {
         botId,
+        name: "Assistant",
+        description: scenario.group?.roles?.Assistant ?? "",
+        instructions: scenario.group?.instructions?.Assistant ?? "",
+        notifyOnFinish: wakesRoutines(scenario),
         ...botModel,
         replyMode: options.replyMode,
       });
@@ -353,16 +359,15 @@ export async function runTrial(
         await prisma.memoryDocument.create({
           data: { ...persistedBot, botId, scope: "bot", path, content },
         });
+      // Other bots are old state a Space may still hold, so they are written directly.
       if (scenario.peer) {
-        const created = await rpc<{ id: string }>(app, cookie, "bots/create", {
+        const created = await createFixtureBot(handles!.prisma, persistedBot, {
           name: scenario.peer.name,
-          title: "",
           description: scenario.peer.description,
           instructions: scenario.peer.instructions,
           notifyOnFinish: false,
-          ...(scenario.peer.ownComputer ? { computerMode: "dedicated" } : {}),
+          ...(scenario.peer.ownComputer ? { computerMode: "dedicated" as const } : {}),
         });
-        await discardBotIntroRun(trial, cookie, created.id);
         await rpc(app, cookie, "bots/update", {
           botId: created.id,
           ...botModel,
@@ -372,13 +377,11 @@ export async function runTrial(
       }
       // Other bots in the space that the subject can see and manage; none runs a model.
       for (const teammate of scenario.teammates ?? []) {
-        const created = await rpc<{ id: string }>(app, cookie, "bots/create", {
+        await createFixtureBot(handles!.prisma, persistedBot, {
           ...teammate,
-          title: "",
           instructions: "",
           notifyOnFinish: false,
         });
-        await discardBotIntroRun(trial, cookie, created.id);
       }
       if (scenario.wallet) {
         // The offline wallet emulator connects on its first status check after the poll interval.
@@ -394,14 +397,12 @@ export async function runTrial(
         const { roles } = scenario.group;
         const memberIds = new Map<string, string>();
         for (const name of scenario.group.members) {
-          const member = await rpc<{ id: string }>(app, cookie, "bots/create", {
+          const member = await createFixtureBot(handles!.prisma, persistedBot, {
             name,
-            title: "",
             description: roles?.[name] ?? "",
             instructions: scenario.group.instructions?.[name] ?? "",
             notifyOnFinish: false,
           });
-          await discardBotIntroRun(trial, cookie, member.id);
           if (roles)
             await rpc(app, cookie, "bots/update", {
               botId: member.id,
@@ -409,11 +410,11 @@ export async function runTrial(
             });
           memberIds.set(name, member.id);
         }
-        const created = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
+        const created = await createFixtureGroup(handles!.prisma, persistedBot, {
           name: scenario.group.name ?? "Launch desk",
           botIds: [botId, ...memberIds.values()],
         });
-        group = { ...created, memberIds };
+        group = { id: created.id, threadId: created.threadId, memberIds };
         if (!scenario.group.directChat) chatGroup = group;
       }
       messagingLinked = false;

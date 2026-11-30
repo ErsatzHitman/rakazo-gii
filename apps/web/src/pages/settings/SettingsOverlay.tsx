@@ -70,7 +70,6 @@ export function SettingsOverlay({
   botAvatarSet,
   onBotAvatarSetChange,
   onAccountImported,
-  onImportAgent,
   labs,
   labsAvailable,
   onLabsChange,
@@ -105,7 +104,6 @@ export function SettingsOverlay({
   botAvatarSet?: BotAvatarSet;
   onBotAvatarSetChange?: (set: BotAvatarSet) => Promise<void>;
   onAccountImported?: () => Promise<void>;
-  onImportAgent?: () => void;
   labs: readonly LabFeature[];
   /** The Labs features this account can switch; Labs is hidden when there are none. */
   labsAvailable: readonly LabFeature[];
@@ -420,7 +418,6 @@ export function SettingsOverlay({
                       botAvatarSet={botAvatarSet}
                       onBotAvatarSetChange={onBotAvatarSetChange}
                       onAccountImported={onAccountImported}
-                      onImportAgent={onImportAgent}
                     />
                   ) : null}
                   {section === "spaces" ? (

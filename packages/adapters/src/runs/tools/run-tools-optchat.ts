@@ -16,6 +16,7 @@ function logOf(ctx: RunContext) {
       id: optchat.threadId,
       spaceId: ctx.run.spaceId,
       botId: ctx.run.botId,
+      userId: ctx.run.userId,
     }),
   };
 }

@@ -8,7 +8,7 @@ import { recordUsage, runAsSystem } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
 import { runAutoReviewJudge } from "../../../adapters/src/approvals/auto-review.js";
 import { compactHistory } from "../../../adapters/src/runtime/context/history-compaction.js";
-import { discardBotIntroRun } from "../discard-bot-intro.js";
+import { createFixtureBot, fixtureOwner } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { startModelEmulator } from "../model-emulator.js";
 import { asSystem } from "../system-db.js";
@@ -25,7 +25,7 @@ const usage = {
 };
 
 describe.skipIf(!enabled)("persisted Pi usage accounting", () => {
-  it("accounts parent, independent subagent, failed and background calls once and retains spend after clear/delete", async () => {
+  it("accounts parent, independent subagent, failed and background calls once and retains spend after delete", async () => {
     const cancellationStarted = deferred();
     const deletionStarted = deferred();
     const model = await startModelEmulator({
@@ -102,11 +102,12 @@ describe.skipIf(!enabled)("persisted Pi usage accounting", () => {
       });
       stop = handles.stop;
       const db = asSystem(handles.prisma);
+      const email = `usage-${randomUUID()}@rakazo.test`;
       const signup = await handles.app.request("/api/auth/sign-up/email", {
         method: "POST",
         headers: { "content-type": "application/json", origin },
         body: JSON.stringify({
-          email: `usage-${randomUUID()}@rakazo.test`,
+          email,
           password: "password12",
           name: "Usage fixture",
         }),
@@ -135,14 +136,15 @@ describe.skipIf(!enabled)("persisted Pi usage accounting", () => {
           minimumTokens: 1024,
         },
       });
-      const bot = await rpc<{ id: string }>("bots/create", {
-        name: "Usage fixture",
-        title: "",
-        description: "",
-        instructions: "Complete the synthetic task.",
-        notifyOnFinish: false,
-      });
-      await discardBotIntroRun(handles, cookie, bot.id);
+      // Cleared and deleted below, which the Chief of Staff cannot be.
+      const bot = await createFixtureBot(
+        handles.prisma,
+        await fixtureOwner(handles.prisma, email),
+        {
+          name: "Usage fixture",
+          instructions: "Complete the synthetic task.",
+        },
+      );
       await rpc("bots/update", {
         botId: bot.id,
         modelProvider: model.model.provider,
@@ -347,7 +349,6 @@ describe.skipIf(!enabled)("persisted Pi usage accounting", () => {
         runId: null,
         parentRunId: null,
       });
-      await rpc("threads/clear", { botId: bot.id });
       expect(await db.usageRecord.count({ where: { botId: bot.id } })).toBe(9);
       const deletedWhilePending = await rpc<{ runId: string }>("threads/send", {
         botId: bot.id,

@@ -188,6 +188,99 @@ describePostgres("folding bots into the Chief (PostgreSQL)", () => {
     expect(original).toBe(1);
   });
 
+  it("moves connected channels, saved skills and the webhook secret to the Chief", async () => {
+    const { actor, chiefId } = await signup();
+    const { bot } = await otherBot(actor, "Scout");
+    const { spaceId, userId } = actor;
+    const tag = `${suffix}-${sequence}`;
+    await system.bot.update({ where: { id: bot.id }, data: { webhookSecretId: `hook-${tag}` } });
+    const installation = await system.messagingInstallation.create({
+      data: {
+        provider: "slack",
+        workspaceId: `team-${tag}`,
+        workspaceName: "Team",
+        spaceId,
+        userId,
+        botId: bot.id,
+        ciphertext: "sealed",
+      },
+    });
+    const identity = await system.messagingIdentity.create({
+      data: { provider: "slack", address: `U-${tag}`, userId, spaceId, botId: bot.id },
+    });
+    const conversation = await system.externalConversation.create({
+      data: {
+        provider: "slack",
+        workspaceId: installation.workspaceId,
+        externalKey: "C1",
+        conversationId: "C1",
+        spaceId,
+        userId,
+        botId: bot.id,
+      },
+    });
+    await system.botEmailAddress.create({ data: { name: `scout-${tag}`, botId: bot.id } });
+    const skill = (status: string) =>
+      system.taughtSkill.create({
+        data: { spaceId, userId, botId: bot.id, status, goal: status, name: status },
+      });
+    const [saved, recording] = await Promise.all([skill("saved"), skill("recording")]);
+
+    await fold(actor, chiefId);
+
+    const owner = async (rows: Promise<{ botId: string | null } | null>) => (await rows)?.botId;
+    expect(
+      await owner(system.messagingInstallation.findUnique({ where: { id: installation.id } })),
+    ).toBe(chiefId);
+    expect(await owner(system.messagingIdentity.findUnique({ where: { id: identity.id } }))).toBe(
+      chiefId,
+    );
+    expect(
+      await owner(system.externalConversation.findUnique({ where: { id: conversation.id } })),
+    ).toBe(chiefId);
+    expect(
+      await owner(system.botEmailAddress.findUnique({ where: { name: `scout-${tag}` } })),
+    ).toBe(chiefId);
+    expect(await owner(system.taughtSkill.findUnique({ where: { id: saved.id } }))).toBe(chiefId);
+    // A recording in progress stays: a bot has at most one.
+    expect(await owner(system.taughtSkill.findUnique({ where: { id: recording.id } }))).toBe(
+      bot.id,
+    );
+    expect((await system.bot.findUniqueOrThrow({ where: { id: chiefId } })).webhookSecretId).toBe(
+      `hook-${tag}`,
+    );
+    expect(
+      (await system.bot.findUniqueOrThrow({ where: { id: bot.id } })).webhookSecretId,
+    ).toBeNull();
+  });
+
+  it("leaves a single-slot connection with the old bot when the Chief has its own", async () => {
+    const { actor, chiefId } = await signup();
+    const { bot } = await otherBot(actor, "Scout");
+    const tag = `${suffix}-${sequence}`;
+    await Promise.all(
+      [chiefId, bot.id].map((botId, index) =>
+        system.messagingIdentity.create({
+          data: {
+            provider: "slack",
+            address: `U${index}-${tag}`,
+            userId: actor.userId,
+            spaceId: actor.spaceId,
+            botId,
+          },
+        }),
+      ),
+    );
+
+    await fold(actor, chiefId);
+
+    expect(await system.messagingIdentity.count({ where: { botId: chiefId } })).toBe(1);
+    expect(await system.messagingIdentity.count({ where: { botId: bot.id } })).toBe(1);
+    expect(
+      (await system.bot.findUniqueOrThrow({ where: { id: bot.id } })).archivedAt,
+    ).not.toBeNull();
+  });
+
   it("does nothing when the Chief is alone", async () => {
     const { actor, chiefId } = await signup();
     const archive = await fold(actor, chiefId);

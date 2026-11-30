@@ -31,6 +31,7 @@ export function useSpecialist({
   });
   return {
     detail,
+    list,
     stop,
     runId: resolvedRunId,
     /** The list has answered and holds no specialist for this card. */

@@ -20,6 +20,7 @@ import {
 } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
+import { chiefBot, legacyBot, legacyGroup } from "../fixture-bots.js";
 import { asSystem } from "../system-db.js";
 
 process.env.WAKEUP_DRIVER = "memory";
@@ -724,24 +725,34 @@ describeIntegration("run executor lifecycle", () => {
       "Executor group steering",
     );
     const me = await rpc<{ userId: string; spaceId: string }>(cookie, "me");
-    const botA = await rpc<{ id: string }>(cookie, "bots/create", {
-      name: "Group lead",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
-    const botB = await rpc<{ id: string }>(cookie, "bots/create", {
-      name: "Group helper",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
-    const group = await rpc<{ id: string }>(cookie, "groups/create", {
-      name: "Steering group",
-      botIds: [botA.id, botB.id],
-    });
+    const botA = await legacyBot(
+      handles.prisma,
+      (procedure, input) => rpc(cookie, procedure, input),
+      {
+        name: "Group lead",
+        description: "",
+        instructions: "",
+        notifyOnFinish: false,
+      },
+    );
+    const botB = await legacyBot(
+      handles.prisma,
+      (procedure, input) => rpc(cookie, procedure, input),
+      {
+        name: "Group helper",
+        description: "",
+        instructions: "",
+        notifyOnFinish: false,
+      },
+    );
+    const group = await legacyGroup(
+      handles.prisma,
+      (procedure, input) => rpc(cookie, procedure, input),
+      {
+        name: "Steering group",
+        botIds: [botA.id, botB.id],
+      },
+    );
     const thread = await db.thread.findUniqueOrThrow({ where: { groupId: group.id } });
     const member = await db.chatGroupMember.findFirstOrThrow({
       where: { groupId: group.id },
@@ -1582,9 +1593,8 @@ describeIntegration("run executor lifecycle", () => {
   ) {
     const cookie = await signup(`executor-${label}-${stamp}@rakazo.test`, `Executor ${label}`);
     const me = await rpc<{ userId: string; spaceId: string }>(cookie, "me");
-    const bot = await rpc<{ id: string }>(cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(cookie, procedure, input), {
       name: `Executor ${label}`,
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: false,

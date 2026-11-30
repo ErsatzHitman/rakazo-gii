@@ -61,21 +61,31 @@ function appendChatLines(
   };
 }
 
+export type CompactionContextProbe = {
+  readonly isBuilt: (key: NodeKey) => boolean;
+  /** An unbuilt line that stays unbuilt for a long time, such as a specialist still working. */
+  readonly isDeferred: (key: NodeKey) => boolean;
+};
+
 /**
  * The built lines a compaction of `target` reads: those before the message for a message, and up to
- * the merge's last message for a merge. It stops at the first unbuilt line, so it never holds a
- * placeholder.
+ * the merge's last message for a merge. A deferred line is left out and the built lines on both
+ * sides of it kept. It stops at any other unbuilt line, one a pass is about to build, so it never
+ * holds a placeholder.
  */
 export function compactionContextFor(
   view: CompactionViewState,
   target: NodeKey,
-  isBuilt: (key: NodeKey) => boolean,
+  probe: CompactionContextProbe,
 ): NodeKey[] {
   const boundary = Math.min(
     view.leafCount,
     target.level === 0 ? nodeFirst(target) : nodeEnd(target),
   );
-  const lines = cutView(view, boundary);
-  const firstUnbuilt = lines.findIndex((line) => !isBuilt(line));
-  return firstUnbuilt < 0 ? lines : lines.slice(0, firstUnbuilt);
+  const context: NodeKey[] = [];
+  for (const line of cutView(view, boundary)) {
+    if (probe.isBuilt(line)) context.push(line);
+    else if (!probe.isDeferred(line)) break;
+  }
+  return context;
 }

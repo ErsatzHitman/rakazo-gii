@@ -61,6 +61,7 @@ import {
 import { getLogger } from "@rakazo/logging";
 import { consolidateIntoChief } from "../account/chief-consolidation.js";
 import type { FirstBotDeps } from "../account/first-bot.js";
+import { ensureFirstBotUnlessDeleting } from "../account/first-bot.js";
 import { promptFocus } from "../account/onboarding.js";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import type { AgentImportServices } from "../bots/agent-import.js";
@@ -365,9 +366,11 @@ export function botsRoutes(ctx: RouterContext) {
     ctx;
   return {
     bots: {
-      list: authed.bots.list.handler(async ({ context }) =>
-        repos.listBots(context.actor, { chiefOnly: true }),
-      ),
+      list: authed.bots.list.handler(async ({ context }) => {
+        // A Space nobody has opened since the upgrade still lists its assistant, to API keys too.
+        await ensureFirstBotUnlessDeleting(firstBotDeps(ctx), context.actor);
+        return repos.listBots(context.actor, { chiefOnly: true });
+      }),
       listArchived: authed.bots.listArchived.handler(async ({ context }) =>
         repos.listBots(context.actor, { archived: true }),
       ),

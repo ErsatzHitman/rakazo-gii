@@ -28,7 +28,7 @@ import {
   setSpaceSettingOverride,
   spaceSettingOverrides,
 } from "@rakazo/db";
-import { ensureFirstBot } from "../account/first-bot.js";
+import { ensureFirstBotUnlessDeleting } from "../account/first-bot.js";
 import { otherSpaceOfBot, otherSpaceOfGroup } from "../bots/bot-space.js";
 import { invitationRecipientKey, sendInvitationEmail } from "../email/invitation-email.js";
 import type { RouterDeps } from "../router.js";
@@ -64,7 +64,7 @@ export function spacesRoutes(ctx: RouterContext) {
   const chiefDeps = firstBotDeps(ctx);
   const navigation = async (actor: Actor) => {
     // The Space's one assistant is made on first sight, in the member's own scope.
-    await ensureFirstBot(chiefDeps, actor);
+    await ensureFirstBotUnlessDeleting(chiefDeps, actor);
     return spaceNavigationDto(deps, actor, repos);
   };
   return {

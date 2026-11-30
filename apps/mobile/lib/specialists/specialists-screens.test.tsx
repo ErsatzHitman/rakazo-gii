@@ -317,6 +317,25 @@ describe("specialist detail", () => {
     expect(text()).toContain("Reading the second quote");
   });
 
+  it("says so when the specialist is no longer there, instead of waiting", async () => {
+    mocks.params.current = { cardMessageId: "card-gone" };
+    await render(() => createElement(SpecialistScreen));
+    expect(text()).toBe("Specialist not found");
+    expect(calls("specialists/get")).toHaveLength(0);
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    queryClient.clear();
+    mocks.rpc.mockImplementation(async (proc: string) => {
+      throw Object.assign(new Error("Specialist not found"), {
+        code: proc === "specialists/get" ? "NOT_FOUND" : "INTERNAL",
+      });
+    });
+    mocks.params.current = { runId: "run-9" };
+    await render(() => createElement(SpecialistScreen));
+    expect(text()).toBe("Specialist not found");
+  });
+
   it("reads again on the specialists signal and each change of its own stream", async () => {
     mocks.params.current = { runId: "run-1" };
     await render(() => createElement(SpecialistScreen));

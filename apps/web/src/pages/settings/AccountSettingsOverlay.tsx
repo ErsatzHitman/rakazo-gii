@@ -76,7 +76,6 @@ export type SettingsGeneralProps = {
   botAvatarSet?: BotAvatarSet;
   onBotAvatarSetChange?: (set: BotAvatarSet) => Promise<void>;
   onAccountImported?: () => Promise<void>;
-  onImportAgent?: () => void;
 };
 
 export function GeneralSettingsPanels({
@@ -88,7 +87,6 @@ export function GeneralSettingsPanels({
   botAvatarSet,
   onBotAvatarSetChange,
   onAccountImported,
-  onImportAgent,
 }: SettingsGeneralProps) {
   const { t } = useLingui();
   const account = accountDisplay({ name, email }, t`You`);
@@ -545,7 +543,7 @@ export function GeneralSettingsPanels({
       <McpClientsSettings />
 
       <SettingsGroup title={<Trans>Data</Trans>} data-testid="account-data">
-        <AccountDataSettings onImported={onAccountImported} onImportAgent={onImportAgent} />
+        <AccountDataSettings onImported={onAccountImported} />
         <AccountAccess onSecurity={setAccountSecurity} />
       </SettingsGroup>
     </div>

@@ -1,6 +1,7 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { redactSecrets } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
+import { isChiefThread } from "../../optchat/chief-thread.js";
 import type { OptChatDeps } from "../../optchat/summary-requests.js";
 import { renderTurnView } from "../../optchat/turn-view.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
@@ -42,17 +43,17 @@ export type OptChatRun = {
   cardMessageId?: string;
 };
 
-/** Turns that are the owner talking to the bot, or the answer to what it delegated for them. */
+/** Turns that are a member talking to the bot, or the answer to what it delegated for them. */
 const OWNER_CONVERSATION_TRIGGERS: ReadonlySet<string> = new Set(["user", "call_end", "follow_up"]);
 
 /**
- * Whether a run remembers its conversation as a view, and whose log it reads. The view tells the
- * whole thread, tool work included, so only a run that may see the whole thread gets one:
- * - the owner's turns in the bot's own chat, or the specialists and results they started, in a
- *   space of one person, because a shared chat holds what other members' turns read and did;
- * - never a connected chat's turns, a run for someone else, a routine, a webhook or a creation
- *   intro: each reads less of the thread than the view would tell, and keeps replaying its own
- *   messages (see runHistoryReach and threadContextForRun).
+ * Whether a run remembers its conversation as a view, and whose log it reads. The log holds what
+ * every member of the conversation reads, so a turn by any member of the space gets one:
+ * - a member's turns in the Chief of Staff's own thread, or the specialists and results they
+ *   started, whoever of the space that member is;
+ * - never a connected chat's turns, a run for someone else, a routine, a webhook, a creation
+ *   intro or any other bot's thread: each reads less of the thread than the view would tell, and
+ *   keeps replaying its own messages (see runHistoryReach and threadContextForRun).
  */
 export function optchatRunOf(input: {
   run: { trigger: string; botId: string; sourceMessageId: string | null };
@@ -63,21 +64,21 @@ export function optchatRunOf(input: {
   conversationThread: {
     id: string;
     botId: string | null;
+    bot: { kind: string | null } | null;
     groupId: string | null;
     externalConversationId: string | null;
   };
-  /** The people in the space: only a space of one person gets a view. */
-  members: number;
-  readsAsOwner: boolean;
+  /** False for a connected chat's turn and a run whose origin no longer authorizes it. */
+  readsAppConversation: boolean;
 }): OptChatRun | undefined {
   const { run, conversationRun, conversationThread } = input;
   const ownerConversation =
     OWNER_CONVERSATION_TRIGGERS.has(conversationRun.trigger) &&
     (conversationRun.trigger !== "follow_up" || input.followUpFromUser);
   if (
-    !input.readsAsOwner ||
+    !input.readsAppConversation ||
     !ownerConversation ||
-    input.members !== 1 ||
+    !isChiefThread(conversationThread) ||
     conversationThread.botId !== run.botId ||
     conversationThread.groupId ||
     conversationThread.externalConversationId

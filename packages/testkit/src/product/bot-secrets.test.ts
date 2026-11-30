@@ -21,6 +21,7 @@ import { deferred } from "@rakazo/core/test-async";
 import { answerRunInput, runAsSystem, runAsTenant } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
+import { chiefBot, legacyBot } from "../fixture-bots.js";
 import { asSystem } from "../system-db.js";
 
 // Authenticator keys (the first is RFC 6238's), written in pieces so they never read as saved secrets.
@@ -777,12 +778,9 @@ describeIntegration("reusable credential lifecycle", () => {
     const seeded = await seedRun("vault-bots", "Use the key");
     const secretStore = new EncryptedSecretStore(resolveEncryptionKey());
     const newBot = (cookie: string, space?: string) =>
-      rpc<{ id: string }>(
-        cookie,
-        "bots/create",
-        { name: "Helper", title: "", description: "", instructions: "", notifyOnFinish: false },
-        space,
-      );
+      legacyBot(handles.prisma, (procedure, input) => rpc(cookie, procedure, input, space), {
+        name: "Helper",
+      });
     const helper = await newBot(seeded.cookie);
     const auth = { type: "bearer" };
     const saved = await rpc<{ name: string; allBots: boolean; botIds: string[] }>(
@@ -1211,13 +1209,11 @@ describeIntegration("reusable credential lifecycle", () => {
       });
       const saved = await db.vaultCredential.findFirstOrThrow({ where: { userId } });
       // A second bot of the same member asks to replace the same login for another site.
-      const bot = await rpc<{ id: string }>(seeded.cookie, "bots/create", {
-        name: "Executor login-replace 2",
-        title: "",
-        description: "",
-        instructions: "",
-        notifyOnFinish: false,
-      });
+      const bot = await legacyBot(
+        handles.prisma,
+        (procedure, input) => rpc(seeded.cookie, procedure, input),
+        { name: "Executor login-replace 2" },
+      );
       const thread = await db.thread.findUniqueOrThrow({ where: { botId: bot.id } });
       const task = await db.task.create({
         data: {
@@ -1331,11 +1327,8 @@ describeIntegration("reusable credential lifecycle", () => {
   ) {
     const cookie = await signup(`executor-${label}-${stamp}@rakazo.test`, `Executor ${label}`);
     const me = await rpc<{ userId: string; spaceId: string }>(cookie, "me");
-    const bot = await rpc<{ id: string }>(cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(cookie, procedure, input), {
       name: `Executor ${label}`,
-      title: "",
-      description: "",
-      instructions: "",
       notifyOnFinish: false,
     });
     const thread = await db.thread.findUniqueOrThrow({ where: { botId: bot.id } });

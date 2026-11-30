@@ -1,6 +1,6 @@
 import type { Actor, Bot } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
-import { ensureChief } from "@rakazo/db";
+import { ensureChief, SpaceDeletionInProgressError } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 
 export type FirstBotDeps = {
@@ -14,6 +14,21 @@ export type FirstBotDeps = {
   /** Folds the Space's other bots into the Chief. */
   consolidate: (actor: Actor, chiefId: string) => Promise<void>;
 };
+
+/**
+ * Gives a Space its assistant before a listing reads it. A Space being deleted keeps listing as it
+ * is and gets no new assistant.
+ */
+export async function ensureFirstBotUnlessDeleting(
+  deps: FirstBotDeps,
+  actor: Actor,
+): Promise<void> {
+  try {
+    await ensureFirstBot(deps, actor);
+  } catch (error) {
+    if (!(error instanceof SpaceDeletionInProgressError)) throw error;
+  }
+}
 
 /**
  * The actor's Space's Chief of Staff, made if the Space has none. Whoever makes it greets it, once;

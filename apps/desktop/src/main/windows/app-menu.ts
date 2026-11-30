@@ -238,7 +238,6 @@ export function applicationMenuInstaller({
         command(t("Back"), isMac ? "Cmd+[" : "Alt+Left", "back"),
         command(t("Forward"), isMac ? "Cmd+]" : "Alt+Right", "forward"),
         { type: "separator" },
-        { type: "separator" },
         command(t("Command Menu…"), "CmdOrCtrl+K", "command-menu"),
       ],
     };

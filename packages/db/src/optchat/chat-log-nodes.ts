@@ -81,7 +81,7 @@ export async function readLogNodes(
 
 export interface UnbuiltLeavesOptions {
   limit: number;
-  /** Skips leaves before this index, when the caller knows everything earlier is built. */
+  /** Skips leaves before this index: everything earlier is known to be built. */
   fromIndex?: number;
 }
 
@@ -102,26 +102,44 @@ export async function unbuiltLeafIndexes(
   return rows.map((row) => row.index);
 }
 
-/** Parents not yet built whose two children are, lowest level first, then by index. */
+/** The deepest tree a thread can have: 2^40 messages. */
+const MAX_LEVEL = 40;
+
+/**
+ * Parents not yet built whose two children are, lowest level first, then by index. With
+ * `leavesBuiltThrough`, only parents that cover a message at or after it are looked at: a node
+ * covering only earlier messages is known to be built. Each level is read from its own first
+ * index on, so the search costs what lies after that point, never the whole thread.
+ */
 export async function readyMerges(
   client: Client,
   threadId: string,
-  options: { limit: number },
+  options: { limit: number; leavesBuiltThrough?: number },
 ): Promise<LogNodeKey[]> {
+  const from = options.leavesBuiltThrough ?? 0;
   const rows = await client.$queryRaw<LogNodeKey[]>`
-    SELECT left_child."level" + 1 AS "level", left_child."index" / 2 AS "index"
-    FROM chat_log_nodes left_child
-    JOIN chat_log_nodes right_child
-      ON right_child."threadId" = left_child."threadId"
-      AND right_child."level" = left_child."level"
-      AND right_child."index" = left_child."index" + 1
-    WHERE left_child."threadId" = ${threadId} AND left_child."index" % 2 = 0
-      AND NOT EXISTS (
-        SELECT 1 FROM chat_log_nodes parent
-        WHERE parent."threadId" = left_child."threadId"
-          AND parent."level" = left_child."level" + 1
-          AND parent."index" = left_child."index" / 2)
-    ORDER BY left_child."level", left_child."index"
+    SELECT ready."level" + 1 AS "level", ready."index" / 2 AS "index"
+    FROM generate_series(0, ${MAX_LEVEL}::int) AS levels("level")
+    CROSS JOIN LATERAL (
+      SELECT left_child."level", left_child."index"
+      FROM chat_log_nodes left_child
+      JOIN chat_log_nodes right_child
+        ON right_child."threadId" = left_child."threadId"
+        AND right_child."level" = left_child."level"
+        AND right_child."index" = left_child."index" + 1
+      WHERE left_child."threadId" = ${threadId}
+        AND left_child."level" = levels."level"
+        AND left_child."index" >= 2 * (${from}::bigint >> (levels."level" + 1))
+        AND left_child."index" % 2 = 0
+        AND NOT EXISTS (
+          SELECT 1 FROM chat_log_nodes parent
+          WHERE parent."threadId" = left_child."threadId"
+            AND parent."level" = left_child."level" + 1
+            AND parent."index" = left_child."index" / 2)
+      ORDER BY left_child."index"
+      LIMIT ${options.limit}
+    ) ready
+    ORDER BY ready."level", ready."index"
     LIMIT ${options.limit}`;
-  return rows.map((row) => ({ level: row.level, index: row.index }));
+  return rows.map((row) => ({ level: Number(row.level), index: Number(row.index) }));
 }

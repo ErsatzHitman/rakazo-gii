@@ -430,6 +430,11 @@ export async function returnHelperOutcome(
   if (!committed) return;
   await deps.events.notify(committed.threadId, committed.eventSeq);
   await deps.events.publishSpaceChange?.(run.spaceId, "specialists");
-  if (deps.jobs) await enqueueThreadLogSummary(deps.jobs, committed.threadId, run.userId);
+  if (deps.jobs)
+    await enqueueThreadLogSummary(
+      { prisma: deps.prisma, jobs: deps.jobs },
+      committed.threadId,
+      run.userId,
+    );
   if (committed.wakeRunId && deps.jobs) await wakeRun(deps.jobs, committed.wakeRunId);
 }

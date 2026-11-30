@@ -5,6 +5,7 @@ import {
   insertLogNode,
   lastLogEntry,
   loadLogView,
+  readLeavesBuiltThrough,
   readLogNodes,
   readyMerges,
   saveLogView,
@@ -29,6 +30,8 @@ export type ViewSave = {
   view: LogViewState;
   compaction: { lines: LogViewLines; shrinking: boolean };
   viewBytes: number;
+  /** See `LogStore.leavesBuiltThrough`. */
+  leavesBuiltThrough: number;
 };
 
 /** What a summarizing pass reads and writes of one thread's conversation log. */
@@ -39,10 +42,15 @@ export interface LogStore {
   /** Gives each message its leaf index; one that has one keeps it. */
   assign(messageIds: readonly string[]): Promise<Array<{ index: number; messageId: string }>>;
   leaves(indexes: readonly number[]): Promise<Array<{ index: number; message: LogRow }>>;
+  /**
+   * How many leading leaves are all built, with every node that covers only them: where the search
+   * for work starts. Zero before the view is first saved.
+   */
+  leavesBuiltThrough(): Promise<number>;
   /** Leaves with an entry and no node, ascending. */
   unbuiltLeaves(options: { limit: number; fromIndex?: number }): Promise<number[]>;
-  /** Built pairs whose parent is not built, lowest level first. */
-  readyMerges(limit: number): Promise<NodeKey[]>;
+  /** Built pairs whose parent is not built and covers a leaf from `leavesBuiltThrough` on, lowest level first. */
+  readyMerges(limit: number, leavesBuiltThrough: number): Promise<NodeKey[]>;
   readNodes(keys: readonly NodeKey[]): Promise<Map<string, BuiltNode>>;
   /** The first node stored for the key wins: what comes back is what is stored. */
   insertNode(node: {
@@ -66,7 +74,6 @@ const MESSAGE_SELECT = {
   authorUserId: true,
   blocks: true,
   clientNonce: true,
-  toolHistory: true,
 } as const;
 
 /** Keys per lookup: a query names each node, so a long list is read in parts. */
@@ -95,8 +102,10 @@ export function prismaLogStore(prisma: PrismaClient, thread: SummarizedThread): 
       });
       return rows.map(({ index, message }) => ({ index, message }));
     },
+    leavesBuiltThrough: () => readLeavesBuiltThrough(prisma, threadId),
     unbuiltLeaves: (options) => unbuiltLeafIndexes(prisma, threadId, options),
-    readyMerges: (limit) => readyMerges(prisma, threadId, { limit }),
+    readyMerges: (limit, leavesBuiltThrough) =>
+      readyMerges(prisma, threadId, { limit, leavesBuiltThrough }),
     readNodes: async (keys) => {
       const found = new Map<string, BuiltNode>();
       for (let from = 0; from < keys.length; from += READ_CHUNK) {

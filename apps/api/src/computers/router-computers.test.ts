@@ -1,7 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { onError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
 import { SandboxFileTooLargeError } from "@rakazo/adapter-kit";
 import * as adapters from "@rakazo/adapters";
@@ -17,7 +16,6 @@ import type { PrismaClient } from "@rakazo/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, createRouter, handle } from "../router-test-support.js";
-import { handleRpcError } from "../rpc-errors.js";
 
 afterEach(() => {
   delete process.env.SANDBOX_MAX_COMPUTERS_PER_USER;
@@ -871,89 +869,4 @@ describe("quarantined computer stop", () => {
       }
     },
   );
-});
-
-describe("bot restore computer quota", () => {
-  function fixture(archivedBot: { archivedAt: Date | null } | null, inUse = 0) {
-    const bot = archivedBot
-      ? {
-          ...archivedBot,
-          id: "bot-archived",
-          computerId: "computer-archived",
-          computer: { id: "computer-archived" },
-          userId: "user-1",
-        }
-      : null;
-    const botApi = {
-      findFirst: vi.fn(async () => bot),
-      update: vi.fn(async () => ({})),
-    };
-    const computer = {
-      count: vi.fn(async (args: { where: { id?: string } }) => (args.where.id ? 0 : inUse)),
-    };
-    const $queryRaw = vi.fn(async () => [{ lock: "1" }]);
-    const prisma = {
-      bot: botApi,
-      computer,
-      routine: { findMany: vi.fn(async () => []) },
-      $queryRaw,
-      $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
-        callback({ $queryRaw, computer, bot: botApi }),
-      ),
-    };
-    const handler = new RPCHandler(
-      createRouter({ prisma, env: { sandboxProvider: "fake" } } as unknown as RouterDeps),
-      {
-        // As the app does, so a domain error answers with its own status.
-        clientInterceptors: [onError((error, { path }) => handleRpcError(error, path))],
-      },
-    );
-    const call = async () =>
-      handle(
-        handler,
-        new Request("http://127.0.0.1/rpc/bots/restore", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ json: { botId: "bot-archived" } }),
-        }),
-        {
-          prefix: "/rpc",
-          context: {
-            actor: {
-              spaceId: "space-1",
-              userId: "user-1",
-              email: "user@rakazo.test",
-              isDeploymentOwner: true,
-            },
-          },
-        },
-      );
-    return { prisma, call };
-  }
-
-  it("archives, creates, then restores is refused when the restore would exceed the cap", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
-    const { prisma, call } = fixture({ archivedAt: new Date() }, 1);
-    const response = await call();
-    expect(response.status).toBe(400);
-    expect(prisma.bot.update).not.toHaveBeenCalled();
-  });
-
-  it("restores normally when the user is below the cap or the computer is already live", async () => {
-    process.env.SANDBOX_MAX_COMPUTERS_PER_USER = "1";
-    const { prisma, call } = fixture({ archivedAt: new Date() }, 0);
-    const response = await call();
-    expect(response.status).toBe(200);
-    expect(prisma.bot.update).toHaveBeenCalledWith({
-      where: { id: "bot-archived" },
-      data: { archivedAt: null },
-    });
-  });
-
-  it("does not enforce anything when the cap is unset", async () => {
-    const { prisma, call } = fixture({ archivedAt: new Date() }, 99);
-    const response = await call();
-    expect(response.status).toBe(200);
-    expect(prisma.bot.update).toHaveBeenCalledOnce();
-  });
 });

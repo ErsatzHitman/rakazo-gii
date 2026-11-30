@@ -30,11 +30,13 @@ function fakeReader(
   leaves: LogLeaf[],
   built: Record<string, string> = {},
   chats: Record<string, LogLeaf[]> = {},
+  speaker: string | undefined = undefined,
 ) {
   const calls = { nodeTexts: [] as string[][], specialist: [] as Array<number | undefined> };
   const reader: ThreadLogReader = {
     leafCount: async () => leaves.length,
     leaf: async (index) => leaves[index],
+    speakerOf: async () => speaker,
     nodeTexts: async (keys: readonly NodeKey[]) => {
       calls.nodeTexts.push(keys.map(nodeId));
       return new Map(
@@ -104,6 +106,13 @@ describe("zoom", () => {
         pages: 1,
       },
       files: [file],
+    });
+  });
+
+  it("credits a user message to who wrote it in a space several people share", async () => {
+    const { reader } = fakeReader([leaf(0, "user", [text("Ship it")])], {}, {}, "Ana");
+    expect(await zoomLog(reader, scope, { id: 0, n: 1 })).toMatchObject({
+      result: { text: "user (Ana): Ship it" },
     });
   });
 

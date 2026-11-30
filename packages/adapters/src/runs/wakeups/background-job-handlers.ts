@@ -57,8 +57,10 @@ import { settleInboundMessage } from "../../messaging/intake/settle-inbound.js";
 import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { TeamChat } from "../../messaging/team-chat/team-chat.js";
 import type { ExpoPushProvider } from "../../notifications/expo-push.js";
+import { CHIEF_THREAD_SELECT, isChiefThread } from "../../optchat/chief-thread.js";
 import { summarizeThreadLog } from "../../optchat/summary-requests.js";
 import { pollPurchase } from "../../payments/purchase-poll.js";
+import { compactHistory } from "../../runtime/context/history-compaction.js";
 import { expireRunSecrets } from "../../secrets/run-secrets-expiry.js";
 import { retrySecretCleanup } from "../../secrets/secret-cleanup.js";
 import { deliverTaskCallback } from "../../tasks/task-callbacks.js";
@@ -359,11 +361,32 @@ export function createBackgroundJobHandlers(deps: {
     "email.lifecycle": async (payload) => {
       await runAsSystem("send a lifecycle email", async () => deps.lifecycleEmail?.(payload));
     },
-    // compat-shim(after v0.16.0): the previous release may still queue it, and its summary is no
-    // longer used: the conversation log replaced it.
-    "history.compact": async () => undefined,
+    "history.compact": asOwner(thread, async (payload) => {
+      // Retrieval policies use stored context without paid message-count compaction.
+      // Skip legacy backlog work after a policy change.
+      if (deps.executor.contextStrategy && deps.executor.contextStrategy !== "current") return;
+      // The Chief of Staff's conversation is kept as a log, which replaced this summary.
+      const target = await deps.prisma.thread.findUnique({
+        where: { id: payload.threadId },
+        select: CHIEF_THREAD_SELECT,
+      });
+      if (target && isChiefThread(target)) return;
+      await compactHistory(
+        {
+          prisma: deps.prisma,
+          runtime: deps.runtime,
+          jobs: deps.jobs,
+          memoryProviders: deps.memoryProviders,
+          deploymentModelKey: deps.deploymentModelKey,
+          deploymentModelConfigured: deps.deploymentModelConfigured,
+          ...(deps.executor.resolveModel ? { resolveModel: deps.executor.resolveModel } : {}),
+        },
+        payload.threadId,
+        payload.userId,
+      );
+    }),
     "optchat.summarize": asOwner(thread, async (payload) => {
-      await summarizeThreadLog(
+      const outcome = await summarizeThreadLog(
         {
           prisma: deps.prisma,
           runtime: deps.runtime,
@@ -373,6 +396,12 @@ export function createBackgroundJobHandlers(deps: {
         payload.threadId,
         payload.userId ? { requesterId: payload.userId } : {},
       );
+      // Another process holding the thread, or a pass cut short, leaves work for the job's retry.
+      if (
+        outcome.status === "held" ||
+        (outcome.status === "ran" && !outcome.complete && !outcome.failed)
+      )
+        throw new Error("The conversation log is not fully summarized yet");
     }),
     "memory.purge-history": asOwner(
       async (payload: BackgroundJobPayloads["memory.purge-history"]) => payload,

@@ -252,9 +252,8 @@ export async function runFlow<World>(
     if (!signup.ok) throw new Error(`Signup failed (${signup.status})`);
     cookie = sessionCookieHeader(signup);
     await rpc("preferences/adoptTimezone", { timezone: flow.timezone });
-    // A fresh bot exactly as a new user would create it: no test instructions.
-    const bot = await rpc<{ id: string }>("bots/create", { name: "Errands" });
-    botId = bot.id;
+    // The assistant exactly as a new user finds it: no test instructions.
+    botId = (await rpc<{ botId: string }>("onboarding/firstBot", {})).botId;
     // The intro run can hold the computer while it starts; wait it out like a person would.
     for (let attempt = 0; ; attempt += 1) {
       try {

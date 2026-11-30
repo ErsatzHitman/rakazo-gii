@@ -420,7 +420,12 @@ describe("returning a helper's outcome", () => {
 describe("passing a helper's result back in a shared space", () => {
   // The bot was made by "creator"; "member" shares the space and started the helper.
   function shared(
-    overrides: { member?: boolean; archived?: boolean; attachments?: unknown[] } = {},
+    overrides: {
+      member?: boolean;
+      archived?: boolean;
+      attachments?: unknown[];
+      botKind?: string | null;
+    } = {},
   ) {
     const createRun = vi.fn(async (_args: unknown) => ({ id: "wake" }));
     const tx = {
@@ -455,6 +460,15 @@ describe("passing a helper's result back in a shared space", () => {
     };
     const prisma = {
       message: { findUnique: vi.fn(async () => ({ threadId: "chat" })) },
+      thread: {
+        findUnique: vi.fn(async () => ({
+          id: "chat",
+          spaceId: "space",
+          userId: "creator",
+          botId: "bot",
+          bot: { kind: overrides.botKind === undefined ? "chief" : overrides.botKind },
+        })),
+      },
       $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
     };
     const enqueue = vi.fn(async () => undefined);
@@ -515,6 +529,12 @@ describe("passing a helper's result back in a shared space", () => {
     expect(h.enqueue).toHaveBeenCalledTimes(2);
     expect(h.enqueue).toHaveBeenCalledWith(runContinueJob("wake"));
     expect(h.enqueue).toHaveBeenCalledWith(optchatSummarizeJob("chat", "member"));
+  });
+
+  it("leaves a card in a thread that has no conversation log alone", async () => {
+    const h = shared({ botKind: null });
+    await h.returned;
+    expect(h.enqueue).toHaveBeenCalledExactlyOnceWith(runContinueJob("wake"));
   });
 
   it.each([

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { ComposioConnector, FakeComposioClient } from "@rakazo/adapters";
 import { describe, expect, it } from "vitest";
-import { discardBotIntroRun } from "../discard-bot-intro.js";
+import { createFixtureBot, fixtureOwner } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import type { ModelEmulatorRequest } from "../model-emulator.js";
 import { startModelEmulator } from "../model-emulator.js";
@@ -83,11 +83,12 @@ describe.skipIf(!enabled)("earlier files through history tools", () => {
       });
       stop = handles.stop;
       const db = asSystem(handles.prisma);
+      const email = `history-files-${randomUUID()}@rakazo.test`;
       const signup = await handles.app.request("/api/auth/sign-up/email", {
         method: "POST",
         headers: { "content-type": "application/json", origin },
         body: JSON.stringify({
-          email: `history-files-${randomUUID()}@rakazo.test`,
+          email,
           password: "password12",
           name: "History files fixture",
         }),
@@ -112,14 +113,14 @@ describe.skipIf(!enabled)("earlier files through history tools", () => {
         contextWindow: 160_000,
         maxTokens: 4096,
       });
-      const bot = await rpc<{ id: string }>("bots/create", {
-        name: "Files fixture",
-        title: "",
-        description: "",
-        instructions: "",
-        notifyOnFinish: false,
-      });
-      await discardBotIntroRun(handles, cookie, bot.id);
+      // History tools serve a bot that replays its messages, not the Chief of Staff's log view.
+      const bot = await createFixtureBot(
+        handles.prisma,
+        await fixtureOwner(handles.prisma, email),
+        {
+          name: "Files fixture",
+        },
+      );
       await handles.awaitIdle?.();
       await rpc("bots/update", {
         botId: bot.id,

@@ -236,5 +236,5 @@ export async function seedBenchmarkThread(
 }
 
 export function benchmarkBot(name: string) {
-  return { name, title: "", description: "", notifyOnFinish: false, computerMode: "team" };
+  return { name, description: "", notifyOnFinish: false, computerMode: "team" as const };
 }

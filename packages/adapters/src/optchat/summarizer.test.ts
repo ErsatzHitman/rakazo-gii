@@ -36,7 +36,7 @@ describe("runSummaryPass", () => {
     const result = await summarize(log, compact);
 
     expect(compact).not.toHaveBeenCalled();
-    expect(result).toEqual({ built: 4, failed: 0 });
+    expect(result).toEqual({ built: 4, failed: 0, complete: true });
     expect(log.content(0, 0)).toBe("user: first");
     expect(log.content(0, 1)).toBe("agent: second");
     expect(log.content(1, 0)).toBe("user: first\nagent: second");
@@ -143,7 +143,7 @@ describe("runSummaryPass", () => {
       await vi.waitFor(() => expect(settled || held.length > next).toBe(true));
     }
 
-    expect(await pass).toEqual({ built: 12 + 6 + 3 + 1, failed: 0 });
+    expect(await pass).toEqual({ built: 12 + 6 + 3 + 1, failed: 0, complete: true });
     expect(most).toBe(8);
   });
 
@@ -203,7 +203,7 @@ describe("runSummaryPass", () => {
       throw new Error("provider down");
     });
     const first = await summarize(log, failing);
-    expect(first).toEqual({ built: 1, failed: 2 });
+    expect(first).toEqual({ built: 1, failed: 2, complete: false });
     expect(log.content(0, 0)).toBe("user: short one");
     expect(log.content(0, 1)).toBeUndefined();
     expect(log.content(0, 2)).toBeUndefined();
@@ -214,7 +214,7 @@ describe("runSummaryPass", () => {
       attempts: 1,
     });
     const second = await summarize(log, working);
-    expect(second.failed).toBe(0);
+    expect(second).toMatchObject({ failed: 0, complete: true });
     expect(log.content(0, 1)).toBe("user: 1+1");
     expect(log.content(0, 2)).toBe("user: 2+1");
   });
@@ -244,5 +244,79 @@ describe("runSummaryPass", () => {
     await summarize(log, undefined);
     expect(log.content(0, 0)).toBe("work: [Scout] report: Found 3");
     expect(log.content(1, 0)).toBe("work: [Scout] report: Found 3\nuser: after the card");
+  });
+  it("reports a pass its deadline cut short as incomplete, with work left for a later one", async () => {
+    const log = fakeLogStore();
+    log.addText("one");
+    log.addText("two");
+
+    const cut = await runSummaryPass({ store: log.store, compact: undefined }, FAKE_THREAD, {
+      deadline: Date.now() - 1,
+    });
+
+    expect(cut).toEqual({ built: 0, failed: 0, complete: false });
+    expect(log.state.view?.leavesBuiltThrough).toBe(0);
+    expect(await summarize(log, undefined)).toMatchObject({ complete: true });
+  });
+
+  it("searches for work from the first leaf not known to be built, and moves that point on only once all that was ready is built", async () => {
+    const log = fakeLogStore();
+    log.add("bot", [
+      { kind: "subagent", agentId: "a", name: "Scout", task: "t", status: "running" },
+    ]);
+    log.addText("one");
+    log.addText("two");
+    await summarize(log, undefined);
+    // The specialist's leaf is the first one unbuilt, so everything before it is all there is.
+    expect(log.state.view?.leavesBuiltThrough).toBe(0);
+
+    const row = log.messages[0];
+    if (row)
+      row.blocks = [
+        {
+          kind: "subagent",
+          agentId: "a",
+          name: "Scout",
+          task: "t",
+          status: "completed",
+          result: "ok",
+        },
+      ];
+    for (let at = 0; at < 3; at += 1) log.addText(`later ${at}`);
+    const unbuilt = vi.spyOn(log.store, "unbuiltLeaves");
+    const ready = vi.spyOn(log.store, "readyMerges");
+    await summarize(log, undefined);
+
+    expect(log.state.view?.leavesBuiltThrough).toBe(6);
+    expect(unbuilt.mock.calls[0]?.[0].fromIndex).toBe(0);
+    expect(ready.mock.calls.every(([, from]) => from === 0)).toBe(true);
+
+    log.addText("last");
+    unbuilt.mockClear();
+    ready.mockClear();
+    await summarize(log, undefined);
+    expect(unbuilt.mock.calls.every(([options]) => (options.fromIndex ?? 0) >= 6)).toBe(true);
+    expect(ready.mock.calls.every(([, from]) => from === 6)).toBe(true);
+    expect(log.state.view?.leavesBuiltThrough).toBe(7);
+  });
+
+  it("keeps the built lines after a specialist's card in the context of a later compaction", async () => {
+    const log = fakeLogStore();
+    log.addText("before");
+    log.add("bot", [
+      { kind: "subagent", agentId: "a", name: "Scout", task: "t", status: "running" },
+    ]);
+    log.addText("after the card");
+    await summarize(log, undefined);
+    log.addText(longText("long"));
+    const calls: CompactRequest[] = [];
+    const compact = async (request: CompactRequest): Promise<CompactResult> => {
+      calls.push(request);
+      return { content: "user: long", attempts: 1 };
+    };
+
+    await summarize(log, compact);
+
+    expect(calls[0]?.chat).toBe("<chat>\n0+1|user: before\n2+1|user: after the card\n</chat>");
   });
 });

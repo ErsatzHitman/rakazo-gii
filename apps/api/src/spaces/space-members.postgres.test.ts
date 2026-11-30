@@ -9,6 +9,7 @@ import {
   claimSpacesLeavingWithAccount,
   computerHomeKey,
   createDb,
+  createRepos,
   createThreadEvents,
   ensureComputerRecord,
   installAuditEventStore,
@@ -118,6 +119,18 @@ describePostgres("shared spaces: invites and membership (PostgreSQL)", () => {
 
   function inSpace(actor: Actor, spaceId: string): Actor {
     return { ...actor, spaceId };
+  }
+
+  /** A bot made as the product once did, since the API now refuses a second assistant. */
+  function makeBot(actor: Actor, name: string) {
+    return runAsTenant(actor, () =>
+      createRepos(prisma).createBot(actor, {
+        name,
+        description: "",
+        instructions: "",
+        notifyOnFinish: false,
+      }),
+    );
   }
 
   beforeAll(async () => {
@@ -1118,11 +1131,10 @@ describePostgres("shared spaces: invites and membership (PostgreSQL)", () => {
     const home = await sharedSpace(owner, "Home");
     await call(invitee.actor, "spaces/invites/accept", { token: await invite(owner, home) });
 
-    const ownerBot = await call(inSpace(owner.actor, home), "bots/create", { name: "Planner" });
-    const inviteeBot = await call(inSpace(invitee.actor, home), "bots/create", { name: "Shopper" });
-    expect([ownerBot.status, inviteeBot.status]).toEqual([200, 200]);
+    const ownerBot = await makeBot(inSpace(owner.actor, home), "Planner");
+    const inviteeBot = await makeBot(inSpace(invitee.actor, home), "Shopper");
     const bots = await system.bot.findMany({
-      where: { id: { in: [ownerBot.json.id as string, inviteeBot.json.id as string] } },
+      where: { id: { in: [ownerBot.id, inviteeBot.id] } },
       select: { computer: { select: { id: true, userId: true, scope: true } } },
     });
     expect(new Set(bots.map((bot) => bot.computer?.id)).size).toBe(1);
@@ -1467,8 +1479,7 @@ describePostgres("shared spaces: invites and membership (PostgreSQL)", () => {
       token: await invite({ ...leaver, actor: inSpace(leaver.actor, guestsOnly) }, guestsOnly),
     });
 
-    const before = await call(inSpace(leaver.actor, shared), "bots/create", { name: "Planner" });
-    expect(before.status).toBe(200);
+    const before = await makeBot(inSpace(leaver.actor, shared), "Planner");
 
     await leaveInvitedSpaces(prisma, leaver.id, async () => undefined);
     await expect(
@@ -1477,10 +1488,9 @@ describePostgres("shared spaces: invites and membership (PostgreSQL)", () => {
       }),
     ).resolves.toMatchObject({ role: "owner" });
     // The new owner's bots keep using the Space's one Team Computer.
-    const after = await call(inSpace(teammate.actor, shared), "bots/create", { name: "Shopper" });
-    expect(after.status).toBe(200);
+    const after = await makeBot(inSpace(teammate.actor, shared), "Shopper");
     const computers = await system.bot.findMany({
-      where: { id: { in: [before.json.id as string, after.json.id as string] } },
+      where: { id: { in: [before.id, after.id] } },
       select: { computerId: true },
     });
     expect(new Set(computers.map((bot) => bot.computerId)).size).toBe(1);

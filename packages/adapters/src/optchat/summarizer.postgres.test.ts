@@ -10,6 +10,7 @@ import { createDb, runAsSystem, runAsTenant, withLease } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { OptChatDeps } from "./summary-requests.js";
 import {
+  enqueueThreadLogSummary,
   ensureThreadLogSummarized,
   requestThreadLogSummary,
   summarizePass,
@@ -69,7 +70,7 @@ describePostgres("conversation log summarizer (PostgreSQL)", () => {
       });
       await db.space.create({ data: { id: spaceId, organizationId, name: "Sum" } });
       await db.bot.create({
-        data: { id: botId, spaceId, userId, name: "Ada", color: "ink" },
+        data: { id: botId, spaceId, userId, name: "Ada", color: "ink", kind: "chief" },
       });
       await db.thread.create({ data: { id: threadId, spaceId, userId, botId } });
       const messages = [
@@ -138,9 +139,10 @@ describePostgres("conversation log summarizer (PostgreSQL)", () => {
     // The specialist's card still works: its leaf is built once the card settles.
     expect(leaves.map((node) => node.index)).toEqual([0, 1, 2, 4]);
     expect(leaves[0]?.content).toBe("user: hello there");
-    expect(leaves[1]?.content).toBe(
-      'agent: Checking\ntool: web_search({"q":"prices"})\necho: 3 hits\nagent: Found three',
-    );
+    // What the tools were sent and returned is never in a leaf: every member reads it.
+    expect(leaves[1]?.content).toContain("agent: Checking");
+    expect(leaves[1]?.content).toContain("Found three");
+    expect(leaves[1]?.content).not.toContain("3 hits");
     expect(leaves[2]).toMatchObject({
       content: "user: asked to remember the launch plan",
       lengthTries: 1,
@@ -152,6 +154,8 @@ describePostgres("conversation log summarizer (PostgreSQL)", () => {
     );
     expect(view.leafCount).toBe(5);
     expect(view.version).toBeGreaterThan(0);
+    // Work is looked for from the specialist's leaf on, the first one not built.
+    expect(view.leavesBuiltThrough).toBe(3);
   });
 
   it("loads the saved view with the text of its built lines", async () => {
@@ -188,6 +192,97 @@ describePostgres("conversation log summarizer (PostgreSQL)", () => {
     expect(view?.render()).toContain("3+1|work: [Scout] report: Cheapest is 9\n");
     expect(view?.render()).toContain("0+1|user: hello there\n");
     expect(summarized).toHaveLength(before);
+    expect(
+      (
+        await runAsSystem("read the frontier", () =>
+          db.chatLogView.findUniqueOrThrow({ where: { threadId } }),
+        )
+      ).leavesBuiltThrough,
+    ).toBe(5);
+  });
+
+  it("has no log for a thread that is not the Chief of Staff's", async () => {
+    const otherBotId = `${botId}-other`;
+    const otherThreadId = `${threadId}-other`;
+    await runAsSystem("another bot", async () => {
+      await db.bot.create({
+        data: { id: otherBotId, spaceId, userId, name: "Bo", color: "ink" },
+      });
+      await db.thread.create({ data: { id: otherThreadId, spaceId, userId, botId: otherBotId } });
+    });
+    jobs.enqueue.mockClear();
+
+    expect(await asOwner(() => summarizePass(deps, otherThreadId))).toEqual({ status: "skipped" });
+    await asOwner(() => requestThreadLogSummary(deps, otherThreadId, userId));
+    await asOwner(() => enqueueThreadLogSummary({ prisma: db, jobs }, otherThreadId, userId));
+    expect(jobs.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("credits each message to who wrote it when the Chief of Staff's chat is shared", async () => {
+    const colleagueId = `${userId}-colleague`;
+    await runAsSystem("a second member", async () => {
+      await db.member.create({
+        data: {
+          id: `${userId}-org`,
+          organizationId,
+          userId,
+          role: "owner",
+          createdAt: new Date(),
+        },
+      });
+      await db.spaceMember.create({
+        data: {
+          id: `${userId}-space`,
+          spaceId,
+          organizationId,
+          userId,
+          role: "owner",
+          createdAt: new Date(),
+        },
+      });
+      await db.user.create({
+        data: {
+          id: colleagueId,
+          name: "Ana Lopez",
+          email: `${colleagueId}@rakazo.test`,
+          emailVerified: true,
+        },
+      });
+      await db.member.create({
+        data: {
+          id: `${colleagueId}-org`,
+          organizationId,
+          userId: colleagueId,
+          role: "member",
+          createdAt: new Date(),
+        },
+      });
+      await db.spaceMember.create({
+        data: {
+          id: `${colleagueId}-space`,
+          spaceId,
+          organizationId,
+          userId: colleagueId,
+          role: "member",
+          createdAt: new Date(),
+        },
+      });
+      await db.message.create({
+        data: {
+          threadId,
+          seq: 5,
+          role: "user",
+          authorUserId: colleagueId,
+          blocks: [{ kind: "text", text: "my turn" }],
+        },
+      });
+      await db.thread.update({ where: { id: threadId }, data: { nextMessageSeq: 6 } });
+    });
+
+    await asOwner(() => summarizeThreadLog(deps, threadId, { requesterId: colleagueId }));
+
+    const view = await asOwner(() => loadThreadLogView(db, threadId));
+    expect(view?.render()).toMatch(/5\+1\|user \(Ana[^)]*\): my turn\n/);
   });
 
   it("does not run beside another holder of the thread's lease", async () => {

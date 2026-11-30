@@ -1,9 +1,16 @@
 import { readFile } from "node:fs/promises";
 import type { BotSecretDestination, MessageBlock } from "@rakazo/contracts";
 import { encodeCardSecret, encodeContactSecret, encodeLoginSecret } from "@rakazo/contracts";
-import { allocateTicketNumber, createDb, createThreadMessage, ensureBoard } from "@rakazo/db";
+import {
+  allocateTicketNumber,
+  asSystem,
+  createDb,
+  createThreadMessage,
+  ensureBoard,
+} from "@rakazo/db";
 import { pageViewerCode } from "@rakazo/page-kit/compile";
 import { PNG } from "pngjs";
+import { createFixtureBot, createFixtureGroup, fixtureOwnerOf } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { ensureMcpServer } from "./mcp-server-fixture.js";
 
@@ -52,12 +59,6 @@ interface BotRow {
   threadId: string;
 }
 
-interface GroupRow {
-  id: string;
-  name: string;
-  threadId: string;
-}
-
 interface RoutineRow {
   id: string;
   name: string;
@@ -92,52 +93,7 @@ export async function seedIosScreenshotFixture(input: {
   const empty = await ensureUser(input.apiUrl, input.emptyEmail, input.password, "Empty User");
   // Signs in without a plan or a survey answer, to show what a new account meets first.
   await ensureUser(input.apiUrl, input.freeEmail, input.password, "Free User");
-  for (const bot of await rpc<BotRow[]>(input.apiUrl, empty.headers, "bots/list")) {
-    await rpc(input.apiUrl, empty.headers, "bots/remove", { botId: bot.id, deleteMemories: false });
-  }
-
-  const bots = await rpc<BotRow[]>(input.apiUrl, populated.headers, "bots/list");
-  const researcher = await ensureBot(input.apiUrl, populated.headers, bots, {
-    name: "Researcher",
-    title: "Product research",
-    description: "Finds evidence and keeps fixture notes organized.",
-  });
-  const writer = await ensureBot(input.apiUrl, populated.headers, bots, {
-    name: "Writer",
-    title: "Clear writing",
-    description: "Turns research into concise drafts.",
-  });
-  const support = await ensureBot(input.apiUrl, populated.headers, bots, {
-    name: "Support",
-    title: "Customer support",
-    description: "Prepares friendly customer replies.",
-  });
-  const archived = await rpc<BotRow[]>(input.apiUrl, populated.headers, "bots/listArchived");
-  if (!archived.some((bot) => bot.name === "Archived fixture")) {
-    const created = await rpc<BotRow>(input.apiUrl, populated.headers, "bots/create", {
-      name: "Archived fixture",
-      title: "Archived",
-      description: "A recoverable archived bot.",
-      instructions: "Remain archived.",
-      notifyOnFinish: true,
-    });
-    await rpc(input.apiUrl, populated.headers, "bots/archive", { botId: created.id });
-  }
-
-  const groups = await rpc<GroupRow[]>(input.apiUrl, populated.headers, "groups/list");
-  let group = groups.find((item) => item.name === "Launch team");
-  if (!group) {
-    group = await rpc<GroupRow>(input.apiUrl, populated.headers, "groups/create", {
-      name: "Launch team",
-      botIds: [researcher.id, writer.id, support.id],
-    });
-  }
-  if (!groups.some((item) => item.name === "Review pair")) {
-    await rpc<GroupRow>(input.apiUrl, populated.headers, "groups/create", {
-      name: "Review pair",
-      botIds: [researcher.id, writer.id],
-    });
-  }
+  const { researcher, writer, support, group } = await seedFleet(input, populated.headers);
   const routines = await rpc<RoutineRow[]>(input.apiUrl, populated.headers, "routines/list", {
     botId: researcher.id,
   });
@@ -457,19 +413,57 @@ async function ensurePage(
   });
 }
 
-async function ensureBot(
-  apiUrl: string,
+/**
+ * The bots and groups of an older Space, written directly because the API refuses a second
+ * assistant.
+ */
+async function seedFleet(
+  input: { apiUrl: string; databaseUrl: string },
   headers: Record<string, string>,
-  bots: BotRow[],
-  profile: { name: string; title: string; description: string },
 ) {
-  const existing = bots.find((bot) => bot.name === profile.name);
-  if (existing) return existing;
-  return rpc<BotRow>(apiUrl, headers, "bots/create", {
-    ...profile,
-    instructions: profile.description,
-    notifyOnFinish: true,
-  });
+  const me = await rpc<MeRow>(input.apiUrl, headers, "me");
+  const db = createDb(input.databaseUrl, { applicationName: "ios-screenshots" });
+  try {
+    const owner = await fixtureOwnerOf(db.prisma, me.userId, me.spaceId);
+    const system = asSystem(db.prisma);
+    const ensureBot = async (name: string, description: string) => {
+      const find = () =>
+        system.bot.findFirst({
+          where: { spaceId: owner.spaceId, name },
+          select: { id: true, name: true, archivedAt: true, thread: { select: { id: true } } },
+        });
+      let existing = await find();
+      if (!existing) {
+        const input = { name, description, instructions: description, notifyOnFinish: true };
+        await createFixtureBot(db.prisma, owner, input);
+        existing = await find();
+      }
+      return { ...existing!, threadId: existing!.thread!.id };
+    };
+    const researcher = await ensureBot(
+      "Researcher",
+      "Finds evidence and keeps fixture notes organized.",
+    );
+    const writer = await ensureBot("Writer", "Turns research into concise drafts.");
+    const support = await ensureBot("Support", "Prepares friendly customer replies.");
+    const archived = await ensureBot("Archived fixture", "A recoverable archived bot.");
+    if (!archived.archivedAt)
+      await rpc(input.apiUrl, headers, "bots/archive", { botId: archived.id });
+    const ensureGroup = async (name: string, botIds: string[]) => {
+      const existing = await system.chatGroup.findFirst({
+        where: { spaceId: owner.spaceId, name },
+        select: { id: true, name: true, thread: { select: { id: true } } },
+      });
+      if (existing) return { id: existing.id, name: existing.name, threadId: existing.thread!.id };
+      return createFixtureGroup(db.prisma, owner, { name, botIds });
+    };
+    const group = await ensureGroup("Launch team", [researcher.id, writer.id, support.id]);
+    await ensureGroup("Review pair", [researcher.id, writer.id]);
+    return { researcher, writer, support, group };
+  } finally {
+    await db.prisma.$disconnect();
+    await db.pool.end();
+  }
 }
 
 async function ensureThreadCopy(

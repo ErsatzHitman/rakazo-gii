@@ -5,6 +5,7 @@ import type { ThreadSnapshot } from "@rakazo/contracts";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
+import { chiefBot, legacyBot } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
 
@@ -47,9 +48,8 @@ describeAttachments("chat attachments", () => {
 
   it("uploads, sends with image/file, and rejects invalid attachments", async () => {
     const cookie = await signup(app, `attachments-${stamp}@rakazo.test`, "Attachment User");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Attacher",
-      title: "Attacher",
       description: "tests attachments",
       instructions: "",
       notifyOnFinish: true,
@@ -182,9 +182,8 @@ describeAttachments("chat attachments", () => {
 
   it("attaches a workspace file into the thread", async () => {
     const cookie = await signup(app, `attach-thread-${stamp}@rakazo.test`, "Attach Thread User");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Attacher",
-      title: "Attacher",
       description: "tests attach_file",
       instructions: "",
       notifyOnFinish: true,
@@ -210,9 +209,8 @@ describeAttachments("chat attachments", () => {
   it("persists server-owned reply previews, isolates threads, and handles deletion", async () => {
     const cookie = await signup(app, `replies-${stamp}@rakazo.test`, "Reply User");
     const otherCookie = await signup(app, `replies-other-${stamp}@rakazo.test`, "Other User");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Helper",
-      title: "Helper",
       description: "",
       instructions: "",
       notifyOnFinish: true,
@@ -250,13 +248,16 @@ describeAttachments("chat attachments", () => {
       replyToMessageId: parent.id,
     });
     expect(denied.status).toBeGreaterThanOrEqual(400);
-    const otherBot = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Other",
-      title: "Other",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const otherBot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Other",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await sendAndWait(app, cookie, otherBot.id, {
       text: "Foreign target",
       replyToMessageId: parent.id,

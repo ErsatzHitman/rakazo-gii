@@ -5,6 +5,7 @@ import { ComposioConnector, FakeComposioClient } from "@rakazo/adapters";
 import type { createApp } from "@rakazo/api/app";
 import { deferred } from "@rakazo/core/test-async";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { chiefBot, legacyBot, legacyGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
 
@@ -46,9 +47,8 @@ describeWithDatabase("structured @ mention targets", () => {
 
   it("starts a routine test run on the owning bot", async () => {
     const cookie = await signup(app, `mention-routine-${stamp}@rakazo.test`, "Routine Owner");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Chief",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
@@ -72,9 +72,8 @@ describeWithDatabase("structured @ mention targets", () => {
 
   it("replays routine testRun with the same clientNonce", async () => {
     const cookie = await signup(app, `mention-routine-replay-${stamp}@rakazo.test`, "Replay Owner");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "ReplayBot",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
@@ -107,9 +106,8 @@ describeWithDatabase("structured @ mention targets", () => {
 
     async function owner(name: string) {
       const cookie = await signup(app, `send-routines-${name}-${stamp}@rakazo.test`, name);
-      const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+      const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
         name: "Chief",
-        title: "",
         description: "",
         instructions: "",
         notifyOnFinish: true,
@@ -215,11 +213,8 @@ describeWithDatabase("structured @ mention targets", () => {
       async (name, text) => {
         const { cookie, bot, digest } = await owner(`Race-${name}`);
         const createBot = (botName: string) =>
-          rpc<{ id: string }>(app, cookie, "bots/create", {
+          legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
             name: botName,
-            title: "",
-            description: "",
-            instructions: "",
             notifyOnFinish: true,
           });
         const slow = await createBot("Slow");
@@ -343,9 +338,8 @@ describeWithDatabase("structured @ mention targets", () => {
 
   it("includes connector intent on a 1:1 send prompt", async () => {
     const cookie = await signup(app, `mention-connector-${stamp}@rakazo.test`, "Connector Owner");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Chief",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
@@ -370,24 +364,26 @@ describeWithDatabase("structured @ mention targets", () => {
 
   it("lands a group-targeted send in the group transcript, not the 1:1 bot thread", async () => {
     const cookie = await signup(app, `mention-group-${stamp}@rakazo.test`, "Group Owner");
-    const botA = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const botA = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "BotA",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const botB = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const botB = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "BotB",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const group = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
-      name: "Planning",
-      botIds: [botA.id, botB.id],
-    });
+    const group = await legacyGroup(
+      prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Planning",
+        botIds: [botA.id, botB.id],
+      },
+    );
     const messageText = "follow up from 1:1 reroute";
     await rpc(app, cookie, "threads/send", {
       groupId: group.id,
@@ -411,24 +407,26 @@ describeWithDatabase("structured @ mention targets", () => {
 
   it("wakes every member, each free to stay silent, on an unmentioned group send", async () => {
     const cookie = await signup(app, `mention-group-default-${stamp}@rakazo.test`, "Group Default");
-    const botA = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const botA = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "BotA",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const botB = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const botB = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "BotB",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const group = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
-      name: "Squad",
-      botIds: [botA.id, botB.id],
-    });
+    const group = await legacyGroup(
+      prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Squad",
+        botIds: [botA.id, botB.id],
+      },
+    );
     const before = await prisma.run.count({
       where: { threadId: group.threadId, trigger: "user" },
     });
@@ -444,31 +442,36 @@ describeWithDatabase("structured @ mention targets", () => {
 
   it("wakes a mentioned group member from typed bot chips and ignores non-members", async () => {
     const cookie = await signup(app, `mention-out-${stamp}@rakazo.test`, "Out Of Chat");
-    const botA = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const botA = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "MemberA",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const botB = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const botB = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "MemberB",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const outsider = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Outsider",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const group = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
-      name: "Core",
-      botIds: [botA.id, botB.id],
-    });
+    const outsider = await legacyBot(
+      prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Outsider",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const group = await legacyGroup(
+      prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Core",
+        botIds: [botA.id, botB.id],
+      },
+    );
     const sent = await rpc<{ runId: string; runIds?: string[] }>(app, cookie, "threads/send", {
       groupId: group.id,
       text: "@MemberB @Outsider please review",
@@ -488,23 +491,20 @@ describeWithDatabase("structured @ mention targets", () => {
   it("rejects another user's routine, connection, and group mentions", async () => {
     const ada = await signup(app, `mention-auth-ada-${stamp}@rakazo.test`, "Ada Auth");
     const bob = await signup(app, `mention-auth-bob-${stamp}@rakazo.test`, "Bob Auth");
-    const adaBot = await rpc<{ id: string }>(app, ada, "bots/create", {
+    const adaBot = await legacyBot(prisma, (procedure, input) => rpc(app, ada, procedure, input), {
       name: "AdaBot",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const bobBot = await rpc<{ id: string }>(app, bob, "bots/create", {
+    const bobBot = await legacyBot(prisma, (procedure, input) => rpc(app, bob, procedure, input), {
       name: "BobBot",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const adaBotB = await rpc<{ id: string }>(app, ada, "bots/create", {
+    const adaBotB = await legacyBot(prisma, (procedure, input) => rpc(app, ada, procedure, input), {
       name: "AdaBotB",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: true,
@@ -523,7 +523,7 @@ describeWithDatabase("structured @ mention targets", () => {
       displayName: "Gmail",
     });
     await rpc(app, ada, "connections/complete", { connectionId: started.connectionId });
-    const group = await rpc<{ id: string }>(app, ada, "groups/create", {
+    const group = await legacyGroup(prisma, (procedure, input) => rpc(app, ada, procedure, input), {
       name: "Ada group",
       botIds: [adaBot.id, adaBotB.id],
     });

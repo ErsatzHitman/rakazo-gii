@@ -31,6 +31,7 @@ import { pageViewerCode } from "@rakazo/page-kit/compile";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
+import { legacyBot, legacyGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { createModelConnectionFixtureFetch } from "../model-connection-fixture.js";
 import { asSystem } from "../system-db.js";
@@ -1050,10 +1051,14 @@ describePages("pages", () => {
       sendAndWait(app, cookie, botId, { text: `call save_page with ${JSON.stringify(args)}` });
     await save(maker.id, { title: "Private plan", source: page("Mine") });
     const { pageId } = (await lastResult(maker.id)) as { pageId: string };
-    const group = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
-      name: "Desk",
-      botIds: [maker.id, other.id],
-    });
+    const group = await legacyGroup(
+      harness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Desk",
+        botIds: [maker.id, other.id],
+      },
+    );
     const inGroup = async (bot: { id: string }, name: string, args: unknown) => {
       const before = await db().run.count({ where: { threadId: group.threadId, botId: bot.id } });
       await rpc(app, cookie, "threads/send", {
@@ -1360,10 +1365,14 @@ describePages("pages", () => {
 
     // Pages go with their group; their sealed links must go too.
     await share("link");
-    const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
-      name: "Pair",
-      botIds: [bot.id, partner.id],
-    });
+    const group = await legacyGroup(
+      harness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Pair",
+        botIds: [bot.id, partner.id],
+      },
+    );
     await db().page.update({ where: { id: pageId }, data: { groupId: group.id } });
     expect(await secrets()).toBe(1);
     await rpc(app, cookie, "groups/remove", { groupId: group.id });
@@ -1445,10 +1454,14 @@ describePages("pages", () => {
     };
     const own = await saved("Own");
     const shared = await saved("Shared");
-    const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
-      name: "Kept",
-      botIds: [bot.id, partner.id, third.id],
-    });
+    const group = await legacyGroup(
+      harness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Kept",
+        botIds: [bot.id, partner.id, third.id],
+      },
+    );
     await db().page.update({ where: { id: shared.pageId }, data: { groupId: group.id } });
     const read = (url: string) =>
       app.request(`${SHARED_PAGE_PATH_PREFIX}${new URL(url).pathname.slice(-43)}`);
@@ -1460,30 +1473,6 @@ describePages("pages", () => {
     expect(await db().page.count({ where: { id: shared.pageId, groupId: group.id } })).toBe(1);
     expect((await read(shared.shareUrl)).status).toBe(200);
     expect(await db().secret.count({ where: { kind: "page_share", userId } })).toBe(1);
-  });
-
-  it("shows a page a bot saved while answering another bot in that bot's history", async () => {
-    const cookie = await signup(app, `pages-peer-${stamp}@rakazo.test`, "Peer Owner");
-    const asker = await createBot(app, cookie, "Asker");
-    const builder = await createBot(app, cookie, "Builder");
-    const args = { title: "Peer report", source: page("Peer report") };
-    await sendAndWait(app, cookie, asker.id, {
-      text: `message the bot named Builder saying call save_page with ${JSON.stringify(args)}`,
-    });
-    const blocks = await vi.waitFor(
-      async () => {
-        const snap = await rpc<ThreadSnapshot>(app, cookie, "threads/get", { botId: builder.id });
-        const blocks = snap.messages.flatMap((message) =>
-          message.blocks.filter((b) => b.kind === "page"),
-        );
-        if (!blocks.length) throw new Error("the builder's history shows no page");
-        return blocks;
-      },
-      { interval: 100, timeout: 20_000 },
-    );
-    expect(blocks).toEqual([
-      { kind: "page", pageId: expect.any(String), version: 1, title: "Peer report" },
-    ]);
   });
 
   it("ends a member's shared pages with their account, and any link whose sealed token is gone", async () => {
@@ -1684,10 +1673,14 @@ describePages("pages", () => {
     });
     const pageId = (await lastResult(first.id))!.pageId as string;
     // A page of both bots' group: its maker saves from its own chat, the other in the group.
-    const group = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
-      name: "Racers",
-      botIds: [first.id, second.id],
-    });
+    const group = await legacyGroup(
+      harness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Racers",
+        botIds: [first.id, second.id],
+      },
+    );
     await db().page.update({ where: { id: pageId }, data: { groupId: group.id } });
     const saveText = (heading: string) =>
       `call save_page with ${JSON.stringify({ pageId, source: page(heading) })}`;
@@ -2005,12 +1998,12 @@ describePages("pages", () => {
   });
 });
 
+// Pages are made by bots that remember their chat as messages, in groups and after removal, as
+// an older Space holds them.
 async function createBot(app: App, cookie: string, name: string) {
-  return rpc<{ id: string }>(app, cookie, "bots/create", {
+  return legacyBot(harness!.prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
     name,
-    title: name,
     description: "tests pages",
-    instructions: "",
     notifyOnFinish: true,
   });
 }

@@ -38,7 +38,7 @@ const MODEL_SOURCE_MAX_CHARS = 100_000;
 const MESSAGE_PAGE = 200;
 /** Unbuilt leaves read per page when looking for leaves to build. */
 const LEAF_PAGE = 32;
-/** Ready merges the pass starts from: what an earlier pass or process left. */
+/** Ready merges read at a time: what an earlier pass or process left, and what a pass cut short left. */
 const MERGE_SEED = 64;
 /** The longest a timer may be set for. */
 const MAX_TIMER_MS = 2 ** 31 - 1;
@@ -64,6 +64,11 @@ export type PassResult = {
   built: number;
   /** Nodes a model call could not write: they stay unbuilt and a later pass asks again. */
   failed: number;
+  /**
+   * Whether every node that could be built is: false when the deadline or the lease stopped the
+   * pass with work left, or a node failed, and a later pass has to finish.
+   */
+  complete: boolean;
 };
 
 type Pending = { index: number; source: string };
@@ -79,12 +84,13 @@ export async function runSummaryPass(
   thread: SummarizedThread,
   options: PassOptions,
 ): Promise<PassResult> {
-  const total: PassResult = { built: 0, failed: 0 };
+  const total: PassResult = { built: 0, failed: 0, complete: false };
   for (let conflicts = 0; conflicts <= MAX_VIEW_CONFLICTS; conflicts += 1) {
     const pass = new ThreadPass(ports, thread, options);
     const saved = await pass.run();
     total.built += pass.built;
     total.failed = pass.failed;
+    total.complete = pass.complete;
     if (saved) return total;
   }
   throw new Error(`The conversation log view of thread ${thread.id} kept changing under a pass`);
@@ -93,6 +99,7 @@ export async function runSummaryPass(
 class ThreadPass {
   built = 0;
   failed = 0;
+  complete = false;
 
   private readonly nodes: NodeStore;
   private readonly limits: OptChatLimits;
@@ -104,6 +111,12 @@ class ThreadPass {
   private dirty = false;
   private chatMerged = false;
   private fatal: unknown;
+  /** The pass stopped starting work, at its deadline or on losing its lease. */
+  private stopped = false;
+  /** How many leading leaves are built, with every node covering only them. */
+  private frontier = 0;
+  /** Leaves of specialists still working: unbuilt until their cards settle. */
+  private readonly deferred = new Set<number>();
 
   private readonly inflight = new Map<string, Promise<void>>();
   private readonly skipped = new Set<string>();
@@ -128,6 +141,7 @@ class ThreadPass {
     await this.syncCompaction();
     if (this.dirty && !(await this.saveView())) return false;
     await this.buildReadyNodes();
+    await this.advanceFrontier();
     await this.shrinkChatView();
     if (!this.dirty && (await this.viewBytes()) === this.savedBytes) return true;
     return this.saveView();
@@ -140,6 +154,8 @@ class ThreadPass {
       lines.map(([level, index]): NodeKey => ({ level, index }));
     this.version = stored.version;
     this.savedBytes = stored.viewBytes;
+    this.frontier = stored.leavesBuiltThrough;
+    this.nextLeaf = this.frontier;
     this.view = {
       leafCount: stored.view.leafCount,
       lines: keys(stored.view.lines),
@@ -220,6 +236,7 @@ class ThreadPass {
         shrinking: compaction.shrinking,
       },
       viewBytes,
+      leavesBuiltThrough: this.frontier,
     };
     if (!(await this.ports.store.saveView(save, this.version))) return false;
     this.version = (this.version ?? 0) + 1;
@@ -252,18 +269,56 @@ class ThreadPass {
 
   /** Builds leaves and merges, in turn, until none is ready or the deadline passes. */
   private async buildReadyNodes(): Promise<void> {
-    for (const key of await this.ports.store.readyMerges(MERGE_SEED)) this.merges.enqueue(key);
+    let leftOver = false;
+    for (;;) {
+      for (const key of await this.readyMerges(MERGE_SEED)) this.merges.enqueue(key);
+      const builtBefore = this.built;
+      await this.drain();
+      if (this.fatal !== undefined) throw this.fatal;
+      if (this.stopped) break;
+      leftOver = (await this.readyMerges(1)).length > 0;
+      if (!leftOver || this.built === builtBefore) break;
+    }
+    this.complete = !this.stopped && this.failed === 0 && !leftOver;
+  }
+
+  /** Merges ready from the frontier on, without those a model call already failed to write. */
+  private async readyMerges(limit: number): Promise<NodeKey[]> {
+    const ready = await this.ports.store.readyMerges(limit, this.frontier);
+    return ready.filter((key) => !this.skipped.has(nodeId(key)));
+  }
+
+  private async drain(): Promise<void> {
     const slots = this.limits.maxConcurrentCompactions;
     for (;;) {
-      while (!this.expired() && this.inflight.size < slots) {
+      while (this.inflight.size < slots) {
+        if (this.expired()) {
+          this.stopped = true;
+          break;
+        }
         const task = await this.nextTask();
         if (!task) break;
         this.start(task.id, task.work);
       }
-      if (!this.inflight.size) break;
+      if (!this.inflight.size) return;
       await Promise.race(this.inflight.values());
     }
-    if (this.fatal !== undefined) throw this.fatal;
+  }
+
+  /**
+   * Raises the frontier to the first leaf still unbuilt, or past the last one: every leaf before it
+   * is built, and so is every node that covers only them, once a pass has built all that was ready.
+   */
+  private async advanceFrontier(): Promise<void> {
+    if (!this.complete) return;
+    const [firstUnbuilt] = await this.ports.store.unbuiltLeaves({
+      limit: 1,
+      fromIndex: this.frontier,
+    });
+    const next = firstUnbuilt ?? this.view.leafCount;
+    if (next <= this.frontier) return;
+    this.frontier = next;
+    this.dirty = true;
   }
 
   private start(id: string, work: () => Promise<void>): void {
@@ -287,7 +342,12 @@ class ThreadPass {
     );
     if (leaf) return { id: leafId(leaf.index), work: () => this.buildLeaf(leaf) };
     for (let key = this.merges.dequeue(); key; key = this.merges.dequeue()) {
-      if (this.nodes.isBuilt(key) || this.skipped.has(nodeId(key))) continue;
+      if (
+        this.nodes.isBuilt(key) ||
+        this.skipped.has(nodeId(key)) ||
+        this.inflight.has(nodeId(key))
+      )
+        continue;
       const parent = key;
       return { id: nodeId(parent), work: () => this.buildMerge(parent) };
     }
@@ -306,7 +366,10 @@ class ThreadPass {
     const people = await store.people(leaves.map((leaf) => leaf.message));
     for (const { index, message } of leaves) {
       const source = this.leafOf(message, people);
-      if (source?.deferred) continue;
+      if (source?.deferred) {
+        this.deferred.add(index);
+        continue;
+      }
       this.pending.push({
         index,
         source: source?.text ?? leafLine("note", "(no text)"),
@@ -382,7 +445,10 @@ class ThreadPass {
   ): Promise<CompactResult | undefined> {
     const label = nodeLabel(key);
     const lines = await this.nodes.settle((probe) =>
-      compactionContextFor(this.compaction ?? EMPTY_VIEW, key, probe.isBuilt),
+      compactionContextFor(this.compaction ?? EMPTY_VIEW, key, {
+        isBuilt: probe.isBuilt,
+        isDeferred: (line) => this.hasDeferredLeaf(line),
+      }),
     );
     const chat = renderView(lines, (line) => this.nodes.textOf(line));
     try {
@@ -401,6 +467,12 @@ class ThreadPass {
       });
       return undefined;
     }
+  }
+
+  private hasDeferredLeaf(line: NodeKey): boolean {
+    for (const index of this.deferred)
+      if (index >= nodeFirst(line) && index < nodeEnd(line)) return true;
+    return false;
   }
 
   private async queueUnlockedMerge(built: NodeKey): Promise<void> {

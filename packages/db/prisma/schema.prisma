@@ -1586,6 +1586,9 @@ model ChatLogView {
   compactionLines     Json     @default("[]")
   compactionShrinking Boolean  @default(false)
   viewBytes           Int      @default(0)
+  /// The first `leavesBuiltThrough` log entries all have a built node, and so does every node that
+  /// covers only them: a pass looks for work from there. Raised only by the pass holding the lease.
+  leavesBuiltThrough  Int      @default(0)
   version             Int      @default(0)
   updatedAt           DateTime @updatedAt
 

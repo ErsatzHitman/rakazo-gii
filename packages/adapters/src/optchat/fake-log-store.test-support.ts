@@ -1,5 +1,5 @@
 import type { NodeKey } from "@rakazo/core";
-import { nodeId } from "@rakazo/core";
+import { nodeEnd, nodeId } from "@rakazo/core";
 import type { StoredLogView } from "@rakazo/db";
 import type { BuiltNode, LogRow, LogStore, SummarizedThread, ViewSave } from "./log-store.js";
 
@@ -56,17 +56,25 @@ export function fakeLogStore() {
             ]
           : [];
       }),
+    leavesBuiltThrough: async () => state.view?.leavesBuiltThrough ?? 0,
     unbuiltLeaves: async ({ limit, fromIndex = 0 }) =>
       entries
         .filter((entry) => entry.index >= fromIndex && !built(0, entry.index))
         .slice(0, limit)
         .map((entry) => entry.index),
-    readyMerges: async (limit) => {
+    readyMerges: async (limit, leavesBuiltThrough) => {
       const ready: NodeKey[] = [];
       for (const key of nodes.keys()) {
         const [level, index] = key.split(":").map(Number) as [number, number];
-        if (index % 2 === 0 && built(level, index + 1) && !built(level + 1, index / 2))
-          ready.push({ level: level + 1, index: index / 2 });
+        const parent = { level: level + 1, index: index / 2 };
+        // As the database one does: a parent covering only leaves before the frontier is not looked at.
+        if (
+          index % 2 === 0 &&
+          built(level, index + 1) &&
+          !built(parent.level, parent.index) &&
+          nodeEnd(parent) > leavesBuiltThrough
+        )
+          ready.push(parent);
       }
       return ready.sort((a, b) => a.level - b.level || a.index - b.index).slice(0, limit);
     },
@@ -93,6 +101,7 @@ export function fakeLogStore() {
         view: view.view,
         compaction: view.compaction,
         viewBytes: view.viewBytes,
+        leavesBuiltThrough: view.leavesBuiltThrough,
       };
       return true;
     },
@@ -115,7 +124,6 @@ export function fakeLogStore() {
         blocks,
         authorUserId: null,
         clientNonce: null,
-        toolHistory: null,
       });
       return id;
     },

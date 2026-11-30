@@ -21,6 +21,8 @@ export interface StoredLogView {
   view: LogViewState;
   compaction: { lines: LogViewLines; shrinking: boolean };
   viewBytes: number;
+  /** See `readLeavesBuiltThrough`. */
+  leavesBuiltThrough: number;
 }
 
 export interface SaveLogViewInput {
@@ -29,6 +31,7 @@ export interface SaveLogViewInput {
   view: LogViewState;
   compaction: { lines: LogViewLines; shrinking: boolean };
   viewBytes: number;
+  leavesBuiltThrough: number;
 }
 
 export async function loadLogView(client: Client, threadId: string): Promise<StoredLogView | null> {
@@ -52,7 +55,22 @@ export async function loadLogView(client: Client, threadId: string): Promise<Sto
       shrinking: row.compactionShrinking,
     },
     viewBytes: row.viewBytes,
+    leavesBuiltThrough: row.leavesBuiltThrough,
   };
+}
+
+/**
+ * How many leading log entries are all built, and every node that covers only them: where a
+ * search for work to do starts. Zero before the thread has a view. Only the pass holding the
+ * thread's lease raises it, when it has built everything that was ready, so nothing below it is
+ * ever left to find.
+ */
+export async function readLeavesBuiltThrough(client: Client, threadId: string): Promise<number> {
+  const row = await client.chatLogView.findUnique({
+    where: { threadId },
+    select: { leavesBuiltThrough: true },
+  });
+  return row?.leavesBuiltThrough ?? 0;
 }
 
 /**
@@ -72,6 +90,7 @@ export async function saveLogView(
     compactionLines: input.compaction.lines,
     compactionShrinking: input.compaction.shrinking,
     viewBytes: input.viewBytes,
+    leavesBuiltThrough: input.leavesBuiltThrough,
   };
   if (expectedVersion === null) {
     const created = await client.chatLogView.createMany({

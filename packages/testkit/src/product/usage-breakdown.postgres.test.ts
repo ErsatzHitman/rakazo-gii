@@ -4,6 +4,7 @@ import path from "node:path";
 import type { UsageBreakdown, UsageBreakdownInput, UsageSummary } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { chiefBot, legacyBot } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
 
@@ -50,13 +51,7 @@ describeBreakdown("usage.breakdown", () => {
   it("attributes usage to bots, counts a run once across its subagents and honours every filter", async () => {
     const cookie = await signup(app, `usage-breakdown-${stamp}@rakazo.test`, "Breakdown");
     const create = (name: string) =>
-      rpc<{ id: string }>(app, cookie, "bots/create", {
-        name,
-        title: "",
-        description: "",
-        instructions: "",
-        notifyOnFinish: false,
-      });
+      legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), { name });
     const alpha = await create("Alpha");
     const beta = await create("Beta");
     const gone = await create("Gone");
@@ -114,9 +109,8 @@ describeBreakdown("usage.breakdown", () => {
     await rpc(app, cookie, "bots/remove", { botId: gone.id, deleteMemories: false });
 
     const other = await signup(app, `usage-breakdown-other-${stamp}@rakazo.test`, "Other");
-    const otherBot = await rpc<{ id: string }>(app, other, "bots/create", {
+    const otherBot = await chiefBot((procedure, input) => rpc(app, other, procedure, input), {
       name: "Elsewhere",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: false,
@@ -308,9 +302,8 @@ describeBreakdown("usage.breakdown", () => {
 
   it("splits usage by the routine that started each run", async () => {
     const cookie = await signup(app, `usage-breakdown-routine-${stamp}@rakazo.test`, "Routines");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Brief",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: false,
@@ -399,9 +392,8 @@ describeBreakdown("usage.breakdown", () => {
 
   it("counts own-key media in cost and models without making token or cost totals unknown", async () => {
     const cookie = await signup(app, `usage-media-${stamp}@rakazo.test`, "Media");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Painter",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: false,
@@ -463,9 +455,8 @@ describeBreakdown("usage.breakdown", () => {
   it("keeps a month's known totals when one of its days had only unpriced media", async () => {
     vi.setSystemTime(new Date("2026-05-15T12:00:00.000Z"));
     const cookie = await signup(app, `usage-media-month-${stamp}@rakazo.test`, "Monthly");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Monthly",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: false,
@@ -513,9 +504,8 @@ describeBreakdown("usage.breakdown", () => {
     vi.setSystemTime(new Date("2026-01-31T09:59:30.000Z"));
     const offset = hours * 60 * 60 * 1000;
     const cookie = await signup(app, `usage-breakdown-tz-${stamp}-${hours}@rakazo.test`, "Zoned");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Zoned",
-      title: "",
       description: "",
       instructions: "",
       notifyOnFinish: false,

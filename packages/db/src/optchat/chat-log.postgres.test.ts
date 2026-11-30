@@ -10,7 +10,7 @@ import {
   logEntryForMessage,
 } from "./chat-log-entries.js";
 import { insertLogNode, readLogNodes, readyMerges, unbuiltLeafIndexes } from "./chat-log-nodes.js";
-import { loadLogView, saveLogView } from "./chat-log-view.js";
+import { loadLogView, readLeavesBuiltThrough, saveLogView } from "./chat-log-view.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
@@ -210,9 +210,16 @@ describePostgres("conversation log (PostgreSQL)", () => {
       await insertLogNode(db, node(0, 2));
       await insertLogNode(db, node(1, 0));
       expect(await readyMerges(db, a.threadId, { limit: 10 })).toEqual([{ level: 1, index: 1 }]);
+      // A parent is looked at while it covers a message at or after the frontier.
+      const ready = (leavesBuiltThrough: number) =>
+        readyMerges(db, a.threadId, { limit: 10, leavesBuiltThrough });
+      expect(await ready(3)).toEqual([{ level: 1, index: 1 }]);
+      expect(await ready(4)).toEqual([]);
 
       await insertLogNode(db, node(1, 1));
       expect(await readyMerges(db, a.threadId, { limit: 10 })).toEqual([{ level: 2, index: 0 }]);
+      expect(await ready(3)).toEqual([{ level: 2, index: 0 }]);
+      expect(await ready(4)).toEqual([]);
       expect(await unbuiltLeafIndexes(db, a.threadId, { limit: 10 })).toEqual([4]);
     }));
 
@@ -232,8 +239,10 @@ describePostgres("conversation log (PostgreSQL)", () => {
         },
         compaction: { lines: [[2, 0]] as Array<[number, number]>, shrinking: true },
         viewBytes: 120,
+        leavesBuiltThrough: leafCount - 1,
       });
 
+      expect(await readLeavesBuiltThrough(db, a.threadId)).toBe(0);
       expect(await saveLogView(db, save(3), null)).toBe(true);
       // A second writer that also found no view loses.
       expect(await saveLogView(db, save(4), null)).toBe(false);
@@ -250,13 +259,16 @@ describePostgres("conversation log (PostgreSQL)", () => {
         },
         compaction: { lines: [[2, 0]], shrinking: true },
         viewBytes: 120,
+        leavesBuiltThrough: 2,
       });
+      expect(await readLeavesBuiltThrough(db, a.threadId)).toBe(2);
 
       expect(await saveLogView(db, save(5), 1)).toBe(true);
       expect(await saveLogView(db, save(6), 1)).toBe(false);
       expect(await loadLogView(db, a.threadId)).toMatchObject({
         version: 2,
         view: { leafCount: 5 },
+        leavesBuiltThrough: 4,
       });
     }));
 

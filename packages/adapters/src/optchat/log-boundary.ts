@@ -18,7 +18,8 @@ export async function leavesPendingBefore(store: LogStore, beforeSeq: number): P
     if (last.seq >= beforeSeq || rows.length < PAGE) break;
     afterSeq = last.seq;
   }
-  for (let fromIndex = 0; ; ) {
+  // Every leaf before the frontier is built: the search starts there, not at the thread's start.
+  for (let fromIndex = await store.leavesBuiltThrough(); ; ) {
     const indexes = await store.unbuiltLeaves({ limit: PAGE, fromIndex });
     const lastIndex = indexes.at(-1);
     if (lastIndex === undefined) return false;

@@ -1,4 +1,8 @@
-import { memoryRetainTurnJob } from "@rakazo/adapter-kit";
+import {
+  DEFAULT_CONTEXT_STRATEGY,
+  historyCompactJob,
+  memoryRetainTurnJob,
+} from "@rakazo/adapter-kit";
 import {
   BACKGROUND_HELPER_TRIGGER,
   containsSecret,
@@ -14,10 +18,16 @@ import {
   retainsConversationTurn,
 } from "../../memory/conversation-memory.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
+import { CHIEF_THREAD_SELECT, isChiefThread } from "../../optchat/chief-thread.js";
 import { requestThreadLogSummary } from "../../optchat/summary-requests.js";
 import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
 import { deleteSpentRoutine } from "../../routines/routine-end.js";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
+import {
+  COMPACTION_BATCH_SIZE,
+  HISTORY_WINDOW_SIZE,
+  shouldEnqueueCompaction,
+} from "../../runtime/context/history-compaction.js";
 import { returnHelperOutcome } from "../../tasks/background-helpers.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { redactBlocks } from "../assembly/run-messages.js";
@@ -198,7 +208,7 @@ export async function completeRun(ctx: RunContext) {
     });
   }
   await enqueueConversationRetention(ctx, answeredMessageIds);
-  summarizeConversationLog(ctx);
+  await keepConversationMemory(ctx);
 }
 
 /** A scripted runtime's turns carry the files and memory it writes. */
@@ -342,20 +352,50 @@ async function finalReply(ctx: RunContext) {
   return { blocks, text, groupSilentEnd };
 }
 
-// Last: the run is already finalized, so keeping the conversation log summarized must neither delay
-// nor fail it. The request never rejects, and a pass that does not finish leaves the backup job it
-// queued to run.
-function summarizeConversationLog(ctx: RunContext) {
+// Last, and never fatal: the run is already finalized, so a failure here must not reach
+// the failure path, where a second finalizeRun would match no rows and silently
+// skip the completion notification. The Chief of Staff's thread keeps a log of its conversation
+// summarized, which its runs read as a view; every other thread keeps the history compacted
+// that its runs replay.
+async function keepConversationMemory(ctx: RunContext) {
   const { deps, run, thread } = ctx;
-  void requestThreadLogSummary(
-    {
-      prisma: deps.prisma,
-      runtime: deps.runtime,
-      jobs: deps.jobs,
-      resolveModel: (scope) => resolveRunModel(deps, scope),
-      secrets: [...deps.secrets, ...ctx.secrets],
-    },
-    thread.id,
-    run.userId,
-  );
+  try {
+    const updatedThread = await deps.prisma.thread.findUniqueOrThrow({
+      where: { id: thread.id },
+      select: {
+        nextMessageSeq: true,
+        historyCompactedUpToSeq: true,
+        ...CHIEF_THREAD_SELECT,
+      },
+    });
+    if (isChiefThread(updatedThread)) {
+      // Not awaited: the request never rejects, and a pass that does not finish leaves the
+      // backup job it queued to run.
+      void requestThreadLogSummary(
+        {
+          prisma: deps.prisma,
+          runtime: deps.runtime,
+          jobs: deps.jobs,
+          resolveModel: (scope) => resolveRunModel(deps, scope),
+          secrets: [...deps.secrets, ...ctx.secrets],
+        },
+        thread.id,
+        run.userId,
+      );
+      return;
+    }
+    if (
+      (deps.contextStrategy ?? DEFAULT_CONTEXT_STRATEGY) === "current" &&
+      shouldEnqueueCompaction(
+        updatedThread.nextMessageSeq,
+        updatedThread.historyCompactedUpToSeq,
+        HISTORY_WINDOW_SIZE,
+        COMPACTION_BATCH_SIZE,
+      )
+    ) {
+      await deps.jobs.enqueue(historyCompactJob(thread.id, run.userId));
+    }
+  } catch (error) {
+    getLogger().error("conversation memory request failed", error);
+  }
 }

@@ -64,15 +64,9 @@ it.skipIf(!databaseUrl)(
         json: { maxUploadSizeBytes, maxAttachmentsPerMessage: 8 },
       });
 
-      const bot = await call("bots/create", {
-        name: "Upload fixture",
-        title: "",
-        description: "",
-        instructions: "Keep files.",
-        notifyOnFinish: false,
-      });
+      const bot = await call("onboarding/firstBot");
       expect(bot.status).toBe(200);
-      const botId = ((await bot.json()) as { json: { id: string } }).json.id;
+      const botId = ((await bot.json()) as { json: { botId: string } }).json.botId;
       await discardBotIntroRun(handles, cookie, botId);
       // Above the 10 MiB default, within the configured limit.
       const upload = await call("artifacts/create", {
