@@ -41,7 +41,6 @@ describe("built-in tool bridge", () => {
       "connect_app",
       "find_tool",
       "list_files",
-      "message_bot",
       "message_user",
       "read_file",
       "read_history",

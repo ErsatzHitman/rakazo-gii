@@ -1,7 +1,7 @@
 import { ORPCError } from "@orpc/server";
 import { spaceInvitationEmail } from "@rakazo/auth";
 import type { Actor, SpaceNavigation } from "@rakazo/contracts";
-import type { createGroupRepos, createRepos, PrismaClient } from "@rakazo/db";
+import type { createRepos, PrismaClient } from "@rakazo/db";
 import {
   acceptSpaceInvite,
   accountPreferencesChangesScope,
@@ -28,7 +28,7 @@ import {
   setSpaceSettingOverride,
   spaceSettingOverrides,
 } from "@rakazo/db";
-import { hasChatHistory } from "../account/first-bot.js";
+import { ensureFirstBot } from "../account/first-bot.js";
 import { otherSpaceOfBot, otherSpaceOfGroup } from "../bots/bot-space.js";
 import { invitationRecipientKey, sendInvitationEmail } from "../email/invitation-email.js";
 import type { RouterDeps } from "../router.js";
@@ -37,6 +37,7 @@ import { deleteSpaceWithContent } from "../spaces/space-deletion.js";
 import { afterSpaceDeparture } from "../spaces/space-departure.js";
 import { threadSnapshot } from "../threads/thread-snapshot.js";
 import { resolveThreadTarget } from "../threads/thread-target.js";
+import { firstBotDeps } from "./bots.js";
 import type { RouterContext } from "./context.js";
 import { meDto } from "./shared.js";
 
@@ -59,7 +60,13 @@ async function asMemberOf<T>(
 }
 
 export function spacesRoutes(ctx: RouterContext) {
-  const { deps, repos, groupRepos, authed } = ctx;
+  const { deps, repos, authed } = ctx;
+  const chiefDeps = firstBotDeps(ctx);
+  const navigation = async (actor: Actor) => {
+    // The Space's one assistant is made on first sight, in the member's own scope.
+    await ensureFirstBot(chiefDeps, actor);
+    return spaceNavigationDto(deps, actor, repos);
+  };
   return {
     spaceSettings: {
       overrides: authed.spaceSettings.overrides.handler(({ context }) =>
@@ -82,9 +89,7 @@ export function spacesRoutes(ctx: RouterContext) {
       }),
     },
     spaces: {
-      list: authed.spaces.list.handler(async ({ context }) =>
-        spaceNavigationDto(deps, context.actor, repos, groupRepos),
-      ),
+      list: authed.spaces.list.handler(async ({ context }) => navigation(context.actor)),
       // Seeds a Space whose id does not exist yet; the member limit is checked inside.
       create: authed.spaces.create.handler(({ context, input }) =>
         runAsSystem("create a Space for its member", async () => {
@@ -310,22 +315,16 @@ export function spacesRoutes(ctx: RouterContext) {
     },
     bootstrap: authed.bootstrap.handler(async ({ context, input }) => {
       const actor = context.actor;
-      const [me, navigation, archivedBots, archivedGroups] = await Promise.all([
-        meDto(deps, actor),
-        spaceNavigationDto(deps, actor, repos, groupRepos),
-        repos.listBots(actor, { archived: true }),
-        groupRepos.listGroups(actor, { archived: true }),
-      ]);
-      const { bots, groups, botSections } = navigation.current;
+      const [me, spaceNavigation] = await Promise.all([meDto(deps, actor), navigation(actor)]);
+      const { bots, groups, botSections } = spaceNavigation.current;
       const requested = bots.find((bot) => bot.id === input.botId);
       const botSpaceId =
         input.botId && !requested
           ? await otherSpaceOfBot(deps.prisma, actor, input.botId)
           : undefined;
-      const groupSpaceId =
-        input.groupId && !groups.some((group) => group.id === input.groupId)
-          ? await otherSpaceOfGroup(deps.prisma, actor, input.groupId)
-          : undefined;
+      const groupSpaceId = input.groupId
+        ? await otherSpaceOfGroup(deps.prisma, actor, input.groupId)
+        : undefined;
       const active = requested ?? bots[0];
       const [thread, routines] = active
         ? await Promise.all([
@@ -340,12 +339,12 @@ export function spacesRoutes(ctx: RouterContext) {
         bots,
         groups,
         botSections,
-        archivedBots,
-        archivedGroups,
+        archivedBots: [],
+        archivedGroups: [],
         thread,
         routines,
-        spaces: navigation.spaces,
-        firstBotDue: navigation.firstBotDue,
+        spaces: spaceNavigation.spaces,
+        firstBotDue: spaceNavigation.firstBotDue,
         ...(botSpaceId ? { botSpaceId } : {}),
         ...(groupSpaceId ? { groupSpaceId } : {}),
       };
@@ -359,10 +358,9 @@ function spaceNavigationDto(
   deps: RouterDeps,
   actor: Actor,
   repos: ReturnType<typeof createRepos>,
-  groupRepos: ReturnType<typeof createGroupRepos>,
 ): Promise<SpaceNavigation> {
   return runAsSystem("space navigation across the member's Spaces", () =>
-    memberSpaceNavigation(deps, actor, repos, groupRepos),
+    memberSpaceNavigation(deps, actor, repos),
   );
 }
 
@@ -370,7 +368,6 @@ async function memberSpaceNavigation(
   deps: RouterDeps,
   actor: Actor,
   repos: ReturnType<typeof createRepos>,
-  groupRepos: ReturnType<typeof createGroupRepos>,
 ): Promise<SpaceNavigation> {
   // The member's own organization, plus every Space shared with them from someone else's.
   const organizationId = await homeOrganizationId(deps.prisma, actor);
@@ -395,23 +392,18 @@ async function memberSpaceNavigation(
   });
   const spaceIds = memberships.map((membership) => membership.spaceId);
   const inactiveSpaceIds = spaceIds.filter((spaceId) => spaceId !== actor.spaceId);
+  // A Space has one assistant: only the Chief of Staff is listed, and no group or section.
   const [
     currentBots,
-    currentGroups,
     inactiveBots,
-    inactiveGroups,
-    botSections,
     externalConversations,
     contentBots,
     contentGroups,
     deletedBots,
     guestSpaces,
   ] = await Promise.all([
-    repos.listBots(actor),
-    groupRepos.listGroups(actor),
-    repos.listSpaceBotsForSpaces(inactiveSpaceIds, actor.userId),
-    groupRepos.listSpaceGroupsForSpaces(inactiveSpaceIds, actor.userId),
-    repos.listBotSectionsForSpaces(spaceIds),
+    repos.listBots(actor, { chiefOnly: true }),
+    repos.listSpaceBotsForSpaces(inactiveSpaceIds, actor.userId, { chiefOnly: true }),
     createExternalConversationRepos(deps.prisma).listForSpaces(spaceIds, actor.userId),
     // Active-only navigation lists miss archived content in other spaces; count any
     // bot/group in the actor's spaces (including another member's) so a shared
@@ -449,31 +441,24 @@ async function memberSpaceNavigation(
   const currentMembership = memberships.find((membership) => membership.spaceId === actor.spaceId);
   if (!currentMembership) throw new IsolationError();
   const botsBySpace = partitionBySpace([...currentBots, ...inactiveBots]);
-  const groupsBySpace = partitionBySpace([...currentGroups, ...inactiveGroups]);
-  const sectionsBySpace = partitionBySpace(botSections);
   const botsFor = (spaceId: string) => botsBySpace.get(spaceId) ?? [];
-  const groupsFor = (spaceId: string) => groupsBySpace.get(spaceId) ?? [];
-  const sectionsFor = (spaceId: string) => sectionsBySpace.get(spaceId) ?? [];
   const staleClaimBefore = new Date(Date.now() - SPACE_DELETION_CLAIM_TIMEOUT_MS);
 
-  // Only an account with nothing in sight is worth the wider look at its own Spaces.
-  const firstBotDue = spacesWithContent.size === 0 && !(await hasChatHistory(deps.prisma, actor));
-
   return {
-    firstBotDue,
+    // The Chief is made when the current Space is opened, so no one is sent to make a first bot.
+    firstBotDue: false,
     current: {
       id: actor.spaceId,
       name: currentMembership.space.name,
       bots: currentBots,
-      groups: currentGroups,
+      groups: [],
       externalConversations: externalConversations.filter(
         (conversation) => conversation.spaceId === actor.spaceId,
       ),
-      botSections: sectionsFor(actor.spaceId),
+      botSections: [],
     },
     spaces: memberships.map((membership) => {
       const spaceBots = botsFor(membership.spaceId);
-      const spaceGroups = groupsFor(membership.spaceId);
       const owner = isOwnerRole(membership.role);
       return {
         id: membership.spaceId,
@@ -509,22 +494,11 @@ async function memberSpaceNavigation(
           runErrorId: bot.runErrorId,
           updatedAt: bot.updatedAt,
         })),
-        groups: spaceGroups.map((group) => ({
-          id: group.id,
-          spaceId: group.spaceId,
-          name: group.name,
-          pinned: group.pinned,
-          sectionId: group.sectionId,
-          members: group.members,
-          preview: group.preview,
-          unread: group.unread,
-          snoozedUntil: group.snoozedUntil,
-          updatedAt: group.updatedAt,
-        })),
+        groups: [],
         externalConversations: externalConversations.filter(
           (conversation) => conversation.spaceId === membership.spaceId,
         ),
-        botSections: sectionsFor(membership.spaceId),
+        botSections: [],
       };
     }),
   };

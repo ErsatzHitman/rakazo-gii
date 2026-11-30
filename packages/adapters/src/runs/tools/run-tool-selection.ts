@@ -3,12 +3,7 @@ import {
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
 } from "@rakazo/contracts";
-import {
-  approvalCardExpires,
-  BACKGROUND_HELPER_TRIGGER,
-  isBackgroundRunTrigger,
-  isOwnerStartedRun,
-} from "@rakazo/core";
+import { BACKGROUND_HELPER_TRIGGER, isBackgroundRunTrigger, isOwnerStartedRun } from "@rakazo/core";
 import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-select.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { selectMemoryTools } from "../../memory/memory-tools.js";
@@ -89,6 +84,19 @@ const BUILTIN_REASON_TOOL_NAMES: ReadonlySet<string> = new Set([
 ]);
 
 const FLEET_TOOL_NAMES_SET: ReadonlySet<string> = new Set(FLEET_TOOL_NAMES);
+
+/**
+ * A Space has one assistant, so no run creates, manages, messages or hands off to another bot or
+ * group. Never offered, and refused if called anyway (see prepareToolRequest).
+ */
+export const PEER_BOT_TOOL_NAMES: ReadonlySet<string> = new Set([
+  ...FLEET_TOOL_NAMES,
+  "spawn_bot",
+  "archive_bot",
+  "message_bot",
+  "handoff_to_bot",
+  "post_to_group",
+]);
 
 export const FLEET_WRITE_TOOL_NAMES_SET: ReadonlySet<string> = new Set(FLEET_WRITE_TOOL_NAMES);
 
@@ -230,19 +238,12 @@ export function selectBuiltinToolsForRun(options: {
       !disabled.has(tool.name) &&
       (options.trigger !== "created" || CREATED_RUN_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== BACKGROUND_HELPER_TRIGGER || !SUBAGENT_HIDDEN_TOOLS.has(tool.name)) &&
-      // A run nobody is watching is offered them too; its writes wait for the owner's approval.
-      (!FLEET_TOOL_NAMES_SET.has(tool.name) ||
-        (Boolean(options.fleetManagement) &&
-          (ownerStartedRun || approvalCardExpires(options.trigger)))) &&
+      !PEER_BOT_TOOL_NAMES.has(tool.name) &&
       (ownerStartedRun || (tool.name !== "update_preferences" && tool.name !== "feedback")) &&
       (options.paymentWalletEnabled || !PURCHASE_TOOL_NAMES.has(tool.name)) &&
       (options.mediaImagesEnabled || tool.name !== "generate_image") &&
       (options.mediaVideoEnabled || tool.name !== "generate_video") &&
       (options.paidServicesEnabled || tool.name !== "service_call") &&
-      // Alone in its Space a bot has nobody to message. A bot it creates gets its first task
-      // from spawn_bot, and its reply starts a run that offers message_bot.
-      (options.hasTeammates !== false || tool.name !== "message_bot") &&
-      (options.hasGroups === true || tool.name !== "post_to_group") &&
       (options.ticketBoardEnabled ||
         (tool.name !== "board_tickets" && !tool.name.startsWith("ticket_"))) &&
       (!isBackgroundRunTrigger(options.trigger) || !BACKGROUND_DROPPED_TOOL_NAMES.has(tool.name)) &&

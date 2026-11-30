@@ -1,4 +1,4 @@
-import { runContinueJob } from "@rakazo/adapter-kit";
+import { optchatSummarizeJob, runContinueJob } from "@rakazo/adapter-kit";
 import { settleRunSubagents } from "@rakazo/core";
 import type * as Db from "@rakazo/db";
 import { appendEventInTransaction, createThreadMessageInTransaction } from "@rakazo/db";
@@ -475,7 +475,9 @@ describe("passing a helper's result back in a shared space", () => {
       }),
       select: { id: true },
     });
-    expect(h.enqueue).toHaveBeenCalledExactlyOnceWith(runContinueJob("wake"));
+    expect(h.enqueue).toHaveBeenCalledTimes(2);
+    expect(h.enqueue).toHaveBeenCalledWith(runContinueJob("wake"));
+    expect(h.enqueue).toHaveBeenCalledWith(optchatSummarizeJob("chat", "member"));
   });
 
   it.each([
@@ -485,6 +487,7 @@ describe("passing a helper's result back in a shared space", () => {
     const h = shared(overrides);
     await h.returned;
     expect(h.createRun).not.toHaveBeenCalled();
-    expect(h.enqueue).not.toHaveBeenCalled();
+    // The settled card is still a message the conversation log needs to read.
+    expect(h.enqueue).toHaveBeenCalledExactlyOnceWith(optchatSummarizeJob("chat", "member"));
   });
 });

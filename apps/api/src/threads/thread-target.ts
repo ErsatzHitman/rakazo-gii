@@ -5,7 +5,7 @@ import type {
   ProductAnalytics,
   SandboxProvider,
 } from "@rakazo/adapter-kit";
-import { notifyMemberMessage, wakeRun } from "@rakazo/adapters";
+import { enqueueThreadLogSummary, notifyMemberMessage, wakeRun } from "@rakazo/adapters";
 import type { Actor, GroupMember, MessageBlock, ReplyPreview } from "@rakazo/contracts";
 import {
   GROUP_MEMBER_MIN,
@@ -1193,6 +1193,8 @@ export async function sendThreadMessage(
       if (steersMessageFrom(run, actor)) await releaseTakeover(run.id);
     }
   }
+  if (target.kind === "bot")
+    await enqueueThreadLogSummary(deps.jobs, target.threadId, actor.userId);
   await enqueueRunsNeedingContinue(deps.jobs, [...committed.routineRuns, ...committed.runs]);
   return sendResult(committed.message, committed.runs);
 }

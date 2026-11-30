@@ -57,8 +57,8 @@ import { settleInboundMessage } from "../../messaging/intake/settle-inbound.js";
 import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { TeamChat } from "../../messaging/team-chat/team-chat.js";
 import type { ExpoPushProvider } from "../../notifications/expo-push.js";
+import { summarizeThreadLog } from "../../optchat/summary-requests.js";
 import { pollPurchase } from "../../payments/purchase-poll.js";
-import { compactHistory } from "../../runtime/context/history-compaction.js";
 import { expireRunSecrets } from "../../secrets/run-secrets-expiry.js";
 import { retrySecretCleanup } from "../../secrets/secret-cleanup.js";
 import { deliverTaskCallback } from "../../tasks/task-callbacks.js";
@@ -359,22 +359,19 @@ export function createBackgroundJobHandlers(deps: {
     "email.lifecycle": async (payload) => {
       await runAsSystem("send a lifecycle email", async () => deps.lifecycleEmail?.(payload));
     },
-    "history.compact": asOwner(thread, async (payload) => {
-      // Retrieval policies use stored context without paid message-count compaction.
-      // Skip legacy backlog work after a policy change.
-      if (deps.executor.contextStrategy && deps.executor.contextStrategy !== "current") return;
-      await compactHistory(
+    // compat-shim(after v0.16.0): the previous release may still queue it, and its summary is no
+    // longer used: the conversation log replaced it.
+    "history.compact": async () => undefined,
+    "optchat.summarize": asOwner(thread, async (payload) => {
+      await summarizeThreadLog(
         {
           prisma: deps.prisma,
           runtime: deps.runtime,
           jobs: deps.jobs,
-          memoryProviders: deps.memoryProviders,
-          deploymentModelKey: deps.deploymentModelKey,
-          deploymentModelConfigured: deps.deploymentModelConfigured,
-          ...(deps.executor.resolveModel ? { resolveModel: deps.executor.resolveModel } : {}),
+          resolveModel: deps.executor.resolveModel,
         },
         payload.threadId,
-        payload.userId,
+        payload.userId ? { requesterId: payload.userId } : {},
       );
     }),
     "memory.purge-history": asOwner(

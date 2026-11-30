@@ -20,7 +20,7 @@ import {
   retainRunConversation,
   settleRetainedConversation,
 } from "../../memory/conversation-memory.js";
-import { compactHistory } from "../../runtime/context/history-compaction.js";
+import { summarizeThreadLog } from "../../optchat/summary-requests.js";
 import type { EncryptedSecretStore } from "../../secrets/secrets.js";
 import { createRunExecutor } from "../executor/executor.js";
 import { createBackgroundJobHandlers } from "./background-job-handlers.js";
@@ -30,8 +30,8 @@ vi.mock("../../memory/conversation-memory.js", () => ({
   retainRunConversation: vi.fn(async () => ({})),
   settleRetainedConversation: vi.fn(async () => ({ settled: true })),
 }));
-vi.mock("../../runtime/context/history-compaction.js", () => ({
-  compactHistory: vi.fn(async () => undefined),
+vi.mock("../../optchat/summary-requests.js", () => ({
+  summarizeThreadLog: vi.fn(async () => undefined),
 }));
 vi.mock("../../computers/screens/computer-control.js", async (importOriginal) => ({
   ...(await importOriginal<typeof ComputerControl>()),
@@ -151,78 +151,34 @@ describe("createBackgroundJobHandlers", () => {
     expect(teamChat.ambientJob).toHaveBeenCalledExactlyOnceWith("conversation-1");
   });
 
-  it("compacts the requested thread with the runtime, job publisher, and model key it was given", async () => {
+  it("summarizes the requested thread log as the member who asked, with the executor's model resolver", async () => {
     const prisma = { thread: owned() } as unknown as PrismaClient;
     const runtime = {} as unknown as AgentRuntime;
     const jobs = {} as unknown as JobPublisher & JobQueueOrder;
-    const secretStore = {} as unknown as EncryptedSecretStore;
-    const memoryProviders = { resolve: vi.fn(async () => null) };
     const resolveModel = vi.fn();
     const handlers = createBackgroundJobHandlers({
-      executor: { resolveModel, contextStrategy: "current" } as unknown as ReturnType<
-        typeof createRunExecutor
-      >,
+      executor: { resolveModel } as unknown as ReturnType<typeof createRunExecutor>,
       prisma,
-      sandbox: {} as unknown as SandboxProvider,
-      home: {} as unknown as AgentHomeStore,
-      artifacts: {} as unknown as ArtifactStore,
-      jobs,
-      events: {} as unknown as ThreadEvents,
-      workerId: "worker-1",
       runtime,
-      secretStore,
-      memoryProviders,
-      deploymentModelKey: "openrouter-key",
-      deploymentModelConfigured: true,
-    });
+      jobs,
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
 
-    await handlers["history.compact"]({ threadId: "thread-1", userId: "user-1" });
+    await handlers["optchat.summarize"]({ threadId: "thread-1", userId: "user-1" });
 
-    expect(compactHistory).toHaveBeenCalledWith(
-      {
-        prisma,
-        runtime,
-        jobs,
-        memoryProviders,
-        deploymentModelKey: "openrouter-key",
-        deploymentModelConfigured: true,
-        resolveModel,
-      },
+    expect(summarizeThreadLog).toHaveBeenCalledWith(
+      { prisma, runtime, jobs, resolveModel },
       "thread-1",
-      "user-1",
+      { requesterId: "user-1" },
     );
   });
 
-  it.each([undefined, "retrieval", "snapshots", "cache-aware"] as const)(
-    "does not spend on a queued legacy compaction after switching to %s",
-    async (contextStrategy) => {
-      vi.mocked(compactHistory).mockClear();
-      const runtime = { run: vi.fn() } as unknown as AgentRuntime;
-      const handlers = createBackgroundJobHandlers({
-        executor:
-          contextStrategy === undefined
-            ? createRunExecutor({ prisma: {} as PrismaClient } as Parameters<
-                typeof createRunExecutor
-              >[0])
-            : ({ contextStrategy } as ReturnType<typeof createRunExecutor>),
-        prisma: { thread: owned() } as unknown as PrismaClient,
-        sandbox: {} as unknown as SandboxProvider,
-        home: {} as unknown as AgentHomeStore,
-        artifacts: {} as unknown as ArtifactStore,
-        jobs: {} as unknown as JobPublisher & JobQueueOrder,
-        events: {} as unknown as ThreadEvents,
-        workerId: "worker-fixture",
-        runtime,
-        secretStore: {} as unknown as EncryptedSecretStore,
-        memoryProviders: { resolve: vi.fn(async () => null) },
-      });
+  it("drops a queued history compaction, which the conversation log replaced", async () => {
+    const handlers = createBackgroundJobHandlers({
+      executor: {} as ReturnType<typeof createRunExecutor>,
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
 
-      await handlers["history.compact"]({ threadId: "thread-fixture" });
-
-      expect(compactHistory).not.toHaveBeenCalled();
-      expect(runtime.run).not.toHaveBeenCalled();
-    },
-  );
+    await expect(handlers["history.compact"]({ threadId: "thread-1" })).resolves.toBeUndefined();
+  });
 
   it("runs a job as the tenant of the row it acts for, and skips one whose row is gone", async () => {
     const seen: unknown[] = [];

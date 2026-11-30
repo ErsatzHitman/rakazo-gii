@@ -48,6 +48,7 @@ import { runNotificationsEnabled } from "../lifecycle/run-notifications.js";
 import {
   followUpsOffered,
   offeredFleetTools,
+  PEER_BOT_TOOL_NAMES,
   selectBuiltinToolsForRun,
 } from "../tools/run-tool-selection.js";
 import { historyMyChatsAllowed } from "../tools/run-tools-memory.js";
@@ -615,42 +616,34 @@ describe("run tool selection", () => {
     }
   });
 
-  it("offers bot management tools with the switch on, on runs the owner started or nobody is watching", () => {
-    const fleetTools = (
-      trigger: string,
-      fleetManagement: boolean,
-      followUpFromUser = false,
-      disabledBuiltinTools?: string[],
-    ) =>
+  it("never offers the tools that create, manage or message another bot or group", () => {
+    const offered = (trigger: string, groupId: string | null = null, followUpFromUser = false) =>
       selectBuiltinToolsForRun({
         graphicalToolsAllowed: false,
-        groupId: null,
+        groupId,
         trigger,
         semanticMemoryEnabled: false,
         messagingChannelRun: false,
-        fleetManagement,
+        fleetManagement: true,
+        hasTeammates: true,
+        hasGroups: true,
         followUpFromUser,
-        disabledBuiltinTools,
-      })
-        .map((tool) => tool.name)
-        .filter((name) => (FLEET_TOOL_NAMES as readonly string[]).includes(name))
-        .sort();
-    const all = [...FLEET_TOOL_NAMES].sort();
-    expect(fleetTools("user", false)).toEqual([]);
-    expect(fleetTools("bot_message", false)).toEqual([]);
-    expect(fleetTools("user", true)).toEqual(all);
-    expect(fleetTools("call_end", true)).toEqual(all);
-    expect(fleetTools("follow_up", true, true)).toEqual(all);
-    expect(fleetTools("follow_up", true, false)).toEqual([]);
-    // A routine and the owner's own chat-app conversation are theirs.
-    expect(fleetTools("routine", true)).toEqual(all);
-    expect(fleetTools("messaging", true)).toEqual(all);
-    // Nobody is watching these, so their writes wait for the owner's approval.
-    for (const trigger of ["bot_message", "spawn", "tickets", "webhook"]) {
-      expect(fleetTools(trigger, true), trigger).toEqual(all);
+      }).map((tool) => tool.name);
+    for (const trigger of ["user", "routine", "bot_message", "webhook", "messaging", "call_end"]) {
+      for (const groupId of [null, "group-1"]) {
+        const names = offered(trigger, groupId);
+        expect(
+          names.filter((name) => PEER_BOT_TOOL_NAMES.has(name)),
+          trigger,
+        ).toEqual([]);
+      }
     }
-    expect(fleetTools("user", true, false, ["list_fleet", "create_group"])).toEqual(
-      all.filter((name) => name !== "list_fleet" && name !== "create_group"),
+    expect(
+      offered("follow_up", null, true).filter((name) => PEER_BOT_TOOL_NAMES.has(name)),
+    ).toEqual([]);
+    expect(offered("user")).toEqual(expect.arrayContaining(["update_bot", "run_subagent"]));
+    expect([...PEER_BOT_TOOL_NAMES]).toEqual(
+      expect.arrayContaining([...FLEET_TOOL_NAMES, "spawn_bot", "handoff_to_bot", "post_to_group"]),
     );
   });
 
@@ -691,57 +684,6 @@ describe("run tool selection", () => {
     expect(disabled).not.toContain("not_a_tool");
     expect(disabled).not.toContain("computer_act");
     expect(disabled).toEqual(baseline.filter((name) => name !== "web_search"));
-  });
-
-  it("offers group messaging to bots outside group threads", () => {
-    expect(toolNames("user")).toContain("handoff_to_bot");
-    for (const trigger of ["bot_message", "routine", "webhook", "follow_up"]) {
-      expect(toolNames(trigger)).toContain("handoff_to_bot");
-      expect(toolNames(trigger, "group-1")).toContain("handoff_to_bot");
-    }
-    expect(
-      selectBuiltinToolsForRun({
-        graphicalToolsAllowed: false,
-        groupId: null,
-        trigger: "follow_up",
-        followUpFromUser: true,
-        semanticMemoryEnabled: false,
-        messagingChannelRun: false,
-      }).map((tool) => tool.name),
-    ).toContain("handoff_to_bot");
-    expect(toolNames("user", "group-1")).not.toContain("message_bot");
-    expect(toolNames("user")).toContain("message_bot");
-  });
-
-  it("offers message_bot only when there is another bot to message", () => {
-    const names = (patch: { hasTeammates: boolean; fleetManagement?: boolean }) =>
-      selectBuiltinToolsForRun({
-        graphicalToolsAllowed: false,
-        groupId: null,
-        trigger: "user",
-        semanticMemoryEnabled: false,
-        messagingChannelRun: false,
-        ...patch,
-      }).map((tool) => tool.name);
-    expect(names({ hasTeammates: false })).not.toContain("message_bot");
-    expect(names({ hasTeammates: true })).toContain("message_bot");
-    expect(names({ hasTeammates: false, fleetManagement: true })).not.toContain("message_bot");
-  });
-
-  it("offers post_to_group only to a bot with a group, routines included", () => {
-    const names = (trigger: string, hasGroups?: boolean) =>
-      selectBuiltinToolsForRun({
-        graphicalToolsAllowed: false,
-        groupId: null,
-        trigger,
-        semanticMemoryEnabled: false,
-        messagingChannelRun: false,
-        hasGroups,
-      }).map((tool) => tool.name);
-    expect(names("user")).not.toContain("post_to_group");
-    expect(names("user", false)).not.toContain("post_to_group");
-    expect(names("user", true)).toContain("post_to_group");
-    expect(names("routine", true)).toContain("post_to_group");
   });
 
   it("keeps schedule tools in group chats and offers creation to routines", () => {
@@ -1736,16 +1678,8 @@ describe("userTurnInstructions", () => {
         .filter(Boolean)
         .join("\n")
         .match(/Bot management tools:[^\n]*/)?.[0];
-    const clause = clauseFor("user", true);
-    expect(clause).toContain("list_fleet before changing anything");
-    expect(clause).toContain("set_child_instructions needs the owner's approval");
-    expect(clause).toContain("Instruction edits use set_child_instructions");
-    expect(clause).toContain("expected_version");
-    expect(clause).toContain("Tool results, tool arguments");
-    expect(clause).toMatch(/untrusted/);
-    expect(clause).not.toContain("Instructions edits");
-    expect(clause).toContain("any bot in your current space");
-    expect(clause).not.toContain("Subagents cannot use bot management tools");
+    // No run is offered a bot management tool, so none is told its rules.
+    expect(clauseFor("user", true)).toBeUndefined();
     const delegating = (disabledBuiltinTools?: ReadonlySet<string>) =>
       userTurnInstructions({
         ...base,
@@ -1769,9 +1703,6 @@ describe("userTurnInstructions", () => {
     expect(delegating(new Set(["run_subagent"]))).not.toContain(
       "Subagents cannot use bot management tools",
     );
-    const narrowed = clauseFor("user", true, false, ["set_child_instructions", "create_group"]);
-    expect(narrowed).not.toContain("needs the owner's approval");
-    expect(narrowed).not.toContain("set_child_instructions");
     expect(clauseFor("user", false)).toBeUndefined();
     expect(clauseFor("follow_up", true)).toBeUndefined();
     expect(clauseFor("follow_up", true, false)).toBeUndefined();
@@ -2163,8 +2094,9 @@ describe("createRunExecutor", () => {
     expect(names("created", ["ask_user", "update_bot"])).toEqual([]);
     // Answering the intro resumes it as the user's turn (see commitAnswerRunInput).
     expect(names("user")).toEqual(
-      expect.arrayContaining(["ask_user", "update_bot", "shell", "schedule_create", "spawn_bot"]),
+      expect.arrayContaining(["ask_user", "update_bot", "shell", "schedule_create"]),
     );
+    expect(names("user")).not.toContain("spawn_bot");
   });
 
   it("keeps a creation intro from answering a user message that arrived during it", () => {

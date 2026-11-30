@@ -1,8 +1,4 @@
-import {
-  DEFAULT_CONTEXT_STRATEGY,
-  historyCompactJob,
-  memoryRetainTurnJob,
-} from "@rakazo/adapter-kit";
+import { memoryRetainTurnJob } from "@rakazo/adapter-kit";
 import {
   BACKGROUND_HELPER_TRIGGER,
   containsSecret,
@@ -18,14 +14,10 @@ import {
   retainsConversationTurn,
 } from "../../memory/conversation-memory.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
+import { requestThreadLogSummary } from "../../optchat/summary-requests.js";
 import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
 import { deleteSpentRoutine } from "../../routines/routine-end.js";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
-import {
-  COMPACTION_BATCH_SIZE,
-  HISTORY_WINDOW_SIZE,
-  shouldEnqueueCompaction,
-} from "../../runtime/context/history-compaction.js";
 import { returnHelperOutcome } from "../../tasks/background-helpers.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { redactBlocks } from "../assembly/run-messages.js";
@@ -42,6 +34,7 @@ import {
   stripNoResponseReply,
   stripStrayNoResponse,
 } from "../assembly/silent-reply.js";
+import { resolveRunModel } from "../turn/run-model.js";
 import { keptTurnTranscript, saveLatestStepScreenshot } from "../turn/tool-step-calls.js";
 import { enqueueSteeringContinuation, renewRunLease } from "./run-lifecycle.js";
 import {
@@ -205,7 +198,7 @@ export async function completeRun(ctx: RunContext) {
     });
   }
   await enqueueConversationRetention(ctx, answeredMessageIds);
-  await enqueueHistoryCompaction(ctx);
+  summarizeConversationLog(ctx);
 }
 
 /** A scripted runtime's turns carry the files and memory it writes. */
@@ -349,31 +342,20 @@ async function finalReply(ctx: RunContext) {
   return { blocks, text, groupSilentEnd };
 }
 
-// Last, and never fatal: the run is already finalized, so a failure here must not reach
-// the failure path, where a second finalizeRun would match no rows and silently
-// skip the completion notification.
-async function enqueueHistoryCompaction(ctx: RunContext) {
+// Last: the run is already finalized, so keeping the conversation log summarized must neither delay
+// nor fail it. The request never rejects, and a pass that does not finish leaves the backup job it
+// queued to run.
+function summarizeConversationLog(ctx: RunContext) {
   const { deps, run, thread } = ctx;
-  try {
-    const updatedThread = await deps.prisma.thread.findUniqueOrThrow({
-      where: { id: thread.id },
-      select: {
-        nextMessageSeq: true,
-        historyCompactedUpToSeq: true,
-      },
-    });
-    if (
-      (deps.contextStrategy ?? DEFAULT_CONTEXT_STRATEGY) === "current" &&
-      shouldEnqueueCompaction(
-        updatedThread.nextMessageSeq,
-        updatedThread.historyCompactedUpToSeq,
-        HISTORY_WINDOW_SIZE,
-        COMPACTION_BATCH_SIZE,
-      )
-    ) {
-      await deps.jobs.enqueue(historyCompactJob(thread.id, run.userId));
-    }
-  } catch (error) {
-    getLogger().error("history.compact enqueue failed", error);
-  }
+  void requestThreadLogSummary(
+    {
+      prisma: deps.prisma,
+      runtime: deps.runtime,
+      jobs: deps.jobs,
+      resolveModel: (scope) => resolveRunModel(deps, scope),
+      secrets: [...deps.secrets, ...ctx.secrets],
+    },
+    thread.id,
+    run.userId,
+  );
 }

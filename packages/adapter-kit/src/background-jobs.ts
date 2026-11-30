@@ -41,6 +41,11 @@ const payloadSchemas = {
     threadId: z.string().min(1),
     userId: z.string().min(1).optional(),
   }),
+  // The member whose turn asked for it, who pays; absent for the thread owner.
+  "optchat.summarize": z.object({
+    threadId: z.string().min(1),
+    userId: z.string().min(1).optional(),
+  }),
   "memory.purge-history": z.object({
     spaceId: z.string().min(1),
     userId: z.string().min(1),
@@ -367,6 +372,32 @@ export function historyCompactJobKey(threadId: string): string {
  * provider errors without storming.
  */
 export const HISTORY_COMPACT_MAX_ATTEMPTS = 4;
+
+export function optchatSummarizeJobKey(threadId: string): string {
+  return `optchat.summarize:${threadId}`;
+}
+
+/** Tries of one thread's summarizing job: a pass is paid model calls, so a few ride out an outage. */
+export const OPTCHAT_SUMMARIZE_MAX_ATTEMPTS = 4;
+
+/**
+ * Backup for keeping one thread's conversation log summarized. The work starts directly after the
+ * message or reply that needs it, so the job is due once that pass has had its time; a pass that
+ * ends cleanly cancels it, and one that fails or never ends leaves it to run.
+ */
+export function optchatSummarizeJob(
+  threadId: string,
+  userId?: string,
+  availableAt?: Date,
+): BackgroundJob {
+  return {
+    name: "optchat.summarize",
+    payload: userId ? { threadId, userId } : { threadId },
+    replaceKey: optchatSummarizeJobKey(threadId),
+    maxAttempts: OPTCHAT_SUMMARIZE_MAX_ATTEMPTS,
+    ...(availableAt ? { availableAt } : {}),
+  };
+}
 
 export function messagingSendJobKey(outboundId: string): string {
   return `messaging.send:${outboundId}`;

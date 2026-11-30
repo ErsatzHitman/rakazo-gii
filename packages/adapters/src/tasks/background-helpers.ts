@@ -23,6 +23,7 @@ import {
   PINNED_PROVIDER_NOT_CONNECTED,
   validateBotModelChange,
 } from "../models/model-selection.js";
+import { enqueueThreadLogSummary } from "../optchat/summary-requests.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
@@ -427,5 +428,6 @@ export async function returnHelperOutcome(
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
   if (!committed) return;
   await deps.events.notify(committed.threadId, committed.eventSeq);
+  if (deps.jobs) await enqueueThreadLogSummary(deps.jobs, committed.threadId, run.userId);
   if (committed.wakeRunId && deps.jobs) await wakeRun(deps.jobs, committed.wakeRunId);
 }

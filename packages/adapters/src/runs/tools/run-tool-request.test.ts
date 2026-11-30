@@ -8,6 +8,7 @@ import { EncryptedSecretStore } from "../../secrets/secrets.js";
 import { LOGIN_CODE_FIELD, vaultLoginUseOf } from "../../secrets/vault/vault-card-use.js";
 import type { ToolRequest } from "./run-tool-request.js";
 import { prepareScheduleUpdateApproval, prepareToolRequest } from "./run-tool-request.js";
+import { PEER_BOT_TOOL_NAMES } from "./run-tool-selection.js";
 import { taskTools } from "./run-tools-tasks.js";
 
 // RFC 6238's test key, written in pieces so it never reads as a saved secret.
@@ -99,21 +100,23 @@ describe("prepareToolRequest: after the bot archived itself", () => {
     await expect(call("archive_bot", { confirm_name: "Peer" })).resolves.toEqual(archived);
   });
 
-  it("still lets a retried archive of itself reconcile", async () => {
-    await expect(call("archive_bot", { confirm_name: "Scout" })).resolves.not.toEqual(archived);
-    await expect(
-      call("archive_bot", { confirm_name: "Scout", bot_id: "bot-1" }),
-    ).resolves.not.toEqual(archived);
-    await expect(call("archive_bot", { confirm_name: "Scout", bot_id: "" })).resolves.not.toEqual(
-      archived,
-    );
-  });
-
   it("refuses on a resumed run whose bot is already archived", async () => {
     const { ctx, request } = ownBotUpdateCall();
     Object.assign(ctx.bot, { name: "Scout", archivedAt: new Date("2026-11-23T12:00:00.000Z") });
     await expect(prepareToolRequest(ctx as never, request())).resolves.toEqual(archived);
   });
+});
+
+describe("prepareToolRequest: tools that need a second bot", () => {
+  it.each([...PEER_BOT_TOOL_NAMES])(
+    "refuses %s, since the Space has one assistant",
+    async (name) => {
+      const { ctx, request } = ownBotUpdateCall();
+      await expect(
+        prepareToolRequest(ctx as never, { ...request(), name, args: {} }),
+      ).resolves.toEqual({ error: "This Space has one assistant, so this tool does not apply." });
+    },
+  );
 });
 
 describe("private task tools after shared-channel messages", () => {
