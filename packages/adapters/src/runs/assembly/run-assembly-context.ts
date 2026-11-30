@@ -52,6 +52,7 @@ export async function createRunContext(
     saved: SavedTurn;
     records: RunRecords;
     connected: ConnectedRun;
+    thread: ThreadHistory;
     turnContext: TurnContext;
     model: StartedTurnModel;
     computer: PreparedRunComputer;
@@ -86,7 +87,9 @@ export async function createRunContext(
     channelId,
     historySearchBeforeSeq,
     nonOwnerChatRun,
+    optchat,
     peerMessage,
+    replaysToolHistory,
     task,
     thread,
     conversationThread,
@@ -205,6 +208,17 @@ export async function createRunContext(
       peerMessage,
       userComputerOwner: userComputerOwnerId,
       ownerComputerRoutine: parts.records.ownerComputerRoutine,
+      optchat: optchat && {
+        threadId: optchat.threadId,
+        // A specialist reads its parent conversation only up to the card that started it.
+        ...(parts.thread.memory?.view.limit
+          ? {
+              leafLimit: parts.thread.memory.view.limit.leaf,
+              seqLimit: parts.thread.memory.view.limit.seq,
+            }
+          : {}),
+        toolCalls: replaysToolHistory,
+      },
     },
     computer: {
       stored: storedComputer,
@@ -462,7 +476,7 @@ export async function buildTurnPrompt(
     : replayHistory;
   const runtimeHistory = [...historicalContext, ...historyWithImages, ...recalledContext];
   const groupDirectory =
-    conversationThread.groupId || ownerComputerRoutine
+    conversationThread.groupId || ownerComputerRoutine || parts.records.optchat
       ? undefined
       : await loadBotGroupDirectory(deps.prisma, run);
   const botDirectory =

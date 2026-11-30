@@ -94,6 +94,28 @@ function connectorPages() {
 }
 
 describe("runtime context policy", () => {
+  it.each(["retrieval", "snapshots", "cache-aware"] as const)(
+    "keeps a pinned memory of the conversation whole under the %s strategy while it drops other history",
+    (strategy) => {
+      const { request, context } = fixture(60);
+      const view = `<chat>\n${"0+1|a line of the view\n".repeat(600)}</chat>`;
+      request.history.unshift({ id: "view", role: "user", content: view, pinned: true });
+      context.messages.unshift({
+        role: "user",
+        content: view,
+        timestamp: 0,
+        rakazoHistory: true,
+        rakazoMessageId: "view",
+        rakazoPinned: true,
+      } as Message);
+      const policy = createRuntimeContextPolicy({ ...request, contextStrategy: strategy });
+      const prepared = policy.prepareContext(context, { ...model, contextWindow: 20_000 });
+      expect(prepared.messages.length).toBeLessThan(context.messages.length);
+      expect(prepared.messages.filter((message) => message.content === view)).toHaveLength(1);
+      expect(prepared.messages.at(-1)?.content).toBe("Current objective");
+    },
+  );
+
   it.each([200_000, 80_000])(
     "retains connector pages newest-first within a %i context budget",
     (contextWindow) => {

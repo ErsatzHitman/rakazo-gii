@@ -30,6 +30,7 @@ import { withRejectedRequestCapture } from "../../provider-request-shape.js";
 import { LOCAL_PROVIDER_ID } from "../models/pi-local-provider-id.js";
 import { requestedPiCacheWriteRetention, resolvePiCacheRetention } from "./pi-cache-retention.js";
 import { recordPiTelemetryContent, withPiTelemetrySpan } from "./pi-telemetry.js";
+import { pinnedViewText, withViewCacheMarks } from "./pi-view-cache-marks.js";
 
 /** Pi initializes absent usage to zero. Only raw numeric fields can prove reported zero. */
 export type ReportedUsageFields = Set<keyof AgentUsage>;
@@ -476,11 +477,14 @@ export function observedPiStream(
           model,
           withDataRetentionPayload(
             model,
-            withChatCompletionsCompatibility(model, {
-              ...options,
-              ...(cacheRetention ? { cacheRetention } : {}),
-              ...(observer ? { maxRetries: 0 } : {}),
-            }),
+            withChatCompletionsCompatibility(
+              model,
+              withViewCacheMarks(model, pinnedViewText(preparedContext), {
+                ...options,
+                ...(cacheRetention ? { cacheRetention } : {}),
+                ...(observer ? { maxRetries: 0 } : {}),
+              }),
+            ),
           ),
         );
         // Innermost on the fetch chain, so a rejection records the body exactly as it was sent.

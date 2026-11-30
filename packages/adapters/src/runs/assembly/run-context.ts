@@ -299,6 +299,19 @@ export interface RunSource {
   userComputerOwner: string | undefined;
   /** A routine run its owner let use their computer: it may call only the tools it was offered. */
   ownerComputerRoutine: boolean;
+  /** The conversation log this run remembers as a view, and how far zoom and date may read it. */
+  optchat: OptChatLogScope | undefined;
+}
+
+export interface OptChatLogScope {
+  /** The conversation whose log the run reads: its own chat, or its parent's for a specialist. */
+  threadId: string;
+  /** Messages from this index on are not readable (a specialist reads its parent up to its card). */
+  leafLimit?: number;
+  /** The same limit as the sequence number of the first message left out. */
+  seqLimit?: number;
+  /** Whether the tool calls of a reply show: the rule for replaying a reply's tool history. */
+  toolCalls: boolean;
 }
 
 export interface RunTools {

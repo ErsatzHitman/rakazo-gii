@@ -25,6 +25,7 @@ import {
   userTurnInstructions,
   voiceCallInstruction,
 } from "./run-instructions.prompt.js";
+import { optchatIdentityInstruction, optchatViewInstruction } from "./run-optchat.prompt.js";
 import { GROUP_UNADDRESSED_REPLY_GUIDANCE, runReplyGuidance } from "./run-replies.prompt.js";
 
 // Replaced by the server bundler; development reads the same authored files once.
@@ -79,6 +80,34 @@ export function promptVersionParts() {
     ],
     voiceCall: toolSets.map((disabled) => voiceCallInstruction(disabled)),
     identity: ["user", "created"].map((trigger) => runIdentityInstruction(bot, trigger)),
+    optchat: (["chief", "specialist"] as const).flatMap((role) => [
+      optchatViewInstruction(role),
+      ...[true, false].map((delegates) =>
+        optchatIdentityInstruction(role, { delegates, ownInstructions: "Do the job." }),
+      ),
+      ...toolSets.map((disabledBuiltinTools) =>
+        userTurnInstructions({
+          botInstructions: "",
+          groupContext: undefined,
+          messagingContext: undefined,
+          redactedMemoryContext: undefined,
+          redactedScratchpadContext: undefined,
+          hasHistoricalContext: false,
+          computerInstruction: "",
+          pageBrowserAllowed: true,
+          workspaceInstruction: "",
+          agentEnvironmentInstruction: undefined,
+          botDirectory: undefined,
+          pluginLine: undefined,
+          agentSkillsLine: "Skills.",
+          taughtSkillsLine: undefined,
+          replyGuidance: runReplyGuidance("user"),
+          disabledBuiltinTools,
+          backgroundHelpersAllowed: true,
+          optchat: role,
+        }),
+      ),
+    ]),
     email: botEmailInstruction("bot@example.com", { read: true, send: true, delete: true }),
     groupReply: GROUP_UNADDRESSED_REPLY_GUIDANCE,
     replies: [

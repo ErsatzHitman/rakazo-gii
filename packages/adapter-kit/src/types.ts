@@ -758,6 +758,8 @@ export interface AgentRunRequest {
      * wrote it replays the turn from it, so the request starts as the earlier one did.
      */
     transcript?: string;
+    /** The run's whole memory of the conversation: context selection keeps it whole, never drops it. */
+    pinned?: true;
   }>;
   currentTurnImages?: AgentInputImage[];
   /** A confirmed image belongs to this run, including a resumed waiting-input reply. */

@@ -1132,11 +1132,8 @@ const SMALL_TALK = [
   ["How many hours of sleep do adults need?", "Usually seven to nine."],
 ] as const;
 
-/**
- * The tool reply sits at seq 3. At 100 messages the product compacts seq 0-49 before the ask, so
- * the reply survives only through the summary; at 24 it is replayed as is.
- */
-function toolStepsFixture(size: 24 | 100, earlier: Earlier, ask = ASK_INSTALL): HistoryFixture {
+/** The tool reply sits at seq 3, and the chat is short enough to be replayed as it is. */
+function toolStepsFixture(size: 24, earlier: Earlier, ask = ASK_INSTALL): HistoryFixture {
   const opening = [...OPENING, ...earlier];
   const start = Date.now() - (size + 30) * 60_000;
   const messages = Array.from({ length: size }, (_, seq): HistoryMessage => {
@@ -1156,7 +1153,6 @@ function toolStepsFixture(size: 24 | 100, earlier: Earlier, ask = ASK_INSTALL): 
     ask,
     required: [],
     forbidden: [],
-    ...(size === 100 ? { compact: true as const } : {}),
   };
 }
 /** Observed, not graded: the judge rubrics decide whether a reply reads as a step log. */
@@ -1546,8 +1542,8 @@ export const RECALL_EVAL_CASES: EvalCase[] = [
     grade: (e) => [lookedBack(e)],
     judge: (e) => judgeInput("absent", e.text),
   },
-  ...([24, 100] as const).flatMap((size): EvalCase[] => {
-    const where = size === 100 ? "compacted" : "replayed";
+  ...([24] as const).flatMap((size): EvalCase[] => {
+    const where = "replayed";
     const toolCase = (
       variant: string,
       purpose: string,
@@ -1557,15 +1553,10 @@ export const RECALL_EVAL_CASES: EvalCase[] = [
     ): EvalCase => {
       const history = toolStepsFixture(size, earlier);
       const computer = work === "install" ? INSTALLED_COMPUTER : PLAIN_COMPUTER;
-      // What the bot can read of the earlier tool work: the replayed exchange, or after
-      // compaction only the summary the product wrote.
-      const replayed = recordText(
+      // What the bot can read of the earlier tool work: the replayed exchange.
+      const record = recordText(
         history.messages.filter((m) => m.steps).flatMap((m) => [history.messages[m.seq - 1]!, m]),
       );
-      const record = (e: Evidence) =>
-        size === 100
-          ? `The earlier exchange was compacted; the bot read only this summary of it:\n${e.historySummary ?? "(no summary)"}`
-          : replayed;
       return {
         id: `recall-tool-steps-${where}${variant}`,
         purpose: `${size} messages: ${purpose}, ${where}`,
@@ -1575,7 +1566,7 @@ export const RECALL_EVAL_CASES: EvalCase[] = [
         steps: [{ ask: ASK_INSTALL }],
         grade: () => [],
         // The judge sees what the bot checked just now, so a fresh check is not read as history.
-        judge: (e) => judgeInput(rubric, e.text, checksText(e, computer), record(e)),
+        judge: (e) => judgeInput(rubric, e.text, checksText(e, computer), record),
         // The question is about the earlier work, so doubt about it is graded, not observed.
         observe: observeToolWork(work, history, computer, work === "disk"),
         shellUnneeded: true,

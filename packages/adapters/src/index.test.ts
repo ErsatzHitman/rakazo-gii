@@ -16,6 +16,7 @@ import {
   builtinAgentTools,
   DELEGATION_TOOL_NAMES,
 } from "./tools/builtin.tool-definition.js";
+import { OPTCHAT_TOOL_NAMES } from "./tools/builtin-optchat.tool-definition.js";
 
 describe("secret store", () => {
   it("round-trips and never stores plaintext in ciphertext", async () => {
@@ -275,8 +276,12 @@ describe("builtin tools", () => {
   });
 
   it("exposes the tools the executor actually applies", async () => {
+    // The log tools are always on for a run that has a log, so no bot can turn them off.
     expect([...BUILTIN_TOOL_NAMES].sort()).toEqual(
-      [...builtinAgentTools, ...agentConnectionTools].map((tool) => tool.name).sort(),
+      [...builtinAgentTools, ...agentConnectionTools]
+        .map((tool) => tool.name)
+        .filter((name) => !OPTCHAT_TOOL_NAMES.has(name))
+        .sort(),
     );
     const options = {
       graphicalToolsAllowed: true,

@@ -58,6 +58,7 @@ import {
 import { runReplaysToolHistory } from "../turn/tool-step-calls.js";
 import { restoreTurnCheckpoint } from "../turn/turn-checkpoint.js";
 import type { HistoryReach } from "./run-instructions.prompt.js";
+import { optchatRunOf } from "./run-optchat.js";
 
 export async function loadSavedTurn(services: RunExecutorServices, hold: RunHold) {
   const { resolveConnectedModel } = services;
@@ -185,14 +186,46 @@ export async function loadRunRecords(
   // A routine the owner let use their computer reads only its own prompt.
   const ownerComputerRoutine = await routineRunUsesOwnerComputer(deps.prisma, run);
   const historyReach = ownerComputerRoutine ? "none" : runHistoryReach(run);
-  // Skip fetching and decrypting toolHistory whenever the trigger or channel already rules out replay.
-  const mayReplayToolHistory = runReplaysToolHistory(run.trigger, {
-    fromUser: true,
-    nonOwnerChat: (isDelegatedRun(run.trigger) && !origin) || messagingChannelRun,
+  const thread = await deps.prisma.thread.findUniqueOrThrow({
+    where: { id: run.threadId },
+    include: {
+      space: { select: { _count: { select: { memberships: true } } } },
+    },
   });
+  const conversationThread = origin?.thread ?? thread;
+  // Whether this run remembers its conversation as a view, and then reads no replay of it.
+  const optchat = optchatRunOf({
+    run,
+    conversationRun,
+    followUpFromUser:
+      conversationRun.trigger === "follow_up" &&
+      (origin
+        ? origin.sourceMessage?.role === "user"
+        : run.sourceMessageId
+          ? (
+              await deps.prisma.message.findUnique({
+                where: { id: run.sourceMessageId },
+                select: { role: true },
+              })
+            )?.role === "user"
+          : false),
+    conversationThread,
+    members: thread.space?._count.memberships ?? 0,
+    readsAsOwner: !(
+      (isDelegatedRun(run.trigger) && !origin) ||
+      messagingChannelRun ||
+      ownerComputerRoutine
+    ),
+  });
+  // Skip fetching and decrypting toolHistory whenever the trigger or channel already rules out replay.
+  const mayReplayToolHistory =
+    !optchat &&
+    runReplaysToolHistory(run.trigger, {
+      fromUser: true,
+      nonOwnerChat: (isDelegatedRun(run.trigger) && !origin) || messagingChannelRun,
+    });
   const [
     { bot, ownerLabs },
-    thread,
     messages,
     peerMessage,
     task,
@@ -222,12 +255,6 @@ export async function loadRunRecords(
           })
         )?.labs,
       })),
-    deps.prisma.thread.findUniqueOrThrow({
-      where: { id: run.threadId },
-      include: {
-        space: { select: { _count: { select: { memberships: true } } } },
-      },
-    }),
     loadRunHistoryMessages(
       deps.prisma,
       run,
@@ -289,7 +316,6 @@ export async function loadRunRecords(
     loadRunCodeRedactions(deps.prisma, deps.secretStore, run, run.id),
   ]);
   // Team chat reaches people besides the owner, so their runs get a group channel's limits.
-  const conversationThread = origin?.thread ?? thread;
   const teamChatConversationId =
     conversationRun.trigger === "messaging" ? conversationThread.externalConversationId : null;
   const nonOwnerChatRun =
@@ -346,6 +372,7 @@ export async function loadRunRecords(
         )
       : null;
   return {
+    optchat,
     historyReach,
     ownerComputerRoutine,
     origin,

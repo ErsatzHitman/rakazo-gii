@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { AgentRuntime, JobPublisher, NotificationProvider } from "@rakazo/adapter-kit";
-import { historyCompactJob, runJobKey } from "@rakazo/adapter-kit";
+import { runJobKey } from "@rakazo/adapter-kit";
 import {
   CapturingNotificationProvider,
   handoffToGroupBot,
@@ -630,21 +630,6 @@ export async function runTrial(
             : {}),
         },
       });
-      if (scenario.history.compact) {
-        // The product's own compaction job summarizes the oldest batch, paid like any turn's.
-        await trial.jobs.enqueue(historyCompactJob(thread.id, actors[actors.length - 1]!.userId));
-        if (!trial.awaitIdle) throw new EvalFailure("harness", "Compaction needs an idle queue");
-        await withinDeadline(trial.awaitIdle(), deadline);
-        const { historyCompactedUpToSeq } = await prisma.thread.findUniqueOrThrow({
-          where: { id: thread.id },
-          select: { historyCompactedUpToSeq: true },
-        });
-        if (historyCompactedUpToSeq === null)
-          throw new EvalFailure(
-            "harness",
-            "Seeded history was not compacted; only the current context strategy compacts",
-          );
-      }
     }
     if (scenario.taughtSkill) {
       // Human-authored fixture setup via the same API as the teaching UI; no model work is prefilled.
@@ -1290,20 +1275,10 @@ export async function runTrial(
     ]);
     await captureTools();
     const finalStep = scenario.steps.length;
-    const historySummary =
-      scenario.history?.compact && seededThreadId
-        ? (
-            await prisma.thread.findUnique({
-              where: { id: seededThreadId },
-              select: { historyCompactionSummary: true },
-            })
-          )?.historyCompactionSummary
-        : undefined;
     const evidence: Evidence = {
       text: lastText,
       ...(site ? { site: structuredClone(site.state) } : {}),
       ...(delegation ? { delegation } : {}),
-      ...(historySummary ? { historySummary } : {}),
       replies,
       memberReplies,
       ...(group
@@ -1457,9 +1432,6 @@ export async function runTrial(
                 },
               }),
               summaryPresent: !!state.historyCompactionSummary?.trim(),
-              ...(scenario.history?.compact
-                ? { summary: redact(state.historyCompactionSummary ?? "", secrets) || null }
-                : {}),
               generation: state.historyCompactionGeneration,
             };
         }

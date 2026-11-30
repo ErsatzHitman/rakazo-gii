@@ -664,6 +664,7 @@ export async function selectRunTools(
     ticketBoardEnabled,
     unknownChannelSourceId,
     ownerComputerRoutine,
+    optchat,
   } = parts.records;
   const { connectedPlugins, semanticMemory } = parts.connected;
   const { discovered, groupReplyOptional, history, semanticMemoryEnabled } = parts.turnContext;
@@ -695,8 +696,9 @@ export async function selectRunTools(
   );
   // In a group the members are the room's; a bot elsewhere messages the Space's other bots. A
   // routine with its owner's computer messages none, nor reads their names and descriptions.
+  // A Space has one assistant: a run that remembers its conversation as a view has no teammates.
   const teammates =
-    conversationThread.groupId || ownerComputerRoutine
+    conversationThread.groupId || ownerComputerRoutine || optchat
       ? []
       : await deps.prisma.bot.findMany({
           where: {
@@ -710,17 +712,19 @@ export async function selectRunTools(
           take: BOT_DIRECTORY_LIMIT,
         });
   // Another group the bot belongs to, which post_to_group can post into.
-  const otherGroups = await deps.prisma.chatGroup.findMany({
-    where: {
-      spaceId: run.spaceId,
-      archivedAt: null,
-      thread: { isNot: null },
-      members: { some: { botId: bot.id } },
-      ...(conversationThread.groupId ? { id: { not: conversationThread.groupId } } : {}),
-    },
-    select: { id: true },
-    take: 1,
-  });
+  const otherGroups = optchat
+    ? []
+    : await deps.prisma.chatGroup.findMany({
+        where: {
+          spaceId: run.spaceId,
+          archivedAt: null,
+          thread: { isNot: null },
+          members: { some: { botId: bot.id } },
+          ...(conversationThread.groupId ? { id: { not: conversationThread.groupId } } : {}),
+        },
+        select: { id: true },
+        take: 1,
+      });
   const builtins = [
     ...selectBuiltinToolsForRun({
       ticketBoardEnabled,
@@ -737,6 +741,7 @@ export async function selectRunTools(
           }),
         ),
       historyRetrievalEnabled: contextStrategy !== "current" && !unknownChannelSourceId,
+      optchat: Boolean(optchat),
       historyMyChats: myChatsAllowed,
       ownPromptOnly: ownerComputerRoutine,
       meetingTranscriptsAvailable: parts.meetingTranscriptsAvailable,

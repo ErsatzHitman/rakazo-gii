@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InMemoryRealtimeFanout } from "../../notifications/realtime.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { createReplyState } from "../lifecycle/run-progress.js";
-import { consumeRunEvents } from "./run-turn.js";
+import { consumeRunEvents, SPECIALIST_SIGNAL_SPACING_MS } from "./run-turn.js";
 
 const requeued = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("../lifecycle/run-lifecycle.js", async (actual) => ({
@@ -21,7 +21,7 @@ class SignalledRealtime extends InMemoryRealtimeFanout {
 }
 
 // Stop marks the run cancelled in the database, possibly from another server.
-async function context(row: { status: string }, signalled = true) {
+async function context(row: { status: string }, signalled = true, trigger = "message") {
   const realtime = signalled ? new SignalledRealtime() : undefined;
   const findUnique = vi.fn(async () => ({
     ...row,
@@ -40,7 +40,7 @@ async function context(row: { status: string }, signalled = true) {
         }),
       },
     },
-    events: { append: vi.fn(), finalizeRun: vi.fn() },
+    events: { append: vi.fn(), finalizeRun: vi.fn(), publishSpaceChange: vi.fn(async () => {}) },
     realtime,
   };
   const run = {
@@ -50,7 +50,7 @@ async function context(row: { status: string }, signalled = true) {
     userId: "user-1",
     threadId: "thread-1",
     taskId: "task-1",
-    trigger: "message",
+    trigger,
   };
   const reply = await createReplyState(deps as never, run as never, []);
   const ctx = {
@@ -322,5 +322,41 @@ describe("consumeRunEvents and Stop", () => {
     requeue.resolve();
     await vi.advanceTimersByTimeAsync(0);
     expect(ctx.abortController.signal.aborted).toBe(false);
+  });
+});
+
+describe("consumeRunEvents and a specialist's live view", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const streaming = (): AsyncIterable<AgentRuntimeEvent> =>
+    (async function* () {
+      yield { type: "text", text: "Reading" };
+      yield { type: "text", text: " the sources" };
+      await vi.advanceTimersByTimeAsync(SPECIALIST_SIGNAL_SPACING_MS - 1);
+      yield { type: "text", text: "." };
+      await vi.advanceTimersByTimeAsync(1);
+      yield { type: "text", text: " Done" };
+      yield { type: "done", text: "Reading the sources. Done" };
+    })();
+
+  it("signals the specialists list at most once every two seconds while a specialist streams", async () => {
+    const { ctx } = await context({ status: "running" }, false, "helper");
+    await consumeRunEvents(ctx, streaming());
+    const publish = vi.mocked(ctx.deps.events.publishSpaceChange!);
+    expect(publish.mock.calls).toEqual([
+      ["space-1", "specialists"],
+      ["space-1", "specialists"],
+    ]);
+  });
+
+  it("signals nothing for a run that is not a specialist", async () => {
+    const { ctx } = await context({ status: "running" }, false);
+    await consumeRunEvents(ctx, streaming());
+    expect(ctx.deps.events.publishSpaceChange).not.toHaveBeenCalled();
   });
 });

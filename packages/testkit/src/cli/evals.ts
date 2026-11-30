@@ -303,15 +303,7 @@ async function main() {
         }),
       ),
     )
-    .flat()
-    // Only the current strategy compacts, so a compaction case under another one cannot run.
-    .filter(
-      (trial) =>
-        trial.strategy === "current" ||
-        !selected.find((c) => c.id === trial.caseId)?.history?.compact,
-    );
-  if (!trials.length)
-    throw new Error("Compaction cases run only under the current strategy; add --strategy current");
+    .flat();
   const output = path.resolve(values.output!);
   let budget: SpendBudget | undefined;
   let probeTotals: { costUsd: number | null; modelCalls: number } | undefined;

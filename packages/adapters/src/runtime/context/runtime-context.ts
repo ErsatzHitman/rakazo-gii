@@ -144,6 +144,11 @@ interface OriginalMetadata {
   rakazoHistory?: boolean;
   rakazoMessageId?: string;
   rakazoCreatedAt?: string;
+  rakazoPinned?: boolean;
+}
+/** A message selection never drops or rewrites: the run's whole memory of its conversation. */
+function pinned(message: Message): boolean {
+  return Boolean((message as Message & OriginalMetadata).rakazoPinned);
 }
 /**
  * Where the last `count` stored messages start. A reply replayed with its tool calls is several
@@ -329,7 +334,7 @@ export function createRuntimeContextPolicy(
     // them with cold snapshots the caller cannot follow back to the source.
     // Unknown/disabled caches retain the default; explicit overrides still win.
     const retention = request.model.cacheCapabilities?.retentionMs;
-    const strategy =
+    const requestedStrategy =
       // A restored turn must fit even when the unbounded diagnostic baseline was selected.
       (request.turnCheckpoint && request.contextStrategy === "current"
         ? DEFAULT_CONTEXT_STRATEGY
@@ -341,6 +346,12 @@ export function createRuntimeContextPolicy(
       retention > 0
         ? "cache-aware"
         : DEFAULT_CONTEXT_STRATEGY);
+    // Snapshots would replace the pinned memory with a catalog of it, which it has no way to read.
+    const strategy =
+      ctx.messages.some(pinned) &&
+      (requestedStrategy === "snapshots" || requestedStrategy === "cache-aware")
+        ? DEFAULT_CONTEXT_STRATEGY
+        : requestedStrategy;
     metadataPresent = ctx.messages.some((message) =>
       Boolean((message as Message & OriginalMetadata).rakazoHistory),
     );
@@ -407,7 +418,9 @@ export function createRuntimeContextPolicy(
       .slice(currentIndex + 1)
       .filter((message) => message.role === "user").length;
     let protectedIndexes = messages.flatMap((message, index) =>
-      message.role === "system" || (index >= currentIndex && message.role === "user")
+      message.role === "system" ||
+      pinned(message) ||
+      (index >= currentIndex && message.role === "user")
         ? [index]
         : [],
     );

@@ -1,5 +1,10 @@
 import type { AgentRuntimeEvent } from "@rakazo/adapter-kit";
-import { isBackgroundRunTrigger, redactSecrets, redactSecretsAfter } from "@rakazo/core";
+import {
+  BACKGROUND_HELPER_TRIGGER,
+  isBackgroundRunTrigger,
+  redactSecrets,
+  redactSecretsAfter,
+} from "@rakazo/core";
 import { RunHistoryWriteError, recordUsage, runLeaseTopic } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
@@ -40,6 +45,9 @@ export type RuntimeEvent<T extends AgentRuntimeEvent["type"]> = Extract<
   { type: T }
 >;
 
+/** A specialist's live view reads again at most this often while its run streams. */
+export const SPECIALIST_SIGNAL_SPACING_MS = 2_000;
+
 /**
  * Stream the runtime's events into the thread. Returns true when the attempt stopped before
  * the turn ended: it paused for an answer, approval or takeover, lost its lease, or was
@@ -72,6 +80,16 @@ export async function consumeRunEvents(
       if (!(error instanceof RunHistoryWriteError)) throw error;
     }
   };
+  // Leading edge only: the signal when the run ends comes from its outcome, so nothing waits on a
+  // timer that could outlive the run.
+  let lastSpecialistSignalAt = 0;
+  const signalSpecialistProgress = () => {
+    if (run.trigger !== BACKGROUND_HELPER_TRIGGER) return;
+    const now = Date.now();
+    if (now - lastSpecialistSignalAt < SPECIALIST_SIGNAL_SPACING_MS) return;
+    lastSpecialistSignalAt = now;
+    void deps.events.publishSpaceChange?.(run.spaceId, "specialists");
+  };
   // A quiet model call or a long tool streams no events, so Stop would otherwise go unseen
   // until the next event or heartbeat.
   let watching = true;
@@ -101,6 +119,8 @@ export async function consumeRunEvents(
         event.type === "done"
       )
         await publishThinking(false);
+      if (event.type === "text" || event.type === "progress" || event.type === "tool")
+        signalSpecialistProgress();
 
       // Check complete assistant turns so split sentinel chunks are recognized
       // without treating a partial identifier (NO_RESPONSE_POLICY) as silence.

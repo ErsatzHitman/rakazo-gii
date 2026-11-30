@@ -745,3 +745,22 @@ describe("replaying an earlier reply's tool steps", () => {
     expect(messages[0]).toMatchObject({ role: "user" });
   });
 });
+
+describe("a pinned history entry", () => {
+  it("replays as one user message that selection keeps whole, and no other entry is pinned", () => {
+    const view = "<chat>\n0+1|user: hello\n</chat>";
+    const messages = toHistory(
+      [
+        { id: "view", role: "user", content: view, pinned: true },
+        { id: "m1", role: "user", content: "Later." },
+      ],
+      "Now.",
+      undefined,
+    );
+    expect(messages.map((message) => (message as { rakazoPinned?: true }).rakazoPinned)).toEqual([
+      true,
+      undefined,
+    ]);
+    expect(messages[0]).toMatchObject({ role: "user", content: view, rakazoMessageId: "view" });
+  });
+});

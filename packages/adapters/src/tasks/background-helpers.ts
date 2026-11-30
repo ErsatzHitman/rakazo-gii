@@ -47,14 +47,14 @@ const RESULT_LIMIT = 12_000;
 
 // Stop only settles a card, so it brings no job queue.
 type HelperDeps = Pick<ExecutorDeps, "prisma"> & {
-  events: Pick<ExecutorDeps["events"], "notify">;
+  events: Pick<ExecutorDeps["events"], "notify" | "publishSpaceChange">;
   jobs?: ExecutorDeps["jobs"];
 };
 type HelperBlock = Extract<MessageBlock, { kind: "subagent" }>;
 
-/** Delegation has one behavior in every conversation, without recursive result chains. */
+/** A conversation turn, including the one a specialist's report starts, may delegate. A specialist never does. */
 export function backgroundHelpersAllowed(turn: { trigger: string }): boolean {
-  return turn.trigger !== HELPER_RESULT_TRIGGER && isConversationalRun(turn.trigger);
+  return isConversationalRun(turn.trigger);
 }
 
 /** A catalog provider id, including the stored Azure alias. Display labels are not ids. */
@@ -245,6 +245,7 @@ export async function startBackgroundHelper(
   }
   if (!committed) return started;
   await deps.events.notify(thread.id, committed.eventSeq);
+  await deps.events.publishSpaceChange?.(run.spaceId, "specialists");
   await wakeRun(deps.jobs, committed.helperRunId);
   return started;
 }
@@ -428,6 +429,7 @@ export async function returnHelperOutcome(
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
   if (!committed) return;
   await deps.events.notify(committed.threadId, committed.eventSeq);
+  await deps.events.publishSpaceChange?.(run.spaceId, "specialists");
   if (deps.jobs) await enqueueThreadLogSummary(deps.jobs, committed.threadId, run.userId);
   if (committed.wakeRunId && deps.jobs) await wakeRun(deps.jobs, committed.wakeRunId);
 }

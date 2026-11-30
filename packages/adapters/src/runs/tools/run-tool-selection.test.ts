@@ -149,3 +149,42 @@ describe("selectBuiltinToolsForRun", () => {
     expect(shellFor(false, false)).not.toContain("open a display");
   });
 });
+
+describe("the conversation log tools", () => {
+  const offered = (extra: Partial<Parameters<typeof selectBuiltinToolsForRun>[0]> = {}) =>
+    selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      historyRetrievalEnabled: true,
+      ...extra,
+    }).map((tool) => tool.name);
+
+  it("replace the history tools in a run that remembers its conversation as a view", () => {
+    const names = offered({ optchat: true });
+    expect(names).toEqual(expect.arrayContaining(["zoom", "date"]));
+    expect(names).not.toContain("search_history");
+    expect(names).not.toContain("read_history");
+  });
+
+  it("are offered to a specialist, which reads its parent's conversation", () => {
+    expect(offered({ optchat: true, trigger: "helper" })).toEqual(
+      expect.arrayContaining(["zoom", "date"]),
+    );
+  });
+
+  it("are not offered to a run that replays its history", () => {
+    const names = offered();
+    expect(names).toEqual(expect.arrayContaining(["search_history", "read_history"]));
+    expect(names).not.toContain("zoom");
+    expect(names).not.toContain("date");
+  });
+
+  it("never reach a bot's settings: no bot can switch them off", () => {
+    expect(offered({ optchat: true, disabledBuiltinTools: ["zoom", "date"] })).toEqual(
+      expect.arrayContaining(["zoom", "date"]),
+    );
+  });
+});

@@ -112,15 +112,19 @@ export const fleetTools: ConnectorTool[] = [
   {
     name: "run_subagent",
     description:
-      "Delegate a task to an independent subagent. Returns immediately; its result comes back later. You remain available to the user. Never call this because the user asked to create a bot — that is spawn_bot, and spawn_bot alone.",
+      "Start a temporary specialist for one self-contained task. Returns immediately; its report comes back later as its final reply, naming deliverables and what failed. You remain available to the user.",
     inputSchema: {
       type: "object",
       properties: {
         name: {
           type: "string",
-          description: "Short label shown in the thread, e.g. scout or reviewer.",
+          description: "The specialist's role, short, e.g. Researcher or Deck builder.",
         },
-        task: { type: "string", description: "The work the helper should complete." },
+        task: {
+          type: "string",
+          description:
+            "Self-contained brief: the goal, needed context and the expected deliverable.",
+        },
         instructions: {
           type: "string",
           description: "Optional extra system instructions for the helper.",

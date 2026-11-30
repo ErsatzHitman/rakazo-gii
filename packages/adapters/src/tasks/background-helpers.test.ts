@@ -212,16 +212,42 @@ describe("starting a background helper", () => {
     },
   );
 
+  it("delegates again from the turn a specialist's report starts", async () => {
+    const h = harness({ trigger: "helper_result" });
+    await expect(startBackgroundHelper(h.ctx, START)).resolves.toMatchObject({ ok: true });
+    expect(h.createRun).toHaveBeenCalled();
+  });
+
+  it("signals the specialists list once the start commits", async () => {
+    const h = harness();
+    const publishSpaceChange = vi.fn(async () => undefined);
+    Object.assign(h.ctx.deps.events, { publishSpaceChange });
+    await startBackgroundHelper(h.ctx, START);
+    expect(publishSpaceChange).toHaveBeenCalledExactlyOnceWith("space", "specialists");
+  });
+
   it.each([
     ["a routine", { trigger: "routine" }],
     ["another bot's request", { trigger: "bot_message" }],
-    ["a helper's result coming back", { trigger: "helper_result" }],
+    ["a specialist", { trigger: "helper" }],
   ])("refuses to start one from %s", async (_label, overrides) => {
     const h = harness(overrides);
     await expect(startBackgroundHelper(h.ctx, START)).resolves.toEqual({
       error: expect.stringContaining("cannot delegate further"),
     });
     expect(h.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("runs up to eight specialists at once for a bot", async () => {
+    const seven = harness();
+    seven.tx.run.count.mockResolvedValue(7);
+    await expect(startBackgroundHelper(seven.ctx, START)).resolves.toMatchObject({ ok: true });
+    const eight = harness();
+    eight.tx.run.count.mockResolvedValue(8);
+    await expect(startBackgroundHelper(eight.ctx, START)).resolves.toEqual({
+      error: expect.stringContaining("8 specialists are already working"),
+    });
+    expect(eight.createRun).not.toHaveBeenCalled();
   });
 
   it("inherits a model explicitly pinned on the parent run", async () => {
@@ -439,12 +465,17 @@ describe("passing a helper's result back in a shared space", () => {
       userId: "member",
       sourceMessageId: "card",
     };
+    const publishSpaceChange = vi.fn(async () => undefined);
     const returned = returnHelperOutcome(
-      { prisma, events: { notify: vi.fn(async () => undefined) }, jobs: { enqueue } } as never,
+      {
+        prisma,
+        events: { notify: vi.fn(async () => undefined), publishSpaceChange },
+        jobs: { enqueue },
+      } as never,
       run,
       { status: "completed", text: "found three venues" },
     );
-    return { returned, createRun, enqueue };
+    return { returned, createRun, enqueue, publishSpaceChange };
   }
 
   it("returns attached files to the conversation under the result run", async () => {
@@ -461,6 +492,12 @@ describe("passing a helper's result back in a shared space", () => {
       expect.anything(),
       expect.objectContaining({ threadId: "chat", runId: "wake", blocks: [file] }),
     );
+  });
+
+  it("signals the specialists list that the report is in", async () => {
+    const h = shared();
+    await h.returned;
+    expect(h.publishSpaceChange).toHaveBeenCalledExactlyOnceWith("space", "specialists");
   });
 
   it("brings it back for a member who did not make the bot, as their own turn", async () => {

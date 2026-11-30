@@ -12,6 +12,11 @@ import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.too
 import { shellDescription } from "../../tools/builtin-computer.tool-definition.js";
 import { searchHistoryThisChat } from "../../tools/builtin-memory.tool-definition.js";
 import {
+  DATE_TOOL,
+  OPTCHAT_TOOL_NAMES,
+  ZOOM_TOOL,
+} from "../../tools/builtin-optchat.tool-definition.js";
+import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
   ROUTINE_RUN_HIDDEN_TOOLS,
@@ -42,6 +47,8 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "request_takeover",
   "run_subagent",
   "task_catalog",
+  ZOOM_TOOL,
+  DATE_TOOL,
   "recall_memory",
   "reflect_memory",
   "schedule_list",
@@ -150,6 +157,8 @@ export function selectBuiltinToolsForRun(options: {
   ticketBoardEnabled?: boolean;
   phoneCallsEnabled?: boolean;
   historyRetrievalEnabled?: boolean;
+  /** The run remembers its conversation as a view: it reads it with zoom and date, not the history tools. */
+  optchat?: boolean;
   /** See historyMyChatsAllowed; otherwise search_history offers only this chat. */
   historyMyChats?: boolean;
   /** A routine with its owner's computer: only OWN_PROMPT_ONLY_TOOLS. */
@@ -263,6 +272,9 @@ export function selectBuiltinToolsForRun(options: {
         tool.name !== "call_user") &&
       (options.historyRetrievalEnabled ||
         !["search_history", "read_history"].includes(tool.name)) &&
+      (options.optchat
+        ? !["search_history", "read_history"].includes(tool.name)
+        : !OPTCHAT_TOOL_NAMES.has(tool.name)) &&
       (!options.ownPromptOnly || OWN_PROMPT_ONLY_TOOLS.has(tool.name)) &&
       (options.meetingTranscriptsAvailable || tool.name !== READ_MEETING_TRANSCRIPT) &&
       (!options.messagingChannelRun ||

@@ -31,7 +31,7 @@ export function toPiImages(images: AgentRunRequest["currentTurnImages"]) {
  * Bump when the shape of replayed history changes (roles, labels, tool steps, images), so runs
  * record which replay format they used. Part of the prompt version.
  */
-export const HISTORY_FORMAT_VERSION = 5;
+export const HISTORY_FORMAT_VERSION = 6;
 
 /**
  * Provider, api and model stamped on replayed own replies. None matches a real model, so Pi
@@ -51,6 +51,8 @@ type HistoryMessage = Message & {
   rakazoHistory: true;
   rakazoMessageId?: string;
   rakazoCreatedAt?: string;
+  /** Context selection keeps this message whole: it is the run's memory of the conversation. */
+  rakazoPinned?: true;
 };
 
 type HistoryEntry = AgentRunRequest["history"][number];
@@ -60,7 +62,7 @@ type HistoryStep = Extract<
 >["steps"][number];
 type HistoryCommon = Pick<
   HistoryMessage,
-  "timestamp" | "rakazoHistory" | "rakazoMessageId" | "rakazoCreatedAt"
+  "timestamp" | "rakazoHistory" | "rakazoMessageId" | "rakazoCreatedAt" | "rakazoPinned"
 >;
 
 /** The bot's words before a step, capped as the text form caps step notes. */
@@ -368,6 +370,7 @@ export function toHistory(
       rakazoHistory: true as const,
       rakazoMessageId: m.id,
       rakazoCreatedAt: m.createdAt,
+      ...(m.pinned ? { rakazoPinned: true as const } : {}),
     };
     const turn = stored.turns.get(index);
     // The whole turn goes in under its reply, as sent: its prompt with that turn's notes, each

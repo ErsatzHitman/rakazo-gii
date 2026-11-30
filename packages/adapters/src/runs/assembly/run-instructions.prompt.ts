@@ -4,6 +4,8 @@ import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
 import type { UserComputerState } from "../tools/run-tools-user-computer.js";
 import { DESKTOP_HELD_FOR_TAKEOVER_MESSAGE } from "../turn/takeover-resume.prompt.js";
+import type { OptChatRole } from "./run-optchat.prompt.js";
+import { optchatViewInstruction } from "./run-optchat.prompt.js";
 import { replyGuidanceForOfferedTools } from "./run-replies.prompt.js";
 
 /** Added to the turn prompt when the user spoke this message on a live voice call. */
@@ -309,7 +311,7 @@ function listWords(words: readonly string[]): string {
 function offeredBuiltinClause(
   disabled: ReadonlySet<string> | undefined,
   name: string,
-  text: string,
+  text: string | undefined,
 ): string | undefined {
   return builtinOffered(disabled, name) ? text : undefined;
 }
@@ -438,10 +440,18 @@ export function userTurnInstructions(parts: {
   /** Whether this turn may start a background helper (only in the bot's own app chat). */
   backgroundHelpersAllowed?: boolean;
   userComputer?: UserComputerState;
+  /**
+   * The run remembers its conversation as a view and has no other bots to manage or message: it
+   * is told how to read the view, and gets no guidance on history search, teammates or fleets.
+   */
+  optchat?: OptChatRole;
 }): (string | undefined)[] {
+  const otherBots = !parts.optchat;
   return [
     RAKAZO_PLATFORM_INSTRUCTION,
     parts.botInstructions,
+    parts.optchat ? optchatViewInstruction(parts.optchat) : undefined,
+    otherBots &&
     parts.historyRetrievalEnabled &&
     builtinOffered(parts.disabledBuiltinTools, "search_history") &&
     builtinOffered(parts.disabledBuiltinTools, "read_history")
@@ -451,36 +461,45 @@ export function userTurnInstructions(parts: {
     parts.taskCatalogInstruction,
     parts.workspaceInstruction,
     parts.agentEnvironmentInstruction,
-    "A bot and a subagent are different. Never use both for the same request.",
+    otherBots
+      ? "A bot and a subagent are different. Never use both for the same request."
+      : undefined,
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "create_space",
       "create_space proposes a new privacy boundary inside the current organization. Use it when the user asks to create a space or separate data between teams or projects. Never claim the space exists before the tool succeeds.",
     ),
-    spawnBotClause(parts.disabledBuiltinTools),
+    otherBots ? spawnBotClause(parts.disabledBuiltinTools) : undefined,
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "update_bot",
-      'update_bot reads and changes your own settings: name (chat header and list label), description (the one-line public summary teammates see), private instructions (how you do your job), avatar, notifyOnFinish, dailyCheckIns (switch it off when the user asks you to stop checking in), model, thinkingLevel (how hard you reason; a standing request to think harder, or to answer faster, is a request to change it), readAloud, voice, replyMode, team chat listening and rules, memoryScope, and disableTools to turn built-in tools off. With bot_id it changes the name, description, color, notifications and those settings of another bot in this space, plus its computer; set_child_instructions and set_child_bot_model change its instructions and model. Call it with no fields to read them, for example when asked which model you run. Change a setting only when the user asks for that change; a standing rule for how you work ("from now on", "always") is a request to add it to your instructions, not just to follow it now. When you have no instructions yet and your job becomes clear, set your name, description and instructions yourself. Never claim a change without the tool. Pass color for a hex or encoded shape, artifact_id for an image in this space, or use_attached_image when they attached a picture on this message.',
+      `update_bot reads and changes your own settings: name (chat header and list label), description (the one-line public summary teammates see), private instructions (how you do your job), avatar, notifyOnFinish, dailyCheckIns (switch it off when the user asks you to stop checking in), model, thinkingLevel (how hard you reason; a standing request to think harder, or to answer faster, is a request to change it), readAloud, voice, replyMode, team chat listening and rules, memoryScope, and disableTools to turn built-in tools off.${otherBots ? " With bot_id it changes the name, description, color, notifications and those settings of another bot in this space, plus its computer; set_child_instructions and set_child_bot_model change its instructions and model." : ""} Call it with no fields to read them, for example when asked which model you run. Change a setting only when the user asks for that change; a standing rule for how you work ("from now on", "always") is a request to add it to your instructions, not just to follow it now. When you have no instructions yet and your job becomes clear, set your name, description and instructions yourself. Never claim a change without the tool. Pass color for a hex or encoded shape, artifact_id for an image in this space, or use_attached_image when they attached a picture on this message.`,
     ),
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "run_subagent",
-      parts.backgroundHelpersAllowed
-        ? "run_subagent delegates work independently and returns immediately. Use it for work another agent can complete. Its result comes back later; end your turn when nothing else needs doing, and remain available for new user messages. Wait for the needed results before giving a final answer, combine related results, and honor newer instructions or cancellation. Subagents can act under the applicable permissions and request approval in this chat."
-        : "Subagent delegation is unavailable in this conversation. Complete the work yourself; do not claim to have delegated it.",
+      // The Chief of Staff's identity says how it delegates.
+      !otherBots
+        ? undefined
+        : parts.backgroundHelpersAllowed
+          ? "run_subagent delegates work independently and returns immediately. Use it for work another agent can complete. Its result comes back later; end your turn when nothing else needs doing, and remain available for new user messages. Wait for the needed results before giving a final answer, combine related results, and honor newer instructions or cancellation. Subagents can act under the applicable permissions and request approval in this chat."
+          : "Subagent delegation is unavailable in this conversation. Complete the work yourself; do not claim to have delegated it.",
     ),
-    parts.botDirectory,
-    offeredBuiltinClause(
-      parts.disabledBuiltinTools,
-      "archive_bot",
-      "archive_bot safely archives a bot in this space, yourself included. Use it when the user asks to remove a bot, or when another bot is finished and unused. The user can restore it or permanently delete it later. confirm_name must exactly match its name.",
-    ),
-    fleetClause(
-      parts.offeredFleetTools,
-      Boolean(parts.backgroundHelpersAllowed) &&
-        builtinOffered(parts.disabledBuiltinTools, "run_subagent"),
-    ),
+    otherBots ? parts.botDirectory : undefined,
+    otherBots
+      ? offeredBuiltinClause(
+          parts.disabledBuiltinTools,
+          "archive_bot",
+          "archive_bot safely archives a bot in this space, yourself included. Use it when the user asks to remove a bot, or when another bot is finished and unused. The user can restore it or permanently delete it later. confirm_name must exactly match its name.",
+        )
+      : undefined,
+    otherBots
+      ? fleetClause(
+          parts.offeredFleetTools,
+          Boolean(parts.backgroundHelpersAllowed) &&
+            builtinOffered(parts.disabledBuiltinTools, "run_subagent"),
+        )
+      : undefined,
     parts.pluginLine,
     parts.agentSkillsLine,
     parts.agentSkillsLine &&
