@@ -642,13 +642,11 @@ it("still reads the screen when the refresh after this tab's release fails", asy
       bots: [],
       botsRef: { current: [] },
       activeBotId: { current: "bot-1" },
-      activeGroupId: { current: undefined },
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(async () => {
         throw new Error("offline");
       }),
-      refreshGroupThread: vi.fn(),
       onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
@@ -692,11 +690,9 @@ it("reads the new screen beside the thread refresh after this tab releases contr
       bots: [],
       botsRef: { current: [] },
       activeBotId: { current: "bot-1" },
-      activeGroupId: { current: undefined },
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread,
-      refreshGroupThread: vi.fn(),
       onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
@@ -763,11 +759,9 @@ it("closes the computer view on Escape, but not on the Escape that ends an IME c
       bots: [],
       botsRef: { current: [] },
       activeBotId: { current: undefined },
-      activeGroupId: { current: undefined },
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(),
-      refreshGroupThread: vi.fn(),
       onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
@@ -825,11 +819,9 @@ it("reads a running computer's screen for the bot panel without keeping it awake
       bots: [bot],
       botsRef: { current: [bot] },
       activeBotId: { current: "bot-1" },
-      activeGroupId: { current: undefined },
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(),
-      refreshGroupThread: vi.fn(),
       onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
@@ -891,14 +883,12 @@ async function renderTakingControl(
       bots: [bot],
       botsRef: { current: [bot] },
       activeBotId: { current: "bot-1" },
-      activeGroupId: { current: undefined },
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(async () => {
         state.commitComputer(held);
         return {} as never;
       }),
-      refreshGroupThread: vi.fn(),
       onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
@@ -1085,11 +1075,9 @@ it("offers Upgrade instead of a retry once the computer hours are spent", async 
       bots: [],
       botsRef: { current: [] },
       activeBotId: { current: undefined },
-      activeGroupId: { current: undefined },
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(),
-      refreshGroupThread: vi.fn(),
       onUpgrade,
       onSendError: vi.fn(),
     });
@@ -1122,11 +1110,9 @@ it("offers Recover for a computer that failed to boot", async () => {
       bots: [bot],
       botsRef: { current: [bot] },
       activeBotId: { current: "bot-fixture" },
-      activeGroupId: { current: undefined },
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(),
-      refreshGroupThread: vi.fn(),
       onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });

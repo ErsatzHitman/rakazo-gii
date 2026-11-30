@@ -62,7 +62,7 @@ vi.mock("expo-web-browser", () => ({ openAuthSessionAsync: state.authSession }))
 vi.mock("../../components/integrations/plugin-icon", () => ({
   PluginIcon: ({ name }: { name: string }) => <span>{name[0]}</span>,
 }));
-vi.mock("../inbox/last-bot", () => ({ loadLastBotId: () => state.lastBot() }));
+vi.mock("../chief/chief-id", () => ({ loadChiefId: () => state.lastBot() }));
 vi.mock("../appearance/appearance", () => ({
   mobileTokens: () => ({ destructive: "red", success: "green", warning: "orange" }),
 }));

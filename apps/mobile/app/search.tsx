@@ -1,21 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
-import { botColors, typeScale } from "@rakazo/ui-tokens";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { NativeStackNavigationProp } from "expo-router";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
-import {
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
 import {
   AccessibilityInfo,
-  Alert,
   FlatList,
   Platform,
   Pressable,
@@ -27,21 +18,15 @@ import {
 } from "react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BotAvatar } from "../components/bots/bot-avatar";
-import { GroupAvatar } from "../components/bots/group-avatar";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSymbol } from "../components/native/native-symbol";
-import { currentApiBase, selectedSpaceId, spaceSelectionSeq } from "../lib/api/api";
-import { selectSpace } from "../lib/api/api-server";
-import { currentSessionGeneration } from "../lib/api/session";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useUiLocale } from "../lib/i18n/i18n";
 import { readableGutters } from "../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../lib/layout/content-bottom-inset";
 import { native, useThemedStyles } from "../lib/native/native";
-import { getSearchInbox, subscribeSearchInbox } from "../lib/search/search-inbox";
 import type { SearchSheetRow } from "../lib/search/search-sheet";
 import { searchSheetRows } from "../lib/search/search-sheet";
 import { useSearch } from "../lib/search/use-search";
@@ -71,9 +56,8 @@ export default function SearchSheet() {
   const attempt = useRef(0);
   const focused = useRef(false);
   const [query, setQuery] = useState("");
-  const spaces = useSyncExternalStore(subscribeSearchInbox, getSearchInbox);
   const { hits, loading, error, retry } = useSearch(query);
-  const rows = useMemo(() => searchSheetRows(spaces, query, hits), [spaces, query, hits, locale]);
+  const rows = useMemo(() => searchSheetRows(query, hits), [query, hits, locale]);
   // The search field keeps focus, so tell screen readers once when a typed query finishes with no
   // rows. Keyed to the loading edge: `loading` only falls after a response, so a query typed before
   // its debounce ends (or cleared mid-search) is never announced.
@@ -124,54 +108,15 @@ export default function SearchSheet() {
     if (!focused.current || opening.current) return;
     opening.current = true;
     const currentAttempt = ++attempt.current;
-    const isCurrent = () => focused.current && attempt.current === currentAttempt;
-    const previousSpaceId = selectedSpaceId();
-    const generation = currentSessionGeneration();
-    const apiBase = currentApiBase();
-    let selected = false;
-    let selectionSeq: number | undefined;
-    let navigated = false;
     try {
-      if (row.spaceId) {
-        const selection = selectSpace(row.spaceId);
-        selectionSeq = spaceSelectionSeq();
-        selected = await selection;
-        if (
-          !isCurrent() ||
-          selectionSeq !== spaceSelectionSeq() ||
-          (selected && selectedSpaceId() !== row.spaceId)
-        )
-          return;
-        if (!selected) {
-          Alert.alert(t`Could not switch spaces`, t`Try again.`);
-          return;
-        }
-      }
       await KeyboardController.dismiss();
-      if (
-        !isCurrent() ||
-        (selectionSeq !== undefined &&
-          (selectionSeq !== spaceSelectionSeq() || selectedSpaceId() !== row.spaceId))
-      )
-        return;
-      // Replace removes the sheet from history while preserving messageId search jumps.
-      navigated = true;
-      router.replace(row.destination);
+      if (!focused.current || attempt.current !== currentAttempt) return;
+      // The conversation is the screen under this sheet: close the sheet onto it, keeping the
+      // message to jump to.
+      if (row.destination.pathname === "/") router.dismissTo(row.destination);
+      else router.replace(row.destination);
     } finally {
-      // Native dismissal can outlive the switch; newer selections (even pending) own it now.
-      if (
-        !navigated &&
-        !isCurrent() &&
-        selected &&
-        selectionSeq === spaceSelectionSeq() &&
-        previousSpaceId !== row.spaceId &&
-        selectedSpaceId() === row.spaceId &&
-        generation === currentSessionGeneration() &&
-        apiBase === currentApiBase()
-      ) {
-        await selectSpace(previousSpaceId ?? "").catch(() => false);
-      }
-      if (isCurrent()) opening.current = false;
+      if (attempt.current === currentAttempt) opening.current = false;
     }
   };
 
@@ -253,7 +198,7 @@ export default function SearchSheet() {
           paddingBottom: contentBottomInset + 16,
         }}
         ListEmptyComponent={
-          error ? undefined : (
+          error || !query.trim() ? undefined : (
             <Text style={styles.empty}>{loading ? t`Searching…` : t`No results`}</Text>
           )
         }
@@ -279,20 +224,9 @@ export default function SearchSheet() {
             onPress={() => void open(item)}
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
-            {item.group ? (
-              <GroupAvatar members={item.group.members} size={54} />
-            ) : item.bot ? (
-              <BotAvatar
-                identity={item.bot.id}
-                color={item.bot.color || botColors[3]}
-                avatarSet={item.bot.avatarSet}
-                status={item.bot.status}
-              />
-            ) : (
-              <View style={styles.neutralAvatar}>
-                <NativeSymbol {...kindIcons[item.kind]} color={tokens.mutedForeground} size={24} />
-              </View>
-            )}
+            <View style={styles.neutralAvatar}>
+              <NativeSymbol {...kindIcons[item.kind]} color={tokens.mutedForeground} size={24} />
+            </View>
             <View style={styles.body}>
               <View style={styles.rowTop}>
                 <Text numberOfLines={1} style={styles.name}>

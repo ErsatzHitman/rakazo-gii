@@ -1,4 +1,3 @@
-import { useLingui } from "@lingui/react/macro";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { AccountMenu } from "../../components/account/AccountMenu";
@@ -8,13 +7,10 @@ import { useSignOut } from "../../lib/auth/sign-out";
 import { linkedPlanSearch } from "../../lib/billing/plan-selection";
 import type { ModelCatalogEntry } from "../../lib/models/model-auth";
 import { rpc } from "../../lib/query/rpc";
-import { errorText } from "../../lib/query/user-error";
-import { FirstBotRetry } from "./first-bot";
 import { ModelStep } from "./model-step";
 import { useOnboardingModel } from "./use-onboarding-model";
 
 export function OnboardingPage() {
-  const { t } = useLingui();
   const navigate = useNavigate();
   const { search } = useLocation();
   const currentSearch = useRef(search);
@@ -25,19 +21,18 @@ export function OnboardingPage() {
   const fieldId = useId();
   const { step: routeStep } = useParams();
   const linkedStep = routeStep === "survey" || routeStep === "model" ? routeStep : undefined;
-  const [creatingBot, setCreatingBot] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [surveyDone, setSurveyDone] = useState(false);
-  const step = creatingBot ? "bot" : surveyDone ? "loading" : (linkedStep ?? "loading");
+  const step = opening || surveyDone ? "loading" : (linkedStep ?? "loading");
   const [billingEnabled, setBillingEnabled] = useState(false);
-  const [afterSurvey, setAfterSurvey] = useState<"model" | "bot" | null>(null);
+  const [afterSurvey, setAfterSurvey] = useState<"model" | "app" | null>(null);
   const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
   const model = useOnboardingModel({
     catalog,
     billingEnabled,
-    onConnected: () => goTo("bot"),
+    onConnected: () => goTo("app"),
   });
-  const { error, modelProbe, setError } = model;
-  const createStartedRef = useRef(false);
+  const { modelProbe, setError } = model;
   const { signingOut, logOut } = useSignOut("/sign-in", setError);
 
   useEffect(() => {
@@ -51,14 +46,14 @@ export function OnboardingPage() {
         if (signal.aborted) return;
         setBillingEnabled(me.billingEnabled);
         setCatalog(models);
-        const next = me.needsModel ? "model" : "bot";
+        const next = me.needsModel ? "model" : "app";
         setAfterSurvey(next);
         if (!linkedStep) goTo(me.needsSignupSurvey ? "survey" : next);
       })
       .catch(() => {
         if (signal.aborted) return;
-        setAfterSurvey("bot");
-        if (!linkedStep) goTo("bot");
+        setAfterSurvey("app");
+        if (!linkedStep) goTo("app");
       });
     return () => {
       leaving.abort();
@@ -72,41 +67,20 @@ export function OnboardingPage() {
     goTo(afterSurvey);
   }, [surveyDone, afterSurvey]);
 
-  function goTo(next: "survey" | "model" | "bot") {
-    if (next === "bot") setCreatingBot(true);
+  /** The Chief of Staff is ready by the time the app opens, so the last step is the app itself. */
+  function goTo(next: "survey" | "model" | "app") {
+    if (next === "app") {
+      setOpening(true);
+      navigate({ pathname: "/app", search: linkedPlanSearch(currentSearch.current) });
+      return;
+    }
     navigate(
-      {
-        pathname: next === "bot" ? "/onboarding" : `/onboarding/${next}`,
-        search: linkedPlanSearch(currentSearch.current),
-      },
+      { pathname: `/onboarding/${next}`, search: linkedPlanSearch(currentSearch.current) },
       { replace: true },
     );
   }
 
-  async function createFirstBot() {
-    if (createStartedRef.current) return;
-    createStartedRef.current = true;
-    setError(null);
-    try {
-      // The server creates and greets Chief only in a Space that never held a chat; otherwise
-      // the app shows the Space as it is.
-      const { botId } = await rpc.onboarding.firstBot();
-      navigate({
-        pathname: botId ? `/app/${botId}` : "/app",
-        search: linkedPlanSearch(currentSearch.current),
-      });
-    } catch (err) {
-      createStartedRef.current = false;
-      setError(errorText(err, t`Could not create your bot`));
-    }
-  }
-
-  useEffect(() => {
-    if (step !== "bot") return;
-    void createFirstBot();
-  }, [step]);
-
-  if (step === "loading" || (step === "bot" && !error)) return <PageLoading />;
+  if (step === "loading") return <PageLoading />;
 
   return (
     <div className="min-h-full bg-background px-6 py-12" data-rakazo-surface="onboarding">
@@ -114,9 +88,6 @@ export function OnboardingPage() {
       <div className="mx-auto w-full max-w-[560px]">
         {step === "survey" ? <SignupSurvey onDone={() => setSurveyDone(true)} /> : null}
         {step === "model" ? <ModelStep model={model} fieldId={fieldId} /> : null}
-        {step === "bot" ? (
-          <FirstBotRetry error={error} onRetry={() => void createFirstBot()} />
-        ) : null}
       </div>
     </div>
   );

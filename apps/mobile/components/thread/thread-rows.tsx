@@ -58,7 +58,6 @@ export function useLatestRowActions(current: MessageRowActions): MessageRowActio
       previewImage: (target, gallery) => rowActionsRef.current.previewImage(target, gallery),
       jump: (id) => rowActionsRef.current.jump(id),
       dismissChoice: (id, question) => rowActionsRef.current.dismissChoice(id, question),
-      openPeerChat: (peer) => rowActionsRef.current.openPeerChat(peer),
       layout: (id, y, index) => rowActionsRef.current.layout(id, y, index),
     }),
     [],
@@ -77,7 +76,7 @@ export function useThreadRows({
   readOnly,
   onCall,
   displayName,
-  mentionBots,
+  bots,
   currentBot,
   currentBotStatus,
   userBubble,
@@ -93,11 +92,11 @@ export function useThreadRows({
   rowActions: MessageRowActions;
   botId?: string;
   groupId?: string;
-  inGroup: boolean;
-  readOnly: boolean;
+  inGroup?: boolean;
+  readOnly?: boolean;
   onCall: boolean;
   displayName?: string;
-  mentionBots: MobileBot[];
+  bots: MobileBot[];
   currentBot?: MobileBot;
   currentBotStatus?: string;
   userBubble?: UserBubble;
@@ -146,7 +145,7 @@ export function useThreadRows({
         (message.replyPreview?.role ?? parent?.role) === "user"
           ? (otherAuthor(message.replyPreview?.author ?? parent?.author, userId)?.name ?? t`You`)
           : (memberName(snap?.members, replyBotId) ??
-            mentionBots.find((bot) => bot.id === replyBotId)?.name ??
+            bots.find((bot) => bot.id === replyBotId)?.name ??
             displayName ??
             t`Bot`);
       const messageReactions = reactionView.reactions.get(message.id);
@@ -174,7 +173,7 @@ export function useThreadRows({
           botName={displayName}
           hideSenderLabel={!options?.enableJump && continuedSenderIds.has(message.id)}
           showBotSenderName={showBotSenderName}
-          bots={mentionBots}
+          bots={bots}
           members={snap?.members}
           readOnly={readOnly}
           onCall={onCall}
@@ -220,7 +219,7 @@ export function useThreadRows({
       snap?.members,
       snap?.activeRuns,
       snap?.run,
-      mentionBots,
+      bots,
       displayName,
       reactionView,
       exchanges,

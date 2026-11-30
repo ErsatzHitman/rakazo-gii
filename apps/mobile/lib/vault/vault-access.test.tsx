@@ -26,7 +26,7 @@ vi.mock("../native/native", () => ({
   native: {},
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
-vi.mock("../inbox/activity", () => ({ formatActivityRelativeTime: () => "2h ago" }));
+vi.mock("../i18n/relative-time", () => ({ formatActivityRelativeTime: () => "2h ago" }));
 vi.mock("react-native", () => ({
   Modal: element("div"),
   Platform: { OS: "ios" },

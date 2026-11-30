@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from "react";
 
 export type PinnedAround = {
   botId?: string;
-  groupId?: string;
   messageId: string;
   threadId: string;
   messages: ThreadMessage[];

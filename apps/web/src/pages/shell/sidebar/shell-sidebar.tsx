@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Group, NavLink } from "@rakazo/contracts";
+import type { Bot, NavLink } from "@rakazo/contracts";
 import { accountDisplay } from "@rakazo/core";
 import { formatBillingDate } from "@rakazo/i18n/billing";
 import {
@@ -19,14 +19,11 @@ import { useBilling } from "../../../components/billing/SubscriptionGate";
 import { CreateOrganizationDialog } from "../../../components/spaces/CreateOrganizationDialog";
 import { InviteDialog } from "../../../components/spaces/InviteDialog";
 import { useSignOut } from "../../../lib/auth/sign-out";
-import type { BotsSidebarDensity } from "../../../lib/preferences/bots-sidebar-density-pref";
 import { useQueryUserId } from "../../../lib/query/query";
 import { switchOrganization, useOrganizations } from "../../../lib/spaces/organizations";
 import { ActivityList } from "../../space/ActivityList";
 import { SpaceSearchResults } from "../../space/SpaceSearch";
 import { useAppRail } from "../app-rail";
-import type { ChatMenuState } from "../chat/chat-context-menu";
-import type { Panel } from "../right-panel-state";
 import type { SettingsSection } from "../shell-overlay-url";
 import { SidebarFooter } from "./sidebar-footer";
 import { SidebarHeader } from "./sidebar-header";
@@ -56,31 +53,21 @@ function resetFadeWhenUnscrollable(event: UIEvent<HTMLDivElement>) {
 
 type User = { name?: string | null; email?: string; image?: string | null };
 
-/** The bots sidebar: a drawer on phones, collapsible to icons elsewhere. */
+/** The sidebar: a drawer on phones, collapsible to icons elsewhere. */
 export function ShellSidebar({
   scrollRef,
   isMobile,
   mobileOpen,
   setMobileOpen,
-  density,
   collapsed,
   mini,
   setCollapsedPref,
-  createMenuOpen,
-  setCreateMenuOpen,
   search,
   bots,
-  groups,
   collapsedSidebarSections,
   toggleSidebarSection,
-  setPanel,
   navigate,
-  setNewSpaceOpen,
-  openAgentImport,
-  setCreateBotOpen,
-  chatMenu,
   roster,
-  archived,
   footerLogos,
   user,
   boardEnabled,
@@ -94,25 +81,15 @@ export function ShellSidebar({
   isMobile: boolean;
   mobileOpen: boolean;
   setMobileOpen: (open: boolean) => void;
-  density: BotsSidebarDensity;
   collapsed: boolean;
   mini: boolean;
   setCollapsedPref: (collapsed: boolean) => void;
-  createMenuOpen: boolean;
-  setCreateMenuOpen: (open: boolean) => void;
   search: SidebarSearch;
   bots: Bot[];
-  groups: Group[];
   collapsedSidebarSections: ReadonlySet<string>;
   toggleSidebarSection: (key: string) => void;
-  setPanel: (panel: Panel) => void;
   navigate: (path: string) => void;
-  setNewSpaceOpen: (open: boolean) => void;
-  openAgentImport: () => void;
-  setCreateBotOpen: (open: boolean) => void;
-  chatMenu: ChatMenuState;
   roster: ReactNode;
-  archived: ReactNode;
   footerLogos: Array<{ name: string; logo?: string | null }>;
   user: User | undefined;
   boardEnabled: boolean;
@@ -164,7 +141,6 @@ export function ShellSidebar({
         data-space-switch="sidebar"
         inert={isMobile && !mobileOpen ? true : undefined}
         aria-hidden={isMobile && !mobileOpen ? true : undefined}
-        data-bots-sidebar-density={density}
         data-collapsed={collapsed ? "true" : "false"}
         className={
           isMobile
@@ -175,8 +151,6 @@ export function ShellSidebar({
       >
         <SidebarHeader
           mini={mini}
-          createMenuOpen={createMenuOpen}
-          setCreateMenuOpen={setCreateMenuOpen}
           activityMode={activityMode}
           toggleActivityMode={toggleActivityMode}
           searchOpen={searchOpen}
@@ -191,13 +165,6 @@ export function ShellSidebar({
             focusSidebarSearch();
           }}
           setBotsSidebarCollapsedPref={setCollapsedPref}
-          bots={bots}
-          setMobileSidebarOpen={setMobileOpen}
-          setPanel={setPanel}
-          navigate={navigate}
-          setNewSpaceOpen={setNewSpaceOpen}
-          openAgentImport={openAgentImport}
-          setCreateBotOpen={setCreateBotOpen}
         />
         {mini ||
         !(
@@ -271,21 +238,15 @@ export function ShellSidebar({
               error={searchError}
               onRetry={retrySearch}
               onSelect={(hit) => jumpToSearchHit(hit)}
-              chatMenu={chatMenu}
             />
           ) : activityMode && !mini ? (
             <ActivityList
               bots={bots}
-              groups={groups}
               toggledSections={collapsedSidebarSections}
               onToggleSection={toggleSidebarSection}
               onOpenBot={(bot) => {
                 setMobileOpen(false);
                 navigate(`/app/${bot.id}`);
-              }}
-              onOpenGroup={(group) => {
-                setMobileOpen(false);
-                navigate(`/app/g/${group.id}`);
               }}
               filters={activityFilters}
               onFiltersChange={setActivityFilters}
@@ -293,23 +254,12 @@ export function ShellSidebar({
               filtersId={activityFiltersId}
               onOpenRun={(run) => {
                 setMobileOpen(false);
-                if (run.groupId) navigate(`/app/g/${run.groupId}`);
-                else navigate(`/app/${run.botId}`);
+                navigate(`/app/${run.botId}`);
               }}
             />
           ) : (
             roster
           )}
-        </div>
-        {/* One height limit for every shelf, so open shelves never squeeze out the chat list. */}
-        <div
-          className={
-            mini || activityMode
-              ? "hidden"
-              : "rk-scroll flex max-h-[40vh] shrink-0 flex-col overflow-y-auto px-2.5 pb-1"
-          }
-        >
-          {archived}
         </div>
         <div className={mini ? "hidden" : "contents"}>
           <PasskeyOffer />

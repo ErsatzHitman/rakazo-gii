@@ -12,7 +12,7 @@ import { useTextEditDialog } from "../components/bots/profile-edit-dialog";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
 import { LongPressMenu } from "../components/ui/long-press-menu";
 import { rpc } from "../lib/api/api";
-import { formatActivityRelativeTime } from "../lib/inbox/activity";
+import { formatActivityRelativeTime } from "../lib/i18n/relative-time";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { getLatestPage, removePage, renamePage } from "../lib/pages/pages";

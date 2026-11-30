@@ -6,7 +6,6 @@ import { useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { useBotEmail, useBotEmailRows } from "../components/bots/bot-email";
-import { botProfileMenuOptions, useBotProfileActions } from "../components/bots/bot-profile-menu";
 import { glassHeaderOptions } from "../components/native/glass-title";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSymbol } from "../components/native/native-symbol";
@@ -48,7 +47,6 @@ function BotProfileScreen() {
     computerRead.isFetchedAfterMount && !computerRead.isError ? computerRead.data : null;
   const name = displayName(bot?.name ?? nameParam, t`Bot`);
   const { routines } = useBotRoutines(botId);
-  const actions = useBotProfileActions(botId, name);
   // The chat list's Silence notifications saves the same setting.
   const notify = useNotifyOnFinish(botId, bot?.notifyOnFinish ?? true, (error) =>
     Alert.alert(t`Could not update notifications`, errorText(error, t`Try again.`)),
@@ -65,7 +63,6 @@ function BotProfileScreen() {
           ...glassHeaderOptions(name),
           // The avatar and name below name the page; the bar title stays for the back menu.
           ...(Platform.OS === "ios" ? { headerTitle: "" } : null),
-          ...(botId ? botProfileMenuOptions(actions, t`Bot actions`, tokens.foreground) : null),
         }}
       />
       <View style={styles.identity}>

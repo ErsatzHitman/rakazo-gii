@@ -150,31 +150,8 @@ test("saves a contact, a card billed to it, and a login from Settings, showing n
   await expect(detail.getByTestId("vault-item-access-detail")).toHaveText("BotsBlock");
   await captureScreenshot(page, testInfo, "vault-item-access-detail");
 
-  // A key every bot but one may use.
-  await rpc(page, "bots/create", {
-    name: "Researcher",
-    title: "",
-    description: "",
-    instructions: "",
-    notifyOnFinish: false,
-  });
   await page.getByTestId("settings-back").click();
-  await startNew("api_key");
-  await editor.getByLabel("Site", { exact: true }).fill("https://scoped.example.test");
-  await editor.getByLabel("Value", { exact: true }).fill(`fake-scoped-key-${stamp}`);
-  await editor.getByTestId("agent-access").getByRole("button").click();
-  await page.getByRole("menuitemcheckbox", { name: "Researcher" }).click();
-  await page.keyboard.press("Escape");
-  await captureScreenshot(page, testInfo, "vault-item-chosen-bots");
-  await editor.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(editor).toHaveCount(0);
-  await vault.getByText("scoped.example.test", { exact: true }).click();
-  const chosen = detail.getByTestId("vault-item-access-detail");
-  await expect(chosen).toHaveText(/^Bots./);
-  await expect(chosen).not.toContainText("Researcher");
-
   // A key no bot may use yet: every bot let go of.
-  await page.getByTestId("settings-back").click();
   await startNew("api_key");
   await editor.getByLabel("Site", { exact: true }).fill("https://none.example.test");
   await editor.getByLabel("Value", { exact: true }).fill(`fake-none-key-${stamp}`);

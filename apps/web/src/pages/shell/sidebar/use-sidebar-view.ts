@@ -1,41 +1,34 @@
-import { useLingui } from "@lingui/react/macro";
-import type { Bot, BotSection, Group, Me, Space } from "@rakazo/contracts";
-import { chatSnoozed } from "@rakazo/core";
+import type { Bot, Me, Space, SpaceBot } from "@rakazo/contracts";
 import { useMemo, useState } from "react";
 import { useDesktopBadge } from "../../../lib/platform/use-desktop-badge";
 import {
   readBotsSidebarCollapsed,
   writeBotsSidebarCollapsed,
 } from "../../../lib/preferences/bots-sidebar-pref";
-import type { SnoozedChat } from "./snoozed-chats";
-import { countUnreadChats, sidebarGroupsForSpaces } from "./space-sidebar";
 
-/**
- * What the sidebar shows: whether it is collapsed, every space's chats grouped for the roster, the
- * snoozed ones, and the unread count on the Dock badge.
- */
+/** One Space as the sidebar lists it: its name, who shares it, and its Chief of Staff. */
+export type SidebarSpace = {
+  id: string;
+  name: string;
+  shared: boolean;
+  hasGuests: boolean;
+  bots: readonly SpaceBot[];
+};
+
+/** What the sidebar shows: whether it is collapsed, every Space with its assistant, and the Dock badge. */
 export function useSidebarView({
   userId,
   isMobile,
   bootstrapMe,
   spaces,
   bots,
-  groups,
-  botSections,
-  searchQuery,
-  now,
 }: {
   userId: string | undefined;
   isMobile: boolean;
   bootstrapMe: Me | null | undefined;
   spaces: Space[];
   bots: Bot[];
-  groups: Group[];
-  botSections: BotSection[];
-  searchQuery: string;
-  now: number;
 }) {
-  const { t } = useLingui();
   // Read while rendering, so returning to chats does not animate the sidebar shut.
   const [collapsed, setCollapsed] = useState(() => readBotsSidebarCollapsed(userId));
   const [collapsedFor, setCollapsedFor] = useState(userId);
@@ -49,53 +42,26 @@ export function useSidebarView({
   }
   const mini = collapsed && !isMobile;
 
-  const sidebarSpaces = useMemo(
-    () =>
-      spaces.length > 0
-        ? spaces.map((space) =>
-            space.id === bootstrapMe?.spaceId ? { ...space, bots, groups, botSections } : space,
-          )
-        : bootstrapMe
-          ? [
-              {
-                id: bootstrapMe.spaceId,
-                name: "Personal",
-                isDefault: true,
-                hasContent: true,
-                canRename: false,
-                canDelete: false,
-                bots,
-                groups,
-                botSections,
-              },
-            ]
-          : [],
-    [bootstrapMe, botSections, bots, groups, spaces],
-  );
-  const sidebarGroups = useMemo(
-    () =>
-      sidebarGroupsForSpaces(
-        sidebarSpaces,
-        mini ? "" : searchQuery,
-        { pinned: t`Pinned`, unassigned: t`Unassigned` },
-        now,
-      ),
-    [sidebarSpaces, searchQuery, mini, t, now],
-  );
-  // The Dock badge ignores the roster search box: a filter must not hide unread chats.
-  const unreadChatCount = useMemo(
-    () => countUnreadChats(sidebarGroupsForSpaces(sidebarSpaces, "", undefined, now)),
-    [sidebarSpaces, now],
+  const sidebarSpaces = useMemo<SidebarSpace[]>(() => {
+    const listed = spaces.length > 0 ? spaces : bootstrapMe ? [undefined] : [];
+    return listed.map((space) => {
+      const id = space?.id ?? bootstrapMe?.spaceId ?? "";
+      return {
+        id,
+        name: space?.name ?? "",
+        shared: space?.shared === true,
+        hasGuests: space?.hasGuests === true,
+        // The open Space's assistant is the live one; the others are as the last read left them.
+        bots: id === bootstrapMe?.spaceId ? bots : (space?.bots ?? []),
+      };
+    });
+  }, [bootstrapMe, bots, spaces]);
+  // The Dock badge counts unread chats in every Space.
+  const unreadChatCount = sidebarSpaces.reduce(
+    (count, space) => count + space.bots.filter((bot) => bot.unread).length,
+    0,
   );
   useDesktopBadge(userId ? unreadChatCount : 0);
-  const snoozed: SnoozedChat[] = sidebarSpaces.flatMap((space) => [
-    ...space.bots
-      .filter((chat) => chatSnoozed(chat, now))
-      .map((chat) => ({ kind: "bot" as const, chat })),
-    ...space.groups
-      .filter((chat) => chatSnoozed(chat, now))
-      .map((chat) => ({ kind: "group" as const, chat })),
-  ]);
 
-  return { collapsed, setCollapsed, setCollapsedPref, mini, sidebarGroups, snoozed };
+  return { collapsed, setCollapsed, setCollapsedPref, mini, sidebarSpaces };
 }

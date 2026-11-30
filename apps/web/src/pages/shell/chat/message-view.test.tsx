@@ -81,7 +81,6 @@ function renderView(
         message={message}
         onAnswer={vi.fn()}
         onOpenBot={vi.fn()}
-        onOpenPeerMessages={vi.fn()}
         peerBot={existingBot}
         onRefresh={vi.fn()}
         onBotChanged={vi.fn()}
@@ -216,7 +215,6 @@ it("keeps an edit made after a save when the saved status arrives late", async (
         }}
         onAnswer={vi.fn()}
         onOpenBot={vi.fn()}
-        onOpenPeerMessages={vi.fn()}
         peerBot={existingBot}
         onRefresh={() => Promise.reject(new Error("offline"))}
         onBotChanged={vi.fn()}
@@ -379,8 +377,7 @@ it("disables starting a read while a call holds the speaker, keeping stop availa
   expect(onSpeak).toHaveBeenCalledTimes(1);
 });
 
-it("opens one counted peer line without an inline reply toggle", () => {
-  const open = vi.fn();
+it("shows one counted peer line without an inline reply toggle", () => {
   renderView(
     "bot",
     [{ kind: "bot_message_sent", toBotId: "peer", toBotName: "Researcher", text: "Request" }],
@@ -391,14 +388,11 @@ it("opens one counted peer line without an inline reply toggle", () => {
         count: 3,
         direction: "sent",
       },
-      onOpenPeerMessages: open,
     },
   );
-  const line = container.querySelector<HTMLButtonElement>('[data-testid="peer-receipt-chip"]');
-  expect(line?.getAttribute("aria-label")).toBe("3 messages with Researcher");
+  const line = container.querySelector('[data-testid="peer-receipt-chip"]');
+  expect(line?.textContent).toBe("3 messages with Researcher");
   expect(container.querySelector('[data-testid="peer-replies-toggle"]')).toBeNull();
-  act(() => line?.click());
-  expect(open).toHaveBeenCalledWith({ peerBotId: "peer", peerBotName: "Researcher" });
 });
 
 it("sends a settings Undo through the chat's space client", async () => {

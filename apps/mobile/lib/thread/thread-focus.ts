@@ -2,8 +2,6 @@ import { useFocusEffect, useNavigation } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect } from "react";
 import { AppState } from "react-native";
-import { selectedSpaceId } from "../api/api";
-import { saveLastBotId } from "../inbox/last-bot";
 import { cancelFocusPrompt, focusPromptThreadActive } from "../notifications/focus-prompt";
 import {
   dismissThreadNotifications,
@@ -13,20 +11,18 @@ import { useOpenNotificationThread } from "../notifications/use-open-notificatio
 
 /**
  * What the chat does while it is in front: clears its notifications, holds the bot's delayed
- * setup prompt, remembers the bot, and catches up on read state and spoken replies on return.
+ * setup prompt, and catches up on read state and spoken replies on return.
  */
 export function useThreadFocus({
   botId,
-  readOnly,
   notificationThreadId,
-  refreshMentionBots,
+  refreshBots,
   markReadIfVisible,
   speakFinishedReplyRef,
 }: {
   botId?: string;
-  readOnly: boolean;
   notificationThreadId?: string;
-  refreshMentionBots: () => Promise<unknown>;
+  refreshBots: () => Promise<unknown>;
   markReadIfVisible: () => void;
   speakFinishedReplyRef: RefObject<() => void>;
 }) {
@@ -53,17 +49,11 @@ export function useThreadFocus({
   // Covers returning from a pushed screen; the AppState listener covers returning from background.
   useFocusEffect(
     useCallback(() => {
-      if (botId && !readOnly) {
-        focusPromptThreadActive(botId);
-        void saveLastBotId(botId, selectedSpaceId()).catch(() => undefined);
-      } else {
-        // Group thread focus: prior bot screen may stay mounted, so clear any delayed setup.
-        cancelFocusPrompt();
-      }
-      void refreshMentionBots();
+      if (botId) focusPromptThreadActive(botId);
+      void refreshBots();
       markReadIfVisible();
-      if (!readOnly) speakFinishedReplyRef.current();
-    }, [botId, readOnly, markReadIfVisible, refreshMentionBots]),
+      speakFinishedReplyRef.current();
+    }, [botId, markReadIfVisible, refreshBots]),
   );
 
   useOpenNotificationThread({

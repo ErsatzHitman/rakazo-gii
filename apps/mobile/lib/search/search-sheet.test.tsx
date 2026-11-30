@@ -7,52 +7,24 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import SearchSheet from "../../app/search";
-import { selectSpace } from "../api/api-server";
-import type { InboxSpace } from "../inbox/inbox-spaces";
 import type * as Search from "./search";
 
 const state = vi.hoisted(() => ({
   search: vi.fn(),
   replace: vi.fn(),
+  dismissTo: vi.fn(),
   back: vi.fn(),
   lifecycle: new Map<string, () => void>(),
   transitionStart: undefined as undefined | ((event: { data: { closing: boolean } }) => void),
-  selectSpace: vi.fn(),
-  selectionSeq: 0,
-  spaceId: "space-a" as string | null,
-  persistedSpaceId: "space-a",
-  generation: 1,
-  apiBase: "https://example.test",
   dismiss: vi.fn(),
   alert: vi.fn(),
   announce: vi.fn(),
   platform: { OS: "ios" },
 }));
-const bot = {
-  id: "bot-a",
-  name: "Scout",
-  title: "Research",
-  preview: "Latest reply",
-  spaceId: "space-a",
-  color: "gray",
-  status: "idle",
-};
-const group = {
-  id: "group-a",
-  name: "Team",
-  preview: "Team reply",
-  spaceId: "space-b",
-  members: [],
-};
-// An archived bot sits in the roster while its read-only chat opens; search must skip it.
-const archived = { ...bot, id: "bot-archived", name: "Old helper", archivedAt: "2026-01-02" };
-const spaces = [
-  { id: "space-a", bots: [bot, archived], groups: [group] },
-] as unknown as InboxSpace[];
 const message = {
   kind: "message" as const,
   botId: "bot-a",
-  botName: "Scout",
+  botName: "Chief of Staff",
   title: "Found note",
   snippet: "A **matching** line",
   messageId: "message-a",
@@ -75,25 +47,14 @@ vi.mock("expo-router", () => ({
       return cleanup;
     }, [effect]),
 }));
-vi.mock("../api/api-server", () => ({
-  selectSpace: (id: string) => {
-    state.selectionSeq++;
-    return state.selectSpace(id);
-  },
-}));
 vi.mock("../api/api", () => ({
-  spaceSelectionSeq: () => state.selectionSeq,
-  selectedSpaceId: () => state.spaceId,
-  currentApiBase: () => state.apiBase,
+  currentApiBase: () => "https://example.test",
+  selectedSpaceId: () => "space-a",
 }));
-vi.mock("../api/session", () => ({ currentSessionGeneration: () => state.generation }));
+vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("./search", async (importOriginal) => ({
   ...(await importOriginal<typeof Search>()),
   querySpaceSearch: state.search,
-}));
-vi.mock("./search-inbox", () => ({
-  getSearchInbox: () => spaces,
-  subscribeSearchInbox: () => () => {},
 }));
 vi.mock("../appearance/appearance", () => ({
   mobileTokens: () => ({}),
@@ -108,10 +69,6 @@ vi.mock("react-native-keyboard-controller", () => ({
 }));
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
-}));
-vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => <span>bot avatar</span> }));
-vi.mock("../../components/bots/group-avatar", () => ({
-  GroupAvatar: () => <span>group avatar</span>,
 }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../../components/native/native-action-button", () => ({
@@ -199,16 +156,6 @@ beforeEach(() => {
   state.lifecycle.clear();
   state.platform.OS = "ios";
   state.search.mockResolvedValue([]);
-  state.spaceId = "space-a";
-  state.selectionSeq = 0;
-  state.persistedSpaceId = "space-a";
-  state.generation = 1;
-  state.apiBase = "https://example.test";
-  state.selectSpace.mockImplementation(async (id: string) => {
-    state.spaceId = id || null;
-    state.persistedSpaceId = id;
-    return true;
-  });
   state.dismiss.mockResolvedValue(undefined);
   container = document.createElement("div");
   root = createRoot(container);
@@ -232,19 +179,15 @@ async function type(text: string) {
     field.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
-it("renders inbox chats before typing and closes with the close button", async () => {
-  expect(row("Scout, Bot").textContent).toContain("Latest reply");
-  expect(row("Team, Group").textContent).toContain("Team reply");
+it("shows nothing before typing and closes with the close button", async () => {
+  expect(container.textContent).toBe("Close");
   expect(state.search).not.toHaveBeenCalled();
   await act(async () =>
     container.querySelector<HTMLButtonElement>('[data-testid="search-sheet-close"]')!.click(),
   );
   expect(state.back).toHaveBeenCalledOnce();
 });
-it("leaves out an archived bot that is only in the roster while its chat opens", () => {
-  expect(row("Old helper, Bot")).toBeNull();
-});
-it("debounces typing, renders server hits and preserves the message jump destination", async () => {
+it("debounces typing, renders server hits and closes the sheet onto the message", async () => {
   state.search.mockResolvedValue([message, message]);
   await type("matching");
   expect(container.textContent).toContain("Searching…");
@@ -253,38 +196,36 @@ it("debounces typing, renders server hits and preserves the message jump destina
   await act(async () => vi.advanceTimersByTime(1));
   expect(state.search).toHaveBeenCalledWith("matching", expect.any(AbortSignal));
   expect(container.querySelectorAll('button[aria-label^="Found note, Message, "]')).toHaveLength(1);
-  expect(row("Found note, Message").textContent).toContain("Scout: A matching line");
+  expect(row("Found note, Message").textContent).toContain("Chief of Staff: A matching line");
   await act(async () => row("Found note, Message").click());
-  expect(state.selectSpace).toHaveBeenCalledWith("space-a");
   expect(state.dismiss).toHaveBeenCalledOnce();
-  expect(state.replace).toHaveBeenCalledWith({
-    pathname: "/thread",
-    params: { botId: "bot-a", name: "Scout", messageId: "message-a" },
+  expect(state.dismissTo).toHaveBeenCalledWith({
+    pathname: "/",
+    params: { messageId: "message-a" },
   });
   expect(state.dismiss.mock.invocationCallOrder[0]).toBeLessThan(
-    state.replace.mock.invocationCallOrder[0]!,
+    state.dismissTo.mock.invocationCallOrder[0]!,
   );
 });
-it("keeps local name matching and does not duplicate conversation hits", async () => {
-  state.search.mockResolvedValue([{ ...message, kind: "conversation", title: "Scout" }]);
-  await type("Scout");
+it("leaves out conversation hits, which are the conversation already open", async () => {
+  state.search.mockResolvedValue([{ ...message, kind: "conversation", title: "Chief of Staff" }]);
+  await type("Chief");
   await act(async () => vi.advanceTimersByTime(200));
-  expect(container.querySelectorAll('button[aria-label^="Scout, Bot, "]')).toHaveLength(1);
-  expect(row("Team, Group")).toBeNull();
+  expect(container.textContent).toContain("No results");
 });
-it("opens a group after switching spaces and keeps the sheet on switch failure", async () => {
-  state.selectSpace.mockResolvedValueOnce(false);
-  await act(async () => row("Team, Group").click());
-  expect(state.alert).toHaveBeenCalled();
-  expect(state.replace).not.toHaveBeenCalled();
-  await act(async () => row("Team, Group").click());
-  expect(state.selectSpace).toHaveBeenCalledWith("space-b");
+it("opens a routine hit in place of the sheet", async () => {
+  state.search.mockResolvedValue([
+    { ...message, kind: "routine", routineId: "routine-a", title: "Morning" },
+  ]);
+  await type("Morning");
+  await act(async () => vi.advanceTimersByTime(200));
+  await act(async () => row("Morning, Routine").click());
   expect(state.replace).toHaveBeenCalledWith({
-    pathname: "/group-thread",
-    params: { groupId: "group-a", name: "Team" },
+    pathname: "/routine",
+    params: { botId: "bot-a", botName: "Chief of Staff", routineId: "routine-a" },
   });
 });
-it("ignores stale server responses and restores chats when cleared", async () => {
+it("ignores stale server responses and clears when the query is emptied", async () => {
   let held!: Deferred<(typeof message)[]>;
   state.search.mockImplementationOnce(() => {
     held = deferred<(typeof message)[]>();
@@ -299,7 +240,7 @@ it("ignores stale server responses and restores chats when cleared", async () =>
   await act(async () => held.resolve([message]));
   expect(row("Found note, Message")).toBeNull();
   await type("");
-  expect(row("Scout, Bot")).not.toBeNull();
+  expect(container.textContent).toBe("Close");
 });
 it("announces No results once when a finished query has no rows", async () => {
   await type("nothing");
@@ -386,7 +327,6 @@ it("says the search failed instead of no results, ignoring superseded and cleare
   await search("Scout");
   expect(container.textContent).not.toContain("Search is unavailable right now");
   await act(async () => pending[2]!.reject(new Error("Search is unavailable right now")));
-  expect(row("Scout, Bot")).not.toBeNull();
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(
     "Search is unavailable right now",
   );
@@ -402,7 +342,7 @@ it("says the search failed instead of no results, ignoring superseded and cleare
   await search("fifth");
   await type("");
   await act(async () => pending[5]!.reject(new Error("Search is unavailable right now")));
-  expect(row("Scout, Bot")).not.toBeNull();
+  expect(container.textContent).toBe("Close");
   expect(container.textContent).not.toContain("Search is unavailable right now");
   expect(state.search).toHaveBeenCalledTimes(6);
 });
@@ -422,217 +362,45 @@ it("retries focus after the sheet attaches and keeps the native search keyboard 
   });
 });
 
-it("opens an inbox bot with the home thread destination", async () => {
-  await act(async () => row("Scout, Bot").click());
-  expect(state.selectSpace).toHaveBeenCalledWith("space-a");
-  expect(state.replace).toHaveBeenCalledWith({
-    pathname: "/thread",
-    params: { botId: "bot-a", name: "Scout" },
-  });
-});
-
-it("clears the Android field and restores inbox chats", async () => {
+it("clears the Android field", async () => {
   state.platform.OS = "android";
   await type("no match");
   await act(async () => row("Clear").click());
   expect(container.querySelector("input")!.value).toBe("");
-  expect(row("Scout, Bot")).not.toBeNull();
 });
 
-it.each(["space switch", "keyboard dismiss"] as const)(
-  "cancels navigation when closed during a pending %s",
-  async (stage) => {
+it.each(["close", "blur", "unmount", "native dismissal"] as const)(
+  "does not navigate when the sheet goes during keyboard dismissal: %s",
+  async (how) => {
+    state.search.mockResolvedValue([message]);
+    await type("matching");
+    await act(async () => vi.advanceTimersByTime(200));
     const pending = deferred();
-    if (stage === "space switch") {
-      state.selectSpace.mockImplementationOnce(async (id: string) => {
-        state.spaceId = id;
-        await pending.promise;
-        state.persistedSpaceId = id;
-        return true;
-      });
-    } else {
-      state.dismiss.mockReturnValueOnce(pending.promise);
-    }
-    const focus = vi.spyOn(container.querySelector("input")!, "focus");
-    await act(async () => row("Team, Group").click());
-    await act(async () => row("Scout, Bot").click());
-    expect(state.selectSpace).toHaveBeenCalledOnce();
-    await act(async () =>
-      container.querySelector<HTMLButtonElement>('[data-testid="search-sheet-close"]')!.click(),
-    );
-    await act(async () => pending.resolve());
-    act(() => vi.advanceTimersByTime(350));
-    expect(focus).not.toHaveBeenCalled();
-    expect(state.replace).not.toHaveBeenCalled();
-    expect(state.spaceId).toBe("space-a");
-    expect(state.persistedSpaceId).toBe("space-a");
-    if (stage === "space switch") expect(state.dismiss).not.toHaveBeenCalled();
-  },
-);
-
-it.each(
-  ["blur", "unmount"].flatMap((event) =>
-    ["space switch", "keyboard dismiss"].map((stage) => ({ event, stage })),
-  ),
-)("cancels pending $stage on $event and restores the space", async ({ event, stage }) => {
-  const pending = deferred();
-  if (stage === "space switch") {
-    state.selectSpace.mockImplementationOnce(async (id: string) => {
-      state.spaceId = id;
-      await pending.promise;
-      state.persistedSpaceId = id;
-      return true;
-    });
-  } else {
     state.dismiss.mockReturnValueOnce(pending.promise);
-  }
-  await act(async () => row("Team, Group").click());
-  act(() => {
-    if (event === "unmount") root.unmount();
-    else state.lifecycle.get(event)!();
-  });
-  await act(async () => pending.resolve());
-  expect(state.replace).not.toHaveBeenCalled();
-  expect(state.spaceId).toBe("space-a");
-  expect(state.persistedSpaceId).toBe("space-a");
-});
-
-it.each(["space switch", "keyboard dismiss"])(
-  "cancels a pending %s as soon as a native dismissal starts",
-  async (stage) => {
-    const pending = deferred();
-    if (stage === "space switch") {
-      state.selectSpace.mockImplementationOnce(async (id: string) => {
-        state.spaceId = id;
-        await pending.promise;
-        state.persistedSpaceId = id;
-        return true;
-      });
+    await act(async () => row("Found note, Message").click());
+    if (how === "close") {
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>('[data-testid="search-sheet-close"]')!.click(),
+      );
+    } else if (how === "native dismissal") {
+      // The sheet is still focused: blur only follows once the dismissal animation ends.
+      act(() => state.transitionStart?.({ data: { closing: true } }));
+    } else if (how === "unmount") {
+      act(() => root.unmount());
     } else {
-      state.dismiss.mockReturnValueOnce(pending.promise);
+      act(() => state.lifecycle.get("blur")!());
     }
-    await act(async () => row("Team, Group").click());
-    // The sheet is still focused: blur only follows once the dismissal animation ends.
-    act(() => state.transitionStart?.({ data: { closing: true } }));
     await act(async () => pending.resolve());
-    expect(state.replace).not.toHaveBeenCalled();
-    expect(state.spaceId).toBe("space-a");
-    expect(state.persistedSpaceId).toBe("space-a");
+    expect(state.dismissTo).not.toHaveBeenCalled();
   },
 );
 
 it("opens results again after an abandoned dismissal gesture", async () => {
+  state.search.mockResolvedValue([message]);
+  await type("matching");
+  await act(async () => vi.advanceTimersByTime(200));
   act(() => state.transitionStart?.({ data: { closing: true } }));
   act(() => state.transitionStart?.({ data: { closing: false } }));
-  await act(async () => row("Team, Group").click());
-  expect(state.replace).toHaveBeenCalledOnce();
+  await act(async () => row("Found note, Message").click());
+  expect(state.dismissTo).toHaveBeenCalledOnce();
 });
-
-it("keeps the selected space when successful navigation removes the sheet", async () => {
-  state.replace.mockImplementationOnce(() => state.lifecycle.get("blur")!());
-  await act(async () => row("Team, Group").click());
-  expect(state.replace).toHaveBeenCalledOnce();
-  expect(state.spaceId).toBe("space-b");
-  expect(state.persistedSpaceId).toBe("space-b");
-});
-
-it.each(["space-c", "space-b"])(
-  "does not restore over a newer pending selection of %s after closing during keyboard dismissal",
-  async (nextSpace) => {
-    const dismiss = deferred();
-    state.dismiss.mockReturnValueOnce(dismiss.promise);
-    await act(async () => row("Team, Group").click());
-    expect(state.spaceId).toBe("space-b");
-    await act(async () =>
-      container.querySelector<HTMLButtonElement>('[data-testid="search-sheet-close"]')!.click(),
-    );
-
-    let finishCleanup!: Deferred;
-    state.selectSpace.mockImplementationOnce(async (id: string) => {
-      finishCleanup = deferred();
-      await finishCleanup.promise;
-      state.spaceId = id;
-      state.persistedSpaceId = id;
-      return true;
-    });
-    const homeSelection = selectSpace(nextSpace);
-    // Home has started selecting, but storage cleanup still leaves B in memory.
-    expect(state.spaceId).toBe("space-b");
-    await act(async () => dismiss.resolve());
-    expect(state.selectSpace.mock.calls).toEqual([["space-b"], [nextSpace]]);
-    expect(state.replace).not.toHaveBeenCalled();
-    await act(async () => {
-      finishCleanup.resolve();
-      expect(await homeSelection).toBe(true);
-    });
-    expect(state.spaceId).toBe(nextSpace);
-    expect(state.persistedSpaceId).toBe(nextSpace);
-    expect(state.alert).not.toHaveBeenCalled();
-  },
-);
-
-it.each(
-  ["space switch", "keyboard dismiss"].flatMap((stage) =>
-    ["space-c", "space-b"].map((nextSpace) => ({ stage, nextSpace })),
-  ),
-)(
-  "skips stale navigation after a newer pending $nextSpace selection during $stage",
-  async ({ stage, nextSpace }) => {
-    const pending = deferred();
-    if (stage === "space switch") {
-      state.selectSpace.mockImplementationOnce(async (id: string) => {
-        state.spaceId = id;
-        await pending.promise;
-        state.persistedSpaceId = id;
-        return true;
-      });
-    } else {
-      state.dismiss.mockReturnValueOnce(pending.promise);
-    }
-    await act(async () => row("Team, Group").click());
-
-    let finishCleanup!: Deferred;
-    state.selectSpace.mockImplementationOnce(async (id: string) => {
-      finishCleanup = deferred();
-      await finishCleanup.promise;
-      state.spaceId = id;
-      state.persistedSpaceId = id;
-      return true;
-    });
-    const homeSelection = selectSpace(nextSpace);
-    // The newer request owns the selection even while B remains active.
-    expect(state.spaceId).toBe("space-b");
-    await act(async () => pending.resolve());
-    expect(state.replace).not.toHaveBeenCalled();
-    expect(state.selectSpace.mock.calls).toEqual([["space-b"], [nextSpace]]);
-    expect(state.alert).not.toHaveBeenCalled();
-    if (stage === "space switch") expect(state.dismiss).not.toHaveBeenCalled();
-    await act(async () => {
-      finishCleanup.resolve();
-      expect(await homeSelection).toBe(true);
-    });
-    expect(state.spaceId).toBe(nextSpace);
-    expect(state.persistedSpaceId).toBe(nextSpace);
-
-    // The focused sheet must allow another row tap after aborting the stale open.
-    await act(async () => row("Team, Group").click());
-    expect(state.replace).toHaveBeenCalledOnce();
-    expect(state.selectSpace.mock.calls).toEqual([["space-b"], [nextSpace], ["space-b"]]);
-  },
-);
-
-it.each(["session", "server", "selection"])(
-  "does not restore a cancelled attempt over a newer %s",
-  async (changed) => {
-    const held = deferred();
-    state.dismiss.mockReturnValueOnce(held.promise);
-    await act(async () => row("Team, Group").click());
-    act(() => state.lifecycle.get("blur")!());
-    if (changed === "session") state.generation++;
-    else if (changed === "server") state.apiBase = "https://other.example.test";
-    else state.spaceId = "space-c";
-    await act(async () => held.resolve());
-    expect(state.replace).not.toHaveBeenCalled();
-    expect(state.selectSpace).toHaveBeenCalledOnce();
-  },
-);

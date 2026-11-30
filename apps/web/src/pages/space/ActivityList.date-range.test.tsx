@@ -48,12 +48,10 @@ it("limits each date input by the other so From cannot pass To", async () => {
           <QueryClientProvider client={client}>
             <ActivityList
               bots={[]}
-              groups={[]}
               toggledSections={new Set<string>()}
               onToggleSection={() => undefined}
               onOpenRun={() => undefined}
               onOpenBot={() => undefined}
-              onOpenGroup={() => undefined}
               filters={{ ...emptyActivityFilters(), dateRange: { from, to } }}
               onFiltersChange={() => undefined}
               filtersExpanded

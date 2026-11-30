@@ -15,7 +15,7 @@ import { Alert, Linking } from "react-native";
 import { rpc } from "../../lib/api/api";
 import { errorText } from "../../lib/api/user-error";
 import { captureSessionScope } from "../../lib/api/verified-scope";
-import { loadLastBotId } from "../../lib/inbox/last-bot";
+import { loadChiefId } from "../../lib/chief/chief-id";
 import { signInToMcpServer } from "../../lib/integrations/mcp-oauth";
 import { queryClient, useSave } from "../../lib/query/query";
 
@@ -95,7 +95,7 @@ export function useConnectionActions({
     organizationConnectionId?: string,
   ) {
     const isCurrent = captureSessionScope();
-    const botId = lastBotId || (await loadLastBotId());
+    const botId = lastBotId || (await loadChiefId());
     if (!botId || !isCurrent() || !focused()) return;
     if (botId !== lastBotId) setLastBotId(botId);
     void bestEffort(

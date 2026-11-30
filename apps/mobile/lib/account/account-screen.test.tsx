@@ -324,10 +324,6 @@ vi.mock("../appearance/appearance", () => ({
   mobileTokens: () => ({}),
   setAppearancePreference: vi.fn(),
 }));
-vi.mock("../inbox/archived/archived-chats", () => ({
-  archivedChatCounts: () => ({ bots: 0, groups: 0 }),
-  loadArchivedChats: vi.fn(async () => ({ bots: [], groups: [] })),
-}));
 vi.mock("../auth/auth-routing", () => ({ replaceWithSignIn: vi.fn() }));
 vi.mock("../calls/call-session", () => ({ endCallBeforeSessionEnd: vi.fn(async () => undefined) }));
 vi.mock("./delete-account-prompt", () => ({ promptAccountDeletion: vi.fn() }));
@@ -392,7 +388,6 @@ vi.mock("../preferences/response-streaming", () => ({
   setResponseStreamingPreference: vi.fn(),
   subscribeResponseStreaming: () => () => undefined,
 }));
-vi.mock("../inbox/sections/section-name-prompt", () => ({ promptSectionName: vi.fn() }));
 vi.mock("../auth/sso", () => ({ continueWithSso: vi.fn() }));
 const trusted = vi.hoisted(() => ({
   sites: [] as string[],

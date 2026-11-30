@@ -52,7 +52,6 @@ import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useMobileTokens } from "../lib/native/native";
 import { formRead, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
-import { notifyConversationCleared } from "../lib/thread/conversation-cleared";
 import { deviceVoices, setVoiceForBot, voiceForBot, voiceLabel } from "../lib/voice/bot-voices";
 import { loadDeviceVoiceEnabled } from "../lib/voice/device-voice";
 import { stopVoicePlayback } from "../lib/voice/voice";
@@ -98,8 +97,6 @@ function BotSettings() {
     botId: string;
     readAloud: boolean;
     dailyCheckIns: boolean;
-    crossSpaceCommunication: boolean;
-    fleetManagement: boolean;
   } | null>(null);
   const meQuery = useScreenQuery(rpcQuery("me"));
   const catalogQuery = useScreenQuery(rpcQuery("models/list"));
@@ -135,22 +132,8 @@ function BotSettings() {
   const dailyCheckIns = useBotSetting(botId, "dailyCheckIns", bot?.dailyCheckIns ?? true, {
     onFailed: saveFailed,
   });
-  const crossSpace = useBotSetting(
-    botId,
-    "crossSpaceCommunication",
-    bot?.crossSpaceCommunication ?? true,
-    { onFailed: saveFailed },
-  );
-  const fleet = useBotSetting(botId, "fleetManagement", bot?.fleetManagement ?? true, {
-    onFailed: saveFailed,
-  });
   // Save leaves the screen, so it waits for the settings that save at once.
-  const settingsSaving =
-    nameSetting.pending ||
-    notify.pending ||
-    dailyCheckIns.pending ||
-    crossSpace.pending ||
-    fleet.pending;
+  const settingsSaving = nameSetting.pending || notify.pending || dailyCheckIns.pending;
 
   // The form starts from the bot as read; a later read moves only the fields not edited since.
   const baseline = useRef<Bot | null>(null);
@@ -178,8 +161,6 @@ function BotSettings() {
           botId: next.id,
           readAloud: next.autoSpeak,
           dailyCheckIns: next.dailyCheckIns === false,
-          crossSpaceCommunication: next.crossSpaceCommunication === false,
-          fleetManagement: !next.fleetManagement,
         },
     );
   }, [botQuery.data]);
@@ -395,16 +376,6 @@ function BotSettings() {
     },
     onFailed: (failure) => setError(errorText(failure)),
   });
-  const clearConversation = useSave({
-    save: async (_, send) => {
-      await send("threads/clear", { botId });
-      notifyConversationCleared(botId);
-    },
-    onSaved: () => router.back(),
-    onFailed: (failure) => setError(errorText(failure)),
-    closesScreen: true,
-  });
-
   const dirty =
     bot &&
     (description.trim() !== (bot.description ?? "") ||
@@ -603,9 +574,7 @@ function BotSettings() {
                 {deviceVoiceEnabled ? voiceRow : null}
               </SettingsGroup>
             ) : null}
-            {changed?.dailyCheckIns ||
-            changed?.crossSpaceCommunication ||
-            changed?.fleetManagement ? (
+            {changed?.dailyCheckIns ? (
               <SettingsGroup label={t`Permissions`}>
                 {changed.dailyCheckIns ? (
                   <SettingsSwitch
@@ -617,30 +586,6 @@ function BotSettings() {
                       setError(null);
                       dailyCheckIns.set(value);
                     }}
-                  />
-                ) : null}
-                {changed.crossSpaceCommunication ? (
-                  <SettingsSwitch
-                    label={t`Allow cross-space bot communication`}
-                    value={crossSpace.value}
-                    disabled={saving.pending}
-                    onChange={(value) => {
-                      if (!botId) return;
-                      setError(null);
-                      crossSpace.set(value);
-                    }}
-                  />
-                ) : null}
-                {changed.fleetManagement ? (
-                  <SettingsSwitch
-                    label={t`Manage other bots`}
-                    onChange={(value) => {
-                      if (!botId) return;
-                      setError(null);
-                      fleet.set(value);
-                    }}
-                    value={fleet.value}
-                    disabled={saving.pending}
                   />
                 ) : null}
               </SettingsGroup>
@@ -741,21 +686,6 @@ function BotSettings() {
                   />
                 }
                 onPress={() => exportBot.run()}
-              />
-              <SettingsRow
-                accessibilityRole="button"
-                destructive
-                title={t`Clear conversation`}
-                onPress={() =>
-                  Alert.alert(t`Clear conversation`, undefined, [
-                    { text: t`Cancel`, style: "cancel" },
-                    {
-                      text: t`Clear conversation`,
-                      style: "destructive",
-                      onPress: () => clearConversation.run(),
-                    },
-                  ])
-                }
               />
             </SettingsGroup>
           </View>

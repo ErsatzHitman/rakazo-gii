@@ -52,8 +52,6 @@ import { timezoneOptions } from "../../lib/locale/local-timezone";
 import type { UiLocale } from "../../lib/locale/ui-locale";
 import { UI_LOCALES } from "../../lib/locale/ui-locale";
 import { desktopBridge } from "../../lib/platform/desktop";
-import type { BotsSidebarDensity } from "../../lib/preferences/bots-sidebar-density-pref";
-import { botsSidebarDensityPreference } from "../../lib/preferences/bots-sidebar-density-pref";
 import {
   chatPreferencesQuery,
   deviceChatPreferences,
@@ -137,8 +135,6 @@ export function GeneralSettingsPanels({
   const [appearance, setAppearance] = useState<AppearancePreference>(() =>
     getUiAppearancePreference(),
   );
-  const sidebarDensity = botsSidebarDensityPreference.use();
-  const sidebarDensityLabelId = useId();
   const botStyleLabelId = useId();
   const [botStyleError, setBotStyleError] = useState<string | null>(null);
   const streamRepliesId = useId();
@@ -365,33 +361,6 @@ export function GeneralSettingsPanels({
           />
         ) : null}
         <AppIconPicker />
-        <SettingsRow
-          label={
-            <span id={sidebarDensityLabelId}>
-              <Trans>Sidebar density</Trans>
-            </span>
-          }
-          control={
-            <ToggleGroup
-              aria-labelledby={sidebarDensityLabelId}
-              data-testid="bots-sidebar-density-select"
-              value={[sidebarDensity]}
-              onValueChange={([next]) => {
-                if (next) botsSidebarDensityPreference.set(next as BotsSidebarDensity);
-              }}
-              spacing={1}
-              variant="segmented"
-              className="grid min-w-0 grid-cols-2"
-            >
-              <ToggleGroupItem value="comfortable" data-testid="bots-sidebar-density-comfortable">
-                <Trans>Comfortable</Trans>
-              </ToggleGroupItem>
-              <ToggleGroupItem value="compact" data-testid="bots-sidebar-density-compact">
-                <Trans>Compact</Trans>
-              </ToggleGroupItem>
-            </ToggleGroup>
-          }
-        />
         <SettingsRow
           label={<Trans>Language</Trans>}
           control={<UiLocalePicker value={locale} onChange={chooseLocale} />}

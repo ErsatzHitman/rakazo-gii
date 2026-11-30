@@ -2,10 +2,7 @@ import { Trans } from "@lingui/react/macro";
 import type { SearchHit } from "@rakazo/contracts";
 import { searchHitListKey } from "@rakazo/core";
 import { searchKindLabel } from "@rakazo/i18n/search";
-import { Button, ContextMenuTrigger } from "@rakazo/ui-web";
-import { Fragment } from "react";
-import type { ChatMenuState, ChatMenuTarget } from "../shell/chat/chat-context-menu";
-import { ChatMenu } from "../shell/chat/chat-context-menu";
+import { Button } from "@rakazo/ui-web";
 
 export function SpaceSearchResults({
   hits,
@@ -13,15 +10,12 @@ export function SpaceSearchResults({
   error,
   onRetry,
   onSelect,
-  chatMenu,
 }: {
   hits: SearchHit[];
   loading: boolean;
   error: string | null;
   onRetry: () => void;
   onSelect: (hit: SearchHit) => void;
-  /** Gives bot and group results the roster's right-click menu. */
-  chatMenu?: ChatMenuState;
 }) {
   // Loading and empty share one status region, so its text change is announced.
   if (loading) {
@@ -54,8 +48,9 @@ export function SpaceSearchResults({
     <div className="flex flex-col gap-0.5">
       {hits.map((hit) => {
         const key = searchHitListKey(hit);
-        const row = (
+        return (
           <button
+            key={key}
             type="button"
             onClick={() => onSelect(hit)}
             className="rounded-xl px-2.5 py-[11px] text-start hover:bg-sidebar-accent"
@@ -79,24 +74,7 @@ export function SpaceSearchResults({
             </div>
           </button>
         );
-        const chat = searchHitChat(hit);
-        if (!chatMenu || !chat || !chatMenu.has(chat)) return <Fragment key={key}>{row}</Fragment>;
-        return (
-          <ChatMenu key={key} target={chat} state={chatMenu}>
-            <ContextMenuTrigger
-              render={row}
-              // Focus the result so closing the menu returns focus here.
-              onContextMenu={(event) => event.currentTarget.focus()}
-            />
-          </ChatMenu>
-        );
       })}
     </div>
   );
-}
-
-function searchHitChat(hit: SearchHit): ChatMenuTarget | null {
-  if (hit.kind !== "conversation") return null;
-  if (hit.groupId) return { kind: "group", id: hit.groupId };
-  return hit.botId ? { kind: "bot", id: hit.botId } : null;
 }

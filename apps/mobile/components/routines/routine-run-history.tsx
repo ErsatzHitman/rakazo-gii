@@ -12,13 +12,7 @@ import { RunErrorSheet, useRunError } from "../cards/run-error-sheet";
 import { NativeActionButton } from "../native/native-action-button";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
 
-export function RoutineRunHistory({
-  routineId,
-  botName,
-}: {
-  routineId: string;
-  botName: string | undefined;
-}) {
+export function RoutineRunHistory({ routineId }: { routineId: string }) {
   const { t } = useLingui();
   const router = useRouter();
   const history = useRoutineRuns(routineId);
@@ -46,7 +40,7 @@ export function RoutineRunHistory({
           <SettingsRow key="empty" title={t`No runs yet`} dimmed />
         ) : (
           history.runs.map((run) => {
-            const destination = routineRunDestination(run, botName);
+            const destination = routineRunDestination(run);
             const error = run.status === "failed" ? run.error : null;
             return (
               <RunRow
@@ -55,7 +49,7 @@ export function RoutineRunHistory({
                 error={error}
                 onPress={
                   destination
-                    ? () => router.push(destination)
+                    ? () => router.dismissTo(destination)
                     : error
                       ? () => setErrorDetails(error)
                       : undefined

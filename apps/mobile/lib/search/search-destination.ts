@@ -1,8 +1,8 @@
 import type { SearchHit } from "@rakazo/contracts";
 
 /**
- * Message id to open, if the hit is a row inside a thread.
- * A conversation hit is the thread itself and opens on the newest message.
+ * Message id to open, if the hit is a row inside the conversation.
+ * A conversation hit is the conversation itself and opens on the newest message.
  */
 export function searchHitMessageId(hit: SearchHit): string | undefined {
   if (hit.kind === "conversation") return undefined;
@@ -15,12 +15,8 @@ export function mobileSearchDestination(hit: SearchHit):
       params: { botId: string; botName: string; routineId: string };
     }
   | {
-      pathname: "/group-thread";
-      params: { groupId: string; name: string; messageId?: string };
-    }
-  | {
-      pathname: "/thread";
-      params: { botId: string; name: string; messageId?: string };
+      pathname: "/";
+      params: { messageId?: string };
     } {
   if (hit.routineId) {
     return {
@@ -29,22 +25,5 @@ export function mobileSearchDestination(hit: SearchHit):
     };
   }
   const messageId = searchHitMessageId(hit);
-  if (hit.groupId) {
-    return {
-      pathname: "/group-thread",
-      params: {
-        groupId: hit.groupId,
-        name: hit.groupName ?? hit.title,
-        ...(messageId ? { messageId } : {}),
-      },
-    };
-  }
-  return {
-    pathname: "/thread",
-    params: {
-      botId: hit.botId!,
-      name: hit.botName ?? hit.title,
-      ...(messageId ? { messageId } : {}),
-    },
-  };
+  return { pathname: "/", params: messageId ? { messageId } : {} };
 }

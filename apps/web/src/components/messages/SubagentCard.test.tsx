@@ -17,11 +17,12 @@ import { SubagentCard } from "./SubagentCard";
 function mountCard(
   block: Parameters<typeof SubagentCard>[0]["block"],
   onStop?: () => Promise<unknown>,
+  onOpen?: () => void,
 ) {
   const container = document.createElement("div");
   document.body.append(container);
   const root = createRoot(container);
-  flushSync(() => root.render(<SubagentCard block={block} onStop={onStop} />));
+  flushSync(() => root.render(<SubagentCard block={block} onStop={onStop} onOpen={onOpen} />));
   const get = (id: string) => container.querySelector(`[data-testid="${id}"]`);
   const toggle = () => container.querySelector<HTMLButtonElement>("button[aria-expanded]");
   const click = () => flushSync(() => toggle()?.click());
@@ -149,6 +150,32 @@ describe("SubagentCard", () => {
       expect(stopButton()).toBeUndefined();
       card.unmount();
     }
+  });
+
+  it("offers Open beside Stop, and only when the specialist has a panel", () => {
+    const onOpen = vi.fn();
+    const labels = () =>
+      [...document.querySelectorAll("button")].map((button) => button.textContent);
+    const running = mountCard(
+      { ...finished, agentId: "open-1", status: "running" },
+      async () => ({ ok: true }),
+      onOpen,
+    );
+    expect(labels()).toEqual(expect.arrayContaining(["Stop", "Open"]));
+    flushSync(() =>
+      [...document.querySelectorAll("button")].find((b) => b.textContent === "Open")?.click(),
+    );
+    expect(onOpen).toHaveBeenCalledOnce();
+    running.unmount();
+
+    const done = mountCard({ ...finished, agentId: "open-2" }, undefined, onOpen);
+    expect(labels()).toContain("Open");
+    expect(labels()).not.toContain("Stop");
+    done.unmount();
+
+    const withoutPanel = mountCard({ ...finished, agentId: "open-3" });
+    expect(labels()).not.toContain("Open");
+    withoutPanel.unmount();
   });
 
   it("shows a stopped helper as stopped, not failed", () => {

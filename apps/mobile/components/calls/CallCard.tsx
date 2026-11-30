@@ -132,9 +132,7 @@ export function CallCard() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t`On a call with ${ph({ name: call.botName })}`}
-          onPress={() =>
-            router.push({ pathname: "/thread", params: { botId: call.botId, name: call.botName } })
-          }
+          onPress={() => router.dismissTo("/")}
         >
           <Text numberOfLines={1} style={[styles.name, { color: tokens.foreground }]}>
             {call.botName}

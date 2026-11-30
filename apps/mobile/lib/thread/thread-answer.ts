@@ -5,7 +5,7 @@ import { hapticSuccess } from "../native/haptics";
 export type ThreadAnswerContext = {
   botId: string | undefined;
   groupId: string | undefined;
-  readOnly: boolean;
+  readOnly?: boolean;
   rpc: (proc: "threads/answer", body: RpcInput<"threads/answer">) => Promise<unknown>;
   isCurrentTarget: (botId: string | undefined, groupId: string | undefined) => boolean;
   isFocused: () => boolean;

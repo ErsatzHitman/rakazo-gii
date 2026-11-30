@@ -4,9 +4,7 @@ import {
   captureScreenshot,
   chooseOption,
   completeOnboarding,
-  createNamedBot,
   refocus,
-  rpc,
   signup,
 } from "../helpers/helpers";
 
@@ -311,55 +309,4 @@ test("activity filters keep retry when a refresh fails", async ({ page }, testIn
   await expect(retry).toHaveCount(0);
   await expect(aside.getByText("No runs match these filters.")).toHaveCount(0);
   await expect(activitySearch).toHaveValue("Chief");
-});
-
-test("activity groups what needs you, what is working, and unread chats", async ({
-  page,
-}, testInfo) => {
-  await signup(page, `activity-sections-${Date.now()}@rakazo.test`, "password12", "Sections");
-  await completeOnboarding(page);
-  const writer = await createNamedBot(page, "Writer");
-  await expect
-    .poll(async () => {
-      const active = await rpc<{ runs: Array<{ botId: string }> }>(page, "runs/list", {
-        filter: "active",
-      });
-      return active.runs.some((run) => run.botId === writer);
-    })
-    .toBe(false);
-  await createNamedBot(page, "Head of Marketing");
-  await rpc(page, "threads/markUnread", { botId: writer });
-  await page.getByPlaceholder("Message Head of Marketing").fill("ask me which city to use");
-  await page.keyboard.press("Enter");
-  // The sidebar row shows the same text as its preview once the run ends, so read the transcript.
-  await expect(
-    page.getByTestId("transcript").getByText("Which city should I use?", { exact: true }),
-  ).toBeVisible();
-  const researcher = await createNamedBot(page, "Researcher");
-  await page.getByPlaceholder("Message Researcher").fill("keep working until I stop you");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Activity", exact: true }).click();
-
-  const aside = page.locator("aside").first();
-  const attention = aside.getByRole("region", { name: "Needs attention", exact: true });
-  const working = aside.getByRole("region", { name: "Working", exact: true });
-  const unread = aside.getByRole("region", { name: "Unread", exact: true });
-  await expect(attention.getByRole("button", { name: /^Head of Marketing,/ })).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(attention).not.toContainText("Needs input");
-  await expect(working.getByRole("button", { name: /^Researcher,/ })).toBeHidden();
-  await working.getByRole("button", { name: /^Working/ }).click();
-  await expect(working.getByRole("button", { name: /^Researcher,/ })).toBeVisible();
-  await expect(unread.getByRole("button", { name: /^Unread/ })).toBeVisible();
-  await unread.getByRole("button", { name: /^Unread/ }).click();
-  await expect(unread).toContainText("Writer");
-  await captureActivitySidebar(page, testInfo, "61b-activity-sections");
-
-  await page.reload();
-  await expect(working.getByRole("button", { name: /^Researcher,/ })).toBeVisible({
-    timeout: 20_000,
-  });
-  await rpc(page, "threads/stop", { botId: researcher });
 });

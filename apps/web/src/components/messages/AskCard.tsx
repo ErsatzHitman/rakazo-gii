@@ -141,8 +141,6 @@ export type AskCardProps = {
   onDismiss: () => Promise<void>;
   /** The chat's space; Undo goes there even if another tab selects a different space. */
   rpc?: RpcClient;
-  /** Opens the agent import, for the option a first bot's opening question offers. */
-  onOpenAgentImport?: () => void;
 };
 
 /** A question, approval or protected-input request from the bot. */
@@ -160,7 +158,6 @@ function PromptAskCard({
   answerIsSeparate,
   onAnswer,
   rpc = selectedSpaceRpc,
-  onOpenAgentImport,
 }: AskCardProps) {
   const { t } = useLingui();
   const [editing, setEditing] = useState(false);
@@ -174,12 +171,8 @@ function PromptAskCard({
   const answeredQuestion = answered && isQuestionAskBlock(block);
   const displayedAnswer = block.status === "answered" ? block.answer : acceptedAnswer;
   const approvalActions = isApprovalAskBlock(block) ? block.actions : undefined;
-  // The import option opens the importer instead of answering, so it has no place once answered.
-  const askActions = block.actions?.filter(
-    (action) =>
-      action.id !== AGENT_IMPORT_ASK_ACTION_ID ||
-      (onOpenAgentImport && block.status !== "answered"),
-  );
+  // An older first question offered importing another assistant, which no longer exists.
+  const askActions = block.actions?.filter((action) => action.id !== AGENT_IMPORT_ASK_ACTION_ID);
   const displayActions = block.instructionUpdate
     ? askActions?.flatMap((action) =>
         action.id === "allow" ? [action, { id: "edit", label: t`Edit` }] : [action],
@@ -344,19 +337,9 @@ function PromptAskCard({
               // Only an answered card says which option was chosen; before that they are plain actions.
               selected={answered ? chosenOption?.id === action.id : undefined}
               disabled={answered || !canAnswer || submitting}
-              onClick={() =>
-                action.id === AGENT_IMPORT_ASK_ACTION_ID
-                  ? onOpenAgentImport?.()
-                  : void submitAnswer(action.id)
-              }
+              onClick={() => void submitAnswer(action.id)}
             >
-              {pendingAction === action.id ? (
-                <Trans>Sending…</Trans>
-              ) : action.id === AGENT_IMPORT_ASK_ACTION_ID ? (
-                <Trans>Move from another assistant</Trans>
-              ) : (
-                action.label
-              )}
+              {pendingAction === action.id ? <Trans>Sending…</Trans> : action.label}
             </OptionRow>
           ))}
           {answered ? (

@@ -110,7 +110,6 @@ function Host({ messages }: { messages: ThreadMessage[] }) {
       onQuote={quote}
       onReact={react}
       onJumpToMessage={reply}
-      onOpenPeerMessages={peer}
       peerBot={peer}
       onRefresh={refresh}
       onBotChanged={refresh}

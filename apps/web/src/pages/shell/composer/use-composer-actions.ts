@@ -31,7 +31,6 @@ import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readSeenRunErrorIds, rememberSeenRunErrorId } from "../../../lib/chat/run-error-storage";
 import { setComposerUnsavedWork } from "../../../lib/composer/composer-draft";
-import { scheduleFocusPrompt } from "../../../lib/composer/focus-prompt";
 import {
   readFileAsBase64,
   revokePendingAttachmentPreviews,
@@ -51,13 +50,10 @@ import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { clearActiveThreadRuns, threadRunError } from "../../../lib/query/thread-events";
 import { errorText } from "../../../lib/query/user-error";
 import type { PendingAttachment } from "../chat/chat-shared";
-import type { useShellNavigation } from "../use-shell-navigation";
 
 type ThreadRefresh = RefObject<(id: string) => Promise<ThreadSnapshot>>;
 
-type RetryTarget = ({ botId: string; groupId?: never } | { groupId: string; botId?: never }) & {
-  runId: string;
-};
+type RetryTarget = { botId: string; runId: string };
 
 /**
  * What the composer sends and the chat actions beside it: attachments, replies, send, stop,
@@ -67,17 +63,12 @@ export function useComposerActions({
   rpc,
   pageSession,
   activeId,
-  inGroup,
-  groupId,
   activeBotId,
-  activeGroupId,
   botsRef,
   bootstrapMe,
   activeSnapshot,
-  navigate,
   refreshBots,
   refreshThreadRef,
-  refreshGroupThreadRef,
   updateSnapshot,
   terminalRunReceipts,
   computerRef,
@@ -89,17 +80,12 @@ export function useComposerActions({
   /** The chat's open page, whose card a message sent from it replies to. */
   pageSession: PageSession;
   activeId: string | undefined;
-  inGroup: boolean;
-  groupId: string | undefined;
   activeBotId: RefObject<string | undefined>;
-  activeGroupId: RefObject<string | undefined>;
   botsRef: RefObject<Bot[]>;
   bootstrapMe: Me | null | undefined;
   activeSnapshot: ThreadSnapshot | null;
-  navigate: ReturnType<typeof useShellNavigation>["navigate"];
   refreshBots: () => Promise<void>;
   refreshThreadRef: ThreadRefresh;
-  refreshGroupThreadRef: ThreadRefresh;
   updateSnapshot: (update: (prev: ThreadSnapshot | null) => ThreadSnapshot | null) => void;
   terminalRunReceipts: RefObject<Set<string>>;
   computerRef: RefObject<ComputerStatus | null>;
@@ -114,14 +100,7 @@ export function useComposerActions({
   const [replyQuote, setReplyQuote] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [pendingSends, setPendingSends] = useState<PendingSend[]>([]);
-  const activeThreadKey = inGroup ? groupId : activeId;
-  // Reselecting the same chat starts a new selection.
-  const chatSelection = useRef({ threadKey: activeThreadKey, inGroup });
-  if (
-    chatSelection.current.threadKey !== activeThreadKey ||
-    chatSelection.current.inGroup !== inGroup
-  )
-    chatSelection.current = { threadKey: activeThreadKey, inGroup };
+  const activeThreadKey = activeId;
   const activeMessages = activeSnapshot?.messages;
   // A send stays shown until the chat holds its stored message, whichever update brings it;
   // a seq that lands after its message arrived is checked against the messages already here.
@@ -163,12 +142,10 @@ export function useComposerActions({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [dismissedRunErrorIds, setDismissedRunErrorIds] =
     useState<ReadonlySet<string>>(readSeenRunErrorIds);
-  const focusPromptAbortRef = useRef<AbortController | null>(null);
-  const focusPromptBotIdRef = useRef<string | null>(null);
 
   const activePendingAttachments = useMemo(
-    () => attachmentsForThread(pendingAttachments, inGroup ? groupId : activeId),
-    [activeId, groupId, inGroup, pendingAttachments],
+    () => attachmentsForThread(pendingAttachments, activeId),
+    [activeId, pendingAttachments],
   );
   // Keep the armed reply even when its parent leaves the loaded page: the
   // server resolves a paged-out target and degrades a deleted one to a plain
@@ -197,18 +174,11 @@ export function useComposerActions({
     Boolean(displayedRunErrorId) && canRetryRun(activeSnapshot?.run, bootstrapMe?.userId);
   const displayedRunErrorIdRef = useRef(displayedRunErrorId);
   displayedRunErrorIdRef.current = displayedRunErrorId;
-  const isActiveTarget = (target: RetryTarget) =>
-    target.groupId !== undefined
-      ? activeGroupId.current === target.groupId
-      : activeBotId.current === target.botId;
+  const isActiveTarget = (target: RetryTarget) => activeBotId.current === target.botId;
   const queries = useSpaceQueries();
   const retrySave = useSave({
     save: (target: RetryTarget, client) => client.threads.retry(target),
-    stale: (target) => [
-      queries.threads.get.queryKey({
-        input: target.groupId !== undefined ? { groupId: target.groupId } : { botId: target.botId },
-      }),
-    ],
+    stale: (target) => [queries.threads.get.queryKey({ input: { botId: target.botId } })],
     onSaved: (_, target) => {
       // Hide the old failure while the live retry signal refreshes the thread.
       setDismissedRunErrorIds((current) => new Set(current).add(target.runId));
@@ -223,62 +193,13 @@ export function useComposerActions({
     rememberSeenRunErrorId(runId);
   }, []);
 
-  function cancelFocusPrompt() {
-    focusPromptAbortRef.current?.abort();
-    focusPromptAbortRef.current = null;
-    focusPromptBotIdRef.current = null;
-  }
-
-  /** Starts a new bot's onboarding, then offers its focus card unless the user engages first. */
-  async function startFocusPrompt(botId: string, immediate: boolean) {
-    // Register cancellation before awaiting start so leaving the bot during
-    // startup cannot miss the abort and still schedule a late focus card.
-    cancelFocusPrompt();
-    const controller = new AbortController();
-    focusPromptAbortRef.current = controller;
-    focusPromptBotIdRef.current = botId;
-    const started = await rpc.onboarding
-      .start({ botId })
-      .then(() => true)
-      .catch(() => false);
-    if (!started || controller.signal.aborted || focusPromptBotIdRef.current !== botId) {
-      if (focusPromptAbortRef.current === controller) {
-        focusPromptAbortRef.current = null;
-        focusPromptBotIdRef.current = null;
-      }
-      return;
-    }
-    void scheduleFocusPrompt({
-      immediate,
-      signal: controller.signal,
-      shouldSkip: () => sendingRef.current,
-      prompt: async () => {
-        if (focusPromptBotIdRef.current !== botId || activeBotId.current !== botId) return;
-        await rpc.onboarding.promptFocus({ botId }).catch(() => undefined);
-      },
-    }).finally(() => {
-      if (focusPromptAbortRef.current === controller) {
-        focusPromptAbortRef.current = null;
-        focusPromptBotIdRef.current = null;
-      }
-    });
-  }
-
-  useEffect(() => {
-    if (focusPromptBotIdRef.current && focusPromptBotIdRef.current !== activeId) {
-      cancelFocusPrompt();
-    }
-  }, [activeId]);
-
-  useEffect(() => () => cancelFocusPrompt(), []);
-
   // Switching chats keeps other chats' pending attachments with their previews;
   // only the open chat's files are shown and sent (activePendingAttachments).
   useEffect(() => {
     clearReply();
     setAttachmentNotice(null);
     setSendError(null);
-  }, [activeId, clearReply, groupId, inGroup]);
+  }, [activeId, clearReply]);
 
   const answerMessage = useCallback(
     async (
@@ -289,11 +210,10 @@ export function useComposerActions({
       remember?: false,
     ) => {
       const botId = activeBotId.current;
-      const groupId = activeGroupId.current;
-      if (!botId && !groupId) return;
+      if (!botId) return;
       clearReadBoundary();
       await rpc.threads.answer({
-        ...(groupId ? { groupId } : { botId: botId! }),
+        botId,
         runId: message.runId ?? "",
         messageId: message.id,
         answer: text,
@@ -303,11 +223,7 @@ export function useComposerActions({
       });
       // The answer is saved; live events can reconcile a failed refresh.
       try {
-        if (groupId && activeGroupId.current === groupId) {
-          await refreshGroupThreadRef.current(groupId);
-        } else if (botId && activeBotId.current === botId) {
-          await refreshThreadRef.current(botId);
-        }
+        if (activeBotId.current === botId) await refreshThreadRef.current(botId);
       } catch {}
     },
     [],
@@ -315,11 +231,10 @@ export function useComposerActions({
   const reactToMessage = useCallback(
     async (message: ThreadMessage, reaction: MessageReaction) => {
       const botId = activeBotId.current;
-      const groupId = activeGroupId.current;
-      if (!botId && !groupId) return;
+      if (!botId) return;
       try {
         const result = await rpc.threads.react({
-          ...(groupId ? { groupId } : { botId: botId! }),
+          botId,
           messageId: message.id,
           reaction,
           clientNonce: newClientId(),
@@ -327,18 +242,11 @@ export function useComposerActions({
         if (result.runIds?.length) {
           // The reaction is saved; a failed refresh is caught up by live events.
           try {
-            if (groupId && activeGroupId.current === groupId) {
-              await refreshGroupThreadRef.current(groupId);
-            } else if (botId && activeBotId.current === botId) {
-              await refreshThreadRef.current(botId);
-            }
+            if (activeBotId.current === botId) await refreshThreadRef.current(botId);
           } catch {}
         }
       } catch (error) {
-        const stillHere = groupId
-          ? activeGroupId.current === groupId
-          : activeBotId.current === botId;
-        if (!stillHere) return;
+        if (activeBotId.current !== botId) return;
         setSendError(errorText(error, t`Could not update reaction`));
       }
     },
@@ -346,7 +254,7 @@ export function useComposerActions({
   );
   const onAttachmentPick = useCallback(
     (files: FileList | readonly File[] | null) => {
-      const threadKey = activeGroupId.current ?? activeBotId.current;
+      const threadKey = activeBotId.current;
       if (!threadKey || !files?.length) return false;
       const ATTACHMENT_MAX_COUNT = attachmentMaxCount(bootstrapMe);
       const existing = attachmentsForThread(pendingAttachments, threadKey);
@@ -392,15 +300,6 @@ export function useComposerActions({
     revokePendingAttachmentPreviews([attachment]);
     setPendingAttachments((current) => current.filter((item) => item.id !== attachment.id));
   }, []);
-  /** A deleted chat's files can never be sent: drop them and release their previews. */
-  const discardThreadAttachments = useCallback((threadKey: string) => {
-    setPendingAttachments((current) => {
-      const discarded = attachmentsForThread(current, threadKey);
-      if (!discarded.length) return current;
-      revokePendingAttachmentPreviews(discarded);
-      return current.filter((attachment) => !discarded.includes(attachment));
-    });
-  }, []);
   const sendMessage = useCallback(
     async (
       draft: string,
@@ -408,41 +307,28 @@ export function useComposerActions({
       clientNonce: string,
       imageHandling?: "file",
     ) => {
-      const initialBotTarget = activeBotId.current;
-      const initialGroupTarget = activeGroupId.current;
-      if ((!initialBotTarget && !initialGroupTarget) || sending) return false;
-      const selectionAtSend = chatSelection.current;
-      const originStillOpen = () => chatSelection.current === selectionAtSend;
+      const botTarget = activeBotId.current;
+      if (!botTarget || sending) return false;
       const editsAtSend = draftEdits.current;
       // The reply this send carries, read from the ref so a callback that outlived
       // a re-pick of the same message still carries the armed one; a reply picked
       // after this point is for the next message.
       const { target: replyAtSend, quote: replyQuoteAtSend } = armedReply.current;
-      const originThreadKey = initialGroupTarget ?? initialBotTarget;
-      const attachments = attachmentsForThread(pendingAttachments, originThreadKey);
+      const attachments = attachmentsForThread(pendingAttachments, botTarget);
       const plan = resolveComposerSendPlan({
         text: draft,
         mentions,
         hasAttachments: attachments.length > 0,
       });
       if (plan.isNoOp) return false;
-      const reroutedToGroup = Boolean(
-        plan.rerouteGroupId && plan.rerouteGroupId !== initialGroupTarget,
-      );
-      const groupTarget = plan.rerouteGroupId ?? initialGroupTarget;
-      const botTarget = reroutedToGroup ? undefined : initialBotTarget;
-      if (
-        plan.shouldSend &&
-        (groupTarget || botsRef.current.find((bot) => bot.id === botTarget)?.notifyOnFinish)
-      ) {
+      if (plan.shouldSend && botsRef.current.find((bot) => bot.id === botTarget)?.notifyOnFinish) {
         const permissionRequest = requestBrowserNotificationPermission();
         if (permissionRequest) void permissionRequest.then(flushPendingBrowserNotifications);
       }
-      // The open page rides only on text this chat sends, never on a group or routine-only send.
-      const fromPage =
-        plan.shouldSend && !reroutedToGroup
-          ? pageSession.send(plan.trimmed, activeSnapshot?.messages ?? [], replyAtSend?.id)
-          : { text: plan.trimmed, replyToMessageId: undefined };
+      // The open page rides only on text this chat sends, never on a routine-only send.
+      const fromPage = plan.shouldSend
+        ? pageSession.send(plan.trimmed, activeSnapshot?.messages ?? [], replyAtSend?.id)
+        : { text: plan.trimmed, replyToMessageId: undefined };
       const trimmed = fromPage.text.trim();
       const replyToMessageId = fromPage.replyToMessageId;
       sendingRef.current = true;
@@ -451,15 +337,9 @@ export function useComposerActions({
       clearReadBoundary();
       setSentCount((count) => count + 1);
       // Plain text shows in the chat at once; the stored message replaces it when it arrives.
-      if (
-        plan.shouldSend &&
-        !reroutedToGroup &&
-        attachments.length === 0 &&
-        trimmed &&
-        messageTextFits(trimmed)
-      ) {
+      if (plan.shouldSend && attachments.length === 0 && trimmed && messageTextFits(trimmed)) {
         const send = {
-          threadKey: originThreadKey!,
+          threadKey: botTarget,
           clientNonce,
           text: trimmed,
           afterSeq: newestMessageSeq(activeSnapshot?.messages ?? []),
@@ -480,39 +360,26 @@ export function useComposerActions({
                 pending.clientNonce === clientNonce ? { ...pending, acceptedSeq } : pending,
               ),
         );
-      const dropDelayedSetup = () => {
-        // Only after successful engagement so a failed upload/send keeps the setup card.
-        if (initialBotTarget && focusPromptBotIdRef.current === initialBotTarget) {
-          cancelFocusPrompt();
-        }
-      };
       // Keep the draft cleared once the submission is confirmed accepted.
       let accepted = false;
       try {
         if (!plan.shouldSend) {
           if (plan.shouldRunRoutines) {
             await rpc.threads.sendWithRoutines({
-              ...(groupTarget ? { groupId: groupTarget } : { botId: botTarget! }),
+              botId: botTarget,
               clientNonce,
               routineIds: plan.routineIds,
             });
             accepted = true;
           }
-          dropDelayedSetup();
           clearSentReply(replyAtSend, replyQuoteAtSend);
           revokePendingAttachmentPreviews(attachments);
           setPendingAttachments((current) =>
             current.filter((attachment) => !attachments.includes(attachment)),
           );
           setAttachmentNotice(null);
-          if (reroutedToGroup && groupTarget) {
-            if (originStillOpen()) navigate(`/app/g/${groupTarget}`);
-            return true;
-          }
           // The routine is saved; live events reconcile a failed refresh.
-          if (groupTarget && activeGroupId.current === groupTarget) {
-            void refreshGroupThreadRef.current(groupTarget).catch(() => undefined);
-          } else if (botTarget && activeBotId.current === botTarget) {
+          if (activeBotId.current === botTarget) {
             void refreshThreadRef.current(botTarget).catch(() => undefined);
           }
           return true;
@@ -539,40 +406,26 @@ export function useComposerActions({
           const contentBase64 = await readFileAsBase64(file);
           // Stable per pending attachment, so a retry under a new send nonce
           // (an edited draft) gets back the artifact this upload already made.
-          // Scoped to the target: a retry rerouted to a group uploads afresh
-          // rather than replaying another chat's artifact.
-          const uploadNonce = `attachment:${groupTarget ?? botTarget}:${pending.id}`;
-          const artifact = await rpc.artifacts.create(
-            groupTarget
-              ? {
-                  groupId: groupTarget,
-                  name: pending.file.name,
-                  mimeType,
-                  contentBase64,
-                  clientNonce: uploadNonce,
-                }
-              : {
-                  botId: botTarget!,
-                  name: pending.file.name,
-                  mimeType,
-                  contentBase64,
-                  clientNonce: uploadNonce,
-                },
-          );
+          const artifact = await rpc.artifacts.create({
+            botId: botTarget,
+            name: pending.file.name,
+            mimeType,
+            contentBase64,
+            clientNonce: `attachment:${botTarget}:${pending.id}`,
+          });
           uploaded.set(pending.file, artifact.id);
           artifactIds.push(artifact.id);
         }
         const payload = {
-          ...(groupTarget ? { groupId: groupTarget } : { botId: botTarget! }),
+          botId: botTarget,
           clientNonce,
           imageHandling: imageHandling ?? "confirm",
           text: trimmed || undefined,
           mentions: plan.mentionPayload.length ? plan.mentionPayload : undefined,
           artifactIds: artifactIds.length ? artifactIds : undefined,
-          replyToMessageId: reroutedToGroup ? undefined : (replyToMessageId ?? replyAtSend?.id),
-          replyQuote:
-            reroutedToGroup || replyToMessageId ? undefined : (replyQuoteAtSend ?? undefined),
-          fromPage: !reroutedToGroup && replyToMessageId ? true : undefined,
+          replyToMessageId: replyToMessageId ?? replyAtSend?.id,
+          replyQuote: replyToMessageId ? undefined : (replyQuoteAtSend ?? undefined),
+          fromPage: replyToMessageId ? true : undefined,
         } as const;
         // The routines run in the same server operation as the message: both or neither.
         const sent = plan.shouldRunRoutines
@@ -580,7 +433,7 @@ export function useComposerActions({
           : await rpc.threads.send(payload);
         accepted = true;
         settlePendingSend(sent?.seq);
-        if (sent && botTarget && activeBotId.current === botTarget) {
+        if (sent && activeBotId.current === botTarget) {
           updateSnapshot((current) =>
             applyThreadSendReceipt(
               current,
@@ -594,23 +447,15 @@ export function useComposerActions({
           );
         }
         uploadedSendArtifacts.current.delete(clientNonce);
-        dropDelayedSetup();
         clearSentReply(replyAtSend, replyQuoteAtSend);
         revokePendingAttachmentPreviews(attachments);
         // Keep files picked while this send was in flight.
         setPendingAttachments((current) =>
           current.filter((attachment) => !attachments.includes(attachment)),
         );
-        // Refresh sidebar status even when a bot→group reroute navigates away below.
         void refreshBots().catch(() => undefined);
-        if (reroutedToGroup && groupTarget) {
-          if (originStillOpen()) navigate(`/app/g/${groupTarget}`);
-          return true;
-        }
-        if (groupTarget && activeGroupId.current === groupTarget) setAttachmentNotice(null);
-        if (botTarget && activeBotId.current === botTarget) setAttachmentNotice(null);
-        if (groupTarget) void refreshGroupThreadRef.current(groupTarget).catch(() => undefined);
-        else if (botTarget) void refreshThreadRef.current(botTarget).catch(() => undefined);
+        if (activeBotId.current === botTarget) setAttachmentNotice(null);
+        void refreshThreadRef.current(botTarget).catch(() => undefined);
         return true;
       } catch (error) {
         settlePendingSend();
@@ -621,13 +466,7 @@ export function useComposerActions({
           message: errorText(error, t`Failed to send message`),
           imageConfirmation: confirmation,
         };
-        if (reroutedToGroup && originStillOpen()) {
-          setSendFailure(failure);
-        } else if (groupTarget && activeGroupId.current === groupTarget) {
-          setSendFailure(failure);
-        } else if (botTarget && activeBotId.current === botTarget) {
-          setSendFailure(failure);
-        }
+        if (activeBotId.current === botTarget) setSendFailure(failure);
         return isConfirmation ? false : accepted;
       } finally {
         sendingRef.current = false;
@@ -639,7 +478,6 @@ export function useComposerActions({
       pageSession,
       clearSentReply,
       flushPendingBrowserNotifications,
-      navigate,
       pendingAttachments,
       sending,
       t,
@@ -652,26 +490,6 @@ export function useComposerActions({
     setSending(true);
     try {
       const botTarget = activeBotId.current;
-      const groupTarget = activeGroupId.current;
-      if (groupTarget) {
-        setSendError(null);
-        try {
-          await rpc.threads.stop({ groupId: groupTarget });
-        } catch (error) {
-          if (activeGroupId.current === groupTarget) {
-            setSendError(errorText(error, t`Failed to stop`));
-          }
-          return;
-        }
-        // Clear run UI ahead of the run.cancelled event so refresh races with in-flight gets.
-        if (activeGroupId.current === groupTarget) {
-          updateSnapshot((prev) =>
-            prev && prev.groupId === groupTarget ? clearActiveThreadRuns(prev) : prev,
-          );
-        }
-        await refreshGroupThreadRef.current(groupTarget).catch(() => undefined);
-        return;
-      }
       if (!botTarget) return;
       setSendError(null);
       try {
@@ -715,10 +533,8 @@ export function useComposerActions({
   function retryRun() {
     const runId = displayedRunErrorId;
     const botId = activeBotId.current;
-    const groupId = activeGroupId.current;
-    if (!runId || sendingRef.current) return;
-    if (groupId) retrySave.run({ groupId, runId });
-    else if (botId) retrySave.run({ botId, runId });
+    if (!runId || sendingRef.current || !botId) return;
+    retrySave.run({ botId, runId });
   }
 
   return {
@@ -727,7 +543,6 @@ export function useComposerActions({
     fileInputRef,
     onAttachmentPick,
     removeAttachment,
-    discardThreadAttachments,
     replyTarget: activeReplyTarget,
     replyQuote: activeReplyQuote,
     setReplyTarget,
@@ -755,6 +570,5 @@ export function useComposerActions({
     handleRunErrorPresented,
     dismissComposerError,
     retryRun: runRetryable && !retrySave.pending && !sending ? retryRun : undefined,
-    startFocusPrompt,
   };
 }

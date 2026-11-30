@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { AgentSkillCatalogEntry, Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
+import type { AgentSkillCatalogEntry, Bot } from "@rakazo/contracts";
 import { channelMessageSender, otherAuthor } from "@rakazo/core";
 import type { ComponentProps } from "react";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
@@ -14,11 +14,7 @@ type ComposerProps = ComponentProps<typeof Composer>;
 /** The open chat's composer, under the transcript, with the teaching notice above it. */
 export function ChatComposerArea({
   composer,
-  inGroup,
-  groupId,
   active,
-  activeGroup,
-  activeSnapshot,
   meId,
   memberName,
   recordingSkill,
@@ -34,16 +30,11 @@ export function ChatComposerArea({
   agentSkills,
   onSlashOpen,
   openSettings,
-  openChatSettings,
   setPanel,
   setModelFocusRequest,
 }: {
   composer: ReturnType<typeof useComposerActions>;
-  inGroup: boolean;
-  groupId: string | undefined;
   active: Bot | undefined;
-  activeGroup: Group | undefined;
-  activeSnapshot: ThreadSnapshot | null;
   meId: string | undefined;
   memberName: (botId: string | undefined) => string | undefined;
   recordingSkill: boolean;
@@ -63,12 +54,11 @@ export function ChatComposerArea({
   agentSkills: AgentSkillCatalogEntry[];
   onSlashOpen: () => void;
   openSettings: (section: SettingsSection) => void;
-  openChatSettings: (kind: "bot" | "group", id: string) => void;
   setPanel: (panel: Panel) => void;
   setModelFocusRequest: (request: number) => void;
 }) {
   const { t } = useLingui();
-  if (!active && !activeGroup) return null;
+  if (!active) return null;
   const { replyTarget } = composer;
   const replyTargetName = replyTarget
     ? replyTarget.role === "user"
@@ -77,7 +67,7 @@ export function ChatComposerArea({
         t`You`)
       : (memberName(replyTarget.botId) ?? active?.name ?? t`Bot`)
     : undefined;
-  const chatKey = inGroup ? `group:${groupId}` : `bot:${active?.id}`;
+  const chatKey = `bot:${active.id}`;
   return (
     // Let messages continue behind the composer's rounded top corners.
     <div className="pointer-events-none relative z-30 -mt-7">
@@ -92,7 +82,7 @@ export function ChatComposerArea({
         enterToSend={enterToSend}
         sendColors={sendColors}
         modelPicker={
-          modelPicker && active && !inGroup ? (
+          modelPicker ? (
             <ComposerModelPicker
               bot={active}
               disabled={recordingSkill}
@@ -102,7 +92,7 @@ export function ChatComposerArea({
             />
           ) : undefined
         }
-        activeName={inGroup ? (activeGroup?.name ?? activeSnapshot?.groupName) : active?.name}
+        activeName={active.name}
         running={running}
         disabled={recordingSkill}
         pendingAttachments={composer.activePendingAttachments}
@@ -111,16 +101,8 @@ export function ChatComposerArea({
         imageConfirmation={composer.imageConfirmation}
         onDraftEdited={composer.clearImageConfirmation}
         onOpenModels={() => {
-          // A group's failed run belongs to one member; change that bot's model.
-          const failedBotId =
-            inGroup && composer.displayedRunError ? activeSnapshot?.run?.botId : null;
-          if (active && !inGroup) {
-            setPanel("settings");
-            setModelFocusRequest(Date.now());
-          } else if (failedBotId) {
-            openChatSettings("bot", failedBotId);
-            setModelFocusRequest(Date.now());
-          } else openSettings("models");
+          setPanel("settings");
+          setModelFocusRequest(Date.now());
         }}
         onOpenConnections={() => openSettings("models")}
         onOpenBilling={() => openSettings("billing")}
@@ -147,7 +129,7 @@ export function ChatComposerArea({
         onSlashOpen={onSlashOpen}
         onSlashAction={(action) => {
           if (action === "chat-settings") {
-            setPanel(inGroup ? "group-settings" : "settings");
+            setPanel("settings");
             return;
           }
           if (action === "settings-general") {

@@ -25,24 +25,19 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../api/api", () => ({
   rpc: state.rpc,
-  currentApiBase: () => "http://api.test",
+  currentApiBase: () => state.session.apiBase,
   selectedSpaceId: () => state.selectedSpace,
   captureApiRequestContext: async (spaceId: string | null = state.selectedSpace) => ({
     apiBase: "http://api.test",
-    sessionGeneration: 1,
+    sessionGeneration: state.session.generation,
     headers: spaceId ? { "x-rakazo-space-id": spaceId } : {},
   }),
 }));
-vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
+vi.mock("../api/session", () => ({ currentSessionGeneration: () => state.session.generation }));
 vi.mock("../api/api-server", () => ({
   selectSpace: state.selectSpace,
 }));
 vi.mock("../native/haptics", () => ({ hapticSuccess: state.hapticSuccess }));
-vi.mock("../search/search-inbox", () => ({
-  searchInboxSession: () => ({ ...state.session }),
-  isSearchInboxSession: (askedIn: typeof state.session) =>
-    askedIn.generation === state.session.generation && askedIn.apiBase === state.session.apiBase,
-}));
 vi.mock("./organizations", () => ({ refreshOrganizations: state.refreshOrganizations }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
@@ -107,7 +102,7 @@ vi.mock("../../components/native/native-action-button", () => ({
 const sentFrom = (spaceId: string) => ({
   requestContext: {
     apiBase: "http://api.test",
-    sessionGeneration: 1,
+    sessionGeneration: state.session.generation,
     headers: { "x-rakazo-space-id": spaceId },
   },
 });
@@ -293,10 +288,7 @@ it("says so when the new space could not be opened, and still returns home", asy
   state.selectSpace.mockResolvedValue(false);
   await type("Work");
   await act(async () => container.querySelector("button")!.click());
-  expect(state.alert).toHaveBeenCalledWith(
-    "Space created",
-    "It could not be opened. Try again from the sidebar.",
-  );
+  expect(state.alert).toHaveBeenCalledWith("Could not switch spaces", "Try again.");
   expect(state.dismissAll).toHaveBeenCalledOnce();
   expect(state.replace).toHaveBeenCalledWith("/");
 });

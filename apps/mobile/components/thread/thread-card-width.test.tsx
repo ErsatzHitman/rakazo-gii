@@ -12,6 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as Api from "../../lib/api/api";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("expo-router", () => ({ useRouter: () => router }));
 vi.mock("react-native", async () => {
   const { createElement, useImperativeHandle } = await import("react");
   const flatten = (style: unknown): Record<string, unknown> =>
@@ -202,7 +204,6 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
       onOpenComputer={() => undefined}
       onPreviewFile={() => undefined}
       onPreviewImage={() => undefined}
-      onOpenPeerChat={() => undefined}
       actionProps={{}}
       {...props}
     />
@@ -700,6 +701,30 @@ describe("thread cards", () => {
     expect(container.textContent).toContain("Stopped");
     expect(container.textContent).not.toContain("Failed");
     expect(stopButton()).toBeUndefined();
+  });
+
+  it("opens a saved helper card's specialist, and offers no Open on a live card", () => {
+    const helper = (id: string) =>
+      ({
+        id,
+        role: "bot",
+        botId: "bot-1",
+        blocks: [
+          { kind: "subagent", agentId: id, name: "scout", task: "venues", status: "completed" },
+        ],
+      }) as MobileMessage;
+    const openButton = () =>
+      [...container.querySelectorAll("button")].find((node) => node.textContent === "Open");
+    const show = (message: MobileMessage) =>
+      act(() => root.render(<Bubble botId="bot-1" bots={[]} message={message} actionProps={{}} />));
+    show(helper("subagent:live"));
+    expect(openButton()).toBeUndefined();
+    show(helper("card-1"));
+    act(() => openButton()?.click());
+    expect(router.push).toHaveBeenCalledExactlyOnceWith({
+      pathname: "/specialist",
+      params: { cardMessageId: "card-1" },
+    });
   });
 
   it("folds a helper card to one line of the task until it is pressed, across its saved message", () => {

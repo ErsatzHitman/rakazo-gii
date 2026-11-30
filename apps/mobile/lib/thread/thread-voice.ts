@@ -3,7 +3,6 @@ import { useLingui } from "@lingui/react/macro";
 import { memberName, resolvePersonaColorDef, speechFromBlocks } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useNavigation, useRouter } from "expo-router";
-import type { RefObject } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { Alert, AppState } from "react-native";
 import type { ApiRequestContext } from "../api/api";
@@ -11,7 +10,6 @@ import { captureApiRequestContext, rpc, selectedSpaceId } from "../api/api";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../api/mobile-types";
 import { currentSessionGeneration } from "../api/session";
 import { errorText } from "../api/user-error";
-import { findSwitchTarget, ringOnArrival, takeRingOnArrival } from "../calls/bot-switch";
 import {
   autoLanguageNeedsTranscription,
   loadCallAutoLanguage,
@@ -44,13 +42,11 @@ function speakableMessageText(message: MobileMessage): string {
  */
 export function useAutoSpeakReply({
   botId,
-  inGroup,
   currentBot,
   snap,
   showingSaved,
 }: {
   botId?: string;
-  inGroup: boolean;
   currentBot?: MobileBot;
   snap: MobileSnapshot | null;
   showingSaved: boolean;
@@ -60,7 +56,7 @@ export function useAutoSpeakReply({
   const autoSpokenBotId = useRef<string | null>(null);
 
   const speakFinishedReply = useCallback(() => {
-    if (!botId || inGroup || !currentBot) return;
+    if (!botId || !currentBot) return;
     const decision = nextAutoSpeakAction({
       botId: currentBot.id,
       autoSpeak: currentBot.autoSpeak,
@@ -88,16 +84,7 @@ export function useAutoSpeakReply({
         color: resolvePersonaColorDef(currentBot.id, currentBot.color).hex,
       },
     }).catch(() => undefined);
-  }, [
-    botId,
-    inGroup,
-    currentBot,
-    navigation,
-    showingSaved,
-    snap?.botId,
-    snap?.messages,
-    snap?.run?.status,
-  ]);
+  }, [botId, currentBot, navigation, showingSaved, snap?.botId, snap?.messages, snap?.run?.status]);
 
   const speakFinishedReplyRef = useRef(speakFinishedReply);
   useLayoutEffect(() => {
@@ -119,13 +106,13 @@ export function useSpeakMessages({
   botId,
   members,
   displayName,
-  mentionBots,
+  bots,
 }: {
   visibleMessages: MobileMessage[];
   botId?: string;
   members: MobileSnapshot["members"] | undefined;
   displayName?: string;
-  mentionBots: MobileBot[];
+  bots: MobileBot[];
 }) {
   const { t } = useLingui();
   const router = useRouter();
@@ -147,7 +134,7 @@ export function useSpeakMessages({
             messageId: candidate.id,
             speaker: {
               name: memberName(members, speakerBotId) ?? displayName,
-              color: speakerColorFor(mentionBots, members, speakerBotId),
+              color: speakerColorFor(bots, members, speakerBotId),
             },
           },
         ];
@@ -163,51 +150,38 @@ export function useSpeakMessages({
         })
         .catch((err: unknown) => Alert.alert(t`Could not speak`, errorText(err, t`Try again.`)));
     },
-    [botId, displayName, mentionBots, members, visibleMessages],
+    [botId, displayName, bots, members, visibleMessages],
   );
 }
 
-/** Starts a voice call with the chat's bot, and answers when another bot's call put the caller through. */
+/** Starts a voice call with the chat's bot. */
 export function useThreadVoiceCall({
   botId,
-  readOnly,
   displayName,
-  mentionBots,
-  mentionBotsRef,
-  activeBotId,
+  bots,
 }: {
   botId?: string;
-  readOnly: boolean;
   displayName?: string;
-  mentionBots: MobileBot[];
-  /** The newest bot list, read by a call that outlives renders. */
-  mentionBotsRef: RefObject<MobileBot[]>;
-  /** The bot whose chat is open now. */
-  activeBotId: RefObject<string | undefined>;
+  bots: MobileBot[];
 }) {
   const { t } = useLingui();
   const router = useRouter();
   const voiceCallStarting = useRef(false);
+  const botIdRef = useRef(botId);
+  botIdRef.current = botId;
 
-  /** A bot the caller was put through to answers ("Max here. Hi Riley."); a fresh call opens with hello. */
-  function callGreeting(botName: string, callerName: string | undefined, switchedHere: boolean) {
-    if (switchedHere) {
-      return callerName
-        ? t`${ph({ bot: botName })} here. Hi ${ph({ name: callerName })}.`
-        : t`${ph({ bot: botName })} here.`;
-    }
+  /** A fresh call opens with hello. */
+  function callGreeting(botName: string, callerName: string | undefined) {
     return callerName
       ? t`Hello ${ph({ name: callerName })}, ${ph({ bot: botName })} here.`
       : t`Hello, ${ph({ bot: botName })} here.`;
   }
 
   /**
-   * `switchedHere`: the caller asked another bot to put them through, so this bot answers.
    * `setupSession`: the session the call belongs to. The checks below wait on the server; a
    * sign-in to another account meanwhile must not start this account's call with the new session.
    */
-  async function startVoiceCall(switchedHere = false, setupSession = currentSessionGeneration()) {
-    if (readOnly) return;
+  async function startVoiceCall(setupSession = currentSessionGeneration()) {
     const targetBotId = botId;
     if (!targetBotId || voiceCallStarting.current) return;
     voiceCallStarting.current = true;
@@ -215,7 +189,7 @@ export function useThreadVoiceCall({
     const spaceId = selectedSpaceId();
     // A late answer must not act on another chat or a newer sign-in.
     const stillHere = () =>
-      activeBotId.current === targetBotId &&
+      botIdRef.current === targetBotId &&
       setupSession === currentSessionGeneration() &&
       selectedSpaceId() === spaceId;
     try {
@@ -269,18 +243,13 @@ export function useThreadVoiceCall({
       const startedCallId = startCall({
         botId: targetBotId,
         botName,
-        botColor: mentionBots.find((bot) => bot.id === targetBotId)?.color,
-        botAvatarSet: mentionBots.find((bot) => bot.id === targetBotId)?.avatarSet,
+        botColor: bots.find((bot) => bot.id === targetBotId)?.color,
+        botAvatarSet: bots.find((bot) => bot.id === targetBotId)?.avatarSet,
         transcribe: plan.transcribe,
         autoLanguage,
-        greeting: greet ? callGreeting(botName, callerName, switchedHere) : undefined,
+        greeting: greet ? callGreeting(botName, callerName) : undefined,
         session: setupSession,
         requestContext,
-        switchBot: (text) => {
-          const target = findSwitchTarget(text, mentionBotsRef.current);
-          if (!target || target.id === targetBotId) return undefined;
-          return { name: target.name, ring: () => openBotChat(target, true) };
-        },
       });
       if (!startedCallId) return;
       if (plan.kind === "device" && !autoLanguage) {
@@ -300,32 +269,21 @@ export function useThreadVoiceCall({
     }
   }
 
-  /** Opens another bot's chat in place of this one, ringing it when the switch came from a call. */
-  function openBotChat(target: MobileBot, ring: boolean): void {
-    if (ring) ringOnArrival(target.id, currentSessionGeneration());
-    router.replace({ pathname: "/thread", params: { botId: target.id, name: target.name } });
-  }
-
   // The shortcut can arrive long after this chat opened, e.g. once an archived chat is restored.
   const startVoiceCallRef = useRef(startVoiceCall);
   useLayoutEffect(() => {
     startVoiceCallRef.current = startVoiceCall;
   });
 
-  // A read-only chat leaves the request waiting until it is restored.
   useEffect(() => {
-    if (!botId || readOnly) return;
+    if (!botId) return;
     const unsubscribe = onShortcutVoiceChat(() => {
       if (takeShortcutVoiceChat(botId)) void startVoiceCallRef.current();
     });
     const session = currentSessionGeneration();
-    if (takeRingOnArrival(botId, session)) {
-      void startVoiceCall(true, session);
-    } else if (takeShortcutVoiceChat(botId)) {
-      void startVoiceCall(false, session);
-    }
+    if (takeShortcutVoiceChat(botId)) void startVoiceCall(session);
     return unsubscribe;
-  }, [botId, readOnly]);
+  }, [botId]);
 
-  return { startVoiceCall, openBotChat };
+  return { startVoiceCall };
 }

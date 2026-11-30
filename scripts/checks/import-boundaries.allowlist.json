@@ -26,7 +26,6 @@
     "apps/web/e2e/bots/logo-avatar-motion-conformance.spec.ts -> ../../../../packages/core/src/avatars/logo-avatar-activity",
     "apps/web/e2e/bots/logo-avatar-motion-conformance.spec.ts -> ../../../../packages/core/src/avatars/logo-avatar-motion",
     "apps/web/e2e/bots/logo-avatar-motion-conformance.spec.ts -> ../../../../packages/core/src/avatars/logo-avatar-traits",
-    "apps/web/e2e/chat/readable-names.spec.ts -> ../../../../packages/db/src/index",
     "apps/web/e2e/computers/computer-provider-settings.spec.ts -> ../../../../packages/adapters/src/providers/computer/fake/fake-computer-settings.test-support",
     "apps/web/e2e/fixtures/agent-connection-approval.tsx -> ../../../../packages/adapters/src/approvals/approval-ask",
     "apps/web/e2e/pages/page-gallery.spec.ts -> ../../../../packages/page-kit/src/compile",

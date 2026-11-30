@@ -61,9 +61,7 @@ export function spaceSeedKey(userId: string | null, spaceId: string | null) {
   return spaceQueries(userId, spaceId).bootstrap.queryKey({ input: {} });
 }
 
-export type ChatTarget =
-  | { botId: string; groupId?: undefined }
-  | { groupId: string; botId?: undefined };
+export type ChatTarget = { botId: string };
 
 /** Where a space keeps the chat it last had selected, apart from any snapshot that chat loaded. */
 export function lastChatKey(userId: string | null, spaceId: string | null) {
@@ -79,9 +77,6 @@ export function lastChatOf(
   chat: ChatTarget | undefined,
 ): ChatTarget | undefined {
   if (!seed || !chat) return undefined;
-  if (chat.groupId) {
-    return seed.groups.some((group) => group.id === chat.groupId) ? chat : undefined;
-  }
   return seed.bots.some((bot) => bot.id === chat.botId) ? chat : undefined;
 }
 
@@ -96,12 +91,7 @@ export function seedOnLeave(
   chat: ChatTarget | undefined,
   snapshot: AppBootstrap["thread"],
 ): AppBootstrap {
-  const selected =
-    snapshot &&
-    chat &&
-    (chat.groupId
-      ? snapshot.groupId === chat.groupId
-      : !snapshot.groupId && snapshot.botId === chat.botId);
+  const selected = snapshot && chat && !snapshot.groupId && snapshot.botId === chat.botId;
   return { ...previous, ...latest, thread: selected ? snapshot : previous.thread };
 }
 

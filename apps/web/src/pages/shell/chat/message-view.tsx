@@ -23,7 +23,6 @@ import { AskCard } from "../../../components/messages/AskCard";
 import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
-import { SubagentCard } from "../../../components/messages/SubagentCard";
 import {
   LIVE_TOOL_STEP_WINDOW,
   StandaloneToolActivity,
@@ -45,8 +44,7 @@ import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import type { PageBlock } from "../../../lib/pages/page-cards";
 import { useOpenPage } from "../../../lib/pages/pages";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
-import type { ImportSetupTarget } from "../bots/import-setup-card";
-import { ImportSetupCard } from "../bots/import-setup-card";
+import { SubagentBlock } from "../specialists/subagent-block";
 import { ReplyLine } from "./chat-context";
 import { FALLBACK_BOT_COLOR, previewMessageText } from "./chat-shared";
 import type { GalleryImage } from "./image-gallery";
@@ -73,7 +71,6 @@ export const MessageView = memo(function MessageView({
   isPageSuperseded,
   onAnswer,
   onOpenBot,
-  onOpenPeerMessages,
   peerExchange,
   hideSenderLabel,
   speakerName,
@@ -90,8 +87,6 @@ export const MessageView = memo(function MessageView({
   onSpeak,
   onOpenComputer,
   onReleaseComputer,
-  onOpenImportSetup,
-  onOpenAgentImport,
   rpc,
   showToolActivity,
   onReply,
@@ -120,7 +115,6 @@ export const MessageView = memo(function MessageView({
     remember?: false,
   ) => Promise<void>;
   onOpenBot: (botId: string) => void;
-  onOpenPeerMessages: (peer: { peerBotId: string; peerBotName: string }) => void;
   /** The adjacent receipts represented by this peer line. */
   peerExchange?: PeerExchange;
   hideSenderLabel?: boolean;
@@ -146,9 +140,7 @@ export const MessageView = memo(function MessageView({
     reason: ComputerReleaseReason,
   ) => Promise<void>;
   /** Opens where an imported item's setup is finished. */
-  onOpenImportSetup?: (target: ImportSetupTarget) => void;
   /** Opens the agent import, for the option a first bot's opening question offers. */
-  onOpenAgentImport?: () => void;
   rpc: ReturnType<typeof createSpaceRpc>;
   showToolActivity: boolean;
   onReply: (message: ThreadMessage) => void;
@@ -406,7 +398,6 @@ export const MessageView = memo(function MessageView({
                 avatarSet={peerBot(peerBotId)?.avatarSet}
                 identity={peerBotId}
                 label={label}
-                onClick={() => onOpenPeerMessages({ peerBotId, peerBotName: peer })}
               />
             );
           }
@@ -464,7 +455,7 @@ export const MessageView = memo(function MessageView({
               botId && !message.id.startsWith("subagent:")
                 ? () => rpc.threads.stopHelper({ botId, messageId: message.id })
                 : undefined;
-            return <SubagentCard key={i} block={block} onStop={onStop} />;
+            return <SubagentBlock key={i} block={block} messageId={message.id} onStop={onStop} />;
           }
           if (block.kind === "child_bot") {
             return (
@@ -560,17 +551,7 @@ export const MessageView = memo(function MessageView({
               </BuiCard>
             );
           }
-          if (block.kind === "import_setup") {
-            return (
-              <div key={i} className="flex justify-start">
-                <ImportSetupCard
-                  botId={"botId" in artifactTarget ? artifactTarget.botId : message.botId}
-                  block={block}
-                  onOpen={onOpenImportSetup}
-                />
-              </div>
-            );
-          }
+          if (block.kind === "import_setup") return null;
           if (block.kind === "mcp_approval") {
             const botId = "botId" in artifactTarget ? artifactTarget.botId : message.botId;
             if (!botId) return null;
@@ -711,7 +692,6 @@ export const MessageView = memo(function MessageView({
                     }
                     onDismiss={() => onAnswer(message, "", undefined, true)}
                     rpc={rpc}
-                    onOpenAgentImport={onOpenAgentImport}
                   />
                 )}
                 {i === hoverAnchorIndex ? hoverActions : null}

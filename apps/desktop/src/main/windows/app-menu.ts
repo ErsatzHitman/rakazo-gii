@@ -192,8 +192,6 @@ export function applicationMenuInstaller({
           desktop.mainWindow.webContents.send("desktop.menu.command", name);
       },
     });
-    const newItem = command(t("New…"), "CmdOrCtrl+N", "new");
-    const newGroupItem = command(t("New Group Chat"), "CmdOrCtrl+Shift+N", "new-group");
     const connectAppsItem = command(t("Connect Apps…"), "CmdOrCtrl+Shift+A", "integrations");
     const helpMenu: Electron.MenuItemConstructorOptions = {
       label: t("Help"),
@@ -230,7 +228,7 @@ export function applicationMenuInstaller({
         // A server page older than this menu handles Cmd/Ctrl+F itself (as bot search) but ignores
         // a click on this item, which it has no command for.
         command(t("Find…"), "CmdOrCtrl+F", "find"),
-        command(t("Search Bots…"), "CmdOrCtrl+Shift+F", "search"),
+        command(t("Search…"), "CmdOrCtrl+Shift+F", "search"),
         ...(isMac ? macEdit : []),
       ],
     };
@@ -240,8 +238,6 @@ export function applicationMenuInstaller({
         command(t("Back"), isMac ? "Cmd+[" : "Alt+Left", "back"),
         command(t("Forward"), isMac ? "Cmd+]" : "Alt+Right", "forward"),
         { type: "separator" },
-        command(t("Next Bot"), "Ctrl+Tab", "next-bot"),
-        command(t("Previous Bot"), "Ctrl+Shift+Tab", "previous-bot"),
         { type: "separator" },
         command(t("Command Menu…"), "CmdOrCtrl+K", "command-menu"),
       ],
@@ -291,7 +287,7 @@ export function applicationMenuInstaller({
             },
             {
               label: t("File"),
-              submenu: [newItem, newGroupItem, { type: "separator" }, connectAppsItem],
+              submenu: [connectAppsItem],
             },
             editMenu,
             viewMenu,
@@ -313,9 +309,6 @@ export function applicationMenuInstaller({
             {
               label: t("File"),
               submenu: [
-                newItem,
-                newGroupItem,
-                { type: "separator" },
                 connectAppsItem,
                 { type: "separator" },
                 openSettings,

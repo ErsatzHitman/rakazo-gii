@@ -449,7 +449,8 @@ function SessionApp() {
               >
                 <Route element={<AppRailLayout enabled={boardEnabled} />}>
                   <Route path="/app" element={<ShellPage />} />
-                  <Route path="/app/g/:groupId" element={<ShellPage />} />
+                  {/* Group chats are gone; their links land in the one conversation. */}
+                  <Route path="/app/g/:groupId" element={<Navigate to="/app" replace />} />
                   <Route path="/app/:botId" element={<ShellPage />} />
                   {boardEnabled ? (
                     <Route element={<CallLayout />}>

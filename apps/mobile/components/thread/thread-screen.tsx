@@ -5,7 +5,6 @@ import {
   buildComposerMentionOptions,
   channelMessageSender,
   chatUserBubbleColors,
-  isRunWaitingOnUser,
   isRunWorking,
   liveActivityLine,
   liveMessageComposing,
@@ -16,10 +15,10 @@ import {
   workingRoutineName,
 } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
-import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
-import { I18nManager, Platform, View } from "react-native";
+import { I18nManager, Platform, useWindowDimensions, View } from "react-native";
 import { KeyboardAvoidingView, useKeyboardContext } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,7 +32,6 @@ import { useComposerModel } from "../../lib/composer/composer-model";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import { readableGutters } from "../../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../../lib/layout/content-bottom-inset";
-import { useSplitView } from "../../lib/layout/split-view";
 import { useThemedStyles } from "../../lib/native/native";
 import { NewestPageCards } from "../../lib/pages/page-card";
 import { useChatOnScreen } from "../../lib/pages/page-card-detail";
@@ -41,7 +39,6 @@ import { useDeviceCalendar } from "../../lib/personal-calendar/use-device-calend
 import { useAppForeground } from "../../lib/platform/app-foreground";
 import { rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
-import { useInboxBot } from "../../lib/search/search-inbox";
 import {
   THREAD_HEADER_PILL_BOTTOM_INSET,
   threadColumnPadding,
@@ -70,7 +67,6 @@ import { botDisplayName } from "../../lib/thread/thread-message-text";
 import { useThreadPaging } from "../../lib/thread/thread-paging";
 import { useThreadRead } from "../../lib/thread/thread-read";
 import { useThreadSelection } from "../../lib/thread/thread-selection";
-import { threadGroupMembers } from "../../lib/thread/thread-snapshot";
 import { useThreadSync } from "../../lib/thread/thread-sync";
 import { useThreadTranscript } from "../../lib/thread/thread-transcript";
 import {
@@ -95,17 +91,27 @@ import { ThreadMessageList } from "./thread-message-list";
 import { useLatestRowActions, useThreadRows } from "./thread-rows";
 import { useThreadRunError } from "./thread-run-error";
 
-function isActiveStatus(status: string | undefined): boolean {
-  return isRunWorking(status) || isRunWaitingOnUser(status);
-}
-
 const noAgentSkills: AgentSkillCatalogEntry[] = [];
 
 /**
  * The chat screen. Hook order is effect order: the snapshot, scroll, sync and send hooks run their
  * effects at the positions the screen ran them before they were split out.
  */
-export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId: string }) {
+export function Thread({
+  botId,
+  messageId,
+  threadId: requestedThreadId,
+  sessionEpoch,
+  userId,
+}: {
+  botId: string;
+  /** A search or link jump to one message. */
+  messageId?: string;
+  /** The thread a notification named, before the conversation's own snapshot arrives. */
+  threadId?: string;
+  sessionEpoch: number;
+  userId: string;
+}) {
   useChatOnScreen();
   const tokens = mobileTokens();
   const styles = useThemedStyles(createThreadHeaderStyles);
@@ -114,46 +120,24 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const focused = useIsFocused();
   const foreground = useAppForeground();
   const router = useRouter();
-  // Beside the chat list on a wide window, the chat has only the width the list leaves.
-  const { inboxShown, contentWidth: windowWidth } = useSplitView();
+  const windowWidth = useWindowDimensions().width;
   const nativeHeaderHeight = useHeaderHeight();
   const headerHeight = threadHeaderFloats() ? nativeHeaderHeight : 0;
   const headerClearance = threadHeaderClearance(headerHeight);
   const insets = useSafeAreaInsets();
   // An unfolded or tablet window keeps messages and the composer in a centred reading column.
-  const columnInsets = readableGutters(windowWidth, {
-    left: inboxShown ? 0 : insets.left,
-    right: insets.right,
-  });
+  const columnInsets = readableGutters(windowWidth, insets);
   const columnWidth = windowWidth - columnInsets.left - columnInsets.right;
   const columnPadding = useMemo(
     () => threadColumnPadding(columnInsets, I18nManager.isRTL),
     [columnInsets.left, columnInsets.right],
   );
-  const {
-    botId,
-    groupId,
-    name,
-    messageId,
-    threadId,
-    readOnly: readOnlyParam,
-  } = useLocalSearchParams<{
-    botId?: string;
-    groupId?: string;
-    name?: string;
-    messageId?: string;
-    threadId?: string;
-    readOnly?: string;
-  }>();
-  const readOnly = readOnlyParam === "1";
-  const requestedThreadId = typeof threadId === "string" && threadId ? threadId : undefined;
-  const inGroup = Boolean(groupId);
   useLiveStream(focused);
   const call = useCallSession();
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
-  const contentBottomInset = useContentBottomInset();
+  const _contentBottomInset = useContentBottomInset();
   const onCall = Boolean(botId) && call?.botId === botId;
-  useDeviceCalendar(botId, focused && !readOnly && !inGroup && !onCall);
+  useDeviceCalendar(botId, focused && !onCall);
   // The composer floats over the list, which scrolls underneath; this keeps the newest message
   // clear of it. A read-only chat has no composer.
   const [dockHeight, setDockHeight] = useState(0);
@@ -168,11 +152,9 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const androidKeyboardPadding = useAnimatedStyle(() => ({
     paddingBottom: isAndroid && avoidKeyboard ? -keyboardHeight.value : 0,
   }));
-  const bottomInset = Math.max(dockHeight, readOnly ? contentBottomInset : 0);
+  const bottomInset = dockHeight;
   const activeBotId = useRef(botId);
   activeBotId.current = botId;
-  const activeGroupId = useRef(groupId);
-  activeGroupId.current = groupId;
   const {
     threadKey,
     activeThreadId,
@@ -183,48 +165,29 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     markedUnreadMessageId,
     markUnreadFrom,
     markReadIfVisible,
-  } = useThreadRead({ botId, groupId, focused, readOnly });
+  } = useThreadRead({ botId, focused });
   const markCaughtUp = () => setReadBoundary({ visit: readVisit.current.visit, seq: null });
-  const artifactTarget: MobileArtifactTarget | undefined = groupId
-    ? { groupId }
-    : botId
-      ? { botId }
-      : undefined;
+  const artifactTarget: MobileArtifactTarget = { botId };
   // Refresh chat preferences and model availability on focus and when the app returns.
   const uploadConfig = useScreenQuery(rpcQuery("me")).data;
   const history = useThreadSnapshot(uploadConfig?.chatPreferences?.streamReplies);
   const { snap, composingBots, showingSaved } = history;
   const needsModel = uploadConfig?.needsModel;
 
-  const {
-    mentionBots,
-    mentionBotsRef,
-    mentionGroups,
-    rosterLoaded,
-    refreshMentionBots,
-    refreshMentionRoster,
-  } = useThreadBots({
-    botId,
-    groupId,
-    name,
-    activeBotId,
-  });
+  const { bots, botsRef, rosterLoaded, refreshBots } = useThreadBots({ botId, activeBotId });
   const {
     routines: mentionRoutines,
     connectors: mentionConnectors,
     onMentionRequested,
   } = useThreadMentionCatalog(
-    JSON.stringify([userId, sessionEpoch, botId, groupId, requestedThreadId]),
-    mentionBots,
+    JSON.stringify([userId, sessionEpoch, botId, requestedThreadId]),
+    bots,
   );
-  const draftScope = useMemo(
-    () => composerDraftScope(userId, botId, groupId),
-    [userId, botId, groupId],
-  );
-  const attachments = useThreadAttachments({ botId, groupId, readOnly, uploadConfig, draftScope });
+  const draftScope = useMemo(() => composerDraftScope(userId, botId), [userId, botId]);
+  const attachments = useThreadAttachments({ botId, uploadConfig, draftScope });
   const echoed = useMemo(
     () =>
-      snap && (snap.groupId ?? snap.botId) === threadKey
+      snap && snap.botId === threadKey
         ? new Set(
             snap.messages.flatMap((message) =>
               message.role === "user" && message.seq !== undefined ? [message.seq] : [],
@@ -236,30 +199,19 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const feedback = useThreadFeedback(threadKey, newClientId, echoed);
   const { error, setError } = feedback;
   const [selectableText, setSelectableText] = useState<string | null>(null);
-  const transcript = useThreadTranscript(snap?.messages, inGroup);
+  const transcript = useThreadTranscript(snap?.messages);
   const { reactionView, peerTranscript, setExpandedPeerMarkers } = transcript;
   const visibleMessages = transcript.visibleMessages;
   const selection = useThreadSelection({ threadKey, focused, messages: visibleMessages });
   const newestPages = useMemo(() => newestPageCards(visibleMessages), [visibleMessages]);
   const latestMessage = latestArrivalMessage(reactionView.visibleMessages, peerTranscript.markerOf);
-  // The group's members in its order, once the chat or its group list has loaded them; the
-  // title seats the inbox's copy until then.
-  const groupMembers = threadGroupMembers(groupId, snap, mentionGroups);
+  // Mentions offer routines and connected apps; the Chief of Staff is the only bot to talk to.
   const composerMentionTargets = useMemo(
     () =>
       buildComposerMentionOptions({
         query: "",
-        includeEveryone: inGroup,
-        currentGroupId: groupId,
-        groupMemberNames: groupMembers?.map((member) => member.name),
-        groupMemberBotIds: groupMembers?.map((member) => member.botId),
-        bots: mentionBots.map((bot) => ({
-          id: bot.id,
-          name: bot.name,
-          color: bot.color,
-          avatarSet: bot.avatarSet,
-        })),
-        groups: mentionGroups.map((group) => ({ id: group.id, name: group.name })),
+        bots: [],
+        groups: [],
         routines: mentionRoutines.map((routine) => ({
           id: routine.id,
           name: routine.name,
@@ -270,27 +222,15 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
         connectors: mentionConnectors,
         cronLabels: cronLabels(locale),
       }),
-    [
-      groupId,
-      groupMembers,
-      inGroup,
-      locale,
-      mentionBots,
-      mentionConnectors,
-      mentionGroups,
-      mentionRoutines,
-    ],
+    [locale, mentionConnectors, mentionRoutines],
   );
-  const currentBot =
-    botId && rosterLoaded ? mentionBots.find((bot) => bot.id === botId) : undefined;
-  // Until the chat's own roster arrives, the bot as the inbox last loaded it.
-  const inboxBot = useInboxBot(botId);
-  const composerModel = useComposerModel(inGroup ? undefined : botId, uploadConfig);
-  const titleBot = currentBot ?? inboxBot;
-  // Without a name yet (a notification can leave it out), the title shows a placeholder.
-  const titleName = currentBot?.name ?? name ?? inboxBot?.name;
-  const displayName = safeDisplayName(titleName, inGroup ? t`Group` : t`Bot`);
-  const composerPrompt = displayName ? t`Message ${ph({ name: displayName })}` : t`Message…`;
+  const currentBot = rosterLoaded ? bots.find((bot) => bot.id === botId) : undefined;
+  // Until the conversation's own read arrives, the bot as the last load saved it.
+  const composerModel = useComposerModel(botId, uploadConfig);
+  const titleBot = currentBot;
+  const titleName = currentBot?.name;
+  const displayName = safeDisplayName(titleName, t`Chief of Staff`);
+  const composerPrompt = t`Message ${ph({ name: displayName })}`;
   const notificationThreadId = snap?.threadId ?? requestedThreadId ?? currentBot?.threadId;
   activeThreadId.current = notificationThreadId;
   const currentBotStatus =
@@ -304,28 +244,12 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   const activityLine = liveActivityLine(snap?.messages ?? []);
   const workingRoutine = workingRoutineName(snap?.activeRuns ?? (snap?.run ? [snap.run] : []));
   const userBubble = useMemo(
-    () => (!inGroup && titleBot ? chatUserBubbleColors(titleBot.color, titleBot.id) : undefined),
-    [inGroup, titleBot?.color, titleBot?.id],
+    () => (titleBot ? chatUserBubbleColors(titleBot.color, titleBot.id) : undefined),
+    [titleBot?.color, titleBot?.id],
   );
-  const activeGroupBots = useMemo(() => {
-    if (!inGroup) return [];
-    const seen = new Set<string>();
-    const active = snap?.activeRuns ?? (snap?.run ? [snap.run] : []);
-    return active.flatMap((run) => {
-      if (!run.botId || seen.has(run.botId) || !isActiveStatus(run.status)) return [];
-      const member = snap?.members?.find((candidate) => candidate.botId === run.botId);
-      if (!member) return [];
-      seen.add(run.botId);
-      return [{ ...member, status: run.status }];
-    });
-  }, [inGroup, snap?.activeRuns, snap?.members, snap?.run]);
-  // A bot waiting on the user (an ask card, a computer takeover) can still be stopped, but its
-  // card is the state: no typing dots under it.
-  const workingGroupBots = activeGroupBots.filter((bot) => isRunWorking(bot.status));
 
   const speakFinishedReplyRef = useAutoSpeakReply({
     botId,
-    inGroup,
     currentBot,
     snap,
     showingSaved,
@@ -338,7 +262,6 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     history,
     threadKey,
     botId,
-    groupId,
     anchor: headerClearance.anchor,
     visibleBottomInset: bottomInset,
     latestRowKey: latestThreadRowKey(
@@ -350,23 +273,16 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
 
   useThreadHeader({
     botId,
-    groupId,
-    inGroup,
-    readOnly,
-    displayName,
     titleBot,
     titleName,
-    groupMembers,
     currentBotStatus,
     composingBots,
-    onCleared: history.clear,
   });
 
   useThreadFocus({
     botId,
-    readOnly,
     notificationThreadId,
-    refreshMentionBots: refreshMentionRoster,
+    refreshBots,
     markReadIfVisible,
     speakFinishedReplyRef,
   });
@@ -375,20 +291,17 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     history,
     scroll,
     botId,
-    groupId,
     messageId,
-    readOnly,
     foreground,
     focused,
     sessionEpoch,
     userId,
     activeBotId,
-    activeGroupId,
     readVisibleTarget,
     setExpandedPeerMarkers,
     setError,
     onRefreshed: feedback.refreshed,
-    refreshMentionBots,
+    refreshBots,
     markReadIfVisible,
   });
 
@@ -396,7 +309,6 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     history,
     scroll,
     botId,
-    groupId,
     visibleMessages,
     anchor: headerClearance.anchor,
     setError,
@@ -405,22 +317,17 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
 
   const composer = useThreadSend({
     botId,
-    groupId,
-    readOnly,
     threadKey,
     history,
     scroll,
     feedback,
     attachments,
-    mentionBotsRef,
+    botsRef,
     activeBotId,
-    activeGroupId,
     isCurrentTarget,
     refresh,
     showLatest,
     markCaughtUp,
-    // The voice hook below owns bot switching; a send only switches after this render.
-    openBotChat: (target, ring) => openBotChat(target, ring),
   });
   const { replyTarget, setReplyTarget, replyQuote, setReplyQuote, quoteTarget, setQuoteTarget } =
     composer;
@@ -430,14 +337,13 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     attachments,
     composerRef: composer.composerRef,
     focused,
-    readOnly,
     threadKey,
     uploadConfig,
   });
 
   const openBot = useCallback(
     (id: string, botName: string) =>
-      router.push({ pathname: "/thread", params: { botId: id, name: botName } }),
+      router.push({ pathname: "/bot-profile", params: { botId: id, name: botName } }),
     [router],
   );
 
@@ -452,20 +358,13 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     botId,
     members: snap?.members,
     displayName,
-    mentionBots,
+    bots,
   });
 
-  const { startVoiceCall, openBotChat } = useThreadVoiceCall({
-    botId,
-    readOnly,
-    displayName,
-    mentionBots,
-    mentionBotsRef,
-    activeBotId,
-  });
+  const { startVoiceCall } = useThreadVoiceCall({ botId, displayName, bots });
 
   const { runError, normalizedRunError, runErrorAction, retry, detailsOpen, setDetailsOpen } =
-    useThreadRunError(snap?.run, { botId, groupId, userId, isCurrentTarget });
+    useThreadRunError(snap?.run, { botId, userId, isCurrentTarget });
 
   // Event actions read the latest committed screen state without invalidating settled rows.
   const rowActions = useLatestRowActions({
@@ -494,7 +393,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
           artifactId: target.artifactId,
           name: target.name,
           mimeType: target.mimeType,
-          ...(groupId ? { groupId } : { botId }),
+          botId,
           ...(gallery
             ? {
                 gallery: JSON.stringify(
@@ -507,24 +406,10 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     jump: (messageId) => {
       void applyMessageJump({
         botId,
-        groupId,
         messageId: reactionView.foldedInto.get(messageId) ?? messageId,
       }).catch(() => undefined);
     },
     dismissChoice: transcript.dismissChoice,
-    openPeerChat: (peer) => {
-      if (!botId) return;
-      router.push({
-        pathname: "/peer-chat",
-        params: {
-          botId,
-          botName: displayName,
-          botColor: currentBot?.color,
-          peerBotColor: mentionBots.find((bot) => bot.id === peer.peerBotId)?.color,
-          ...peer,
-        },
-      });
-    },
     layout: scroll.layoutJumpRow,
   });
 
@@ -534,12 +419,9 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
     transcript,
     rowActions,
     botId,
-    groupId,
-    inGroup,
-    readOnly,
     onCall,
     displayName,
-    mentionBots,
+    bots,
     currentBot,
     currentBotStatus,
     userBubble,
@@ -551,7 +433,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
   });
 
   const workingBots =
-    !inGroup && titleBot && isRunWorking(currentBotStatus) && !hasLiveProgress
+    titleBot && isRunWorking(currentBotStatus) && !hasLiveProgress
       ? [
           {
             id: titleBot.id,
@@ -561,15 +443,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
             status: currentBotStatus,
           },
         ]
-      : inGroup
-        ? workingGroupBots.map((bot) => ({
-            id: bot.botId,
-            name: bot.name,
-            color: bot.color,
-            avatarSet: bot.avatarSet,
-            status: bot.status,
-          }))
-        : [];
+      : [];
   const workingFooter = (
     <ThreadWorkingFooter
       bots={workingBots.map((bot) => ({
@@ -612,7 +486,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
       resetAt={visibleRunError?.resetAt}
       onDetails={() => setDetailsOpen(true)}
       action={visibleRunError ? runErrorAction : null}
-      retry={visibleRunError && !readOnly ? retry : null}
+      retry={visibleRunError ? retry : null}
     />
   );
 
@@ -661,7 +535,6 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
           ) : null}
           {/* Shrinks (the suggestion lists scroll) so the input and Send stay above the keyboard. */}
           <ThreadComposerDock
-            hidden={readOnly}
             keyboardProgress={keyboard.progress}
             columnPadding={columnPadding}
             notice={<ThreadFetchErrorNotice error={error} showingSaved={showingSaved} />}
@@ -672,9 +545,7 @@ export function Thread({ sessionEpoch, userId }: { sessionEpoch: number; userId:
                 ? (otherAuthor(replyTarget.author, userId)?.name ??
                   channelMessageSender(replyTarget.blocks) ??
                   t`You`)
-                : (botDisplayName(snap?.members, mentionBots, replyTarget?.botId) ??
-                  displayName ??
-                  t`Bot`)
+                : (botDisplayName(snap?.members, bots, replyTarget?.botId) ?? displayName ?? t`Bot`)
             }
             replyQuote={replyQuote}
             threadTarget={artifactTarget}

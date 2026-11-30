@@ -1,18 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Me } from "@rakazo/contracts";
-import {
-  Import,
-  Keyboard,
-  LayoutTemplate,
-  Lock,
-  Monitor,
-  Moon,
-  Plug,
-  Plus,
-  ScrollText,
-  Sun,
-  Users,
-} from "lucide-react";
+import { Keyboard, Lock, Monitor, Moon, Plug, ScrollText, Sun } from "lucide-react";
 import { computersAreUnavailable } from "../../lib/computers/computer-sandbox";
 import { desktopBridge } from "../../lib/platform/desktop";
 import type { AppearancePreference } from "../../lib/preferences/ui-appearance";
@@ -21,12 +9,10 @@ import { useSettingsNavItems } from "../settings/settings-nav";
 import type { CommandPaletteAction } from "./command-palette";
 import type { SettingsSection, ShellOverlay } from "./shell-overlay-url";
 
-/** What the command menu offers: create, connect, settings sections, and appearance. */
+/** What the command menu offers: a new Space, connect, settings sections, and appearance. */
 export function usePaletteActions({
   me,
   messagingEnabled,
-  onNewBot,
-  onNewGroup,
   onNewSpace,
   onShortcuts,
   setOverlay,
@@ -34,8 +20,6 @@ export function usePaletteActions({
 }: {
   me: Me | null | undefined;
   messagingEnabled: boolean;
-  onNewBot: () => void;
-  onNewGroup: () => void;
   onNewSpace: () => void;
   onShortcuts: () => void;
   setOverlay: (overlay: ShellOverlay) => void;
@@ -52,18 +36,6 @@ export function usePaletteActions({
   });
   return [
     {
-      id: "new-bot",
-      label: t`New bot`,
-      icon: Plus,
-      onSelect: onNewBot,
-    },
-    {
-      id: "new-group",
-      label: t`New group chat`,
-      icon: Users,
-      onSelect: onNewGroup,
-    },
-    {
       id: "new-space",
       label: t`New private space`,
       icon: Lock,
@@ -74,18 +46,6 @@ export function usePaletteActions({
       label: t`Connect apps`,
       icon: Plug,
       onSelect: () => setOverlay({ kind: "integrations" }),
-    },
-    {
-      id: "bot-templates",
-      label: t`Bot templates`,
-      icon: LayoutTemplate,
-      onSelect: () => setOverlay({ kind: "templates" }),
-    },
-    {
-      id: "import-agent",
-      label: t`Import an agent`,
-      icon: Import,
-      onSelect: () => setOverlay({ kind: "import" }),
     },
     {
       id: "keyboard-shortcuts",

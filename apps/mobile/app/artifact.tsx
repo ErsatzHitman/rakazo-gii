@@ -33,7 +33,7 @@ import { downloadArtifactToDevice } from "../lib/artifacts/artifact-download";
 import { isMediaArtifact, parseArtifactGallery } from "../lib/artifacts/artifact-gallery";
 import { shareLocalFile, writeArtifactCacheFile } from "../lib/artifacts/artifact-open";
 import { artifactThreadTarget } from "../lib/artifacts/artifacts";
-import { formatActivityRelativeTime } from "../lib/inbox/activity";
+import { formatActivityRelativeTime } from "../lib/i18n/relative-time";
 import { useFloatingHeaderInset } from "../lib/layout/floating-header";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { presentMessageActionSheet } from "../lib/messages/message-action-sheet";

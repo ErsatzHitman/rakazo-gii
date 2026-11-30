@@ -28,7 +28,6 @@ vi.mock("@rakazo/ui-web", async (importOriginal) => {
     useCopyText,
     BotAvatar: () => null,
     Input: (props: Record<string, unknown>) => <input {...props} />,
-    GroupAvatar: () => null,
     Button: ({
       variant: _v,
       size: _s,
@@ -70,16 +69,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderHeader({ inGroup = false } = {}) {
+function renderHeader({ chief = true } = {}) {
   act(() =>
     root.render(
       <ChatHeader
-        inGroup={inGroup}
         active={
-          inGroup ? undefined : ({ id: "bot-1", name: "Helper", color: BOT_COLORS[0] } as Bot)
+          chief ? ({ id: "bot-1", name: "Chief of Staff", color: BOT_COLORS[0] } as Bot) : undefined
         }
-        activeGroup={undefined}
-        activeSnapshot={null}
         phoneCallsEnabled={false}
         voiceReady={false}
         inCall={false}
@@ -115,9 +111,9 @@ it("shows no gift when the account cannot invite", () => {
   expect(gift()).toBeNull();
 });
 
-it("shows the gift only in a bot chat, as mobile does", () => {
+it("shows the gift only once the Chief of Staff is open, as mobile does", () => {
   billing.status = { referral: { url: "https://example.test/sign-up?ref=abc", rewards: 0 } };
-  renderHeader({ inGroup: true });
+  renderHeader({ chief: false });
   expect(gift()).toBeNull();
 });
 

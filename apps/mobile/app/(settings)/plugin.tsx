@@ -46,7 +46,7 @@ import {
 import { useLiveStream } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
-import { loadLastBotId } from "../../lib/inbox/last-bot";
+import { loadChiefId } from "../../lib/chief/chief-id";
 import { signInToMcpServer } from "../../lib/integrations/mcp-oauth";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import { sourceHref } from "../../lib/integrations/plugin-marketplace";
@@ -88,7 +88,7 @@ function PluginScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      void loadLastBotId()
+      void loadChiefId()
         .catch(() => "")
         .then(setLastBotId);
     }, []),

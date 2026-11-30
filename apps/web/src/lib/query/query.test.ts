@@ -71,43 +71,26 @@ describe("query scopes", () => {
 });
 
 describe("the chat a space reopens with", () => {
-  const seed = (thread: { botId?: string; groupId?: string } | null) =>
-    ({
-      bots: [{ id: "bot-a" }],
-      groups: [{ id: "group-a" }],
-      thread,
-    }) as never;
+  const seed = (thread: { botId?: string } | null) =>
+    ({ bots: [{ id: "bot-a" }], thread }) as never;
 
-  it("reopens the bot or group chat a cached space had selected", () => {
+  it("reopens the chat a cached space had selected", () => {
     expect(lastChatOf(seed(null), { botId: "bot-a" })).toEqual({ botId: "bot-a" });
-    expect(lastChatOf(seed(null), { groupId: "group-a" })).toEqual({ groupId: "group-a" });
   });
 
   it("falls back when the selected chat is gone or nothing is cached", () => {
     expect(lastChatOf(seed(null), { botId: "bot-gone" })).toBeUndefined();
-    expect(lastChatOf(seed(null), { groupId: "group-gone" })).toBeUndefined();
     expect(lastChatOf(seed(null), undefined)).toBeUndefined();
     expect(lastChatOf(undefined, { botId: "bot-a" })).toBeUndefined();
   });
 
-  it("keeps a selected group that had not loaded yet over the previous bot's snapshot", () => {
-    const previous = seed({ botId: "bot-old" });
-    const botSnapshot = { botId: "bot-a", messages: [] } as never;
-    const left = seedOnLeave(previous, {} as never, { groupId: "group-a" }, botSnapshot);
-    expect(left.thread).toEqual({ botId: "bot-old" });
-    expect(lastChatOf(left, { groupId: "group-a" })).toEqual({ groupId: "group-a" });
-  });
-
   it("keeps the selected chat's own snapshot", () => {
-    const groupSnapshot = { groupId: "group-a", botId: "bot-a", messages: [] } as never;
-    expect(seedOnLeave(seed(null), {} as never, { groupId: "group-a" }, groupSnapshot).thread).toBe(
-      groupSnapshot,
-    );
     const botSnapshot = { botId: "bot-a", messages: [] } as never;
     expect(seedOnLeave(seed(null), {} as never, { botId: "bot-a" }, botSnapshot).thread).toBe(
       botSnapshot,
     );
-    expect(seedOnLeave(seed(null), {} as never, { botId: "bot-a" }, groupSnapshot).thread).toBe(
+    const otherSnapshot = { botId: "bot-b", messages: [] } as never;
+    expect(seedOnLeave(seed(null), {} as never, { botId: "bot-a" }, otherSnapshot).thread).toBe(
       null,
     );
   });

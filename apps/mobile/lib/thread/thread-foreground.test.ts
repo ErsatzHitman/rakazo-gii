@@ -66,7 +66,7 @@ describe("thread foreground subscription", () => {
       .mockReturnValueOnce(pending.promise)
       .mockResolvedValue(snapshot);
     const expandedHistoryThread = ref<string | null>(null);
-    const refreshMentionBots = vi.fn(async () => {});
+    const refreshBots = vi.fn(async () => {});
     const root = createRoot(document.createElement("div"));
     function Probe() {
       useThreadLiveSubscription({
@@ -87,7 +87,7 @@ describe("thread foreground subscription", () => {
         refresh,
         commitSnap: vi.fn(),
         setError: vi.fn(),
-        refreshMentionBots,
+        refreshBots,
         markReadIfVisible: vi.fn(),
       });
       return null;
@@ -112,7 +112,7 @@ describe("thread foreground subscription", () => {
     session.generation += 1;
     await act(async () => {});
     expect(refresh).toHaveBeenCalledTimes(2);
-    expect(refreshMentionBots).not.toHaveBeenCalled();
+    expect(refreshBots).not.toHaveBeenCalled();
     act(() => root.unmount());
   });
 
@@ -160,7 +160,7 @@ describe("thread foreground subscription", () => {
         refresh,
         commitSnap,
         setError: vi.fn(),
-        refreshMentionBots: vi.fn(async () => {}),
+        refreshBots: vi.fn(async () => {}),
         markReadIfVisible: vi.fn(),
       });
       return null;
@@ -213,7 +213,7 @@ describe("thread foreground subscription", () => {
     vi.mocked(rpc).mockImplementation(
       async () => (pendingHead ?? { cursor: headCursor, threadId: "thread-1" }) as never,
     );
-    const refreshMentionBots = vi.fn(async () => {});
+    const refreshBots = vi.fn(async () => {});
     const markReadIfVisible = vi.fn();
     const root = createRoot(document.createElement("div"));
     function Probe({ focused, foreground }: { focused: boolean; foreground: boolean }) {
@@ -238,7 +238,7 @@ describe("thread foreground subscription", () => {
           snapRef.current = next;
         },
         setError: vi.fn(),
-        refreshMentionBots,
+        refreshBots,
         markReadIfVisible,
       });
       return null;
@@ -334,7 +334,7 @@ describe("thread foreground subscription", () => {
         snapRef.current = next;
       });
       const refresh = vi.fn(() => initial.promise);
-      const refreshMentionBots = vi.fn(async () => {});
+      const refreshBots = vi.fn(async () => {});
       const markReadIfVisible = vi.fn();
       const root = createRoot(document.createElement("div"));
       function Probe({ foreground }: { foreground: boolean }) {
@@ -357,7 +357,7 @@ describe("thread foreground subscription", () => {
           refresh,
           commitSnap,
           setError: vi.fn(),
-          refreshMentionBots,
+          refreshBots,
           markReadIfVisible,
         });
         return null;
@@ -416,7 +416,7 @@ describe("thread foreground subscription", () => {
     const snapRef = ref<MobileSnapshot | null>(snapshot);
     const readVisibleTarget = ref<string | null>("bot-1");
     const markReadIfVisible = vi.fn();
-    const refreshMentionBots = vi.fn(async () => {});
+    const refreshBots = vi.fn(async () => {});
     const refresh = vi.fn(async () => snapshot);
     const commitSnap = vi.fn();
     const root = createRoot(document.createElement("div"));
@@ -440,7 +440,7 @@ describe("thread foreground subscription", () => {
         refresh,
         commitSnap,
         setError: vi.fn(),
-        refreshMentionBots,
+        refreshBots,
         markReadIfVisible,
       });
       return null;
@@ -476,7 +476,7 @@ describe("thread foreground subscription", () => {
       sentBy("user-2", 15);
       expect(markReadIfVisible).toHaveBeenCalledTimes(2);
       deliver({ type: "bot.updated", seq: 16, botId: "bot-1", createdAt: "1970-01-01T00:00:00Z" });
-      expect(refreshMentionBots).toHaveBeenCalledOnce();
+      expect(refreshBots).toHaveBeenCalledOnce();
       expect(reduceThreadSnapshot).not.toHaveBeenCalled();
       expect(commitSnap).not.toHaveBeenCalled();
       expect(snapRef.current).toBe(snapshot);
@@ -537,7 +537,7 @@ describe("thread foreground subscription", () => {
             snapRef.current = next;
           },
           setError: vi.fn(),
-          refreshMentionBots: vi.fn(async () => {}),
+          refreshBots: vi.fn(async () => {}),
           markReadIfVisible: vi.fn(),
         });
         return null;
@@ -633,7 +633,7 @@ describe("thread foreground subscription", () => {
       activeRuns: [],
     } as MobileSnapshot);
     const refresh = vi.fn(async () => snapRef.current ?? undefined);
-    const refreshMentionBots = vi.fn(async () => {});
+    const refreshBots = vi.fn(async () => {});
     const markReadIfVisible = vi.fn();
     const root = createRoot(document.createElement("div"));
     function Probe() {
@@ -658,7 +658,7 @@ describe("thread foreground subscription", () => {
           snapRef.current = next;
         },
         setError: vi.fn(),
-        refreshMentionBots,
+        refreshBots,
         markReadIfVisible,
       });
       return null;
@@ -708,7 +708,7 @@ describe("thread foreground subscription", () => {
         return snapshot;
       });
       const refresh = vi.fn(async () => snapshot);
-      const refreshMentionBots = vi.fn(async () => undefined);
+      const refreshBots = vi.fn(async () => undefined);
       const markReadIfVisible = vi.fn();
       const refs = {
         historyEpoch: ref(0),
@@ -737,7 +737,7 @@ describe("thread foreground subscription", () => {
           refresh,
           commitSnap: vi.fn(),
           setError: vi.fn(),
-          refreshMentionBots,
+          refreshBots,
           markReadIfVisible,
         });
         return null;
@@ -754,7 +754,7 @@ describe("thread foreground subscription", () => {
       await act(async () => {});
       expect(applied).toEqual([11, 12]);
       expect(refresh).toHaveBeenCalledTimes(mode === "latest" ? 1 : 0);
-      expect(refreshMentionBots).not.toHaveBeenCalled();
+      expect(refreshBots).not.toHaveBeenCalled();
       await render("bot-1", false);
       // A late callback from the aborted stream must not advance the saved cursor.
       deliver({ type: "thread.message.updated", seq: 13 });

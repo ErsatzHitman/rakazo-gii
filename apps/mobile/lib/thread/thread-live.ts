@@ -58,14 +58,14 @@ export function useThreadLiveSubscription({
   refresh,
   commitSnap,
   setError,
-  refreshMentionBots,
+  refreshBots,
   markReadIfVisible,
 }: {
   botId?: string;
   groupId?: string;
   foreground: boolean;
   focused?: boolean;
-  readOnly: boolean;
+  readOnly?: boolean;
   sessionEpoch: number;
   /** The signed-in person: another member's message is new to them, their own is not. */
   userId: string;
@@ -83,7 +83,7 @@ export function useThreadLiveSubscription({
   refresh: () => Promise<MobileSnapshot | undefined>;
   commitSnap: (next: MobileSnapshot | null) => void;
   setError: (error: string | null) => void;
-  refreshMentionBots: () => Promise<unknown>;
+  refreshBots: () => Promise<unknown>;
   markReadIfVisible: () => void;
 }): RefObject<boolean> {
   const liveSubscribed = useRef(false);
@@ -262,7 +262,7 @@ export function useThreadLiveSubscription({
                 if (reduced !== previous) commitSnap(reduced);
               }
               if (event.type === "bot.updated") {
-                void refreshMentionBots();
+                void refreshBots();
               }
               if (
                 event.type === "thread.message.created" &&
@@ -272,7 +272,7 @@ export function useThreadLiveSubscription({
                 markReadIfVisible();
               }
               if (isRunTerminalEvent(event)) {
-                void refreshMentionBots();
+                void refreshBots();
               }
               if (shouldProject && needsThreadSnapshotAfterEvent(event)) {
                 // Reconcile run ownership for ask cards first seen through live events.
@@ -318,16 +318,7 @@ export function useThreadLiveSubscription({
       snapshotRefresh.dispose();
       abort.abort();
     };
-  }, [
-    botId,
-    groupId,
-    foreground,
-    readOnly,
-    markReadIfVisible,
-    refreshMentionBots,
-    sessionEpoch,
-    userId,
-  ]);
+  }, [botId, groupId, foreground, readOnly, markReadIfVisible, refreshBots, sessionEpoch, userId]);
 
   return liveSubscribed;
 }

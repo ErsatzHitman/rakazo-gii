@@ -29,8 +29,6 @@ export function subscribeLabs(listener: () => void) {
 
 let primedBootstrap: {
   botId?: string;
-  /** The linked group the first load asked the server to place; a switch already knows the Space. */
-  groupId?: string;
   spaceId?: string;
   promise: Promise<AppBootstrap>;
   /** What this space showed last time, painted while the fresh bootstrap loads. */
@@ -42,12 +40,12 @@ const initialTarget = initialBootstrapTarget(
   Boolean(window.rakazoDesktop),
 );
 if (initialTarget) {
-  const { botId, groupId } = initialTarget;
-  const promise = requestBootstrap(botId, undefined, groupId);
+  const { botId } = initialTarget;
+  const promise = requestBootstrap(botId);
   // Authentication can redirect before Shell consumes this speculative request.
   // Register a rejection handler immediately while preserving rejection for a consumer.
   void promise.catch(() => undefined);
-  primedBootstrap = { botId, groupId, promise };
+  primedBootstrap = { botId, promise };
 }
 
 /** The speculative first-load bootstrap, left in place for the shell to take. */
@@ -56,11 +54,10 @@ export function peekInitialBootstrap(): Promise<AppBootstrap> | undefined {
   return primedBootstrap?.spaceId === undefined ? primedBootstrap?.promise : undefined;
 }
 
-function primedFor(botId: string | undefined, groupId?: string) {
+function primedFor(botId: string | undefined) {
   const primed = primedBootstrap;
   if (!primed || primed.botId !== botId) return null;
-  // The first load also says which Space holds a linked group, so it must have asked about this one.
-  if (primed.spaceId === undefined) return primed.groupId === groupId ? primed : null;
+  if (primed.spaceId === undefined) return primed;
   return primed.spaceId === selectedSpaceId() ? primed : null;
 }
 
@@ -69,8 +66,8 @@ export function peekBootstrapSeed(botId?: string): AppBootstrap | undefined {
   return primedFor(botId)?.seed;
 }
 
-export function takeInitialBootstrap(botId?: string, groupId?: string) {
-  const primed = primedFor(botId, groupId);
+export function takeInitialBootstrap(botId?: string) {
+  const primed = primedFor(botId);
   primedBootstrap = null;
   if (primed) {
     if (primed.seed) applyCapabilities(primed.seed);
@@ -80,7 +77,7 @@ export function takeInitialBootstrap(botId?: string, groupId?: string) {
       (value) => displayIdentityResult(["bootstrap"], value, identityLabels()) as AppBootstrap,
     );
   }
-  return requestBootstrap(botId, undefined, groupId);
+  return requestBootstrap(botId);
 }
 
 /**
@@ -105,9 +102,9 @@ export function discardPrimedBootstrap(promise: Promise<AppBootstrap>): void {
   if (primedBootstrap?.promise === promise) primedBootstrap = null;
 }
 
-function requestBootstrap(botId?: string, spaceId?: string, groupId?: string) {
+function requestBootstrap(botId?: string, spaceId?: string) {
   markOnce("rk:renderer:bootstrap-request-start");
-  const input = { ...(botId ? { botId } : {}), ...(groupId ? { groupId } : {}) };
+  const input = botId ? { botId } : {};
   const request = spaceId ? rpc.bootstrap(input, { context: { spaceId } }) : rpc.bootstrap(input);
   return request.then((bootstrap) => {
     markOnce("rk:renderer:bootstrap-response");

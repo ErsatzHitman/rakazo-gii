@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  activeBotId,
   captureScreenshot,
   completeOnboarding,
   openBotPanel,
@@ -14,13 +15,7 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await page.setViewportSize({ width: 1400, height: 900 });
   await signup(page, `sidebar-rail-${Date.now()}@rakazo.test`, "password12", "Sidebar Sample");
   await completeOnboarding(page);
-  const bot = await rpc<{ id: string }>(page, "bots/create", {
-    name: "Research",
-    description: "",
-    instructions: "",
-    notifyOnFinish: true,
-    computerMode: "team",
-  });
+  const bot = { id: activeBotId(page) };
   await rpc(page, "threads/markUnread", { botId: bot.id });
   await page.reload();
   const sidebar = page.getByTestId("bots-sidebar");
@@ -44,7 +39,7 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await expect(row).toHaveCount(0);
   await page.getByTestId("minimize-bots-sidebar").click();
   await expect(sidebar).toHaveCSS("width", "72px");
-  await expect(row).toHaveAccessibleName("Research");
+  await expect(row).toHaveAccessibleName("Chief of Staff");
   await expect(row).toHaveAccessibleDescription(/unread/);
   await page.getByTestId("restore-bots-sidebar").click();
   await expect(sidebar.getByRole("textbox", { name: "Search", exact: true })).toHaveValue(
@@ -59,7 +54,9 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await expect(sidebar.locator("[data-roster-preview]")).toHaveCount(0);
   await page.mouse.move(700, 450);
   await row.hover();
-  const tooltip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: "Research" });
+  const tooltip = page
+    .locator('[data-slot="tooltip-content"]')
+    .filter({ hasText: "Chief of Staff" });
   const actionLabel = page.locator('[data-slot="tooltip-content"]').filter({ hasText: "Create" });
   await expect(tooltip).toBeVisible();
   await expect
@@ -196,15 +193,6 @@ test("sidebar snaps its layout during a held drag in both directions", async ({
   await page.emulateMedia({ colorScheme: "dark" });
   await signup(page, `sidebar-snaps-${Date.now()}@rakazo.test`, "password12", "Sidebar Sample");
   await completeOnboarding(page);
-  for (const name of ["Research", "Notes", "Planner"]) {
-    await rpc(page, "bots/create", {
-      name,
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-      computerMode: "team",
-    });
-  }
   await page.reload();
   const sidebar = page.getByTestId("bots-sidebar");
   const captureFrame = async (name: string) => {

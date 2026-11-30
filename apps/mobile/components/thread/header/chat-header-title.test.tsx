@@ -5,8 +5,6 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { MobileBot } from "../../../lib/api/mobile-types";
-import type { InboxSpace } from "../../../lib/inbox/inbox-spaces";
-import { setSearchInbox } from "../../../lib/search/search-inbox";
 import type { ChatTitle } from "./chat-header-title";
 import { ChatHeaderTitle, publishChatTitle } from "./chat-header-title";
 
@@ -16,24 +14,16 @@ vi.mock("react-native", () => ({
     children,
     disabled,
     accessibilityLabel,
-    accessibilityHint,
     onPress,
   }: {
     children?: ReactNode;
     disabled?: boolean;
     accessibilityLabel?: string;
-    accessibilityHint?: string;
     onPress?: () => void;
   }) =>
     createElement(
       "button",
-      {
-        type: "button",
-        disabled,
-        "aria-label": accessibilityLabel,
-        "aria-description": accessibilityHint,
-        onClick: onPress,
-      },
+      { type: "button", disabled, "aria-label": accessibilityLabel, onClick: onPress },
       children,
     ),
 }));
@@ -46,44 +36,26 @@ vi.mock("./chat-title-avatar", () => ({
   ChatTitleAvatar: ({ bot, status }: { bot?: { color: string }; status?: string }) =>
     createElement("i", { "data-color": bot?.color ?? "slot", "data-status": status }),
 }));
-vi.mock("./group-seats", () => ({
-  GroupSeats: ({ members, size }: { members: { botId: string }[]; size: number }) =>
-    createElement("s", {
-      "data-members": members.map((member) => member.botId).join(","),
-      "data-size": size,
-    }),
-}));
 vi.mock("./chat-title-label", () => ({
   ChatTitleLabel: ({ label, placeholder }: { label: string; placeholder: boolean }) =>
     createElement("b", { "data-placeholder": String(placeholder) }, label),
 }));
 vi.mock("./thread-header-styles", () => ({ createThreadHeaderStyles: () => ({}) }));
 vi.mock("../../../lib/native/native", () => ({ useThemedStyles: () => ({}) }));
-vi.mock("../../../lib/api/api", () => ({ currentApiBase: () => "http://api.test" }));
-vi.mock("../../../lib/api/session", () => ({
-  currentSessionGeneration: () => 1,
-  subscribeSessionGeneration: () => () => undefined,
-}));
 
-const helper = {
+const chief = {
   id: "bot-1",
-  name: "Helper",
+  name: "Chief of Staff",
   color: "#2A92FE::shape_2",
   status: "running",
   spaceId: "space-1",
 } as MobileBot;
-const inbox = (bots: unknown[], groups: unknown[] = []) =>
-  [
-    { id: "space-1", name: "Personal", isDefault: true, hasContent: true, bots, groups },
-  ] as unknown as InboxSpace[];
-const member = (botId: string) => ({ botId, name: botId, color: "#2A92FE::shape_2" });
 
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   push.mockClear();
-  setSearchInbox([]);
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -91,111 +63,61 @@ afterEach(() => {
   act(() => root.unmount());
   vi.unstubAllGlobals();
 });
-const render = (params: Parameters<typeof ChatHeaderTitle>[0]["params"], routeKey = "thread-1") =>
-  act(() => root.render(<ChatHeaderTitle routeKey={routeKey} params={params} />));
 const published = (color: string): ChatTitle => ({
-  bot: { ...helper, color },
+  bot: { ...chief, color },
   status: undefined,
   composing: false,
-  name: "Helper",
-  opens: { pathname: "/bot-profile", params: { botId: "bot-1", name: "Helper" } },
+  name: "Chief of Staff",
+  opens: { pathname: "/bot-profile", params: { botId: "bot-1", name: "Chief of Staff" } },
 });
 const avatar = () => container.querySelector("i");
 const name = () => container.querySelector("b");
-const seats = () => container.querySelector("s");
 const button = () => container.querySelector("button")!;
 
-it("draws the inbox's bot from the route alone, before the chat publishes anything", () => {
-  setSearchInbox(inbox([helper]));
-  render({ botId: "bot-1" });
-  expect(avatar()?.getAttribute("data-color")).toBe(helper.color);
-  expect(avatar()?.getAttribute("data-status")).toBe("running");
-  expect(name()?.textContent).toBe("Helper");
-  expect(name()?.getAttribute("data-placeholder")).toBe("false");
-  expect(button().getAttribute("aria-label")).toBe("Helper");
-  expect(button().getAttribute("aria-description")).toBe("Profile");
-});
-
-it("reserves the avatar for an unknown bot and marks a missing name as a placeholder", () => {
-  render({ botId: "bot-1" });
+it("names the Chief of Staff and opens nothing before the conversation publishes", () => {
+  act(() => root.render(<ChatHeaderTitle routeKey="home-1" />));
   expect(avatar()?.getAttribute("data-color")).toBe("slot");
-  expect(name()?.textContent).toBe("Bot");
+  expect(name()?.textContent).toBe("Chief of Staff");
   expect(name()?.getAttribute("data-placeholder")).toBe("true");
-  expect(button().getAttribute("aria-label")).toBe("Bot");
+  expect(button().disabled).toBe(true);
 });
 
-it("uses the same safe fallback as the visible title for an opaque name", () => {
-  render({ groupId: "group-opaque", name: "__opaque_fixture__" });
-  expect(name()?.textContent).toBe("Group");
-  expect(button().getAttribute("aria-label")).toBe("Group");
-});
-
-it("shows what the open chat publishes, in the same title", () => {
-  render({ botId: "bot-1", name: "Helper" });
+it("shows what the open conversation publishes and opens its profile", () => {
+  act(() => root.render(<ChatHeaderTitle routeKey="home-1" />));
   let clear = () => {};
   act(() => {
-    clear = publishChatTitle("thread-1", published("#FF781C"));
+    clear = publishChatTitle("home-1", published("#FF781C"));
   });
   expect(avatar()?.getAttribute("data-color")).toBe("#FF781C");
+  expect(name()?.getAttribute("data-placeholder")).toBe("false");
   act(() => button().click());
   expect(push).toHaveBeenCalledWith({
     pathname: "/bot-profile",
-    params: { botId: "bot-1", name: "Helper" },
+    params: { botId: "bot-1", name: "Chief of Staff" },
   });
   act(() => clear());
   expect(avatar()?.getAttribute("data-color")).toBe("slot");
 });
 
-it("opens a one-to-one chat's bot profile from its title, not the chat's settings", () => {
-  render({ botId: "bot-1", name: "Helper" });
-  act(() => button().click());
-  expect(push).toHaveBeenCalledWith({
-    pathname: "/bot-profile",
-    params: { botId: "bot-1", name: "Helper" },
-  });
-});
-
-it("opens group settings with a visible group mark before members load, and keeps a read-only chat inert", () => {
-  render({ groupId: "group-1", name: "Team" });
-  expect(avatar()).toBeNull();
-  expect(seats()?.getAttribute("data-members")).toBe("");
-  expect(button().getAttribute("aria-label")).toBe("Team");
-  expect(button().getAttribute("aria-description")).toBe("Group settings");
-  act(() => button().click());
-  expect(push).toHaveBeenCalledWith({
-    pathname: "/group-settings",
-    params: { groupId: "group-1" },
-  });
-  render({ botId: "bot-1", name: "Helper", readOnly: "1" });
-  expect(button().disabled).toBe(true);
-  expect(button().getAttribute("aria-label")).toBe("Helper");
-  expect(button().getAttribute("aria-description")).toBeNull();
-  act(() => button().click());
-  expect(push).toHaveBeenCalledTimes(1);
-});
-
-it("keeps each screen's title its own, even for two screens of the same chat", () => {
-  // Two screens of one chat, as during a push onto it, a pop or a cancelled swipe back.
-  const both = (a: string, b: string) =>
-    act(() =>
-      root.render(
-        <>
-          <ChatHeaderTitle routeKey={a} params={{ botId: "bot-1", name: "Helper" }} />
-          <ChatHeaderTitle routeKey={b} params={{ botId: "bot-1", name: "Helper" }} />
-        </>,
-      ),
-    );
-  both("thread-a", "thread-b");
+it("keeps each screen's title its own, even for two screens of the same conversation", () => {
+  act(() =>
+    root.render(
+      <>
+        <ChatHeaderTitle routeKey="home-a" />
+        <ChatHeaderTitle routeKey="home-b" />
+      </>,
+    ),
+  );
   const colors = () =>
     Array.from(container.querySelectorAll("i"), (mark) => mark.getAttribute("data-color"));
   let clearA = () => {};
   let clearB = () => {};
   act(() => {
-    clearA = publishChatTitle("thread-a", published("#AAAAAA"));
+    clearA = publishChatTitle("home-a", published("#AAAAAA"));
   });
   expect(colors()).toEqual(["#AAAAAA", "slot"]);
   act(() => {
-    clearB = publishChatTitle("thread-b", published("#BBBBBB"));
+    clearB = publishChatTitle("home-b", published("#BBBBBB"));
   });
   expect(colors()).toEqual(["#AAAAAA", "#BBBBBB"]);
   // The leaving screen withdraws only its own title.
@@ -203,51 +125,4 @@ it("keeps each screen's title its own, even for two screens of the same chat", (
   expect(colors()).toEqual(["slot", "#BBBBBB"]);
   act(() => clearB());
   expect(colors()).toEqual(["slot", "slot"]);
-});
-
-it("seats a group's members from the inbox on the first frame, then from the open chat", () => {
-  setSearchInbox(
-    inbox([], [{ id: "group-1", name: "Team", members: [member("b2"), member("b1")] }]),
-  );
-  render({ groupId: "group-1", name: "Team" });
-  expect(seats()?.getAttribute("data-members")).toBe("b2,b1");
-  expect(seats()?.getAttribute("data-size")).toBe("28");
-  // Seats sit before the name, in place of a one-to-one chat's avatar.
-  expect(seats()?.nextElementSibling).toBe(name());
-  let clear = () => {};
-  act(() => {
-    clear = publishChatTitle("thread-1", {
-      bot: undefined,
-      status: undefined,
-      composing: false,
-      name: "Team",
-      members: [member("b3"), member("b2"), member("b1")],
-      opens: { pathname: "/group-settings", params: { groupId: "group-1" } },
-    });
-  });
-  expect(seats()?.getAttribute("data-members")).toBe("b3,b2,b1");
-  act(() => clear());
-});
-
-it("keeps the inbox's seats while the open chat hasn't loaded its members", () => {
-  setSearchInbox(inbox([], [{ id: "group-1", name: "Team", members: [member("b1")] }]));
-  render({ groupId: "group-1" });
-  act(() => {
-    publishChatTitle("thread-1", {
-      bot: undefined,
-      status: undefined,
-      composing: false,
-      name: "Team",
-      opens: null,
-    });
-  });
-  expect(seats()?.getAttribute("data-members")).toBe("b1");
-});
-
-it("shows a group identity even with no roster, and never on a one-to-one chat", () => {
-  render({ groupId: "group-9", name: "Team" });
-  expect(seats()?.getAttribute("data-members")).toBe("");
-  act(() => setSearchInbox(inbox([helper], [{ id: "group-1", members: [member("b1")] }])));
-  render({ botId: "bot-1" });
-  expect(seats()).toBeNull();
 });

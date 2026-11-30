@@ -19,6 +19,7 @@ it("marks only the reads a change kind covers as stale", async () => {
     usage: key("usage", "breakdown"),
     routines: key("routines", "list"),
     bots: key("bots", "list"),
+    specialists: key("specialists", "list"),
   };
   for (const queryKey of Object.values(keys)) client.setQueryData(queryKey, []);
   const invalidated = () =>
@@ -27,9 +28,9 @@ it("marks only the reads a change kind covers as stale", async () => {
       .map(([name]) => name);
 
   await spaceChanged("runs", client);
-  expect(invalidated()).toEqual(["runs", "history", "usage"]);
+  expect(invalidated()).toEqual(["runs", "history", "usage", "specialists"]);
   await spaceChanged("routines", client);
-  expect(invalidated()).toEqual(["runs", "history", "usage", "routines"]);
+  expect(invalidated()).toEqual(["runs", "history", "usage", "routines", "specialists"]);
 });
 
 it("marks the nested MCP server list stale after a capabilities signal", async () => {

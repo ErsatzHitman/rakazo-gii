@@ -81,7 +81,6 @@ export type MessageRowActions = {
   ) => void;
   jump: (messageId: string) => void;
   dismissChoice: (messageId: string, question: string) => void;
-  openPeerChat: (peer: { peerBotId: string; peerBotName: string }) => void;
   layout: (messageId: string, y: number, index: number) => void;
 };
 
@@ -96,7 +95,7 @@ type MessageRowProps = {
   showBotSenderName: boolean;
   bots: MobileBot[];
   members?: MobileSnapshot["members"];
-  readOnly: boolean;
+  readOnly?: boolean;
   onCall: boolean;
   canAnswer: boolean;
   separateAnswers?: ReadonlySet<MessageBlock>;
@@ -120,7 +119,7 @@ type MessageRowProps = {
   activityAvatarSet?: BotAvatarSet;
   activityStatus?: MobileBot["status"];
   userBubble?: UserBubble;
-  inGroup: boolean;
+  inGroup?: boolean;
   columnWidth: number;
   enableJump: boolean;
   index: number;
@@ -140,7 +139,7 @@ export const MessageRow = memo(function MessageRow({
   showBotSenderName,
   bots,
   members,
-  readOnly,
+  readOnly = false,
   onCall,
   canAnswer,
   separateAnswers,
@@ -162,7 +161,7 @@ export const MessageRow = memo(function MessageRow({
   activityAvatarSet,
   activityStatus,
   userBubble,
-  inGroup,
+  inGroup = false,
   columnWidth,
   enableJump,
   index,
@@ -515,7 +514,6 @@ export const MessageRow = memo(function MessageRow({
                 onPreviewImage={actions.previewImage}
                 imageStackMaxWidth={layout.menuMaxWidth - selectionInset}
                 peerExchange={peerExchange}
-                onOpenPeerChat={actions.openPeerChat}
                 actionProps={actionProps}
                 doubleTapSurface={Boolean(likeMessage)}
                 onHelperToggle={actions.helperToggle}

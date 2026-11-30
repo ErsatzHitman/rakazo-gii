@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Group, RunActivityRow, RunStatus } from "@rakazo/contracts";
+import type { Bot, RunActivityRow, RunStatus } from "@rakazo/contracts";
 import { activitySections } from "@rakazo/core";
 import { activityPreview, runStatusLabel } from "@rakazo/i18n/activity";
 import {
@@ -8,7 +8,6 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  GroupAvatar,
   Input,
   Label,
   OptionSelect,
@@ -41,13 +40,11 @@ const NO_RUNS: RunActivityRow[] = [];
 
 type ActivityListProps = {
   bots: Bot[];
-  groups: Group[];
   /** Section keys flipped from their default fold, stored with the sidebar's collapsed groups. */
   toggledSections: ReadonlySet<string>;
   onToggleSection: (key: string) => void;
   onOpenRun: (run: RunActivityRow) => void;
   onOpenBot: (bot: Bot) => void;
-  onOpenGroup: (group: Group) => void;
   filters: ActivityListFilters;
   onFiltersChange: (next: ActivityListFilters) => void;
   filtersExpanded: boolean;
@@ -56,12 +53,10 @@ type ActivityListProps = {
 
 export function ActivityList({
   bots,
-  groups,
   toggledSections,
   onToggleSection,
   onOpenRun,
   onOpenBot,
-  onOpenGroup,
   filters,
   onFiltersChange,
   filtersExpanded,
@@ -107,7 +102,7 @@ export function ActivityList({
     active: filteredActive,
     recent: filteredRecent,
     bots,
-    groups,
+    groups: [],
   });
   // Filters narrow runs, so unread chats step aside and their matching runs stay in Recent.
   const recentRows = filtersOn ? sections.settled : sections.recent;
@@ -128,7 +123,7 @@ export function ActivityList({
         onOpen={() => onOpenRun(run)}
       />
     ));
-  const unreadCount = filtersOn ? 0 : sections.unreadGroups.length + sections.unreadBots.length;
+  const unreadCount = filtersOn ? 0 : sections.unreadBots.length;
   const hasAnyRuns = activeRuns.length > 0 || recentRuns.length > 0;
   const hasVisibleRuns = filteredActive.length > 0 || filteredRecent.length > 0;
   const noMatches = !hasVisibleRuns && (filters.status !== "all" || (filtersOn && hasAnyRuns));
@@ -176,16 +171,6 @@ export function ActivityList({
       ) : null}
       {unreadCount > 0 ? (
         <ActivitySection {...section("unread", t`Unread`, unreadCount, false)}>
-          {sections.unreadGroups.map((group) => (
-            <ChatRow
-              key={group.id}
-              avatar={<GroupAvatar members={group.members} size={28} />}
-              name={group.name}
-              preview={group.preview}
-              updatedAt={group.updatedAt}
-              onOpen={() => onOpenGroup(group)}
-            />
-          ))}
           {sections.unreadBots.map((bot) => (
             <ChatRow
               key={bot.id}

@@ -6,12 +6,7 @@ import { loadSessionToken } from "../api/session";
 import { afterChatNotifyChange } from "../notifications/live-notifications";
 import { queryClient, rpcQuery, useSave } from "../query/query";
 
-type BotSettingKey =
-  | "name"
-  | "notifyOnFinish"
-  | "dailyCheckIns"
-  | "crossSpaceCommunication"
-  | "fleetManagement";
+type BotSettingKey = "name" | "notifyOnFinish" | "dailyCheckIns";
 
 /**
  * The bot's reads in the Space a save was started in, its settings form's among them. A save

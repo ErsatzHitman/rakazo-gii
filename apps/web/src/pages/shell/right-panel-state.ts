@@ -1,11 +1,4 @@
-export type Panel =
-  | "routines"
-  | "pages"
-  | "settings"
-  | "routine"
-  | "create-group"
-  | "group-settings"
-  | null;
+export type Panel = "routines" | "pages" | "settings" | "routine" | "specialist" | null;
 export type RightPanelState = { panel: Panel; routineId?: string };
 
 /** Panels that are safe to remember across reloads. */
@@ -15,17 +8,11 @@ const durablePanels: readonly (string | null)[] = [
   "pages",
   "settings",
   "routine",
-  "group-settings",
   null,
 ];
 
-export function rightPanelStorageKey(
-  userId: string,
-  spaceId: string,
-  kind: "bot" | "group",
-  targetId: string,
-): string {
-  return `rakazo:right-panel-state:${userId}:${spaceId}:${kind}:${targetId}`;
+export function rightPanelStorageKey(userId: string, spaceId: string, botId: string): string {
+  return `rakazo:right-panel-state:${userId}:${spaceId}:bot:${botId}`;
 }
 
 export function readRightPanelState(key: string): RightPanelState {
@@ -63,8 +50,8 @@ function restoredPanel(panel: string | null): Panel {
 }
 
 export function writeRightPanelState(key: string, panel: Panel, routineId?: string) {
-  // Keep the last durable preference while create-group is open.
-  if (panel === "create-group") return;
+  // The specialist panel is chosen by the URL, so the last durable preference stays.
+  if (panel === "specialist") return;
   try {
     localStorage.setItem(
       key,

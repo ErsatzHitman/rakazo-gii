@@ -1,40 +1,27 @@
-import { Trans, useLingui } from "@lingui/react/macro";
-import type { Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
-import { Button } from "@rakazo/ui-web";
-import { X } from "lucide-react";
+import type { Bot } from "@rakazo/contracts";
 import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
-import { PagesList } from "../../components/pages/PagesList";
 import type { createSpaceRpc } from "../../lib/query/rpc";
 import { RoutineEditor } from "../routines/RoutineEditor";
 import type { RoutineList } from "../routines/RoutineList";
-import { CreateGroupForm, GroupSettings } from "../space/GroupPanel";
 import { BotSettings } from "./bots/bot-panel";
 import { ResizableSidePanel } from "./resizable-side-panel";
 import type { Panel } from "./right-panel-state";
-import { firstThreadRoute } from "./use-shell-navigation";
+import { SpecialistInspector } from "./specialists/specialist-inspector";
 
-/** The panel beside the chat: a bot, a routine, a group, or an import. */
+/** The panel beside the chat: the Chief of Staff's settings, a routine, or a specialist. */
 export function ShellSidePanel({
   rpc,
   panel,
   setPanel,
   active,
-  activeGroup,
-  bots,
-  groups,
+  specialistRunId,
   setBots,
-  setGroups,
-  navigate,
   refreshBots,
-  refreshGroupThread,
   computerOpen,
   computerPanel,
   routineList,
   routineEditorProps,
-  openBot,
   modelFocusRequest,
-  onClearBot,
-  discardChatAttachments,
   onCoversChat,
   onOverlays,
 }: {
@@ -42,39 +29,20 @@ export function ShellSidePanel({
   panel: Panel;
   setPanel: (panel: Panel) => void;
   active: Bot | undefined;
-  activeGroup: Group | undefined;
-  bots: Bot[];
-  groups: Group[];
+  /** The specialist the URL names, whose panel is open while `panel` is "specialist". */
+  specialistRunId: string | null;
   setBots: Dispatch<SetStateAction<Bot[]>>;
-  setGroups: Dispatch<SetStateAction<Group[]>>;
-  navigate: (path: string, options?: { replace?: boolean }) => void;
-  refreshBots: (includeArchived?: boolean) => Promise<void>;
-  refreshGroupThread: (groupId: string) => Promise<ThreadSnapshot>;
+  refreshBots: () => Promise<void>;
   computerOpen: boolean;
   computerPanel: ReactNode;
   routineList: Omit<ComponentProps<typeof RoutineList>, "preview">;
   routineEditorProps: ComponentProps<typeof RoutineEditor> | null;
-  openBot: (botId: string) => void;
   modelFocusRequest: number;
-  onClearBot: (bot: Bot) => void;
-  /** Drops a deleted chat's pending attachments with their previews. */
-  discardChatAttachments: (threadKey: string) => void;
   onCoversChat: (covers: boolean) => void;
   onOverlays: (overlays: boolean) => void;
 }) {
-  const { t } = useLingui();
-  const open = Boolean(panel && (active || activeGroup));
+  const open = Boolean(panel && active);
   const botView = panel === "routines" || panel === "pages" || panel === "settings" ? panel : null;
-
-  async function createGroup(input: { name: string; botIds: string[] }) {
-    const group = await rpc.groups.create(input);
-    setGroups((current) =>
-      current.some((item) => item.id === group.id) ? current : [group, ...current],
-    );
-    navigate(`/app/g/${group.id}`);
-    setPanel(null);
-    await refreshBots().catch(() => undefined);
-  }
 
   return (
     <ResizableSidePanel
@@ -82,70 +50,20 @@ export function ShellSidePanel({
       panel={panel ?? "closed"}
       onCoversChat={onCoversChat}
       onOverlays={onOverlays}
-      onEscape={panel === "settings" && !computerOpen ? () => setPanel(null) : undefined}
+      onEscape={
+        (panel === "settings" && !computerOpen) || panel === "specialist"
+          ? () => setPanel(null)
+          : undefined
+      }
     >
       {open ? (
         <div className="rk-scroll h-full w-full overflow-y-auto px-5 pt-3.5 pb-[17px]">
-          {!(botView && active) &&
-          panel !== "routine" &&
-          panel !== "create-group" &&
-          panel !== "group-settings" ? (
-            <div className="mb-4 flex items-center justify-between">
-              {!active && panel !== "settings" ? (
-                <span className="text-body text-muted-foreground">
-                  <Trans>Group</Trans>
-                </span>
-              ) : null}
-              <div className="ml-auto flex gap-1">
-                <Button
-                  variant="floating"
-                  size="icon"
-                  aria-label={t`Close panel`}
-                  onClick={() => setPanel(null)}
-                >
-                  <X className="size-4.5" strokeWidth={1.75} />
-                </Button>
-              </div>
-            </div>
-          ) : null}
-          {panel === "create-group" ? (
-            <CreateGroupForm
-              bots={bots}
-              onCancel={() => setPanel(null)}
-              onCreate={(input) => createGroup(input)}
-              onOpenBot={(botId) => {
-                setPanel(null);
-                openBot(botId);
-              }}
-            />
-          ) : null}
-          {panel === "group-settings" && activeGroup ? (
-            <GroupSettings
-              key={activeGroup.id}
-              group={activeGroup}
-              bots={bots}
-              pages={<PagesList groupId={activeGroup.id} />}
-              onSave={async (input) => {
-                const updated = await rpc.groups.update({ groupId: activeGroup.id, ...input });
-                setGroups((current) =>
-                  current.map((group) => (group.id === updated.id ? updated : group)),
-                );
-                void Promise.all([refreshBots(), refreshGroupThread(activeGroup.id)]).catch(
-                  () => undefined,
-                );
-              }}
-              onRemove={async () => {
-                await rpc.groups.remove({ groupId: activeGroup.id });
-                discardChatAttachments(activeGroup.id);
-                const remainingGroups = groups.filter((group) => group.id !== activeGroup.id);
-                setGroups(remainingGroups);
-                setPanel(null);
-                navigate(firstThreadRoute(bots, remainingGroups), { replace: true });
-                await refreshBots().catch(() => undefined);
-              }}
+          {panel === "specialist" && specialistRunId ? (
+            <SpecialistInspector
+              key={specialistRunId}
+              runId={specialistRunId}
+              rpc={rpc}
               onClose={() => setPanel(null)}
-              onOpenBot={openBot}
-              covered={computerOpen}
             />
           ) : null}
           {botView && active ? (
@@ -182,7 +100,6 @@ export function ShellSidePanel({
                 a.click();
                 URL.revokeObjectURL(url);
               }}
-              onClear={() => onClearBot(active)}
             />
           ) : null}
           {panel === "routine" && routineEditorProps ? (

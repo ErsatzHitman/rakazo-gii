@@ -116,7 +116,6 @@ function baseProps(messages: readonly ThreadMessage[]): ComponentProps<typeof Tr
     onQuote: vi.fn(),
     onReact: vi.fn(),
     onJumpToMessage: vi.fn(),
-    onOpenPeerMessages: vi.fn(),
     peerBot: () => ({ name: "Atlas", color: "orange" }),
     onRefresh: vi.fn(),
     onBotChanged: vi.fn(),

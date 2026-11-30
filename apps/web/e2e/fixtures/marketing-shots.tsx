@@ -12,7 +12,6 @@ import type { RoutineDraftState } from "../../src/lib/routines/routine-draft";
 import { RoutineEditor } from "../../src/pages/routines/RoutineEditor";
 import { SettingsOverlay } from "../../src/pages/settings/SettingsOverlay";
 import { BotSettings } from "../../src/pages/shell/bots/bot-panel";
-import { CreateBotDialog } from "../../src/pages/shell/bots/create-bot-dialog";
 import "../../src/styles.css";
 
 const demoRpc: Record<string, unknown> = {
@@ -103,41 +102,6 @@ function inboxBot(): Bot {
   };
 }
 
-function CreateShot() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let frame = 0;
-    // The dialog renders in a portal, so wait for it before filling it in.
-    const fillWhenOpen = () => {
-      const name = document.querySelector<HTMLInputElement>('input[placeholder="Name your Bot"]');
-      if (!name) {
-        frame = requestAnimationFrame(fillWhenOpen);
-        return;
-      }
-      fill(name, "Inbox");
-      document.querySelector<HTMLButtonElement>('button[aria-label="Shape 1"]')?.click();
-      document.querySelector<HTMLButtonElement>('button[aria-label="Color #A97EFE"]')?.click();
-      setReady(true);
-    };
-    fillWhenOpen();
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return (
-    <main data-ready={ready ? "true" : "false"} className="min-h-screen bg-background">
-      <CreateBotDialog
-        avatarSet="organic"
-        onCreate={async () => undefined}
-        onCancel={() => undefined}
-      />
-    </main>
-  );
-}
-
-function fill(element: HTMLInputElement, value: string) {
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(element, value);
-  element.dispatchEvent(new Event("input", { bubbles: true }));
-}
-
 function ModelShot() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
@@ -154,7 +118,6 @@ function ModelShot() {
         focusModel={1}
         onSave={async () => undefined}
         onExport={async () => undefined}
-        onClear={() => undefined}
       />
     </main>
   );
@@ -341,7 +304,7 @@ function SubscriptionShot() {
   );
 }
 
-const view = new URLSearchParams(location.search).get("view") ?? "create";
+const view = new URLSearchParams(location.search).get("view") ?? "approval";
 
 if (view === "subscription") {
   demoRpc.me = subscriptionMe;
@@ -356,12 +319,10 @@ void bootstrapI18n("en").then(() => {
       <ModelShot />
     ) : view === "routine" ? (
       <RoutineShot />
-    ) : view === "approval" ? (
-      <ApprovalShot />
     ) : view === "subscription" ? (
       <SubscriptionShot />
     ) : (
-      <CreateShot />
+      <ApprovalShot />
     );
   createRoot(document.getElementById("root")!).render(
     <QueryClientProvider client={queryClient}>

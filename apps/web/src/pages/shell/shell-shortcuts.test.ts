@@ -5,7 +5,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { RakazoDesktop } from "../../lib/platform/desktop";
 import type { ShellShortcut, ShortcutHost } from "./shell-shortcuts";
 import {
-  cycleBotId,
   findPanelAction,
   quoteShortcutLabel,
   shellShortcut,
@@ -71,7 +70,7 @@ describe("shellShortcut", () => {
     expect(quoteShortcutLabel(macBrowser)).toBe("⌘⇧L");
     expect(quoteShortcutLabel(windowsBrowser)).toBe("Ctrl+Shift+L");
   });
-  it("opens the command menu and the create menu with Cmd or Ctrl everywhere", () => {
+  it("opens the command menu with Cmd or Ctrl everywhere", () => {
     for (const host of [macApp, windowsApp, macBrowser, windowsBrowser]) {
       expect(shellShortcut(keyEvent({ key: "k", metaKey: true }), host)).toEqual({
         type: "command-menu",
@@ -79,7 +78,6 @@ describe("shellShortcut", () => {
       expect(shellShortcut(keyEvent({ key: "K", ctrlKey: true }), host)).toEqual({
         type: "command-menu",
       });
-      expect(shellShortcut(keyEvent({ key: "n", ctrlKey: true }), host)).toEqual({ type: "new" });
     }
     expect(shellShortcut(keyEvent({ key: "k" }), macApp)).toBeNull();
     expect(shellShortcut(keyEvent({ key: "k", metaKey: true, shiftKey: true }), macApp)).toBeNull();
@@ -149,18 +147,6 @@ describe("shellShortcut", () => {
     expect(shellShortcut(keyEvent({ key: "/", metaKey: true, altKey: true }), macApp)).toBeNull();
   });
 
-  it("starts a group chat with Cmd/Ctrl+Shift+N in the desktop app", () => {
-    expect(shellShortcut(keyEvent({ key: "N", metaKey: true, shiftKey: true }), macApp)).toEqual({
-      type: "new-group",
-    });
-    expect(
-      shellShortcut(keyEvent({ key: "N", ctrlKey: true, shiftKey: true }), windowsApp),
-    ).toEqual({ type: "new-group" });
-    expect(
-      shellShortcut(keyEvent({ key: "N", metaKey: true, shiftKey: true }), macBrowser),
-    ).toBeNull();
-  });
-
   it("leaves Find, Cmd+1–9 and history chords to the browser", () => {
     for (const [host, primary] of [
       [macBrowser, "metaKey"],
@@ -173,7 +159,7 @@ describe("shellShortcut", () => {
     expect(shellShortcut(keyEvent({ key: "ArrowLeft", altKey: true }), windowsBrowser)).toBeNull();
   });
 
-  it("finds in the chat, searches bots and jumps to the first nine in the desktop app", () => {
+  it("finds in the chat and searches in the desktop app", () => {
     expect(shellShortcut(keyEvent({ key: "f", metaKey: true }), macApp)).toEqual({
       type: "find",
     });
@@ -190,16 +176,7 @@ describe("shellShortcut", () => {
     expect(
       shellShortcut(keyEvent({ key: "F", metaKey: true, shiftKey: true }), macBrowser),
     ).toBeNull();
-    expect(shellShortcut(keyEvent({ key: "1", metaKey: true }), macApp)).toEqual({
-      type: "bot",
-      index: 0,
-    });
-    expect(shellShortcut(keyEvent({ key: "9", ctrlKey: true }), windowsApp)).toEqual({
-      type: "bot",
-      index: 8,
-    });
-    expect(shellShortcut(keyEvent({ key: "0", metaKey: true }), macApp)).toBeNull();
-    expect(shellShortcut(keyEvent({ key: "1", metaKey: true, shiftKey: true }), macApp)).toBeNull();
+    expect(shellShortcut(keyEvent({ key: "1", metaKey: true }), macApp)).toBeNull();
   });
 
   it("goes back and forward with each platform's own chord", () => {
@@ -216,32 +193,6 @@ describe("shellShortcut", () => {
     // Option+Arrow moves by word on macOS.
     expect(shellShortcut(keyEvent({ key: "ArrowLeft", altKey: true }), macApp)).toBeNull();
     expect(shellShortcut(keyEvent({ key: "[", ctrlKey: true }), windowsApp)).toBeNull();
-  });
-
-  it("switches bots with Ctrl-Tab, even while typing", () => {
-    expect(
-      shellShortcut(keyEvent({ key: "Tab", ctrlKey: true, target: textarea }), macApp),
-    ).toEqual({ type: "next-bot" });
-    expect(shellShortcut(keyEvent({ key: "Tab", ctrlKey: true, shiftKey: true }), macApp)).toEqual({
-      type: "previous-bot",
-    });
-    expect(shellShortcut(keyEvent({ key: "Tab", metaKey: true }), macApp)).toBeNull();
-    expect(shellShortcut(keyEvent({ key: "Tab", ctrlKey: true, repeat: true }), macApp)).toBeNull();
-  });
-
-  it.each([
-    ["ArrowDown", "next-bot"],
-    ["ArrowUp", "previous-bot"],
-  ] as const)("switches bots with Cmd/Ctrl-Shift-%s outside text fields", (key, type) => {
-    for (const modifier of ["metaKey", "ctrlKey"] as const) {
-      const chord = { key, [modifier]: true, shiftKey: true };
-      expect(shellShortcut(keyEvent(chord), macBrowser)).toEqual({ type });
-      expect(shellShortcut(keyEvent({ ...chord, shiftKey: false }), macBrowser)).toBeNull();
-      expect(shellShortcut(keyEvent({ ...chord, altKey: true }), macBrowser)).toBeNull();
-      // There it selects to the end or the start of the text.
-      expect(shellShortcut(keyEvent({ ...chord, target: textarea }), macBrowser)).toBeNull();
-    }
-    expect(shellShortcut(keyEvent({ key, shiftKey: true }), macBrowser)).toBeNull();
   });
 });
 
@@ -268,23 +219,6 @@ describe("startsTyping", () => {
     expect(startsTyping(keyEvent({ key: "Enter" }))).toBe(false);
     expect(startsTyping(keyEvent({ key: "h", isComposing: true }))).toBe(false);
     expect(startsTyping(keyEvent({ key: "h", target: textarea }))).toBe(false);
-  });
-});
-
-describe("cycleBotId", () => {
-  const bots = [{ id: "a" }, { id: "b" }, { id: "c" }];
-
-  it("wraps around at both ends", () => {
-    expect(cycleBotId(bots, "a", 1)).toBe("b");
-    expect(cycleBotId(bots, "c", 1)).toBe("a");
-    expect(cycleBotId(bots, "a", -1)).toBe("c");
-    expect(cycleBotId(bots, "b", -1)).toBe("a");
-  });
-
-  it("starts at an end when the active bot is not in the roster", () => {
-    expect(cycleBotId(bots, undefined, 1)).toBe("a");
-    expect(cycleBotId(bots, "missing", -1)).toBe("c");
-    expect(cycleBotId([], undefined, 1)).toBeUndefined();
   });
 });
 

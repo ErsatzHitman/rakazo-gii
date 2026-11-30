@@ -14,7 +14,6 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BotTemplateIcon } from "../../components/bots/bot-template-icon";
 import { PluginIcon } from "../../components/integrations/plugin-icon";
 import { SkillSymbol } from "../../components/integrations/skill-symbol";
 import { NativeActionButton } from "../../components/native/native-action-button";
@@ -155,16 +154,6 @@ export default function SkillsScreen() {
             <Chevron />
           </Pressable>
         </View>
-        <Pressable
-          testID="open-bot-templates"
-          accessibilityRole="button"
-          onPress={() => router.push("/bot-templates")}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-        >
-          <BotTemplateIcon size={LOGO_SIZE} />
-          <Text style={[styles.title, styles.grow]}>{t`Templates`}</Text>
-          <Chevron />
-        </Pressable>
         {skillSets.length ? (
           <View testID="plugin-skill-sets" style={styles.list}>
             <Text style={styles.section}>{t`Plugins`}</Text>

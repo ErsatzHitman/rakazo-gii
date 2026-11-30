@@ -41,7 +41,7 @@ export function ThreadComposerDock({
   selectionBar,
   children,
 }: {
-  hidden: boolean;
+  hidden?: boolean;
   /** Frame by frame, including a swipe that drags the keyboard down. */
   keyboardProgress: SharedValue<number>;
   columnPadding: ThreadColumnPadding;

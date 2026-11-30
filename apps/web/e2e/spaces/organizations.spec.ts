@@ -163,9 +163,6 @@ test("create, switch, rename and delete an organization", async ({ page }, testI
   menu = await openOrganizationMenu(page);
   await menu.getByRole("button", { name: "Work", exact: true }).click();
   await expect.poll(() => selectedSpace(page)).toBe(work.defaultSpaceId);
-  await expect(
-    page.locator("main").getByRole("button", { name: "New bot", exact: true }),
-  ).toBeVisible();
 
   const inWork = async <T>(procedure: string, json: unknown) => {
     const response = await page.request.post(`/rpc/${procedure}`, {
@@ -175,34 +172,17 @@ test("create, switch, rename and delete an organization", async ({ page }, testI
     expect(response.ok()).toBe(true);
     return ((await response.json()) as { json: T }).json;
   };
-  const scout = await inWork<{ id: string }>("bots/create", {
-    name: "Scout",
-    computerMode: "team",
-  });
-  const helper = await inWork<{ id: string }>("bots/create", {
-    name: "Helper",
-    computerMode: "team",
-  });
+  const [scout] = await inWork<Array<{ id: string; name: string }>>("bots/list", {});
+  if (!scout) throw new Error("The work space has no assistant");
   const workChat = `/app/${scout.id}`;
-  // Open Scout first, so the roster settling on the new bots cannot pass for the switch away.
   await page.goto(workChat);
-  await expect(page.getByPlaceholder("Message Scout")).toBeVisible();
+  await expect(page.getByPlaceholder(`Message ${scout.name}`)).toBeVisible();
   await switchFromAvatarMenu(page, "Personal", personal.defaultSpaceId);
 
   // A link to a chat in another organization opens it there.
   await page.goto(workChat);
   await expect.poll(() => selectedSpace(page)).toBe(work.defaultSpaceId);
   await expect(page).toHaveURL((url) => url.pathname === workChat);
-
-  // So does a link to a group chat there.
-  const standup = await inWork<{ id: string }>("groups/create", {
-    name: "Standup",
-    botIds: [scout.id, helper.id],
-  });
-  await switchFromAvatarMenu(page, "Personal", personal.defaultSpaceId);
-  await page.goto(`/app/g/${standup.id}`);
-  await expect.poll(() => selectedSpace(page)).toBe(work.defaultSpaceId);
-  await expect(page).toHaveURL((url) => url.pathname === `/app/g/${standup.id}`);
 
   settings = await openUserSettings(page);
   await settings.getByTestId("settings-nav-organization").click();

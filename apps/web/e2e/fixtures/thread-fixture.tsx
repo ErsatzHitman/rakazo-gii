@@ -96,7 +96,6 @@ export function FixtureTranscript({
         onQuote={noop}
         onReact={resolved}
         onJumpToMessage={noop}
-        onOpenPeerMessages={noop}
         memberName={(botId) => bot(botId)?.name}
         peerBot={(botId) => bot(botId) ?? BOT}
         onRefresh={resolved}
