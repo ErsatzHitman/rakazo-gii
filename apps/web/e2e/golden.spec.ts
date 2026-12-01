@@ -14,10 +14,12 @@ import {
   signup,
 } from "./helpers/helpers";
 
-function sidebarBotButton(page: Page, name: RegExp | string) {
-  return page.locator("[data-sidebar-group] [data-roster-bot-id]").filter({
-    has: page.locator("[data-roster-bot-name]").filter({ hasText: name }),
-  });
+function chiefRow(page: Page) {
+  return page.getByTestId("chief-row");
+}
+
+function specialistRow(page: Page, name: string) {
+  return page.getByTestId("specialist-row").filter({ hasText: name });
 }
 
 test.describe.configure({ mode: "serial" });
@@ -396,7 +398,7 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
   await captureScreenshot(page, testInfo, "12-bot-settings");
 });
 
-test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) => {
+test("sign-in, specialists, and stop work in the shell", async ({ page }, testInfo) => {
   const browserErrors: string[] = [];
   const failedRequests: string[] = [];
   page.on("pageerror", (error) => browserErrors.push(error.message));
@@ -430,26 +432,24 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   });
 
   const composer = page.locator('textarea[name="chat-message"]');
-  await composer.fill("spawn a bot named Scout to research venues");
+  await composer.fill("delegate to a helper: list three venue ideas");
   await page.keyboard.press("Enter");
-  await expect(sidebarBotButton(page, /Scout/)).toBeVisible({
+  await expect(specialistRow(page, "helper")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("subagent-card")).toContainText("Completed", {
     timeout: 30_000,
   });
-  await expect(page.getByTestId("bot-mention").filter({ hasText: "Scout" })).toBeVisible({
-    timeout: 30_000,
-  });
-  await captureScreenshot(page, testInfo, "13-spawned-bot");
+  // The helper's result wakes the Chief; let that turn end before the next one starts.
+  await expect(
+    page.getByTestId("message-bot-bubble").getByText("your helper finished", { exact: false }),
+  ).toBeVisible({ timeout: 30_000 });
+  await captureScreenshot(page, testInfo, "13-delegated-specialist");
 
-  await page
-    .locator("[data-sidebar-group]")
-    .getByRole("button", { name: /^Chief/ })
-    .click();
   await composer.fill("keep working until I stop you");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible({
     timeout: 30_000,
   });
-  await expect(composer).toHaveAttribute("placeholder", "Message Chief");
+  await expect(composer).toHaveAttribute("placeholder", "Message Chief of Staff");
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
   const holdToTalk = page
     .getByTestId("composer-bar")
@@ -471,7 +471,7 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
-  await expect(composer).toHaveAttribute("placeholder", "Message Chief");
+  await expect(composer).toHaveAttribute("placeholder", "Message Chief of Staff");
   await captureScreenshot(page, testInfo, "14-active-bot-work-mobile");
   await page.setViewportSize({ width: 1280, height: 720 });
   expect(browserErrors).toEqual([]);
@@ -506,8 +506,8 @@ test("sign-in, spawn, and stop work in the shell", async ({ page }, testInfo) =>
   await page.getByPlaceholder("Password").fill("password12");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL(/\/app/, { timeout: 20_000 });
-  await expect(sidebarBotButton(page, /^Chief/)).toBeVisible();
-  await expect(sidebarBotButton(page, /Scout/)).toBeVisible();
+  await expect(chiefRow(page)).toBeVisible();
+  await expect(specialistRow(page, "helper")).toBeVisible();
   await captureScreenshot(page, testInfo, "15-restored-session");
 });
 
