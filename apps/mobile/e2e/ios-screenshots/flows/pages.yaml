@@ -5,7 +5,7 @@ name: Pages
     file: ../subflows/sign-in.yaml
     env:
       RAKAZO_ACTIVE_EMAIL: ${RAKAZO_SCREENSHOT_EMAIL}
-- openLink: "rakazo:///thread?botId=${RAKAZO_SCREENSHOT_BOT_ID}&name=Researcher"
+- openLink: "rakazo:///"
 - extendedWaitUntil:
     visible: "Open Launch dashboard"
     timeout: 20000

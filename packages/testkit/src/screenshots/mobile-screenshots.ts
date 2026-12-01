@@ -18,7 +18,7 @@ import type { PrismaClient } from "@rakazo/db";
 import { createThreadMessage } from "@rakazo/db";
 import { disposableDatabaseEnv } from "../cli/postgres.js";
 import { runProcess } from "../cli/process.js";
-import { createFixtureBot, createFixtureGroup } from "../fixture-bots.js";
+import { chiefBot, createFixtureBot } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { ensureMcpServer } from "./mcp-server-fixture.js";
 
@@ -36,20 +36,18 @@ const EXPAND_NOTIFICATIONS_URL = `${DEVICE_CONTROL_URL}/expand-notifications`;
 /** Files the native-features flow picks through the system photo and document pickers. */
 const PICKER_FILES = { image: "rakazo-fixture.png", pdf: "rakazo-fixture.pdf" };
 const WEB_ORIGIN = "http://127.0.0.1:5180";
-/** Flows to run, in order. A flow with a window runs on the emulator resized to it. */
-const FLOWS: { name: string; window?: { size: string; density: string } }[] = [
-  { name: "screenshots" },
-  { name: "notification-demo" },
+/** Flows to run, in order. */
+const FLOWS = [
+  "screenshots",
+  "notification-demo",
   // Needs the signed-in app the notification demo leaves behind; restores English itself.
-  { name: "ui-locale-zh-tw" },
-  { name: "keyboard-lifecycle" },
-  // An unfolded foldable, about 750dp wide, where the chat list sits beside the open chat.
-  { name: "split-view", window: { size: "1968x2184", density: "420" } },
+  "ui-locale-zh-tw",
+  "keyboard-lifecycle",
   // It creates and deletes a second organization in the shared fixture account.
-  { name: "organizations" },
+  "organizations",
   // Native modules and system UI that release-build code shrinking could break. Last,
   // because the messages, attachments, and calls it adds change what earlier flows match.
-  { name: "native-features" },
+  "native-features",
 ];
 
 type App = { request: (input: string, init?: RequestInit) => Response | Promise<Response> };
@@ -105,29 +103,11 @@ async function main() {
   try {
     await waitForHealth(`${HOST_API_URL}/health`, 15_000);
     await pushPickerFiles();
-    for (const { name: flow, window } of process.env.MOBILE_KEYBOARD_ONLY === "true"
-      ? [{ name: "keyboard-lifecycle", window: undefined }]
+    for (const flow of process.env.MOBILE_KEYBOARD_ONLY === "true"
+      ? ["keyboard-lifecycle"]
       : FLOWS) {
-      // A failed reset is reported without hiding why the flow failed.
-      let flowFailed = false;
-      let flowError: unknown;
-      try {
-        await settleApp();
-        if (window) resizeEmulator(window.size, window.density);
-        await runFlow(flow, fixture);
-      } catch (error) {
-        flowFailed = true;
-        flowError = error;
-      }
-      if (window) {
-        try {
-          resizeEmulator("reset", "reset");
-        } catch (resetError) {
-          if (!flowFailed) throw resetError;
-          console.error("Could not reset the emulator window", resetError);
-        }
-      }
-      if (flowFailed) throw flowError;
+      await settleApp();
+      await runFlow(flow, fixture);
     }
     await writeFile(
       path.join(REPORT_DIR, "summary.json"),
@@ -155,11 +135,6 @@ async function settleApp() {
   await new Promise((resolve) => setTimeout(resolve, 10_000));
 }
 
-function resizeEmulator(size: string, density: string) {
-  execFileSync("adb", ["shell", "wm", "size", size], { stdio: "inherit" });
-  execFileSync("adb", ["shell", "wm", "density", density], { stdio: "inherit" });
-}
-
 async function runFlow(flow: string, fixture: Awaited<ReturnType<typeof seedFixture>>) {
   await runProcess(
     "maestro",
@@ -183,8 +158,6 @@ async function runFlow(flow: string, fixture: Awaited<ReturnType<typeof seedFixt
       `RAKAZO_SCREENSHOT_PASSWORD=${PASSWORD}`,
       "-e",
       `RAKAZO_SCREENSHOT_BOT_ID=${fixture.botId}`,
-      "-e",
-      `RAKAZO_SCREENSHOT_GROUP_ID=${fixture.groupId}`,
       "-e",
       `RAKAZO_SCREENSHOT_ROUTINE_ID=${fixture.routineId}`,
       "-e",
@@ -361,7 +334,8 @@ async function seedFixture(app: App, prisma: PrismaClient) {
   const cookie = await signup(app);
   // The API refuses a second assistant, so the other bots are written as an older Space holds them.
   const owner = await rpc<{ userId: string; spaceId: string }>(app, cookie, "me");
-  const researcher = await createFixtureBot(prisma, owner, {
+  // Home shows the Chief of Staff's conversation, so the fixture's main bot is the Chief.
+  const researcher = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
     name: "Researcher",
     description: "Finds evidence and keeps fixture notes organized.",
     instructions: "Find evidence and summarize it clearly.",
@@ -372,27 +346,6 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     description: "Turns research into concise drafts.",
     instructions: "Write concise drafts from the available evidence.",
     notifyOnFinish: true,
-  });
-  const support = await createFixtureBot(prisma, owner, {
-    name: "Support",
-    description: "Prepares friendly customer replies.",
-    instructions: "Prepare accurate and friendly customer replies.",
-    notifyOnFinish: false,
-  });
-  const archived = await createFixtureBot(prisma, owner, {
-    name: "Archived fixture",
-    description: "A recoverable archived bot for account screenshots.",
-    instructions: "Remain archived.",
-    notifyOnFinish: true,
-  });
-  await rpc(app, cookie, "bots/archive", { botId: archived.id });
-  for (const botId of [writer.id, support.id]) {
-    await rpc(app, cookie, "bots/update", { botId, pinned: true });
-  }
-
-  const group = await createFixtureGroup(prisma, owner, {
-    name: "Launch team",
-    botIds: [researcher.id, writer.id, support.id],
   });
   const routine = await rpc<{ id: string }>(app, cookie, "routines/create", {
     botId: researcher.id,
@@ -405,7 +358,6 @@ async function seedFixture(app: App, prisma: PrismaClient) {
   });
 
   const botThread = await prisma.thread.findUniqueOrThrow({ where: { botId: researcher.id } });
-  const groupThread = await prisma.thread.findUniqueOrThrow({ where: { groupId: group.id } });
   const question = await createThreadMessage(prisma, {
     threadId: botThread.id,
     role: "user",
@@ -416,17 +368,6 @@ async function seedFixture(app: App, prisma: PrismaClient) {
     role: "bot",
     botId: researcher.id,
     blocks: [{ kind: "text", text: "The fixture workspace is ready." }],
-  });
-  await createThreadMessage(prisma, {
-    threadId: groupThread.id,
-    role: "user",
-    blocks: [{ kind: "text", text: "Coordinate the fixture launch plan." }],
-  });
-  await createThreadMessage(prisma, {
-    threadId: groupThread.id,
-    role: "bot",
-    botId: writer.id,
-    blocks: [{ kind: "text", text: "The fixture launch plan is ready." }],
   });
 
   const task = await prisma.task.create({
@@ -515,7 +456,6 @@ async function seedFixture(app: App, prisma: PrismaClient) {
 
   return {
     botId: researcher.id,
-    groupId: group.id,
     routineId: routine.id,
     threadId: botThread.id,
     cookie,

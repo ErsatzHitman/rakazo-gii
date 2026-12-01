@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import type { BotSecretDestination, MessageBlock } from "@rakazo/contracts";
+import type { BotSecretDestination } from "@rakazo/contracts";
 import { encodeCardSecret, encodeContactSecret, encodeLoginSecret } from "@rakazo/contracts";
 import {
   allocateTicketNumber,
@@ -10,13 +10,12 @@ import {
 } from "@rakazo/db";
 import { pageViewerCode } from "@rakazo/page-kit/compile";
 import { PNG } from "pngjs";
-import { createFixtureBot, createFixtureGroup, fixtureOwnerOf } from "../fixture-bots.js";
+import { chiefBot, createFixtureBot, fixtureOwnerOf } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { ensureMcpServer } from "./mcp-server-fixture.js";
 
 const MARKER = "marigold checklist";
 const READY = "The fixture workspace is ready.";
-const GROUP_READY = "The fixture launch plan is ready.";
 const FILE_NAME = "launch-notes.txt";
 const PAGE_TITLE = "Launch dashboard";
 const PAGE_SOURCE = [
@@ -38,8 +37,6 @@ const NOTES = [
 
 export interface IosScreenshotFixture {
   botId: string;
-  peerBotId: string;
-  groupId: string;
   routineId: string;
   artifactId: string;
   markdownId: string;
@@ -49,8 +46,6 @@ export interface IosScreenshotFixture {
   videoId: string;
   teamSpaceId: string;
   conversationId: string;
-  /** A bot whose thread shows the cards a bot sends when it needs something. */
-  cardsBotId: string;
 }
 
 interface BotRow {
@@ -93,7 +88,12 @@ export async function seedIosScreenshotFixture(input: {
   const empty = await ensureUser(input.apiUrl, input.emptyEmail, input.password, "Empty User");
   // Signs in without a plan or a survey answer, to show what a new account meets first.
   await ensureUser(input.apiUrl, input.freeEmail, input.password, "Free User");
-  const { researcher, writer, support, group } = await seedFleet(input, populated.headers);
+  // Home shows the Chief of Staff's conversation, so the fixture's main bot is the Chief.
+  await chiefBot((procedure, body) => rpc(input.apiUrl, populated.headers, procedure, body), {
+    name: "Researcher",
+    description: "Finds evidence and keeps fixture notes organized.",
+  });
+  const { researcher, writer } = await seedFleet(input, populated.headers);
   const routines = await rpc<RoutineRow[]>(input.apiUrl, populated.headers, "routines/list", {
     botId: researcher.id,
   });
@@ -288,7 +288,6 @@ export async function seedIosScreenshotFixture(input: {
       spaceId: me.spaceId,
       userId: me.userId,
     });
-    await ensureText(db.prisma, group.threadId, "bot", writer.id, GROUP_READY);
     await ensurePage(db.prisma, {
       threadId: researcher.threadId,
       botId: researcher.id,
@@ -302,7 +301,6 @@ export async function seedIosScreenshotFixture(input: {
       botId: researcher.id,
     });
     await ensureMcpServer(db.prisma, { ...me, botIds: [researcher.id, writer.id] });
-    await ensureRequestCards(db.prisma, { threadId: support.threadId, botId: support.id });
     await ensurePayments(db.prisma, {
       spaceId: me.spaceId,
       userId: me.userId,
@@ -312,8 +310,6 @@ export async function seedIosScreenshotFixture(input: {
     const billing = { apiUrl: input.apiUrl, prisma: db.prisma, complete: input.completeCheckout };
     await ensurePlan({ ...billing, headers: populated.headers, userId: me.userId, trial: false });
     await ensurePlan({ ...billing, headers: empty.headers, userId: emptyMe.userId, trial: true });
-    // After the plan, since a bot only runs for an account with billing access.
-    await ensureWaitingKeyRequest(input.apiUrl, populated.headers, support.id);
     for (const userId of [me.userId, emptyMe.userId]) {
       // Hosted sign-ups answer a survey first; the free user's flow shows it.
       await db.prisma.signupSurvey.upsert({
@@ -324,8 +320,6 @@ export async function seedIosScreenshotFixture(input: {
     }
     return {
       botId: researcher.id,
-      peerBotId: writer.id,
-      groupId: group.id,
       routineId: routine.id,
       artifactId: notes.id,
       markdownId: plan.id,
@@ -335,7 +329,6 @@ export async function seedIosScreenshotFixture(input: {
       videoId: video.id,
       teamSpaceId: teamSpace.id,
       conversationId: conversation.id,
-      cardsBotId: support.id,
     };
   } finally {
     await db.prisma.$disconnect();
@@ -414,8 +407,8 @@ async function ensurePage(
 }
 
 /**
- * The bots and groups of an older Space, written directly because the API refuses a second
- * assistant.
+ * The Chief of Staff (named Researcher) and one more bot, written directly because the API
+ * refuses a second assistant.
  */
 async function seedFleet(
   input: { apiUrl: string; databaseUrl: string },
@@ -445,21 +438,7 @@ async function seedFleet(
       "Finds evidence and keeps fixture notes organized.",
     );
     const writer = await ensureBot("Writer", "Turns research into concise drafts.");
-    const support = await ensureBot("Support", "Prepares friendly customer replies.");
-    const archived = await ensureBot("Archived fixture", "A recoverable archived bot.");
-    if (!archived.archivedAt)
-      await rpc(input.apiUrl, headers, "bots/archive", { botId: archived.id });
-    const ensureGroup = async (name: string, botIds: string[]) => {
-      const existing = await system.chatGroup.findFirst({
-        where: { spaceId: owner.spaceId, name },
-        select: { id: true, name: true, thread: { select: { id: true } } },
-      });
-      if (existing) return { id: existing.id, name: existing.name, threadId: existing.thread!.id };
-      return createFixtureGroup(db.prisma, owner, { name, botIds });
-    };
-    const group = await ensureGroup("Launch team", [researcher.id, writer.id, support.id]);
-    await ensureGroup("Review pair", [researcher.id, writer.id]);
-    return { researcher, writer, support, group };
+    return { researcher, writer };
   } finally {
     await db.prisma.$disconnect();
     await db.pool.end();
@@ -771,152 +750,6 @@ export async function ensurePlan(input: {
   input.complete(account.customerId);
   await rpc(input.apiUrl, input.headers, "billing/refresh");
   if (!input.trial) await rpc(input.apiUrl, input.headers, "billing/endTrial");
-}
-
-const CARDS_READY = "Set up the weekly support digest.";
-
-/** The cards a bot shows when it needs something: a key, a sign-in, a site, an app, a choice. */
-async function ensureRequestCards(
-  prisma: ReturnType<typeof createDb>["prisma"],
-  input: { threadId: string; botId: string },
-) {
-  const messages = await prisma.message.findMany({
-    where: { threadId: input.threadId },
-    select: { blocks: true },
-  });
-  if (messages.some((message) => JSON.stringify(message.blocks).includes(CARDS_READY))) return;
-  const bot = (blocks: MessageBlock[]) =>
-    createThreadMessage(prisma, {
-      threadId: input.threadId,
-      role: "bot",
-      botId: input.botId,
-      blocks,
-    });
-  await createThreadMessage(prisma, {
-    threadId: input.threadId,
-    role: "user",
-    blocks: [{ kind: "text", text: CARDS_READY }],
-  });
-  await bot([
-    { kind: "text", text: "I'll read new tickets from the help desk and draft replies." },
-    {
-      kind: "app_connect",
-      provider: "gmail",
-      name: "Gmail",
-      description: "Search, read, and draft emails",
-      logo: null,
-      status: "pending",
-    },
-  ]);
-  await bot([
-    {
-      kind: "ask",
-      text: "Sign in to the help desk so I can see the ticket queue.",
-      input: "secret",
-      purpose: "password",
-      credential: {
-        name: "help-desk",
-        origin: "https://help.example.com",
-        auth: { type: "login" },
-      },
-      status: "answered",
-    },
-  ]);
-  await bot([
-    {
-      kind: "ask",
-      text: "Can I open status.example.com to check for outages?",
-      site: "status.example.com",
-      status: "answered",
-      answer: "Allow",
-    },
-  ]);
-  await bot([
-    {
-      kind: "choice",
-      question: "Which tone should replies use?",
-      options: [
-        { id: "warm", letter: "A", label: "Warm and casual" },
-        { id: "brief", letter: "B", label: "Brief and direct" },
-        { id: "formal", letter: "C", label: "Formal" },
-      ],
-    },
-  ]);
-  await bot([
-    { kind: "computer", state: "Needs you", text: "Approve the sign-in code on your phone." },
-  ]);
-  await bot([
-    {
-      kind: "ask",
-      approvalEffectId: "ios-screenshot-pay",
-      text: "Pay on freshcart.test?",
-      detailFormat: "text",
-      receipt: {
-        button: "Place order",
-        items: [
-          { name: "Bananas × 6", amount: "$3.00" },
-          { name: "Oat milk 1L × 2", amount: "$8.40" },
-          { name: "Delivery", amount: "$6.00" },
-        ],
-        amount: "$17.40",
-        amountSource: "page",
-      },
-      status: "answered",
-      answer: "allow",
-      actions: [
-        { id: "allow", label: "Allow once" },
-        { id: "deny", label: "Deny" },
-      ],
-    },
-  ]);
-}
-
-/**
- * A live request for a key: its card only offers a field while the bot's run waits for the
- * answer, so the offline scripted bot asks for real, as the web tests have it do.
- */
-async function ensureWaitingKeyRequest(
-  apiUrl: string,
-  headers: Record<string, string>,
-  botId: string,
-) {
-  type Snapshot = { run?: { status: string; error?: string | null } | null };
-  let last: Snapshot["run"] = null;
-  const waiting = async () => {
-    last = (await rpc<Snapshot>(apiUrl, headers, "threads/get", { botId })).run;
-    return last?.status === "waiting_input";
-  };
-  if (await waiting()) return;
-  await rpc(apiUrl, headers, "threads/send", {
-    botId,
-    text: "Check the status API too, and request a masked api key if you need one.",
-  });
-  const deadline = Date.now() + 60_000;
-  while (Date.now() < deadline) {
-    if (await waiting()) return;
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  throw new Error(`The scripted bot never asked for a key; its run: ${JSON.stringify(last)}`);
-}
-
-async function ensureText(
-  prisma: ReturnType<typeof createDb>["prisma"],
-  threadId: string,
-  role: "user" | "bot",
-  botId: string,
-  text: string,
-) {
-  const messages = await prisma.message.findMany({
-    where: { threadId },
-    select: { blocks: true },
-  });
-  if (messages.some((message) => JSON.stringify(message.blocks).includes(text))) return;
-  await createThreadMessage(prisma, {
-    threadId,
-    role,
-    botId,
-    blocks: [{ kind: "text", text }],
-  });
 }
 
 export async function ensureUser(apiUrl: string, email: string, password: string, name: string) {

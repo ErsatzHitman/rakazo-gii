@@ -36,7 +36,7 @@ name: Android live working status demonstration
     element: "Live working status"
     direction: DOWN
 - tapOn: "Live working status"
-- openLink: "rakazo:///thread?botId=${RAKAZO_SCREENSHOT_BOT_ID}&name=Researcher"
+- openLink: "rakazo:///"
 - extendedWaitUntil:
     visible: "Message Researcher"
     timeout: 10000

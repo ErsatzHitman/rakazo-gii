@@ -78,6 +78,15 @@ describePostgres("one assistant per Space (PostgreSQL)", () => {
     ]);
   });
 
+  it("keeps instruction history out of the roster and returns it on the single-bot read", async () => {
+    const actor = await signup();
+    const chief = (await client(actor).spaces.list()).current.bots[0]!;
+    expect(Object.hasOwn(chief, "instructionHistory")).toBe(false);
+    expect(
+      Array.isArray((await client(actor).bots.get({ botId: chief.id })).instructionHistory),
+    ).toBe(true);
+  });
+
   it("makes another Space's Chief only when that Space is opened", async () => {
     const actor = await signup();
     const created = await client(actor).spaces.create({ name: "Side project" });
