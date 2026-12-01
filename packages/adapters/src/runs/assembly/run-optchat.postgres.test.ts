@@ -13,7 +13,7 @@ import { dateOfMessage, prismaThreadLogReader, zoomLog } from "../../optchat/zoo
 import type { RunHold } from "../lifecycle/run-attempt.js";
 import { readThreadHistory } from "./run-assembly-history.js";
 import type { RunRecords } from "./run-assembly-records.js";
-import { loadOptChatView, optchatHistory } from "./run-optchat.js";
+import { optchatHistory } from "./run-optchat.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
@@ -199,7 +199,6 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
     );
 
     expect(view.complete).toBe(true);
-    expect(view.boundaryLeaf).toBe(5);
     expect(lines(view.text)).toEqual([
       "0+1|user: Plan the launch",
       "1+1|agent: Drafting the plan",
@@ -235,7 +234,6 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
     const view = await asOwner(() =>
       renderTurnView(deps, threadId, { beforeMessageSeq: 3, requesterId: userId }),
     );
-    expect(view.boundaryLeaf).toBe(3);
     expect(lines(view.text)).toEqual([
       "0+1|user: Plan the launch",
       "1+1|agent: Drafting the plan",
@@ -259,7 +257,7 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
       historyReach: "all",
       messages,
       nonOwnerChatRun: false,
-      optchat: { role: "chief", threadId },
+      optchat: { threadId },
       replaysToolHistory: true,
       thread,
     } as unknown as RunRecords;
@@ -267,7 +265,7 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
     const history = await asOwner(() => readThreadHistory(hold(run), { records }));
 
     expect(history.compactedHistory.history).toEqual([]);
-    const entries = optchatHistory(threadId, history.memory?.view.text, []);
+    const entries = optchatHistory(threadId, history.memory?.view, []);
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({
       id: `optchat-view:${threadId}`,
@@ -279,38 +277,7 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
     expect(entries[0]?.content).not.toContain("Take the first");
   });
 
-  it("gives a specialist its parent's conversation up to the card that started it", async () => {
-    const view = await asOwner(() =>
-      loadOptChatView(
-        hold({ trigger: "helper", sourceMessageId: ids[3], threadId: helperThreadId }),
-        { role: "specialist", threadId, cardMessageId: ids[3]! },
-        { messages: [], nextMessageSeq: 8 },
-      ),
-    );
-    expect(lines(view.text)).toEqual([
-      "0+1|user: Plan the launch",
-      "1+1|agent: Drafting the plan",
-      "2+1|user: Add pricing",
-    ]);
-    expect(view.limit).toEqual({ leaf: 3, seq: 3 });
-  });
-
-  it("keeps a specialist's reading inside what it was told, however zoom is asked", async () => {
-    const reader = prismaThreadLogReader(db, { id: threadId, spaceId, botId, userId });
-    const scope = { leafLimit: 3, seqLimit: 3, toolCalls: true };
-    const read = (input: Parameters<typeof zoomLog>[2]) =>
-      asOwner(() => zoomLog(reader, scope, input));
-
-    expect(await read({ id: 2, n: 1 })).toMatchObject({ result: { text: "user: Add pricing" } });
-    expect(await read({ id: 3, n: 1 })).toHaveProperty("error");
-    expect(await read({ id: 0, n: 8 })).toHaveProperty("error");
-    // The specialist's own card is not before its limit: no one can read it through its name.
-    expect(await read({ agent: "Scout" })).toEqual({
-      error: expect.stringContaining("No specialist"),
-    });
-  });
-
-  it("opens lines and messages of the whole conversation for the chief, and a specialist's chat by name", async () => {
+  it("opens lines and messages of the conversation for the chief, and a specialist's chat by name", async () => {
     const reader = prismaThreadLogReader(db, { id: threadId, spaceId, botId, userId });
     const scope = { toolCalls: true };
     const read = (input: Parameters<typeof zoomLog>[2]) =>
@@ -335,8 +302,8 @@ describePostgres("a run's view of its conversation (PostgreSQL)", () => {
     expect(theirs.result.text).toContain("Found three prices");
     expect(theirs.result.text).not.toContain("3 hits");
     expect(theirs.result.text).not.toContain("web_search");
-    expect(await asOwner(() => dateOfMessage(reader, {}, 7, "UTC"))).toMatchObject({ id: 7 });
-    expect(await asOwner(() => dateOfMessage(reader, {}, 8, "UTC"))).toHaveProperty("error");
+    expect(await asOwner(() => dateOfMessage(reader, 7, "UTC"))).toMatchObject({ id: 7 });
+    expect(await asOwner(() => dateOfMessage(reader, 8, "UTC"))).toHaveProperty("error");
   });
 
   it("builds every leaf once, whatever the number of turns that read it", async () => {

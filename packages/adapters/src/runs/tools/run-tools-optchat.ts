@@ -28,15 +28,9 @@ export const optchatTools: ToolHandlers = {
     if (!log) return call.finish({ error: ZOOM_NO_LOG });
     const parsed = ZoomInputSchema.safeParse(withoutBlankFields(call.args));
     if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
-    const { optchat } = log;
     const opened = await zoomLog(
       log.reader,
-      {
-        ...(optchat.leafLimit === undefined ? {} : { leafLimit: optchat.leafLimit }),
-        ...(optchat.seqLimit === undefined ? {} : { seqLimit: optchat.seqLimit }),
-        toolCalls: optchat.toolCalls,
-        secrets: ctx.secrets,
-      },
+      { toolCalls: log.optchat.toolCalls, secrets: ctx.secrets },
       parsed.data,
     );
     if ("error" in opened) return call.finish(opened);
@@ -53,13 +47,6 @@ export const optchatTools: ToolHandlers = {
       where: { id: ctx.run.userId },
       select: { timezone: true },
     });
-    return call.finish(
-      await dateOfMessage(
-        log.reader,
-        log.optchat.leafLimit === undefined ? {} : { leafLimit: log.optchat.leafLimit },
-        parsed.data.id,
-        user?.timezone,
-      ),
-    );
+    return call.finish(await dateOfMessage(log.reader, parsed.data.id, user?.timezone));
   },
 };

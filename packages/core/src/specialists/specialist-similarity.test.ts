@@ -59,7 +59,7 @@ describe("narrowToolsToScope", () => {
     { name: "web_search" },
     { name: "web_fetch" },
     { name: "send_email" },
-    { name: "zoom" },
+    { name: "ask_user" },
   ];
 
   it("keeps the helper's tools when there is no scope", () => {
@@ -71,17 +71,17 @@ describe("narrowToolsToScope", () => {
     expect(narrowToolsToScope(tools, ["web"], areas).map((tool) => tool.name)).toEqual([
       "web_search",
       "web_fetch",
-      "zoom",
+      "ask_user",
     ]);
     expect(narrowToolsToScope(tools, ["SEND_EMAIL"]).map((tool) => tool.name)).toEqual([
       "send_email",
-      "zoom",
+      "ask_user",
     ]);
   });
 
   it("never adds a tool the helper does not have", () => {
-    expect(narrowToolsToScope([{ name: "zoom" }], ["send_email"]).map((tool) => tool.name)).toEqual(
-      ["zoom"],
-    );
+    expect(
+      narrowToolsToScope([{ name: "ask_user" }], ["send_email"]).map((tool) => tool.name),
+    ).toEqual(["ask_user"]);
   });
 });

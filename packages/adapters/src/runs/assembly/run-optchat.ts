@@ -6,7 +6,6 @@ import type { OptChatDeps } from "../../optchat/summary-requests.js";
 import { renderTurnView } from "../../optchat/turn-view.js";
 import type { RunHold } from "../lifecycle/run-attempt.js";
 import { resolveRunModel } from "../turn/run-model.js";
-import type { OptChatRole } from "./run-optchat.prompt.js";
 
 /** The one history entry of a run that remembers its conversation as a view. */
 export function optchatViewId(threadId: string): string {
@@ -36,11 +35,8 @@ export function optchatHistory(
 
 /** A run that remembers its conversation as a view of the thread's log. */
 export type OptChatRun = {
-  role: OptChatRole;
-  /** The conversation whose log it remembers: its own chat, or its parent's for a specialist. */
+  /** The conversation whose log it remembers. */
   threadId: string;
-  /** For a specialist: the card in that conversation that started it, where its view ends. */
-  cardMessageId?: string;
 };
 
 /** Turns that are a member talking to the bot, or the answer to what it delegated for them. */
@@ -49,15 +45,16 @@ const OWNER_CONVERSATION_TRIGGERS: ReadonlySet<string> = new Set(["user", "call_
 /**
  * Whether a run remembers its conversation as a view, and whose log it reads. The log holds what
  * every member of the conversation reads, so a turn by any member of the space gets one:
- * - a member's turns in the Chief of Staff's own thread, or the specialists and results they
- *   started, whoever of the space that member is;
- * - never a connected chat's turns, a run for someone else, a routine, a webhook, a creation
- *   intro or any other bot's thread: each reads less of the thread than the view would tell, and
- *   keeps replaying its own messages (see runHistoryReach and threadContextForRun).
+ * - a member's turns in the Chief of Staff's own thread, and the turns that relay the reports of
+ *   the specialists it started, whoever of the space that member is;
+ * - never a specialist's own run (an ordinary background helper with its own chat), a connected
+ *   chat's turns, a run for someone else, a routine, a webhook, a creation intro or any other
+ *   bot's thread: each reads less of the thread than the view would tell, and keeps replaying its
+ *   own messages (see runHistoryReach and threadContextForRun).
  */
 export function optchatRunOf(input: {
   run: { trigger: string; botId: string; sourceMessageId: string | null };
-  /** The run itself, or the run that started it when it is a specialist or the result of one. */
+  /** The run itself, or the run that started it when it is the result of a specialist. */
   conversationRun: { trigger: string };
   /** Whether a follow-up's source message is the user's own. */
   followUpFromUser: boolean;
@@ -76,6 +73,7 @@ export function optchatRunOf(input: {
     OWNER_CONVERSATION_TRIGGERS.has(conversationRun.trigger) &&
     (conversationRun.trigger !== "follow_up" || input.followUpFromUser);
   if (
+    run.trigger === "helper" ||
     !input.readsAppConversation ||
     !ownerConversation ||
     !isChiefThread(conversationThread) ||
@@ -84,10 +82,7 @@ export function optchatRunOf(input: {
     conversationThread.externalConversationId
   )
     return undefined;
-  if (run.trigger !== "helper") return { role: "chief", threadId: conversationThread.id };
-  return run.sourceMessageId
-    ? { role: "specialist", threadId: conversationThread.id, cardMessageId: run.sourceMessageId }
-    : undefined;
+  return { threadId: conversationThread.id };
 }
 
 /** What summarizing a conversation's log needs, as the run has it. */
@@ -142,41 +137,24 @@ export async function ownTurnStartSeq(
   return Math.min(answeredBeforeUs ? turn.nextMessageSeq : source.seq, firstWaiting);
 }
 
-export type OptChatTurnView = {
-  /** The `<chat>` block, or undefined while the conversation has no lines. */
-  text: string | undefined;
-  /** For a specialist: where its readable log ends, by leaf index and by message sequence. */
-  limit: { leaf: number; seq: number } | undefined;
-};
-
-/** The view a run reads at its start. Waits, within a bound, for earlier messages to be summarized. */
+/**
+ * The `<chat>` block a run reads at its start, or undefined while the conversation has no lines.
+ * Waits, within a bound, for earlier messages to be summarized.
+ */
 export async function loadOptChatView(
   hold: RunHold,
   optchat: OptChatRun,
   where: { messages: readonly TurnMessage[]; nextMessageSeq: number },
-): Promise<OptChatTurnView> {
+): Promise<string | undefined> {
   const { deps, run } = hold;
-  const card = optchat.cardMessageId
-    ? await deps.prisma.message.findFirst({
-        where: { id: optchat.cardMessageId, threadId: optchat.threadId },
-        select: { seq: true },
-      })
-    : null;
-  // A specialist whose card is gone has nothing to remember the conversation by.
-  if (optchat.cardMessageId && !card) return { text: undefined, limit: { leaf: 0, seq: 0 } };
-  const beforeMessageSeq =
-    card?.seq ??
-    (await ownTurnStartSeq(
-      deps.prisma,
-      { runId: run.id, sourceMessageId: run.sourceMessageId, nextMessageSeq: where.nextMessageSeq },
-      where.messages,
-    ));
+  const beforeMessageSeq = await ownTurnStartSeq(
+    deps.prisma,
+    { runId: run.id, sourceMessageId: run.sourceMessageId, nextMessageSeq: where.nextMessageSeq },
+    where.messages,
+  );
   const view = await renderTurnView(optchatDepsOf(hold), optchat.threadId, {
     beforeMessageSeq,
     requesterId: run.userId,
   });
-  return {
-    text: view.text,
-    limit: card ? { leaf: view.boundaryLeaf, seq: beforeMessageSeq } : undefined,
-  };
+  return view.text;
 }

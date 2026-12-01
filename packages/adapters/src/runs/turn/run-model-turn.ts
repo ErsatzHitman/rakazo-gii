@@ -205,7 +205,7 @@ function modelTurnRequest(
     instructions: userTurnInstructions({
       botInstructions: [
         optchat
-          ? optchatIdentityInstruction(optchat.role, {
+          ? optchatIdentityInstruction({
               delegates:
                 backgroundHelpersAllowed({ trigger: run.trigger }) &&
                 tools.some((tool) => tool.name === "run_subagent"),
@@ -262,7 +262,7 @@ function modelTurnRequest(
         trigger: run.trigger,
       }),
       userComputer,
-      ...(optchat ? { optchat: optchat.role } : {}),
+      ...(optchat ? { optchat: true } : {}),
     })
       .filter((instruction): instruction is string => Boolean(instruction))
       .join("\n\n"),

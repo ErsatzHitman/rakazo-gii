@@ -216,13 +216,6 @@ export async function createRunContext(
       ownerComputerRoutine: parts.records.ownerComputerRoutine,
       optchat: optchat && {
         threadId: optchat.threadId,
-        // A specialist reads its parent conversation only up to the card that started it.
-        ...(parts.thread.memory?.view.limit
-          ? {
-              leafLimit: parts.thread.memory.view.limit.leaf,
-              seqLimit: parts.thread.memory.view.limit.seq,
-            }
-          : {}),
         toolCalls: replaysToolHistory,
       },
     },

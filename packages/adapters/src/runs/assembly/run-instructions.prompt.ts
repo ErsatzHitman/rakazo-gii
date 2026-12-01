@@ -4,8 +4,7 @@ import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
 import type { UserComputerState } from "../tools/run-tools-user-computer.js";
 import { DESKTOP_HELD_FOR_TAKEOVER_MESSAGE } from "../turn/takeover-resume.prompt.js";
-import type { OptChatRole } from "./run-optchat.prompt.js";
-import { optchatViewInstruction } from "./run-optchat.prompt.js";
+import { OPTCHAT_VIEW_INSTRUCTION } from "./run-optchat.prompt.js";
 import { replyGuidanceForOfferedTools } from "./run-replies.prompt.js";
 
 /** Added to the turn prompt when the user spoke this message on a live voice call. */
@@ -451,13 +450,13 @@ export function userTurnInstructions(parts: {
    * The run remembers its conversation as a view and has no other bots to manage or message: it
    * is told how to read the view, and gets no guidance on history search, teammates or fleets.
    */
-  optchat?: OptChatRole;
+  optchat?: boolean;
 }): (string | undefined)[] {
   const otherBots = !parts.optchat;
   return [
     RAKAZO_PLATFORM_INSTRUCTION,
     parts.botInstructions,
-    parts.optchat ? optchatViewInstruction(parts.optchat) : undefined,
+    parts.optchat ? OPTCHAT_VIEW_INSTRUCTION : undefined,
     otherBots &&
     parts.historyRetrievalEnabled &&
     builtinOffered(parts.disabledBuiltinTools, "search_history") &&

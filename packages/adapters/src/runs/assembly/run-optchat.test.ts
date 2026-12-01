@@ -2,7 +2,7 @@ import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import { userTurnInstructions } from "./run-instructions.prompt.js";
 import { optchatRunOf, ownTurnStartSeq } from "./run-optchat.js";
-import { optchatIdentityInstruction, optchatViewInstruction } from "./run-optchat.prompt.js";
+import { OPTCHAT_VIEW_INSTRUCTION, optchatIdentityInstruction } from "./run-optchat.prompt.js";
 
 const chatThread = {
   id: "thread-1",
@@ -24,7 +24,7 @@ describe("which runs remember their conversation as a view", () => {
     for (const trigger of ["user", "call_end"])
       expect(
         optchatRunOf({ ...base, run: { ...base.run, trigger }, conversationRun: { trigger } }),
-      ).toEqual({ role: "chief", threadId: "thread-1" });
+      ).toEqual({ threadId: "thread-1" });
     // A steering continuation is a turn like any other, started by the message it answers.
     expect(
       optchatRunOf({
@@ -33,7 +33,7 @@ describe("which runs remember their conversation as a view", () => {
         conversationRun: { trigger: "follow_up" },
         followUpFromUser: true,
       }),
-    ).toMatchObject({ role: "chief" });
+    ).toMatchObject({ threadId: "thread-1" });
   });
 
   it("gives the result of a specialist the chat that started it", () => {
@@ -42,22 +42,17 @@ describe("which runs remember their conversation as a view", () => {
         ...base,
         run: { ...base.run, trigger: "helper_result", sourceMessageId: null },
       }),
-    ).toEqual({ role: "chief", threadId: "thread-1" });
+    ).toEqual({ threadId: "thread-1" });
   });
 
-  it("gives a specialist its parent chat, ending at the card that started it", () => {
-    expect(
-      optchatRunOf({
-        ...base,
-        run: { trigger: "helper", botId: "bot-1", sourceMessageId: "card-1" },
-      }),
-    ).toEqual({ role: "specialist", threadId: "thread-1", cardMessageId: "card-1" });
-    expect(
-      optchatRunOf({
-        ...base,
-        run: { trigger: "helper", botId: "bot-1", sourceMessageId: null },
-      }),
-    ).toBeUndefined();
+  it("gives a specialist no view: it is an ordinary background helper with its own chat", () => {
+    for (const sourceMessageId of ["card-1", null])
+      expect(
+        optchatRunOf({
+          ...base,
+          run: { trigger: "helper", botId: "bot-1", sourceMessageId },
+        }),
+      ).toBeUndefined();
   });
 
   it.each([
@@ -137,7 +132,7 @@ describe("where a turn's own messages start", () => {
 });
 
 describe("what a run that remembers its conversation is told", () => {
-  const instructions = (role: "chief" | "specialist") =>
+  const instructions = () =>
     userTurnInstructions({
       botInstructions: "",
       groupContext: undefined,
@@ -157,51 +152,45 @@ describe("what a run that remembers its conversation is told", () => {
       replyGuidance: "",
       offeredFleetTools: ["list_fleet", "create_group"],
       backgroundHelpersAllowed: true,
-      optchat: role,
+      optchat: true,
     })
       .filter(Boolean)
       .join("\n\n");
 
-  it.each(["chief", "specialist"] as const)(
-    "explains the view and drops what has no use in it, as a %s",
-    (role) => {
-      const text = instructions(role);
-      expect(text).toContain(optchatViewInstruction(role));
-      expect(text).toContain("zoom");
-      for (const dead of [
-        "search_history",
-        "read_history",
-        "Teammates: Ada",
-        "list_fleet",
-        "spawn_bot",
-        "archive_bot",
-        "message_bot",
-        "handoff_to_bot",
-        "A bot and a subagent are different",
-      ])
-        expect(text, dead).not.toContain(dead);
-    },
-  );
+  it("explains the view and drops what has no use in it", () => {
+    const text = instructions();
+    expect(text).toContain(OPTCHAT_VIEW_INSTRUCTION);
+    expect(text).toContain("zoom");
+    for (const dead of [
+      "search_history",
+      "read_history",
+      "Teammates: Ada",
+      "list_fleet",
+      "spawn_bot",
+      "archive_bot",
+      "message_bot",
+      "handoff_to_bot",
+      "A bot and a subagent are different",
+    ])
+      expect(text, dead).not.toContain(dead);
+  });
 
   it("makes the chief a delegating Chief of Staff, and says when it cannot delegate", () => {
-    const delegating = optchatIdentityInstruction("chief", {
-      delegates: true,
-      ownInstructions: "",
-    });
+    const delegating = optchatIdentityInstruction({ delegates: true, ownInstructions: "" });
     expect(delegating).toContain("Chief of Staff");
     expect(delegating).toContain("run_subagent");
     expect(delegating).toContain("never wait for them or poll");
-    expect(
-      optchatIdentityInstruction("chief", { delegates: false, ownInstructions: "" }),
-    ).not.toContain("run_subagent");
-    expect(
-      optchatIdentityInstruction("chief", { delegates: true, ownInstructions: " Be brief. " }),
-    ).toMatch(/standing instructions:\nBe brief\.$/);
+    expect(optchatIdentityInstruction({ delegates: false, ownInstructions: "" })).not.toContain(
+      "run_subagent",
+    );
+    expect(optchatIdentityInstruction({ delegates: true, ownInstructions: " Be brief. " })).toMatch(
+      /standing instructions:\nBe brief\.$/,
+    );
   });
 
   it("adds the specialist decision rule only where the saved specialists can be used", () => {
-    const base = optchatIdentityInstruction("chief", { delegates: true, ownInstructions: "" });
-    const withSpecialists = optchatIdentityInstruction("chief", {
+    const base = optchatIdentityInstruction({ delegates: true, ownInstructions: "" });
+    const withSpecialists = optchatIdentityInstruction({
       delegates: true,
       specialists: true,
       ownInstructions: "",
@@ -209,7 +198,7 @@ describe("what a run that remembers its conversation is told", () => {
     expect(withSpecialists.startsWith(base)).toBe(true);
     expect(withSpecialists).toContain("find_specialist");
     expect(
-      optchatIdentityInstruction("chief", {
+      optchatIdentityInstruction({
         delegates: false,
         specialists: true,
         ownInstructions: "",
@@ -219,10 +208,8 @@ describe("what a run that remembers its conversation is told", () => {
 
   it("keeps what varies per run out of the prompt", () => {
     const all = [
-      optchatViewInstruction("chief"),
-      optchatViewInstruction("specialist"),
-      optchatIdentityInstruction("chief", { delegates: true, ownInstructions: "" }),
-      optchatIdentityInstruction("specialist", { delegates: false, ownInstructions: "" }),
+      OPTCHAT_VIEW_INSTRUCTION,
+      optchatIdentityInstruction({ delegates: true, ownInstructions: "" }),
     ].join("\n");
     expect(all).not.toMatch(/\d{4}-\d{2}-\d{2}|message-\d|thread-\d/);
   });

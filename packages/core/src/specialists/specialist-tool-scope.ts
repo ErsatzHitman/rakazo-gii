@@ -1,5 +1,5 @@
-/** Tools a specialist always keeps: it reads its view and asks the owner through these. */
-export const SPECIALIST_ALWAYS_KEPT_TOOLS: readonly string[] = ["ask_user", "zoom", "date"];
+/** Tools a specialist always keeps: it asks the owner through this one. */
+export const SPECIALIST_ALWAYS_KEPT_TOOLS: readonly string[] = ["ask_user"];
 
 /** A named group of tools a scope entry can stand for. */
 export type SpecialistToolArea = { name: string; includes: (toolName: string) => boolean };

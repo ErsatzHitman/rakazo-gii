@@ -32,7 +32,7 @@ function fakeReader(
   chats: Record<string, LogLeaf[]> = {},
   speaker: string | undefined = undefined,
 ) {
-  const calls = { nodeTexts: [] as string[][], specialist: [] as Array<number | undefined> };
+  const calls = { nodeTexts: [] as string[][] };
   const reader: ThreadLogReader = {
     leafCount: async () => leaves.length,
     leaf: async (index) => leaves[index],
@@ -45,8 +45,7 @@ function fakeReader(
         ),
       );
     },
-    specialistChat: async (name, beforeSeq) => {
-      calls.specialist.push(beforeSeq);
+    specialistChat: async (name) => {
       const chat = chats[name.toLowerCase()];
       return chat?.map((entry) => entry.message);
     },
@@ -184,21 +183,10 @@ describe("zoom", () => {
     });
   });
 
-  it("never opens what lies past the limit of its scope, however it is named", async () => {
-    const { reader } = fakeReader(conversation, { "1:2": "user: logo", "1:3": "user: pick" });
-    const limited = { ...scope, leafLimit: 4, seqLimit: 4 };
-    expect(await zoomLog(reader, limited, { id: 3, n: 1 })).toMatchObject({ result: {} });
-    expect(await zoomLog(reader, limited, { id: 4, n: 1 })).toHaveProperty("error");
-    expect(await zoomLog(reader, limited, { id: 4, n: 4 })).toHaveProperty("error");
-    // A line that begins inside the limit but ends after it would tell what comes after.
-    expect(await zoomLog(reader, limited, { id: 0, n: 8 })).toHaveProperty("error");
-    expect(await zoomLog(reader, limited, { id: 0, n: 4 })).toHaveProperty("result");
-  });
-
-  it("gives a specialist's chat by name, from before the limit only", async () => {
+  it("gives a specialist's chat by name", async () => {
     const chat = [leaf(0, "user", [text("Find prices")]), leaf(1, "bot", [text("Found three")])];
-    const { reader, calls } = fakeReader(conversation, {}, { scout: chat });
-    expect(await zoomLog(reader, { ...scope, seqLimit: 6 }, { agent: " Scout " })).toEqual({
+    const { reader } = fakeReader(conversation, {}, { scout: chat });
+    expect(await zoomLog(reader, scope, { agent: " Scout " })).toEqual({
       result: {
         agent: "Scout",
         text: "user: Find prices\n\nagent: Found three",
@@ -206,7 +194,6 @@ describe("zoom", () => {
         pages: 1,
       },
     });
-    expect(calls.specialist).toEqual([6]);
     expect(await zoomLog(reader, scope, { agent: "Nobody" })).toEqual({
       error: "No specialist named Nobody worked in this conversation.",
     });
@@ -222,7 +209,7 @@ describe("zoom", () => {
 describe("date", () => {
   it("gives the date and time of a message in the user's time zone", async () => {
     const { reader } = fakeReader(conversation);
-    expect(await dateOfMessage(reader, {}, 2, "Asia/Tokyo")).toEqual({
+    expect(await dateOfMessage(reader, 2, "Asia/Tokyo")).toEqual({
       id: 2,
       date: "Friday, 2027-01-01 18:00 (UTC+09:00) (Asia/Tokyo), 2027-01-01T09:00:02Z (UTC)",
     });
@@ -231,14 +218,12 @@ describe("date", () => {
   it("falls back to UTC for a missing or unusable time zone", async () => {
     const { reader } = fakeReader(conversation);
     const utc = { id: 0, date: "2027-01-01T09:00:00Z (UTC)" };
-    expect(await dateOfMessage(reader, {}, 0, null)).toEqual(utc);
-    expect(await dateOfMessage(reader, {}, 0, "Not/AZone")).toEqual(utc);
+    expect(await dateOfMessage(reader, 0, null)).toEqual(utc);
+    expect(await dateOfMessage(reader, 0, "Not/AZone")).toEqual(utc);
   });
 
-  it("refuses a message that is not in the log or past the limit of the scope", async () => {
+  it("refuses a message that is not in the log", async () => {
     const { reader } = fakeReader(conversation);
-    expect(await dateOfMessage(reader, {}, 8, null)).toHaveProperty("error");
-    expect(await dateOfMessage(reader, { leafLimit: 4 }, 4, null)).toHaveProperty("error");
-    expect(await dateOfMessage(reader, { leafLimit: 4 }, 3, null)).toHaveProperty("date");
+    expect(await dateOfMessage(reader, 8, null)).toHaveProperty("error");
   });
 });

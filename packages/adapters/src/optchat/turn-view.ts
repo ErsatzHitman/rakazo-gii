@@ -14,8 +14,6 @@ export function logLeavesBefore(prisma: PrismaClient, threadId: string, seq: num
 export type TurnView = {
   /** The `<chat>` block the model reads, undefined when the conversation has no lines yet. */
   text: string | undefined;
-  /** How many log messages the view covers: the turn's own messages come after them. */
-  boundaryLeaf: number;
   /** False when a message before the boundary was still not summarized at the deadline. */
   complete: boolean;
 };
@@ -43,12 +41,11 @@ export async function renderTurnView(
     requesterId: input.requesterId,
   });
   const view = await loadThreadLogView(deps.prisma, threadId);
-  if (!view) return { text: undefined, boundaryLeaf: 0, complete };
+  if (!view) return { text: undefined, complete };
   const boundaryLeaf = await logLeavesBefore(deps.prisma, threadId, input.beforeMessageSeq);
   const cut = await view.renderBefore(boundaryLeaf);
   return {
     text: cut.lines ? cut.text : undefined,
-    boundaryLeaf: Math.min(boundaryLeaf, view.leafCount),
     complete,
   };
 }

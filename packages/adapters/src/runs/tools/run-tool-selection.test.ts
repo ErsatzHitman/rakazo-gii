@@ -169,12 +169,6 @@ describe("the conversation log tools", () => {
     expect(names).not.toContain("read_history");
   });
 
-  it("are offered to a specialist, which reads its parent's conversation", () => {
-    expect(offered({ optchat: true, trigger: "helper" })).toEqual(
-      expect.arrayContaining(["zoom", "date"]),
-    );
-  });
-
   it("are not offered to a run that replays its history", () => {
     const names = offered();
     expect(names).toEqual(expect.arrayContaining(["search_history", "read_history"]));

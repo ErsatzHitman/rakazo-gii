@@ -53,9 +53,7 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
         }),
       }
     : undefined;
-  // The chief reads nothing but the view. A specialist also keeps its own chat, which holds what it
-  // was handed to work with.
-  const replays = memory?.run.role !== "chief";
+  // The Chief of Staff reads nothing of the conversation but the view.
   // Group threads and spaces several people share: who wrote each message, so the model can
   // tell the bots and the people apart. A personal space's direct chat stays plain turns.
   const people = await loadSpacePeople(
@@ -74,7 +72,7 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
   const threadContext = threadContextForRun(
     run.trigger,
     {
-      messages: (replays ? [...messages] : []).reverse().map((m) => {
+      messages: (memory ? [] : [...messages]).reverse().map((m) => {
         const speaker = historySpeaker(speakers, m);
         // In a group, turns from several speakers are joined, so no line may pose as a label.
         const neutral = (value: string) => (speakers ? neutralizeSpeakerLabels(value) : value);
@@ -175,7 +173,7 @@ export async function loadTurnContext(
   const { context, discoveredPromise, memoryScope, semanticMemory } = parts.connected;
   const { compactedHistory, memory, threadContext } = parts.thread;
   let history: AgentRunRequest["history"] = [
-    ...(memory ? optchatHistory(memory.run.threadId, memory.view.text, hold.secrets) : []),
+    ...(memory ? optchatHistory(memory.run.threadId, memory.view, hold.secrets) : []),
     ...compactedHistory.history.map(
       ({ id, role, content, createdAt, speaker, segments, transcript }) => ({
         id,

@@ -43,18 +43,13 @@ export interface ThreadLogReader {
   nodeTexts(keys: readonly NodeKey[]): Promise<ReadonlyMap<string, string>>;
   /**
    * The messages of the chat of the specialist named `name`, the most recent one that worked in
-   * this conversation, oldest first; undefined when none did. A specialist whose card comes at or
-   * after `beforeSeq` is not in the conversation yet.
+   * this conversation, oldest first; undefined when none did.
    */
-  specialistChat(name: string, beforeSeq: number | undefined): Promise<ZoomMessage[] | undefined>;
+  specialistChat(name: string): Promise<ZoomMessage[] | undefined>;
 }
 
-/** What one run may read: its own conversation's log, as far as it was told. */
+/** What one run may read: its own conversation's log. */
 export type ZoomScope = {
-  /** Messages from this one on are not readable: a specialist reads its parent only up to its card. */
-  leafLimit?: number;
-  /** The same limit as the sequence number of the first message left out. */
-  seqLimit?: number;
   /**
    * Whether the tool calls of a reply show: the same rule as replaying a reply's tool history. The
    * reader still hides those of replies to other members' turns.
@@ -108,7 +103,7 @@ const authorOf = (role: string) => (role === "user" ? "user" : role === "bot" ? 
 /**
  * Opens one line of the view into the two it was made of, gives one message whole, or gives a
  * specialist's chat. Each answer is a page; a line is open only when the whole of it lies inside
- * the readable part of the log, so no argument can reach a message the run was not told of.
+ * the log.
  */
 export async function zoomLog(
   reader: ThreadLogReader,
@@ -117,7 +112,7 @@ export async function zoomLog(
 ): Promise<ZoomResult> {
   const page = input.page ?? 0;
   if (input.agent !== undefined) {
-    const chat = await reader.specialistChat(input.agent.trim(), scope.seqLimit);
+    const chat = await reader.specialistChat(input.agent.trim());
     if (!chat) return { error: ZOOM_NO_SPECIALIST(input.agent.trim()) };
     const text = chat
       .map((message) => wholeText(message, scope))
@@ -132,7 +127,7 @@ export async function zoomLog(
   if (id === undefined || n === undefined) return { error: ZOOM_NEEDS_ONE_TARGET };
   const key = nodeFromLabel(id, n);
   if (!key) return { error: ZOOM_BAD_LINE(id, n) };
-  const messages = Math.min(await reader.leafCount(), scope.leafLimit ?? Number.POSITIVE_INFINITY);
+  const messages = await reader.leafCount();
   if (nodeEnd(key) > messages) return { error: ZOOM_PAST_THE_END(id, n, messages) };
   if (n === 1) {
     const leaf = await reader.leaf(id);
@@ -163,11 +158,10 @@ export async function zoomLog(
 /** The date and time of one message of the log, in the user's time zone. */
 export async function dateOfMessage(
   reader: ThreadLogReader,
-  scope: Pick<ZoomScope, "leafLimit">,
   id: number,
   timeZone: string | null | undefined,
 ): Promise<{ error: string } | { id: number; date: string }> {
-  const messages = Math.min(await reader.leafCount(), scope.leafLimit ?? Number.POSITIVE_INFINITY);
+  const messages = await reader.leafCount();
   const leaf = id < messages ? await reader.leaf(id) : undefined;
   if (!leaf) return { error: DATE_NO_MESSAGE(id, messages) };
   const utc = leaf.createdAt.toISOString().replace(/\.\d{3}Z$/, "Z");
@@ -238,16 +232,13 @@ export function prismaThreadLogReader(
       const people = await loadSpacePeople(prisma, members, thread.userId, [message]);
       return people ? personLineSpeaker(people, message) : undefined;
     },
-    specialistChat: async (name, beforeSeq) => {
+    specialistChat: async (name) => {
       const runs = await prisma.run.findMany({
         where: {
           trigger: "helper",
           spaceId: thread.spaceId,
           botId: thread.botId,
-          sourceMessage: {
-            threadId: thread.id,
-            ...(beforeSeq === undefined ? {} : { seq: { lt: beforeSeq } }),
-          },
+          sourceMessage: { threadId: thread.id },
         },
         orderBy: { createdAt: "desc" },
         take: SPECIALISTS_SEARCHED,

@@ -19,18 +19,16 @@ describe("a specialist's tool scope", () => {
     expect(names(narrowRunTools(offered, null))).toEqual(names(offered));
   });
 
-  it("keeps the tools it names, the ones in a named area and the ones a specialist always needs", () => {
+  it("keeps the tools it names, the ones in a named area and the one a specialist always needs", () => {
     expect(names(narrowRunTools(offered, ["web", "write_file"]))).toEqual([
       "write_file",
       "web_search",
       "ask_user",
-      "zoom",
     ]);
     expect(names(narrowRunTools(offered, ["apps", "files"]))).toEqual([
       "read_file",
       "write_file",
       "ask_user",
-      "zoom",
       "mcp__linear__list_issues",
     ]);
   });
