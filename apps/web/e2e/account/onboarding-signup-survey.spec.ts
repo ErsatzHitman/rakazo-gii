@@ -5,7 +5,12 @@ test("new users answer the signup survey before their first chat", async ({ page
   // Local and CI servers do not bill, so stand in for a billing deployment's flag.
   await page.route("**/rpc/me", async (route) => {
     const response = await route.fetch();
-    const body = (await response.json()) as { json: Record<string, unknown> };
+    // A refetch can cancel this read while it is in flight; the page no longer waits for it then.
+    const body = (await response.json().catch((error: Error) => {
+      if (error.message.includes("has been disposed")) return undefined;
+      throw error;
+    })) as { json: Record<string, unknown> } | undefined;
+    if (!body) return;
     await route.fulfill({ response, json: { json: { ...body.json, needsSignupSurvey: true } } });
   });
   const submitted: unknown[] = [];

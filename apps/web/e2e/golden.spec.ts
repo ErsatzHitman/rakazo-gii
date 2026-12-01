@@ -406,14 +406,15 @@ test("sign-in, specialists, and stop work in the shell", async ({ page }, testIn
     if (message.type() === "error") browserErrors.push(message.text());
   });
   page.on("requestfailed", (request) => {
-    // Leaving a page closes its live streams. Refetching can replace in-flight account and skill reads.
+    // Leaving a page closes its live streams. Refetching can replace in-flight reads.
     const pathname = new URL(request.url()).pathname;
     if (
       (pathname === "/rpc/notifications/subscribe" ||
         pathname === "/rpc/notifications/subscribeCalls" ||
         pathname === "/rpc/me" ||
         pathname === "/rpc/agentSkills/list" ||
-        pathname === "/rpc/specialists/list") &&
+        pathname === "/rpc/specialists/list" ||
+        pathname === "/rpc/voice/status") &&
       request.failure()?.errorText === "net::ERR_ABORTED"
     )
       return;
