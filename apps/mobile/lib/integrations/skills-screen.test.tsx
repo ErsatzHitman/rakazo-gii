@@ -37,7 +37,6 @@ vi.mock("expo-router", () => ({
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("../../components/bots/bot-template-icon", () => ({ BotTemplateIcon: () => null }));
 vi.mock("../../components/integrations/plugin-icon", () => ({ PluginIcon: () => null }));
 vi.mock("../../components/ui/row-accessories", () => ({ Chevron: () => null }));
 vi.mock("../../components/integrations/skill-symbol", () => ({ SkillSymbol: () => null }));

@@ -73,16 +73,14 @@ describe.skipIf(!databaseAvailable)("offline Pi product journey", () => {
         contextWindow: 160_000,
         maxTokens: 4096,
       });
-      const bot = await rpc<{ id: string }>(handles.app, cookie, "bots/create", {
-        name: "File fixture",
-        title: "",
-        description: "",
-        instructions: "Complete the task.",
-        notifyOnFinish: false,
-      });
+      // The Space's one assistant is the Chief of Staff.
+      const bot = {
+        id: (await rpc<{ botId: string }>(handles.app, cookie, "onboarding/firstBot", {})).botId,
+      };
       await discardBotIntroRun(handles, cookie, bot.id);
       await rpc(handles.app, cookie, "bots/update", {
         botId: bot.id,
+        instructions: "Complete the task.",
         modelProvider: model.model.provider,
         modelId: model.model.id,
       });

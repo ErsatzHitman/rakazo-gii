@@ -66,6 +66,23 @@ export async function subscribeThread(
     () => mobileLogoAvatarActivity.resetSource(activityFeed.source),
   );
 }
+/** Calls `onChange` once the stream opens and again each time the specialist's conversation changes. */
+export async function subscribeSpecialist(
+  runId: string,
+  onChange: () => void,
+  signal: AbortSignal,
+) {
+  const context = await captureApiRequestContext();
+  return subscribeRpcEvents(
+    "specialists/subscribe",
+    { runId },
+    (event) => {
+      if (event.type === "change") onChange();
+    },
+    signal,
+    context,
+  );
+}
 export async function subscribeIncomingCallEvents(
   onCalls: (calls: IncomingBotCall[]) => void,
   signal: AbortSignal,

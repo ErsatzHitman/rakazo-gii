@@ -87,7 +87,8 @@ export function useSidebarSearch({
     if (hit.messageId) params.set("m", hit.messageId);
     if (hit.routineId) params.set("routine", hit.routineId);
     navigate({
-      pathname: hit.groupId ? `/app/g/${hit.groupId}` : `/app/${hit.botId}`,
+      // A hit in a group chat from before has no assistant to open: it lands in the conversation.
+      pathname: hit.botId && !hit.groupId ? `/app/${hit.botId}` : "/app",
       search: params.toString() ? `?${params.toString()}` : undefined,
     });
   }

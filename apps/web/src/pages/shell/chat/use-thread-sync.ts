@@ -2,7 +2,6 @@ import type {
   AppBootstrap,
   Bot,
   ComputerStatus,
-  Group,
   ProductEvent,
   RoutineHistory,
   ThreadSnapshot,
@@ -74,17 +73,12 @@ export function useThreadSync({
   computerState,
   seed,
   active,
-  inGroup,
-  groupId,
-  activeGroup,
   activeBotId,
-  activeGroupId,
   botsRef,
   searchParamsRef,
   refreshBots,
   notifyBrowserForEvent,
   markBotReadIfVisible,
-  markGroupReadOnReply,
   meId,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
@@ -93,17 +87,12 @@ export function useThreadSync({
   computerState: ComputerState;
   seed: AppBootstrap | undefined;
   active: Bot | undefined;
-  inGroup: boolean;
-  groupId: string | undefined;
-  activeGroup: Group | undefined;
   activeBotId: RefObject<string | undefined>;
-  activeGroupId: RefObject<string | undefined>;
   botsRef: RefObject<Bot[]>;
   searchParamsRef: RefObject<URLSearchParams>;
-  refreshBots: (includeArchived?: boolean) => Promise<void>;
+  refreshBots: () => Promise<void>;
   notifyBrowserForEvent: ReturnType<typeof useBrowserNotifications>["notifyBrowserForEvent"];
   markBotReadIfVisible: (botId: string) => void;
-  markGroupReadOnReply: (groupId: string) => void;
   /** The signed-in person: another member's message is new to them, their own is not. */
   meId: string | undefined;
 }) {
@@ -128,8 +117,6 @@ export function useThreadSync({
     commitComputer,
     cacheComputerFor,
     showCachedComputer,
-    computerOpenRef,
-    computerBotIdRef,
     refreshComputerScreen,
     isOwnControlEvent,
     isOwnAnswer,
@@ -144,7 +131,6 @@ export function useThreadSync({
   }
 
   const threadRefreshEpoch = useRef(0);
-  const groupRefreshEpoch = useRef(0);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const readerScrollEpoch = useRef(0);
   const pendingSnaps = useRef(new Set<number>());
@@ -172,7 +158,7 @@ export function useThreadSync({
    * Each chat's last snapshot, so reopening it paints at once. The live load and
    * subscription still run and replace it, so it is only ever a first frame.
    */
-  function cachedThreadKey(target: { botId: string } | { groupId: string }) {
+  function cachedThreadKey(target: { botId: string }) {
     return queries.threads.get.queryKey({ input: target });
   }
 
@@ -183,14 +169,12 @@ export function useThreadSync({
     const epoch = historyEpoch.current;
     const readerEpoch = readerScrollEpoch.current;
     const botId = activeBotId.current;
-    const groupId = activeGroupId.current;
     const frame = window.requestAnimationFrame(() => {
       pendingSnaps.current.delete(frame);
       if (
         epoch !== historyEpoch.current ||
         readerEpoch !== readerScrollEpoch.current ||
-        botId !== activeBotId.current ||
-        groupId !== activeGroupId.current
+        botId !== activeBotId.current
       )
         return;
       const element = messageScroll.current;
@@ -204,43 +188,6 @@ export function useThreadSync({
       }
     });
     pendingSnaps.current.add(frame);
-  }
-
-  async function refreshGroupThread(id: string, signal?: AbortSignal) {
-    const readerEpoch = readerScrollEpoch.current;
-    const preRequestElement = messageScroll.current;
-    const stickToEnd = !preRequestElement || transcriptIsNearEnd(preRequestElement);
-    markOnce("rk:renderer:thread-request-start");
-    const request = ++groupRefreshEpoch.current;
-    const snap = await rpc.threads.get({ groupId: id }, signal ? { signal } : undefined);
-    markOnce("rk:renderer:thread-response");
-    if (activeGroupId.current !== id || request !== groupRefreshEpoch.current) return snap;
-    const reconciled = reconcileRefreshedThread(
-      snapshotRef.current,
-      snap,
-      computerRef.current,
-      expandedHistoryThread.current === snap.threadId,
-    );
-    // Re-read the scroller: the await gave a chat switch time to remount the
-    // transcript, so the pre-request element may now be detached. The replacement
-    // can start at the top; only stick if no scroll occurred during the load.
-    const scrollElement = messageScroll.current;
-    const transcriptRemounted = scrollElement !== null && scrollElement !== preRequestElement;
-    webLogoAvatarActivity.reconcile(snap);
-    commitSnapshot(reconciled.snapshot);
-    if (!computerOpenRef.current) commitComputer(null);
-    setRoutines([]);
-    setRoutinesBotId(null);
-    // Keep the search-jump viewport; expandedHistoryThread merge still accepts live messages.
-    if (
-      stickToEnd &&
-      readerEpoch === readerScrollEpoch.current &&
-      (transcriptRemounted || !scrollElement || transcriptIsNearEnd(scrollElement)) &&
-      expandedHistoryThread.current !== snap.threadId
-    ) {
-      snapTranscriptToEndAfterFrame();
-    }
-    return snap;
   }
 
   /** `readScreen: false` leaves the screen to a caller that already reads it. */
@@ -331,14 +278,10 @@ export function useThreadSync({
   }
 
   async function loadOlderMessages() {
-    const targetBotId = inGroup ? undefined : active?.id;
-    const targetGroupId = inGroup ? groupId : undefined;
-    const snapshotMatchesTarget = targetGroupId
-      ? snapshot?.groupId === targetGroupId
-      : snapshot?.botId === targetBotId;
+    const targetBotId = active?.id;
     if (
-      (!targetBotId && !targetGroupId) ||
-      !snapshotMatchesTarget ||
+      !targetBotId ||
+      snapshot?.botId !== targetBotId ||
       snapshot?.olderCursor == null ||
       loadingOlder
     )
@@ -353,15 +296,10 @@ export function useThreadSync({
     const epoch = historyEpoch.current;
     const before = snapshot.olderCursor;
     const stillCurrent = () =>
-      epoch === historyEpoch.current &&
-      activeBotId.current === targetBotId &&
-      activeGroupId.current === targetGroupId;
+      epoch === historyEpoch.current && activeBotId.current === targetBotId;
     setLoadingOlder(true);
     try {
-      const page = await rpc.threads.messages({
-        ...(targetGroupId ? { groupId: targetGroupId } : { botId: targetBotId! }),
-        before,
-      });
+      const page = await rpc.threads.messages({ botId: targetBotId, before });
       if (!stillCurrent()) return;
       expandedHistoryThread.current = page.threadId;
       updateSnapshot((prev) => prependThreadMessagePage(prev, page));
@@ -439,16 +377,13 @@ export function useThreadSync({
           true,
           currentBot?.name ?? active.name,
           currentBot?.notifyOnFinish ?? false,
-          undefined,
         );
         if (event.type === "thread.cleared") resetHistory();
-        if (event.type === "bot.archived") {
-          void refreshBots(true).catch(() => undefined);
-        } else if (
+        if (
+          event.type === "bot.archived" ||
           event.type === "bot.spawned" ||
           event.type === "bot.deleted" ||
           event.type === "bot.updated" ||
-          event.type === "group.created" ||
           event.type === "run.started" ||
           isRunTerminalEvent(event) ||
           event.type === "thread.cleared"
@@ -488,115 +423,17 @@ export function useThreadSync({
       abort.abort();
       webLogoAvatarActivity.resetSource(avatarSource);
       const left = snapshotRef.current;
-      if (left?.botId === active.id && !left.groupId) queryClient.setQueryData(threadKey, left);
+      if (left?.botId === active.id) queryClient.setQueryData(threadKey, left);
     };
   }, [active?.id, markBotReadIfVisible, notifyBrowserForEvent, meId]);
-
-  useEffect(() => {
-    if (!groupId || !activeGroup) return;
-    const pendingJump = searchParamsRef.current.get("m");
-    if (!pendingJump) {
-      pinnedAroundRef.current = null;
-      expandedHistoryThread.current = null;
-    }
-    historyEpoch.current += 1;
-    const threadKey = cachedThreadKey({ groupId });
-    const cachedThread = pendingJump ? undefined : queryClient.getQueryData(threadKey);
-    if (cachedThread && snapshotRef.current?.groupId !== groupId) commitSnapshot(cachedThread);
-    const sidebarRefresh = createRefreshCoalescer(() => refreshBots());
-    const snapshotRefresh = createRefreshCoalescer(() => refreshGroupThread(groupId));
-    const abort = new AbortController();
-    const avatarSource = newLogoAvatarActivitySource();
-    void runThreadSubscription({
-      signal: abort.signal,
-      loadInitial: () =>
-        pendingJump
-          ? rpc.threads.get({ groupId }, { signal: abort.signal })
-          : refreshGroupThread(groupId, abort.signal),
-      loadHead: () => rpc.threads.head({ groupId }, { signal: abort.signal }),
-      refresh: () => refreshGroupThread(groupId, abort.signal),
-      currentSnapshot: () => snapshotRef.current,
-      subscribe: (cursor, signal) =>
-        openLogoAvatarActivityFeed(avatarSource, snapshotRef.current, cursor, signal, () =>
-          rpc.threads.subscribe({ groupId, cursor }, { signal }),
-        ),
-      beforeEvent: (event) => webLogoAvatarActivity.apply(avatarSource, event),
-      applyEvent: (event) =>
-        applyThreadEvent(
-          event,
-          commitSnapshot,
-          (next) => {
-            if (isComputerStatusEvent(event) && event.botId !== computerBotIdRef.current) return;
-            commitComputer(next);
-          },
-          snapshotRef,
-          computerRef,
-        ),
-      onEvent: (event, initial) => {
-        const eventBot = botsRef.current.find((bot) => bot.id === event.botId);
-        notifyBrowserForEvent(
-          event,
-          initial.threadId,
-          initial.cursor,
-          true,
-          eventBot?.name ?? activeGroup.name,
-          true,
-          groupId,
-        );
-        if (event.type === "thread.message.created" && messageUnreadFor(event.payload, meId)) {
-          markGroupReadOnReply(groupId);
-        }
-        if (event.type === "thread.message.created") {
-          relistPagesForBlocks(
-            queries,
-            queryClient,
-            (event.payload.blocks as Array<{ kind?: string }>) ?? [],
-          );
-        }
-        if (
-          event.type === "run.started" ||
-          event.type === "bot.updated" ||
-          event.type === "group.updated" ||
-          isRunTerminalEvent(event)
-        ) {
-          void sidebarRefresh.invalidate().catch(() => undefined);
-        }
-        if (needsThreadSnapshotAfterEvent(event)) {
-          // waiting_input: reconcile ask cards if a stale post-send refresh raced SSE.
-          void bestEffort("refresh group snapshot", snapshotRefresh.invalidate());
-        }
-        // The initiating tab already reads the screen; request answers do not change it.
-        const computerBotId = computerBotIdRef.current;
-        if (isComputerStatusEvent(event) && computerBotId && event.botId === computerBotId) {
-          readControlEventScreen(computerBotId, event);
-        }
-        if (isRunTerminalEvent(event)) refreshRoutineHistory(event.runId);
-      },
-    });
-    return () => {
-      sidebarRefresh.dispose();
-      snapshotRefresh.dispose();
-      abort.abort();
-      webLogoAvatarActivity.resetSource(avatarSource);
-      const left = snapshotRef.current;
-      if (left?.groupId === groupId) queryClient.setQueryData(threadKey, left);
-    };
-  }, [activeGroup?.id, groupId, notifyBrowserForEvent, markGroupReadOnReply, meId]);
 
   // Memoized children take these, so they stay referentially stable across renders.
   const refreshThreadRef = useRef(refreshThread);
   refreshThreadRef.current = refreshThread;
-  const refreshGroupThreadRef = useRef(refreshGroupThread);
-  refreshGroupThreadRef.current = refreshGroupThread;
   const loadOlderMessagesRef = useRef(loadOlderMessages);
   loadOlderMessagesRef.current = loadOlderMessages;
   const loadOlder = useCallback(() => loadOlderMessagesRef.current(), []);
   const refreshActiveThread = useCallback(async () => {
-    const groupId = activeGroupId.current;
-    if (groupId) {
-      await refreshGroupThreadRef.current(groupId);
-      return;
-    }
     const id = activeBotId.current;
     if (!id) return;
     await refreshThreadRef.current(id);
@@ -604,9 +441,7 @@ export function useThreadSync({
 
   return {
     refreshThread,
-    refreshGroupThread,
     refreshThreadRef,
-    refreshGroupThreadRef,
     refreshActiveThread,
     loadOlder,
     loadingOlder,

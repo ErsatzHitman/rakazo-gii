@@ -142,15 +142,11 @@ export default function PageScreen() {
       tappedAt.current = null;
       if (reply && page && chat) {
         // Into the page's chat, as on the web: back to it when it is right under the page.
-        offerPageReply(chat.threadKey, { text: reply, page: { id: page.id, title: page.title } });
+        offerPageReply({ text: reply, page: { id: page.id, title: page.title } });
+        // Back to the conversation when it is right under the page.
         const state = navigation.getState();
-        const below = state?.routes[state.index - 1];
-        const params = below?.params as Record<string, unknown> | undefined;
-        if (`/${below?.name}` === chat.pathname && params?.[chat.key] === chat.threadKey) {
-          router.back();
-        } else {
-          router.replace({ pathname: chat.pathname, params: { [chat.key]: chat.threadKey } });
-        }
+        if (state?.routes[state.index - 1]?.name === "index") router.back();
+        else router.dismissTo(chat.pathname);
       } else if (url) {
         openLink(url);
       } else if (copy) {

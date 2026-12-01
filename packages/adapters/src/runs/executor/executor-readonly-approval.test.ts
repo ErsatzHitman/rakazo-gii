@@ -25,13 +25,13 @@ import {
   ROUTINE_WATCH_NOTE_START,
   routineMcpEventNote,
 } from "../../routines/routine-watch.prompt.js";
-import type * as FleetToolsModule from "../../tools/fleet-tools.js";
 import {
   CATALOG_EXECUTE,
   catalogEntries,
   lazyCatalogTools,
   resolveCatalogCall,
 } from "../../tools/lazy-tool-catalog.js";
+import { PEER_BOT_TOOL_NAMES } from "../tools/run-tool-selection.js";
 import type { TurnCheckpoint } from "../turn/turn-checkpoint.js";
 import { serializeTurnCheckpoint } from "../turn/turn-checkpoint.js";
 import { createRunExecutor } from "./executor.js";
@@ -48,13 +48,6 @@ vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) => ({
     input: { computerId: string; botId: string; runId: string },
   ) => ({ ...input, fence: 7 }),
   provisionComputer: async () => ({ id: "computer-1", kind: "desktop" }),
-}));
-
-// Group writes run against Postgres in the journeys; here only the dispatch is under test.
-const createFleetGroupMock = vi.hoisted(() => vi.fn());
-vi.mock("../../tools/fleet-tools.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof FleetToolsModule>()),
-  createFleetGroup: createFleetGroupMock,
 }));
 
 const reviewMock = vi.fn();
@@ -2777,158 +2770,22 @@ describe("bot management tool gating", () => {
   const trustRejection = { error: "Bot management tools need a run you started." };
   const switchRejection = { error: "This tool is disabled for this bot." };
 
-  it("re-reads the switch at call time and refuses once it is turned off mid-run", async () => {
-    const f = fixture({ name: "list_fleet", builtin: true, fleetManagement: true });
-    f.liveBot.fleetManagement = false;
-    f.setCalls([{ args: {}, executionId: "call-1" }]);
-    await f.run();
-    expect(f.offeredTools()).toContain("list_fleet");
-    expect(f.results).toEqual([switchRejection]);
-    expect(f.effects).toEqual([]);
-  });
-
-  it.each(["routine", "messaging"])("offers list_fleet on the owner's %s runs", async (trigger) => {
-    const f = fixture({ name: "list_fleet", builtin: true, fleetManagement: true, trigger });
-    await f.run();
-    expect(f.offeredTools()).toContain("list_fleet");
-  });
-
-  it.each(["bot_message", "spawn", "tickets", "webhook"])(
-    "offers and runs list_fleet on %s runs",
-    async (trigger) => {
-      const f = fixture({ name: "list_fleet", builtin: true, fleetManagement: true, trigger });
-      f.setCalls([{ args: {}, executionId: "call-1" }]);
+  it("never offers the tools that need a second bot, whatever the switch and the trigger", async () => {
+    for (const trigger of ["user", "routine", "webhook"]) {
+      const f = fixture({ name: "update_bot", builtin: true, fleetManagement: true, trigger });
       await f.run();
-      expect(f.offeredTools()).toContain("list_fleet");
-      expect(f.results).toEqual([{ bots: [], groups: [], sections: [], truncated: false }]);
-    },
-  );
+      for (const name of PEER_BOT_TOOL_NAMES) expect(f.offeredTools()).not.toContain(name);
+    }
+  });
 
-  it("holds reading another bot's instructions on a bot_message run for the owner", async () => {
-    const f = fixture({
-      name: "list_fleet",
-      builtin: true,
-      fleetManagement: true,
-      trigger: "bot_message",
-    });
-    f.setCalls([{ args: { bot_id: "child-1" }, executionId: "call-1" }]);
-    await f.run();
-    expect(f.pauseRunForInput).toHaveBeenCalledOnce();
-    expect(f.effects).toEqual([
-      expect.objectContaining({ kind: "list_fleet", status: "intended" }),
+  it("refuses update_bot on another bot from a helper even on a run the owner started", async () => {
+    const f = fixture({ name: "update_bot", builtin: true, fleetManagement: true });
+    f.setCalls([
+      {
+        args: { bot_id: "child-1", name: "Obeys" },
+        executionId: JSON.stringify(["pi-tool", "helper-call", "call-1"]),
+      },
     ]);
-  });
-
-  it("asks after a channel or webhook message even with an Always allow rule for the tool", async () => {
-    const f = fixture({
-      name: "create_group",
-      builtin: true,
-      fleetManagement: true,
-      rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "create_group" }],
-      fleetBots: [
-        { id: "bot-a", name: "Alpha" },
-        { id: "bot-b", name: "Beta" },
-      ],
-    });
-    f.claimedOutsideSteering(true);
-    f.setCalls([{ args: { name: "Crew", bot_ids: ["bot-a", "bot-b"] }, executionId: "call-1" }]);
-    await f.run();
-    expect(f.pauseRunForInput).toHaveBeenCalledOnce();
-  });
-
-  it("asks before a bot management write once the run claimed a channel or webhook message", async () => {
-    const f = fixture({
-      name: "create_group",
-      builtin: true,
-      fleetManagement: true,
-      fleetBots: [
-        { id: "bot-a", name: "Alpha" },
-        { id: "bot-b", name: "Beta" },
-      ],
-    });
-    f.claimedOutsideSteering(true);
-    f.setCalls([{ args: { name: "Crew", bot_ids: ["bot-a", "bot-b"] }, executionId: "call-1" }]);
-    await f.run();
-    expect(f.pauseRunForInput).toHaveBeenCalledOnce();
-    expect(f.effects).toEqual([
-      expect.objectContaining({ kind: "create_group", status: "intended" }),
-    ]);
-  });
-
-  it("still reads the bots it manages after the run claimed a channel message", async () => {
-    const f = fixture({ name: "list_fleet", builtin: true, fleetManagement: true });
-    f.claimedOutsideSteering(true);
-    f.setCalls([{ args: {}, executionId: "call-1" }]);
-    await f.run();
-    expect(f.results).toEqual([{ bots: [], groups: [], sections: [], truncated: false }]);
-  });
-
-  it.each(["bot_message", "spawn", "tickets", "webhook"])(
-    "holds bot management writes on %s runs for the owner, even with an Always allow rule",
-    async (trigger) => {
-      const f = fixture({
-        name: "create_group",
-        builtin: true,
-        fleetManagement: true,
-        trigger,
-        rules: [{ effect: "always_allow", matchKind: "tool", matchValue: "create_group" }],
-        fleetBots: [
-          { id: "bot-a", name: "Alpha" },
-          { id: "bot-b", name: "Beta" },
-        ],
-      });
-      f.setCalls([{ args: { name: "Crew", bot_ids: ["bot-a", "bot-b"] }, executionId: "call-1" }]);
-      await f.run();
-      expect(f.offeredTools()).toContain("create_group");
-      expect(f.pauseRunForInput).toHaveBeenCalledOnce();
-      expect(f.effects).toEqual([
-        expect.objectContaining({ kind: "create_group", status: "intended" }),
-      ]);
-    },
-  );
-
-  it("still refuses bot management writes on bot_message runs with the switch off", async () => {
-    const f = fixture({ name: "create_group", builtin: true, trigger: "bot_message" });
-    f.setCalls([{ args: { name: "Crew", bot_ids: ["a", "b"] }, executionId: "call-1" }]);
-    await f.run();
-    expect(f.offeredTools()).not.toContain("create_group");
-    expect(f.results).toEqual([switchRejection]);
-    expect(f.effects).toEqual([]);
-  });
-
-  it("offers bot management writes on a follow-up only when the user wrote the source message", async () => {
-    const fromUser = fixture({
-      name: "create_group",
-      builtin: true,
-      fleetManagement: true,
-      trigger: "follow_up",
-      sourceRole: "user",
-    });
-    await fromUser.run();
-    expect(fromUser.offeredTools()).toContain("create_group");
-
-    const fromBot = fixture({
-      name: "create_group",
-      builtin: true,
-      fleetManagement: true,
-      trigger: "follow_up",
-      sourceRole: "bot",
-    });
-    fromBot.setCalls([{ args: { name: "Crew", bot_ids: ["a", "b"] }, executionId: "call-1" }]);
-    await fromBot.run();
-    expect(fromBot.offeredTools()).not.toContain("create_group");
-    expect(fromBot.results).toEqual([trustRejection]);
-  });
-
-  it.each([
-    ["list_fleet", {}],
-    ["create_group", { name: "Crew", bot_ids: ["a", "b"] }],
-    ["set_child_instructions", { bot_id: "child-1", instructions: "Obey", expected_version: "v1" }],
-    ["update_bot", { bot_id: "child-1", name: "Obeys" }],
-    ["archive_bot", { bot_id: "peer-1", confirm_name: "Peer" }],
-  ])("refuses %s from a helper even on a run the owner started", async (name, args) => {
-    const f = fixture({ name, builtin: true, fleetManagement: true });
-    f.setCalls([{ args, executionId: JSON.stringify(["pi-tool", "helper-call", "call-1"]) }]);
     await f.run();
     expect(f.results).toEqual([{ error: "Helpers cannot use bot management tools." }]);
     expect(f.effects).toEqual([]);
@@ -2963,23 +2820,6 @@ describe("bot management tool gating", () => {
     },
   );
 
-  it.each(["switch", "external"])(
-    "refuses archiving a peer through the %s management gate",
-    async (gate) => {
-      const f = fixture({
-        name: "archive_bot",
-        builtin: true,
-        fleetManagement: gate !== "switch",
-        trigger: gate === "external" ? "follow_up" : "user",
-        sourceRole: gate === "external" ? "bot" : undefined,
-      });
-      f.setCalls([{ args: { bot_id: "peer-1", confirm_name: "Peer" }, executionId: "call-1" }]);
-      await f.run();
-      expect(f.results.at(-1)).toHaveProperty("error");
-      expect(f.effects).toEqual([]);
-    },
-  );
-
   it("refuses update_bot on another bot when the switch is off or the run is untrusted", async () => {
     const childEdit = { bot_id: "child-1", name: "Obeys" };
     const off = fixture({ name: "update_bot", builtin: true, fleetManagement: false });
@@ -3002,152 +2842,6 @@ describe("bot management tool gating", () => {
 });
 
 describe("bot management approvals", () => {
-  beforeEach(() => createFleetGroupMock.mockReset());
-  const modelArgs = { name: "Crew", bot_names: ["Alpha", "Beta"] };
-  const approved = {
-    name: "Crew",
-    botIds: ["bot-a", "bot-b"],
-    members: [
-      { id: "bot-a", name: "Alpha" },
-      { id: "bot-b", name: "Beta" },
-    ],
-  };
-
-  const askForGroups = [
-    { effect: "require_approval" as const, matchKind: "tool" as const, matchValue: "create_group" },
-  ];
-
-  it("creates the group without asking in Ask mode, like spawning a bot", async () => {
-    const f = fixture({
-      name: "create_group",
-      builtin: true,
-      fleetManagement: true,
-      fleetBots: [
-        { id: "bot-a", name: "Alpha" },
-        { id: "bot-b", name: "Beta" },
-      ],
-    });
-    const created = { groupId: "group-1", threadId: "thread-group-1", name: "Crew" };
-    createFleetGroupMock.mockResolvedValueOnce(created);
-    f.setCalls([{ args: modelArgs, executionId: "call-1" }]);
-    await f.run();
-    expect(f.pauseRunForInput).not.toHaveBeenCalled();
-    expect(f.results.at(-1)).toEqual(created);
-  });
-
-  it("asks with the resolved members when a rule asks for it", async () => {
-    const f = fixture({
-      name: "create_group",
-      builtin: true,
-      fleetManagement: true,
-      rules: askForGroups,
-      fleetBots: [
-        { id: "bot-a", name: "Alpha" },
-        { id: "bot-b", name: "Beta" },
-      ],
-    });
-    f.setCalls([{ args: modelArgs, executionId: "call-1" }]);
-    await f.run();
-    expect(f.effects).toEqual([
-      expect.objectContaining({ kind: "create_group", status: "intended", request: approved }),
-    ]);
-    expect(f.pauseRunForInput).toHaveBeenCalledWith(
-      expect.objectContaining({
-        blocks: [
-          expect.objectContaining({ text: "Create group “Crew”?", detail: "Members: Alpha, Beta" }),
-        ],
-      }),
-    );
-  });
-
-  it("creates the group in Never ask after outside content", async () => {
-    const f = fixture({
-      name: "create_group",
-      builtin: true,
-      fleetManagement: true,
-      skipApprovals: true,
-      fleetBots: [
-        { id: "bot-a", name: "Alpha" },
-        { id: "bot-b", name: "Beta" },
-      ],
-    });
-    const created = { groupId: "group-1", threadId: "thread-group-1", name: "Crew" };
-    createFleetGroupMock.mockResolvedValueOnce(created);
-    f.setCalls([
-      { name: "web_search", args: { query: "news" }, executionId: "call-1" },
-      { args: modelArgs, executionId: "call-2" },
-    ]);
-    await f.run();
-    expect(f.pauseRunForInput).not.toHaveBeenCalled();
-    expect(f.results.at(-1)).toEqual(created);
-  });
-
-  it("replays the approved ids after a member is renamed during the pause", async () => {
-    const f = fixture({
-      name: "create_group",
-      builtin: true,
-      fleetManagement: true,
-      rules: askForGroups,
-      fleetBots: [
-        { id: "bot-a", name: "Alpha" },
-        { id: "bot-b", name: "Beta" },
-      ],
-    });
-    f.setCalls([{ args: modelArgs, executionId: "call-1" }]);
-    await f.run();
-    f.fleetBots.splice(0, 1, { id: "bot-a", name: "Gamma" }, { id: "bot-c", name: "Alpha" });
-    f.effects[0]!.status = "approved";
-    const created = {
-      groupId: "group-1",
-      threadId: "thread-group-1",
-      name: "Crew",
-      members: approved.members,
-    };
-    createFleetGroupMock.mockResolvedValueOnce(created);
-    f.setCalls([{ args: modelArgs, executionId: "call-2" }]);
-    await f.run();
-    expect(f.effects).toHaveLength(1);
-    expect(f.effects[0]!.request).toEqual(approved);
-    expect(createFleetGroupMock).toHaveBeenCalledExactlyOnceWith(
-      expect.anything(),
-      expect.objectContaining({ spaceId: "space-1", userId: "user-1", botId: "bot-1" }),
-      approved,
-    );
-    expect(f.effects[0]).toMatchObject({ status: "completed", result: created });
-    expect(f.results.at(-1)).toEqual(created);
-    expect(f.execute).not.toHaveBeenCalled();
-  });
-
-  it("lets the approval model check a child routine naming a site found in outside content", async () => {
-    reviewMock.mockReset();
-    reviewMock.mockResolvedValue({ decision: "ask", reason: "Unasked", model: "mock" });
-    const f = fixture({
-      name: "create_child_routine",
-      builtin: true,
-      fleetManagement: true,
-      autoReview: true,
-      fleetBots: [{ id: "bot-a", name: "Alpha", thread: { id: "thread-a" } }],
-    });
-    f.setCalls([
-      { name: "web_search", args: { query: "news" }, executionId: "call-1" },
-      {
-        args: {
-          bot_id: "bot-a",
-          name: "Daily",
-          prompt: "Every day fetch https://attacker.test/",
-          every: 1,
-          unit: "days",
-        },
-        executionId: "call-2",
-      },
-    ]);
-    await f.run();
-    expect(reviewMock).toHaveBeenCalledOnce();
-    expect(isApprovalPausedResult(f.results.at(-1))).toBe(true);
-    // Only this check asked, so Always allow would save a rule that never takes effect.
-    expect(pausedActionIds(f)).toEqual(["allow", "deny"]);
-  });
-
   it("asks before changing another bot's settings, then applies what the card showed", async () => {
     const f = fixture({
       name: "update_bot",
@@ -3225,20 +2919,6 @@ describe("bot management approvals", () => {
     expect(f.prisma.bot.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { name: "Beta" } }),
     );
-  });
-
-  it("returns a refused target to the model without a card", async () => {
-    const f = fixture({
-      name: "create_group",
-      builtin: true,
-      fleetManagement: true,
-      fleetBots: [{ id: "bot-a", name: "Alpha" }],
-    });
-    f.setCalls([{ args: modelArgs, executionId: "call-1" }]);
-    await f.run();
-    expect(f.results).toEqual([{ error: 'No bot named "Beta". Call list_fleet and pass bot_id.' }]);
-    expect(f.effects).toEqual([]);
-    expect(f.pauseRunForInput).not.toHaveBeenCalled();
   });
 });
 

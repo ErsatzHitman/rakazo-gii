@@ -1,10 +1,21 @@
+import { bestEffort } from "@rakazo/logging/best-effort";
 import type { RefObject } from "react";
 import type { createSpaceRpc, RpcClient } from "../../lib/query/rpc";
 import { selectedSpaceId, selectSpace } from "../../lib/query/rpc";
-import { commitSpaceRename } from "./sidebar/space-sidebar";
 import type { useSpaceRoster } from "./sidebar/use-space-roster";
 
 type Roster = ReturnType<typeof useSpaceRoster>;
+
+/** Renames a space, then shows the new name even when the refresh that follows fails. */
+export async function commitSpaceRename(input: {
+  rename: () => Promise<void>;
+  apply: () => void;
+  refresh: () => Promise<void>;
+}): Promise<void> {
+  await input.rename();
+  input.apply();
+  await bestEffort("refresh the space list after a rename", input.refresh());
+}
 
 /** Renaming, removing, and leaving a space; leaving the open one reloads like a space switch. */
 export function useSpaceActions({
@@ -48,7 +59,7 @@ export function useSpaceActions({
         return;
       }
     }
-    await refreshBots(true);
+    await refreshBots();
   }
 
   async function leftSpace(spaceId: string, activeSpaceId: string) {
@@ -58,7 +69,7 @@ export function useSpaceActions({
       window.location.assign("/app");
       return;
     }
-    await refreshBots(true);
+    await refreshBots();
   }
 
   return { renameSpace, removeSpace, leftSpace };

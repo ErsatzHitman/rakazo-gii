@@ -6,7 +6,9 @@ import { computerTools } from "./builtin-computer.tool-definition.js";
 import { conversationTools } from "./builtin-conversation.tool-definition.js";
 import { fleetTools } from "./builtin-fleet.tool-definition.js";
 import { memoryTools } from "./builtin-memory.tool-definition.js";
+import { optchatTools } from "./builtin-optchat.tool-definition.js";
 import { serviceTools } from "./builtin-services.tool-definition.js";
+import { SPECIALIST_TOOL_NAMES, specialistTools } from "./builtin-specialists.tool-definition.js";
 import { workTools } from "./builtin-work.tool-definition.js";
 
 export const DELEGATION_TOOL_NAMES = new Set<string>([
@@ -16,6 +18,7 @@ export const DELEGATION_TOOL_NAMES = new Set<string>([
   "handoff_to_bot",
   "message_bot",
   ...FLEET_TOOL_NAMES,
+  ...SPECIALIST_TOOL_NAMES,
 ]);
 
 export const builtinAgentTools: ConnectorTool[] = [
@@ -24,9 +27,11 @@ export const builtinAgentTools: ConnectorTool[] = [
   meetingTranscriptTool,
   ...serviceTools,
   ...memoryTools,
+  ...optchatTools,
   ...workTools,
   ...personalCalendarTools,
   ...fleetTools,
+  ...specialistTools,
 ];
 
 export const FIND_TOOL = "find_tool";

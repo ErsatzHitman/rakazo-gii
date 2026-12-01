@@ -4,14 +4,15 @@ import { useState } from "react";
 import { AccessibilityInfo, Alert, ScrollView, Text, TextInput } from "react-native";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { cancelHeaderOptions } from "../components/native/sheet-header";
+import { currentApiBase } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
+import { currentSessionGeneration } from "../lib/api/session";
 import { errorText } from "../lib/api/user-error";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { hapticSuccess } from "../lib/native/haptics";
 import { native, useMobileTokens } from "../lib/native/native";
 import { useSave } from "../lib/query/query";
 import { ACCOUNT_SETTINGS } from "../lib/query/settings-target";
-import { isSearchInboxSession, searchInboxSession } from "../lib/search/search-inbox";
 import { refreshOrganizations } from "../lib/spaces/organizations";
 
 export default function NewSpace() {
@@ -25,13 +26,17 @@ export default function NewSpace() {
   const creation = useSave({
     // A new Space belongs to the account, so opening it does not end the save that made it.
     target: ACCOUNT_SETTINGS,
-    save: async (ask: { name: string; askedIn: ReturnType<typeof searchInboxSession> }, send) => {
+    save: async (ask: { name: string; askedIn: { generation: number; apiBase: string } }, send) => {
       const space = await send("spaces/create", { name: ask.name });
-      if (navigation.isFocused() && isSearchInboxSession(ask.askedIn)) hapticSuccess();
+      if (
+        navigation.isFocused() &&
+        ask.askedIn.generation === currentSessionGeneration() &&
+        ask.askedIn.apiBase === currentApiBase()
+      )
+        hapticSuccess();
       void refreshOrganizations();
       // The Space exists by now, so it is opened even when this sheet has been closed meanwhile.
-      if (!(await selectSpace(space.id)))
-        Alert.alert(t`Space created`, t`It could not be opened. Try again from the sidebar.`);
+      if (!(await selectSpace(space.id))) Alert.alert(t`Could not switch spaces`, t`Try again.`);
       router.dismissAll();
       router.replace("/");
     },
@@ -44,7 +49,11 @@ export default function NewSpace() {
 
   function create() {
     const trimmed = name.trim();
-    if (trimmed) creation.run({ name: trimmed, askedIn: searchInboxSession() });
+    if (trimmed)
+      creation.run({
+        name: trimmed,
+        askedIn: { generation: currentSessionGeneration(), apiBase: currentApiBase() },
+      });
   }
 
   return (

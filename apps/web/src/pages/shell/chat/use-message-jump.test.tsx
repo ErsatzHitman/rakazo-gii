@@ -66,15 +66,12 @@ function Harness({
   locations: string[];
   navigateRef: { current: NavigateFunction | null };
 }) {
-  const { kind, id } = useParams();
+  const { id } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   navigateRef.current = useNavigate();
-  const inGroup = kind === "group";
   const activeBotId = useRef<string | undefined>(undefined);
-  activeBotId.current = inGroup ? undefined : id;
-  const activeGroupId = useRef<string | undefined>(undefined);
-  activeGroupId.current = inGroup ? id : undefined;
+  activeBotId.current = id;
   const thread = {
     snapshot: null,
     commitSnapshot: () => undefined,
@@ -93,11 +90,8 @@ function Harness({
     thread,
     commitComputer: () => undefined,
     transcript,
-    active: inGroup ? undefined : ({ id } as Bot),
-    inGroup,
-    groupId: inGroup ? id : undefined,
+    active: { id } as Bot,
     activeBotId,
-    activeGroupId,
     searchParams,
     setSearchParams,
     setPanel: () => undefined,
@@ -111,10 +105,8 @@ function Harness({
   return null;
 }
 
-it.each([
-  { name: "bot", from: "/app/bot/bot-a" },
-  { name: "group", from: "/app/group/group-a" },
-])("leaves the chat opened while a $name jump was loading", async ({ from }) => {
+it("leaves the chat opened while a jump was loading", async () => {
+  const from = "/app/bot/bot-a";
   const { rpc, release } = heldRpc();
   const locations: string[] = [];
   const navigateRef: { current: NavigateFunction | null } = { current: null };
@@ -177,10 +169,8 @@ function Elsewhere({ locations }: { locations: string[] }) {
   return null;
 }
 
-it.each([
-  { name: "bot", from: "/app/bot/bot-a" },
-  { name: "group", from: "/app/group/group-a" },
-])("stays on another page opened while a $name jump was loading", async ({ from }) => {
+it("stays on another page opened while a jump was loading", async () => {
+  const from = "/app/bot/bot-a";
   const { rpc, release } = heldRpc();
   const locations: string[] = [];
   const navigateRef: { current: NavigateFunction | null } = { current: null };
@@ -219,10 +209,8 @@ function LocationSpy({ locations }: { locations: string[] }) {
   return null;
 }
 
-it.each([
-  { name: "bot", from: "/app/bot/bot-a" },
-  { name: "group", from: "/app/group/group-a" },
-])("stays on another page that is still loading when a $name jump finishes", async ({ from }) => {
+it("stays on another page that is still loading when a jump finishes", async () => {
+  const from = "/app/bot/bot-a";
   const { rpc, release } = heldRpc();
   const locations: string[] = [];
   const navigateRef: { current: NavigateFunction | null } = { current: null };

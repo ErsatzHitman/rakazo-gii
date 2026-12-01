@@ -103,7 +103,6 @@ describe("archived thread read authorization", () => {
       "threads/answer",
       { botId: "bot-1", runId: "run-1", messageId: "message-1", answer: "Cannot answer" },
     ],
-    ["threads/clear", { botId: "bot-1" }],
     ["threads/stop", { botId: "bot-1" }],
     ["threads/followUp", { botId: "bot-1", text: "Cannot run" }],
     ["threads/markRead", { botId: "bot-1" }],

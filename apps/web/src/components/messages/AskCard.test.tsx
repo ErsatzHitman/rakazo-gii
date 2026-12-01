@@ -402,8 +402,8 @@ it("keeps an accepted question choice answered until the block updates", async (
   expect(button("AParis")!.getAttribute("aria-pressed")).toBe("false");
 });
 
-it("opens the agent import from a first bot's opening question instead of answering", async () => {
-  const block: AskBlock = {
+it("leaves out the import option an older first question offered", async () => {
+  await render({
     kind: "ask",
     text: "Which city?",
     status: "pending",
@@ -411,33 +411,7 @@ it("opens the agent import from a first bot's opening question instead of answer
       { id: "paris", label: "Paris" },
       { id: AGENT_IMPORT_ASK_ACTION_ID, label: "Move from another assistant" },
     ],
-  };
-  const onAnswer = vi.fn(async () => undefined);
-  const onOpenAgentImport = vi.fn();
-  const renderCard = (shown: AskBlock, opener?: () => void) =>
-    act(async () =>
-      root.render(
-        <AskCard
-          block={shown}
-          canAnswer
-          canDismiss
-          onAnswer={onAnswer}
-          onDismiss={async () => undefined}
-          onOpenAgentImport={opener}
-        />,
-      ),
-    );
-
-  await renderCard(block, onOpenAgentImport);
-  await act(async () => button("BMove from another assistant")!.click());
-  expect(onOpenAgentImport).toHaveBeenCalledOnce();
-  expect(onAnswer).not.toHaveBeenCalled();
-  expect(container.querySelector("[aria-pressed]")).toBeNull();
-
-  await renderCard({ ...block, status: "answered", answer: "paris" }, onOpenAgentImport);
-  expect(button("BMove from another assistant")).toBeUndefined();
-
-  await renderCard(block);
+  });
   expect(button("BMove from another assistant")).toBeUndefined();
   expect(button("AParis")).toBeDefined();
 });

@@ -9,13 +9,13 @@ import type { ComponentProps } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { OrganizationRowMenu } from "../../components/inbox/organization-menu";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import {
   ApprovalModeRow,
   ApprovalRulesRow,
 } from "../../components/settings/approval-settings-rows";
+import { OrganizationRowMenu } from "../../components/settings/organization-menu";
 import {
   SettingsGroup,
   SettingsRow,
@@ -255,6 +255,11 @@ export default function Account() {
       title: t`Skills`,
       href: "/skills",
       icon: { ios: "scroll", android: "document-text-outline" },
+    },
+    {
+      title: t`Specialists`,
+      href: "/specialist-profiles",
+      icon: { ios: "person.2", android: "people-outline" },
     },
     {
       title: t`Artifacts`,

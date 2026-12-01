@@ -5,7 +5,7 @@ import path from "node:path";
 import { ComposioConnector, FakeComposioClient } from "@rakazo/adapters";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
-import { discardBotIntroRun } from "../discard-bot-intro.js";
+import { createFixtureBot, createFixtureGroup, fixtureOwner } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import type { ModelEmulatorRequest } from "../model-emulator.js";
 import { startModelEmulator } from "../model-emulator.js";
@@ -229,11 +229,12 @@ describe.skipIf(!enabled)("history retrieval through executor", () => {
       stop = handles.stop;
       const db = asSystem(handles.prisma);
       historyDb = db;
+      const email = `history-${randomUUID()}@rakazo.test`;
       const signup = await handles.app.request("/api/auth/sign-up/email", {
         method: "POST",
         headers: { "content-type": "application/json", origin },
         body: JSON.stringify({
-          email: `history-${randomUUID()}@rakazo.test`,
+          email,
           password: "password12",
           name: "History fixture",
         }),
@@ -260,14 +261,12 @@ describe.skipIf(!enabled)("history retrieval through executor", () => {
         contextWindow: 160_000,
         maxTokens: 4096,
       });
-      const bot = await rpc<{ id: string }>("bots/create", {
+      // History tools serve a bot that replays its messages, not the Chief of Staff's log view.
+      const owner = await fixtureOwner(handles.prisma, email);
+      const bot = await createFixtureBot(handles.prisma, owner, {
         name: "History fixture",
-        title: "",
-        description: "",
         instructions: "Inspect original history without revealing credentials.",
-        notifyOnFinish: false,
       });
-      await discardBotIntroRun(handles, cookie, bot.id);
       await handles.awaitIdle?.();
       await rpc("bots/update", {
         botId: bot.id,
@@ -349,15 +348,8 @@ describe.skipIf(!enabled)("history retrieval through executor", () => {
         where: { runId: run.runId, type: "agent.tool.called" },
       });
       expect(actualCalls).toHaveLength(5);
-      const peer = await rpc<{ id: string }>("bots/create", {
-        name: "Peer fixture",
-        title: "",
-        description: "",
-        instructions: "",
-        notifyOnFinish: false,
-      });
-      await discardBotIntroRun(handles, cookie, peer.id);
-      const group = await rpc<{ id: string; threadId: string }>("groups/create", {
+      const peer = await createFixtureBot(handles.prisma, owner, { name: "Peer fixture" });
+      const group = await createFixtureGroup(handles.prisma, owner, {
         name: "History group",
         botIds: [bot.id, peer.id],
       });

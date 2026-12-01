@@ -5,6 +5,7 @@ import type { RunActivityRow } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import { createThreadMessage } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { chiefBot, legacyBot, legacyGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
 
@@ -43,16 +44,18 @@ describeRunsList("runs.list activity tracker", () => {
 
   it("lists active runs from two bots and keeps completed runs under recent", async () => {
     const cookie = await signup(app, `runs-${stamp}@rakazo.test`, "Runs User");
-    const alpha = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Alpha",
-      title: "Alpha",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const beta = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const alpha = await legacyBot(
+      prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Alpha",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const beta = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Beta",
-      title: "Beta",
       description: "",
       instructions: "",
       notifyOnFinish: true,
@@ -81,9 +84,8 @@ describeRunsList("runs.list activity tracker", () => {
 
   it("never returns runs from another workspace", async () => {
     const ownerCookie = await signup(app, `runs-owner-${stamp}@rakazo.test`, "Owner");
-    const ownerBot = await rpc<{ id: string }>(app, ownerCookie, "bots/create", {
+    const ownerBot = await chiefBot((procedure, input) => rpc(app, ownerCookie, procedure, input), {
       name: "OwnerBot",
-      title: "OwnerBot",
       description: "",
       instructions: "",
       notifyOnFinish: true,
@@ -99,20 +101,26 @@ describeRunsList("runs.list activity tracker", () => {
 
   it("excludes archived bots from recent before applying the limit", async () => {
     const cookie = await signup(app, `runs-archived-${stamp}@rakazo.test`, "Archive User");
-    const archivedBot = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Archived",
-      title: "Archived",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const visibleBot = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Visible",
-      title: "Visible",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const archivedBot = await legacyBot(
+      prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Archived",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const visibleBot = await legacyBot(
+      prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Visible",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "bots/archive", { botId: archivedBot.id });
     const olderVisibleAt = new Date(Date.now() - 86_400_000);
     for (let i = 0; i < 21; i += 1) {
@@ -139,7 +147,13 @@ describeRunsList("runs.list activity tracker", () => {
     const failedAt = new Date("2026-01-01T00:00:00Z");
     const successes = [];
     for (let i = 20; i > 0; i -= 1) {
-      const bot = await rpc<{ id: string }>(app, cookie, "bots/create", { name: `Worker ${i}` });
+      const bot = await legacyBot(
+        prisma,
+        (procedure, input) => rpc(app, cookie, procedure, input),
+        {
+          name: `Worker ${i}`,
+        },
+      );
       const completedAt = new Date(failedAt.getTime() + i * 1_000);
       successes.push(await seedRun(prisma, bot.id, "completed", `success ${i}`, completedAt));
     }
@@ -165,20 +179,22 @@ describeRunsList("runs.list activity tracker", () => {
 
   it("lists each chat's latest finished run, so a busy chat leaves room for the rest", async () => {
     const cookie = await signup(app, `runs-busy-${stamp}@rakazo.test`, "Busy User");
-    const busy = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const busy = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Busy",
-      title: "Busy",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const quiet = await rpc<{ id: string }>(app, cookie, "bots/create", {
-      name: "Quiet",
-      title: "Quiet",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const quiet = await legacyBot(
+      prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Quiet",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const now = Date.now();
     await seedRun(prisma, quiet.id, "completed", "quiet run", new Date(now - 86_400_000));
     for (let i = 0; i < 21; i += 1) {
@@ -205,9 +221,8 @@ describeRunsList("runs.list activity tracker", () => {
 
   it("returns legacy labels alongside structured agent messages", async () => {
     const cookie = await signup(app, `runs-message-${stamp}@rakazo.test`, "Runs User");
-    const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Worker",
-      title: "Worker",
       description: "",
       instructions: "",
       notifyOnFinish: true,
@@ -262,24 +277,26 @@ describeRunsList("runs.list activity tracker", () => {
 
   it("returns group runs with groupId for navigation", async () => {
     const cookie = await signup(app, `runs-group-${stamp}@rakazo.test`, "Group User");
-    const botA = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const botA = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Worker",
-      title: "Worker",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const botB = await rpc<{ id: string }>(app, cookie, "bots/create", {
+    const botB = await legacyBot(prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
       name: "Helper",
-      title: "Helper",
       description: "",
       instructions: "",
       notifyOnFinish: true,
     });
-    const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
-      name: "Ops",
-      botIds: [botA.id, botB.id],
-    });
+    const group = await legacyGroup(
+      prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Ops",
+        botIds: [botA.id, botB.id],
+      },
+    );
     const groupThread = await prisma.thread.findUniqueOrThrow({ where: { groupId: group.id } });
     const task = await prisma.task.create({
       data: {

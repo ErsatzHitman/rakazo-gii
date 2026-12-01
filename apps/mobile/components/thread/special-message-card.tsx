@@ -3,6 +3,7 @@ import { ChatMarkdown, useNativeLinkConfirm } from "@rakazo/chat-ui/native";
 import type { MessageBlock } from "@rakazo/contracts";
 import { cloudAgentHttpsUrl, helperCardState, displayName as safeDisplayName } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
+import { useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import type { ViewInstance } from "react-native";
 import { Pressable, Text, View } from "react-native";
@@ -61,6 +62,7 @@ function HelperMessageCard({
   const colorScheme = useResolvedAppearance();
   const tokens = withUserBubble(mobileTokens(), userBubble);
   const { t } = useLingui();
+  const router = useRouter();
   const helperHeader = useRef<ViewInstance>(null);
   const helperCard = useRef<ViewInstance>(null);
   const helperReducedMotion = useReducedMotion();
@@ -180,15 +182,38 @@ function HelperMessageCard({
           ) : null}
         </View>
       </Pressable>
-      {running && stopHelper ? (
-        <NativeActionButton
-          label={t`Stop`}
-          prominence="secondary"
-          size="compact"
-          busy={stop.pending}
-          style={{ marginHorizontal: 16, marginBottom: 14 }}
-          onPress={() => stop.run(stopHelper)}
-        />
+      {stopHelper ? (
+        <View
+          style={{
+            flexDirection: "row",
+            gap: 8,
+            marginHorizontal: 16,
+            marginBottom: 14,
+          }}
+        >
+          <NativeActionButton
+            label={t`Open`}
+            prominence="secondary"
+            size="compact"
+            fill={false}
+            onPress={() =>
+              router.push({
+                pathname: "/specialist",
+                params: { cardMessageId: stopHelper.messageId },
+              })
+            }
+          />
+          {running ? (
+            <NativeActionButton
+              label={t`Stop`}
+              prominence="secondary"
+              size="compact"
+              fill={false}
+              busy={stop.pending}
+              onPress={() => stop.run(stopHelper)}
+            />
+          ) : null}
+        </View>
       ) : null}
       {subagentOpen && body ? (
         <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -6 }}>

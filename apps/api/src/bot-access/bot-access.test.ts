@@ -18,6 +18,8 @@ const BOTS: Record<string, Bot[]> = {
   "space-other": [{ id: "bot-x", name: "Private" }],
 };
 const MEMBER_OF = ["space-mine", "space-team"];
+// A bot that was folded into its Space's assistant, the first one listed.
+const FOLDED = { id: "bot-old", name: "Research", spaceId: "space-mine" };
 
 function setup(
   verified: VerifiedApiKey = { ok: true, userId: "user-1", keyId: "key-1" },
@@ -49,6 +51,7 @@ function setup(
     { id: "task-peer", userId: "user-2", spaceId: "space-team", botId: "bot-c" },
     { id: "task-own-queued", userId: "user-1", spaceId: "space-team", botId: "bot-c" },
     { id: "task-theirs", userId: "user-2", spaceId: "space-mine", botId: "bot-a" },
+    { id: "task-folded", userId: "user-1", spaceId: "space-mine", botId: FOLDED.id },
   ];
   const at = new Date("2026-11-25T00:00:00Z");
   const callbacks = new Map<string, { url: string; issuerKeyId: string }>([
@@ -65,6 +68,29 @@ function setup(
       upsert: vi.fn(
         async ({ create }: { create: { taskId: string; url: string; issuerKeyId: string } }) => {
           callbacks.set(create.taskId, { url: create.url, issuerKeyId: create.issuerKeyId });
+        },
+      ),
+    },
+    bot: {
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { spaceId: string; OR: [{ id: string }, { name: { equals: string } }] };
+        }) => {
+          const [{ id }, { name }] = where.OR;
+          const matches =
+            where.spaceId === FOLDED.spaceId &&
+            (id === FOLDED.id || name.equals.toLowerCase() === FOLDED.name.toLowerCase());
+          return matches ? [{ id: FOLDED.id }] : [];
+        },
+      ),
+      findFirst: vi.fn(
+        async ({ where }: { where: { id?: string; spaceId: string; kind?: string } }) => {
+          if (where.kind === "chief") return { id: BOTS[where.spaceId]?.[0]?.id };
+          return where.id === FOLDED.id
+            ? { kind: null, archivedAt: new Date() }
+            : { kind: "chief", archivedAt: null };
         },
       ),
     },
@@ -193,6 +219,28 @@ describe("bot access", () => {
     const { access, caller } = setup();
     await expect(access.resolveBot(caller, "scout")).resolves.toMatchObject({ id: "bot-a" });
     await expect(access.resolveBot(caller, "Twin")).rejects.toMatchObject({ kind: "BAD_REQUEST" });
+  });
+
+  it("answers to the Chief for a bot that was folded into it, by id or by name", async () => {
+    const { access, caller } = setup();
+    await expect(access.resolveBot(caller, FOLDED.id)).resolves.toMatchObject({ id: "bot-a" });
+    await expect(access.resolveBot(caller, "research")).resolves.toMatchObject({ id: "bot-a" });
+    await expect(access.resolveBot(caller, "Nobody")).rejects.toMatchObject({ kind: "NOT_FOUND" });
+  });
+
+  it("answers a bot reference holding a NUL byte as unknown without asking Postgres", async () => {
+    const { access, caller, prisma } = setup();
+    const lookups = vi.mocked(prisma.bot.findMany).mock.calls.length;
+    await expect(access.resolveBot(caller, "re\u0000search")).rejects.toMatchObject({
+      kind: "NOT_FOUND",
+    });
+    expect(vi.mocked(prisma.bot.findMany).mock.calls.length).toBe(lookups);
+  });
+
+  it("sends a follow-up on a folded bot's task to the Chief", async () => {
+    const { access, caller, sentAs } = setup(undefined, "task-next");
+    await access.sendToTask(caller, "task-folded", "Keep going");
+    expect(sentAs).toEqual([expect.objectContaining({ botId: "bot-a" })]);
   });
 
   it("never reaches a bot in a Space the person is not in", async () => {

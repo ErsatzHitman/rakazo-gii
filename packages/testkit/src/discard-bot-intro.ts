@@ -69,9 +69,10 @@ export async function discardBotIntroFromCreate<T>(
   procedure: string,
   result: T,
 ): Promise<T> {
-  if (procedure !== "bots/create" || !harness || !result || typeof result !== "object")
-    return result;
-  const botId = (result as { id?: unknown }).id;
+  const named =
+    procedure === "bots/create" ? "id" : procedure === "onboarding/firstBot" ? "botId" : null;
+  if (!named || !harness || !result || typeof result !== "object") return result;
+  const botId = (result as Record<string, unknown>)[named];
   if (typeof botId !== "string") return result;
   await discardBotIntroRun(harness, cookie, botId);
   return result;

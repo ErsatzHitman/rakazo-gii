@@ -5,7 +5,6 @@ import {
   activeBotId,
   captureScreenshot,
   completeOnboarding,
-  createNamedBot,
   openBotSettings,
   openUserSettings,
   rpc,
@@ -304,14 +303,12 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
   );
 });
 
-test("a new bot hides its untouched memory index", async ({ page }, testInfo) => {
+test("a new Space hides its untouched memory index", async ({ page }, testInfo) => {
   await signup(page, `empty-memory-${Date.now()}@example.test`, "password12", "Sample");
   await completeOnboarding(page);
-  const botId = await createNamedBot(page, "Researcher");
+  const botId = activeBotId(page);
   const docs = await rpc<MemoryDocument[]>(page, "memory/list", { botId, scope: "bot" });
-  expect(docs).toEqual([
-    expect.objectContaining({ path: "MEMORY.md", content: "# Researcher\n\n" }),
-  ]);
+  expect(docs).toEqual([expect.objectContaining({ path: "MEMORY.md" })]);
   const memoryLoaded = page.waitForResponse(
     (response) => response.url().includes("/rpc/memory/list") && response.ok(),
   );
@@ -324,7 +321,7 @@ test("a new bot hides its untouched memory index", async ({ page }, testInfo) =>
       ),
   );
   const settings = page.getByTestId("bot-settings");
-  await expect(settings.getByRole("button", { name: "Edit name" })).toHaveText("Researcher");
+  await expect(settings.getByRole("button", { name: "Edit name" })).toHaveText("Chief of Staff");
   await expect(settings.getByTestId("bot-knowledge-memory")).toHaveCount(0);
   await captureScreenshot(page, testInfo, "bot-settings-empty-memory");
 });

@@ -122,16 +122,21 @@ describe("settings links", () => {
     );
     expect(close).not.toHaveBeenCalled();
 
-    expect(redirectSystemPath({ path: "rakazo:///thread?botId=bot-1", initial: false })).toBe(
-      "rakazo:///thread?botId=bot-1",
-    );
+    expect(
+      redirectSystemPath({
+        path: "rakazo://thread?botId=bot-1&name=Ada&spaceId=space-2&threadId=thread-9",
+        initial: false,
+      }),
+    ).toBe("/?threadId=thread-9&spaceId=space-2");
     expect(close).toHaveBeenCalledTimes(1);
-    expect(redirectSystemPath({ path: "rakazo://expo-sharing", initial: true })).toBe("/share");
+    expect(redirectSystemPath({ path: "/group-thread?groupId=group-1", initial: false })).toBe("/");
     expect(close).toHaveBeenCalledTimes(2);
+    expect(redirectSystemPath({ path: "rakazo://expo-sharing", initial: true })).toBe("/share");
+    expect(close).toHaveBeenCalledTimes(3);
     expect(redirectSystemPath({ path: "rakazo:///artifacts", initial: false })).toBe(
       "rakazo:///artifacts",
     );
-    expect(close).toHaveBeenCalledTimes(3);
+    expect(close).toHaveBeenCalledTimes(4);
     unregister();
   });
 });

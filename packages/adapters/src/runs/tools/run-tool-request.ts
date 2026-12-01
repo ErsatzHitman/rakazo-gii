@@ -48,6 +48,7 @@ import {
   vaultCardUseOf,
   vaultLoginUseOf,
 } from "../../secrets/vault/vault-card-use.js";
+import { SPECIALIST_WRITE_TOOL_NAMES } from "../../tools/builtin-specialists.tool-definition.js";
 import {
   isFleetApprovalTool,
   modelLabel,
@@ -70,7 +71,11 @@ import {
 } from "../lifecycle/run-effects.js";
 import { fleetPrepareDeps } from "../turn/run-model.js";
 import { refusal } from "../turn/tool-refusal.js";
-import { BUILTIN_AGENT_TOOL_NAMES, FLEET_WRITE_TOOL_NAMES_SET } from "./run-tool-selection.js";
+import {
+  BUILTIN_AGENT_TOOL_NAMES,
+  FLEET_WRITE_TOOL_NAMES_SET,
+  PEER_BOT_TOOL_NAMES,
+} from "./run-tool-selection.js";
 import { holdSharedPageSave } from "./run-tools-pages.js";
 import { scheduleCreateRefusal, scheduleUpdatePreview } from "./run-tools-tasks.js";
 import { USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
@@ -418,8 +423,17 @@ export async function prepareToolRequest(
   // A bot that archived itself only finishes its reply; retrying its own archive still reconciles.
   if ((ctx.state.selfArchived || bot.archivedAt) && !archivesItself(bot, name, args))
     return refusal("bot_archived", "You are archived, so no more tools can run. Send your reply.");
+  if (PEER_BOT_TOOL_NAMES.has(name))
+    return refusal(
+      "single_assistant",
+      "This Space has one assistant, so this tool does not apply.",
+    );
   if (
-    (SCHEDULE_TOOL_NAMES.has(name) || SKILL_TOOL_NAMES.has(name) || name === "remove_mcp_server") &&
+    (SCHEDULE_TOOL_NAMES.has(name) ||
+      SKILL_TOOL_NAMES.has(name) ||
+      SPECIALIST_WRITE_TOOL_NAMES.has(name) ||
+      (name === "run_subagent" && String(args.specialist ?? "").trim() !== "") ||
+      name === "remove_mcp_server") &&
     (ctx.source.messagingChannelRun ||
       (await deps.prisma.steeringMessage.findFirst({
         where: {

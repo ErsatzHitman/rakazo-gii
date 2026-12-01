@@ -23,11 +23,11 @@ import { resolveEncryptionKey } from "@rakazo/core/node/secrets-guard";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   chatHistoryRetentionDays,
-  createChatHistoryPruner,
   createRetentionPruner,
   createSecurityEventPruner,
   securityEventRetentionDays,
 } from "@rakazo/db";
+import { getLogger } from "@rakazo/logging";
 import { cliModelRuntime } from "../../cli-models/runtime.js";
 import { reconcileCloudAgents } from "../../cloud-agents/cloud-agent-service.js";
 import { createIdleComputerSweeper } from "../../computers/computer-idle.js";
@@ -444,7 +444,10 @@ export function createRunReconciler(
 ) {
   const { prisma, jobs, cloudAgent, paymentWallet, mediaGeneration } = deps;
   const { messagingDelivery, teamChat } = chat;
-  const chatHistoryDays = chatHistoryRetentionDays();
+  if (chatHistoryRetentionDays() !== null)
+    getLogger().warn(
+      "CHAT_HISTORY_RETENTION_DAYS is set but ignored: chat history is permanent and is never pruned",
+    );
   return createJobReconciler({
     prisma,
     jobs,
@@ -478,8 +481,6 @@ export function createRunReconciler(
       securityEventRetentionDays(),
     ),
     reconcileAuditLog: createAuditLogReconciler(prisma, auditLogConfig()),
-    reconcileChatHistoryRetention:
-      chatHistoryDays === null ? undefined : createChatHistoryPruner(prisma, chatHistoryDays),
     reconcileNativeCalendarRetention: createRetentionPruner(
       "native_calendar_requests",
       (now) => pruneExpiredNativeCalendarRequests(prisma, now),

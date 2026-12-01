@@ -14,7 +14,7 @@ import type { Actor, PublicBot, PublicTask } from "@rakazo/contracts";
 import { taskSettled } from "@rakazo/contracts";
 import { ClientError, deadlineSignal } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { runAsSystem, runAsTenant } from "@rakazo/db";
+import { findChiefId, runAsSystem, runAsTenant } from "@rakazo/db";
 import { clientErrorStatus } from "../client-error-status.js";
 import type { createRouter } from "../router.js";
 import { handleRpcError } from "../rpc-errors.js";
@@ -180,7 +180,11 @@ export function createBotAccess(deps: BotAccessDeps) {
     return listed.flat();
   }
 
-  /** A bot by id, or by a name only one of the caller's bots has. */
+  /**
+   * A bot by id, or by a name only one of the caller's bots has. A Space has one assistant, so
+   * the id or name of a bot that was folded into it, or is still waiting to be, reaches the
+   * Chief of Staff and integrations written for the old bots keep working.
+   */
   async function resolveBot(caller: BotCaller, ref: string) {
     const bots = await listBots(caller);
     const byId = bots.find((bot) => bot.id === ref);
@@ -189,7 +193,53 @@ export function createBotAccess(deps: BotAccessDeps) {
     if (named.length === 1) return named[0]!;
     if (named.length > 1)
       throw new ClientError("BAD_REQUEST", "More than one bot has that name; use its id");
+    const folded = await botsFoldedInto(bots, ref);
+    const chiefs = [...new Map(folded.map(({ chief }) => [chief.id, chief])).values()];
+    const exact = folded.find(({ byId: exactId }) => exactId);
+    if (exact) return exact.chief;
+    if (chiefs.length === 1) return chiefs[0]!;
+    if (chiefs.length > 1)
+      throw new ClientError("BAD_REQUEST", "More than one bot has that name; use its id");
     throw new ClientError("NOT_FOUND", "No bot with that id or name");
+  }
+
+  /** The Chiefs whose Space has another bot with this id or name. */
+  async function botsFoldedInto(chiefs: Array<PublicBot & { actor: Actor }>, ref: string) {
+    // Postgres stores no NUL byte, so such a ref names no bot and must not reach the query.
+    if (ref.includes("\u0000")) return [];
+    const found = await Promise.all(
+      chiefs
+        .filter(
+          (chief, at) =>
+            chiefs.findIndex((other) => other.actor.spaceId === chief.actor.spaceId) === at,
+        )
+        .map(async (chief) => {
+          const others = await runAsTenant(chief.actor, () =>
+            prisma.bot.findMany({
+              where: {
+                spaceId: chief.actor.spaceId,
+                kind: null,
+                OR: [{ id: ref }, { name: { equals: ref, mode: "insensitive" } }],
+              },
+              select: { id: true },
+            }),
+          );
+          return others.map((other) => ({ chief, byId: other.id === ref }));
+        }),
+    );
+    return found.flat();
+  }
+
+  /** The bot a follow-up goes to: the Chief when the task's own bot has been folded into it. */
+  async function currentBotId(actor: Actor, botId: string) {
+    return runAsTenant(actor, async () => {
+      const bot = await prisma.bot.findFirst({
+        where: { id: botId, spaceId: actor.spaceId },
+        select: { kind: true, archivedAt: true },
+      });
+      if (bot?.kind === "chief" && !bot.archivedAt) return botId;
+      return (await findChiefId(prisma, actor.spaceId)) ?? botId;
+    });
   }
 
   /** The task's Space as its owner's member, found by a narrow lookup that spans Spaces. */
@@ -292,7 +342,7 @@ export function createBotAccess(deps: BotAccessDeps) {
    */
   async function sendToTask(caller: BotCaller, taskId: string, text: string) {
     const { actor, botId } = await taskActor(caller, taskId);
-    const sent = await send(caller, actor, botId, text);
+    const sent = await send(caller, actor, await currentBotId(actor, botId), text);
     const [callback, joined] = await runAsTenant(actor, () =>
       Promise.all(
         [taskId, sent.taskId].map((id) =>

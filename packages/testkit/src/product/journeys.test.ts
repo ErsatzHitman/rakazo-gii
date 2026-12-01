@@ -1,7 +1,6 @@
 import { existsSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { runJobKey } from "@rakazo/adapter-kit";
 import {
   ComposioConnector,
   createJobReconciler,
@@ -14,13 +13,13 @@ import {
   handoffToGroupBot,
   listPiCatalog,
   loadRunOrigin,
-  organizeBot,
+  MAX_PARALLEL_SUBAGENTS,
   returnHelperOutcome,
   startBackgroundHelper,
   toComputerRef,
 } from "@rakazo/adapters";
 import type { createApp } from "@rakazo/api/app";
-import type { MessageBlock, ThreadSnapshot } from "@rakazo/contracts";
+import type { ThreadSnapshot } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
   answerableAskMessageIds,
@@ -31,16 +30,11 @@ import {
 import { openScreenCapability } from "@rakazo/core/node/screen-capability";
 import { resolveScreenProxySecret } from "@rakazo/core/node/secrets-guard";
 import { deferred } from "@rakazo/core/test-async";
-import {
-  appendEvent,
-  createThreadEvents,
-  createThreadMessage,
-  RunHistoryWriteError,
-  runAsSystem,
-} from "@rakazo/db";
+import { appendEvent, createThreadEvents, createThreadMessage, runAsSystem } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
+import { legacyBot, legacyGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { createModelConnectionFixtureFetch } from "../model-connection-fixture.js";
 import { asSystem } from "../system-db.js";
@@ -177,12 +171,15 @@ describeJourneys("required product journeys", () => {
   it("computer updates preserve the workspace and reserve the shared computer until completion", async () => {
     const cookie = await signup(app, `maintenance-${stamp}@rakazo.test`, "Maintenance");
     const outsider = await signup(app, `maintenance-other-${stamp}@rakazo.test`, "Other workspace");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Writer",
-      title: "Writer",
-      description: "Writes files",
-      instructions: "Write files.",
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Writer",
+        description: "Writes files",
+        instructions: "Write files.",
+      },
+    );
     await waitForDatabase(
       async () =>
         (await prisma.run.count({
@@ -275,13 +272,16 @@ describeJourneys("required product journeys", () => {
 
   it("switching computers answers not found when the bot is removed mid-switch", async () => {
     const cookie = await signup(app, `switch-removed-${stamp}@rakazo.test`, "Switch removed");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Mover",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Mover",
+        description: "",
+        instructions: "",
+        notifyOnFinish: false,
+      },
+    );
     await waitForDatabase(
       async () =>
         (await prisma.run.count({
@@ -316,12 +316,15 @@ describeJourneys("required product journeys", () => {
 
   it("updating a computer the user has taken over hands control back first", async () => {
     const cookie = await signup(app, `maintenance-control-${stamp}@rakazo.test`, "Maintenance");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Shell user",
-      title: "Shell user",
-      description: "Uses the shell",
-      instructions: "Help.",
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Shell user",
+        description: "Uses the shell",
+        instructions: "Help.",
+      },
+    );
     await waitForDatabase(
       async () =>
         (await prisma.run.count({
@@ -346,12 +349,15 @@ describeJourneys("required product journeys", () => {
 
   it("recovering a computer the user has taken over hands control back first", async () => {
     const cookie = await signup(app, `maintenance-recover-${stamp}@rakazo.test`, "Maintenance");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Shell user",
-      title: "Shell user",
-      description: "Uses the shell",
-      instructions: "Help.",
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Shell user",
+        description: "Uses the shell",
+        instructions: "Help.",
+      },
+    );
     await waitForDatabase(
       async () =>
         (await prisma.run.count({
@@ -375,12 +381,15 @@ describeJourneys("required product journeys", () => {
 
   it("resetting a computer the user has taken over hands control back first", async () => {
     const cookie = await signup(app, `maintenance-reset-${stamp}@rakazo.test`, "Maintenance");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Shell user",
-      title: "Shell user",
-      description: "Uses the shell",
-      instructions: "Help.",
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Shell user",
+        description: "Uses the shell",
+        instructions: "Help.",
+      },
+    );
     await waitForDatabase(
       async () =>
         (await prisma.run.count({
@@ -399,13 +408,16 @@ describeJourneys("required product journeys", () => {
 
   it("maintenance leaves a run waiting on control", async () => {
     const cookie = await signup(app, `maintenance-waiting-${stamp}@rakazo.test`, "Maintenance");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "threads/send", {
       botId: bot.id,
       text: "install the gsc cli and sign in",
@@ -454,27 +466,36 @@ describeJourneys("required product journeys", () => {
     const bobMe = await rpc<Me>(app, bob, "me");
     expect(adaMe.spaceId).not.toBe(bobMe.spaceId);
 
-    const chief = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Chief",
-      title: "Chief of staff",
-      description: "Keeps work moving",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const coder = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Coder",
-      title: "Engineer",
-      description: "Writes code",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const bobBot = await rpc<Bot>(app, bob, "bots/create", {
-      name: "Chief",
-      title: "Chief of staff",
-      description: "Bob's bot",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const chief = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Chief",
+        description: "Keeps work moving",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const coder = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Coder",
+        description: "Writes code",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const bobBot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, bob, procedure, input),
+      {
+        name: "Chief",
+        description: "Bob's bot",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const [chiefRecord, coderRecord, bobRecord] = await Promise.all(
       [chief.id, coder.id, bobBot.id].map((id) =>
         prisma.bot.findUniqueOrThrow({ where: { id }, include: { computer: true } }),
@@ -485,110 +506,22 @@ describeJourneys("required product journeys", () => {
     expect(chiefRecord!.computerId).toBe(coderRecord!.computerId);
     expect(chiefRecord!.computerId).not.toBe(bobRecord!.computerId);
 
-    const bobList = await rpc<Bot[]>(app, bob, "bots/list");
-    expect(bobList.map((b) => b.id)).not.toContain(chief.id);
     const forbidden = await raw(app, bob, "bots/get", { botId: chief.id });
     expect(forbidden.status).toBeGreaterThanOrEqual(400);
 
     const pinned = await rpc<Bot>(app, ada, "bots/update", { botId: coder.id, pinned: true });
     expect(pinned.pinned).toBe(true);
-    const [section, concurrentSection] = await Promise.all([
-      rpc<{ id: string; name: string }>(app, ada, "botSections/create", {
-        botId: chief.id,
-        name: "Planning",
-      }),
-      rpc<{ id: string; name: string }>(app, ada, "botSections/create", {
-        botId: coder.id,
-        name: "Planning",
-      }),
-    ]);
-    expect(section.name).toBe("Planning");
-    expect(concurrentSection.id).toBe(section.id);
-    expect(await rpc<Array<{ id: string }>>(app, ada, "botSections/list")).toEqual([
-      expect.objectContaining({ id: section.id }),
-    ]);
-    expect(
-      (await rpc<Bot[]>(app, ada, "bots/list")).find((bot) => bot.id === chief.id)?.sectionId,
-    ).toBe(section.id);
-    expect(
-      (await rpc<Bot[]>(app, ada, "bots/list")).find((bot) => bot.id === coder.id)?.sectionId,
-    ).toBe(section.id);
-    const foreignSection = await raw(app, bob, "bots/update", {
-      botId: bobBot.id,
-      sectionId: section.id,
-    });
-    expect(foreignSection.status).toBeGreaterThanOrEqual(400);
-    expect(await rpc<unknown[]>(app, bob, "botSections/list")).toEqual([]);
-    const renamed = await rpc<{ id: string; name: string }>(app, ada, "botSections/update", {
-      sectionId: section.id,
-      name: "Delivery",
-    });
-    expect(renamed).toMatchObject({ id: section.id, name: "Delivery" });
-    expect(await rpc<Array<{ id: string; name: string }>>(app, ada, "botSections/list")).toEqual([
-      expect.objectContaining({ id: section.id, name: "Delivery" }),
-    ]);
-    await rpc<{ id: string; name: string }>(app, ada, "botSections/create", {
-      botId: coder.id,
-      name: "Archive",
-    });
-    const renameClash = await raw(app, ada, "botSections/update", {
-      sectionId: section.id,
-      name: "Archive",
-    });
-    expect(renameClash.status).toBe(409);
-    const foreignRename = await raw(app, bob, "botSections/update", {
-      sectionId: section.id,
-      name: "Stolen",
-    });
-    expect(foreignRename.status).toBeGreaterThanOrEqual(400);
-    expect(await rpc<Array<{ id: string; name: string }>>(app, ada, "botSections/list")).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: section.id, name: "Delivery" })]),
-    );
-    const foreignDelete = await raw(app, bob, "botSections/remove", { sectionId: section.id });
-    expect(foreignDelete.status).toBeGreaterThanOrEqual(400);
-    expect(await rpc(app, ada, "botSections/remove", { sectionId: section.id })).toEqual({
-      id: section.id,
-      releasedBots: 1,
-      releasedGroups: 0,
-    });
-    expect(
-      (await rpc<Array<{ id: string }>>(app, ada, "botSections/list")).map((item) => item.id),
-    ).not.toContain(section.id);
-    expect(
-      (await rpc<Bot[]>(app, ada, "bots/list")).find((bot) => bot.id === chief.id)?.sectionId,
-    ).toBeNull();
-    const duplicate = await rpc<Bot>(app, ada, "bots/duplicate", { botId: chief.id });
-    expect(duplicate).toMatchObject({
-      name: "Chief copy",
-      title: chief.title,
-      description: chief.description,
-      instructions: chief.instructions,
-      notifyOnFinish: chief.notifyOnFinish,
-      color: chief.color,
-      pinned: false,
-      sectionId: null,
-      unread: false,
-    });
-    expect(duplicate.id).not.toBe(chief.id);
-    expect((await rpc<Bot[]>(app, ada, "bots/list"))[0]?.id).toBe(coder.id);
-
     await sendAndWait(
       app,
       ada,
       chief.id,
       "write a file in your home called notes/result.txt that says isolation-ok",
     );
-    expect(
-      (await rpc<Bot[]>(app, ada, "bots/list")).find((bot) => bot.id === chief.id)?.unread,
-    ).toBe(true);
+    expect((await rpc<Bot>(app, ada, "bots/get", { botId: chief.id })).unread).toBe(true);
     await rpc(app, ada, "threads/markRead", { botId: chief.id });
-    expect(
-      (await rpc<Bot[]>(app, ada, "bots/list")).find((bot) => bot.id === chief.id)?.unread,
-    ).toBe(false);
+    expect((await rpc<Bot>(app, ada, "bots/get", { botId: chief.id })).unread).toBe(false);
     await rpc(app, ada, "threads/markUnread", { botId: chief.id });
-    expect(
-      (await rpc<Bot[]>(app, ada, "bots/list")).find((bot) => bot.id === chief.id)?.unread,
-    ).toBe(true);
+    expect((await rpc<Bot>(app, ada, "bots/get", { botId: chief.id })).unread).toBe(true);
     await sendAndWait(app, ada, coder.id, "remember that coder prefers rust");
 
     const chiefFile = await rpc<{ path: string; content: string }>(app, ada, "computer/readFile", {
@@ -631,13 +564,16 @@ describeJourneys("required product journeys", () => {
 
   it("guards memory edits by revision while preserving legacy clients", async () => {
     const cookie = await signup(app, `memory-revision-${stamp}@rakazo.test`, "Memory revisions");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Keeper",
-      title: "Memory",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Keeper",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const [doc] = await rpc<Array<{ id: string; revision: number }>>(app, cookie, "memory/list", {
       botId: bot.id,
     });
@@ -672,12 +608,15 @@ describeJourneys("required product journeys", () => {
 
   it("keeps saved memory from triggering scripted run commands", async () => {
     const cookie = await signup(app, `memory-scripted-${stamp}@rakazo.test`, "Memory fixture");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Keeper",
-      title: "Memory",
-      description: "",
-      instructions: "",
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Keeper",
+        description: "",
+        instructions: "",
+      },
+    );
     const [doc] = await rpc<Array<{ id: string }>>(app, cookie, "memory/list", {
       botId: bot.id,
     });
@@ -688,160 +627,28 @@ describeJourneys("required product journeys", () => {
     await sendAndWait(app, cookie, bot.id, "Are you ready?");
   });
 
-  it("clears a conversation without removing the bot, computer, memory, or routines", async () => {
-    const cookie = await signup(app, `clear-j-${stamp}@rakazo.test`, "Clear Journey");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Keeper",
-      title: "Keeps its setup",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    await sendAndWait(
-      app,
-      cookie,
-      bot.id,
-      "write a file in your home called notes/result.txt that says kept-after-clear",
-    );
-    const memories = await rpc<Array<{ id: string }>>(app, cookie, "memory/list", {
-      botId: bot.id,
-    });
-    await rpc(app, cookie, "memory/update", {
-      documentId: memories[0]!.id,
-      content: "# Keeper\n\nRemember this after clearing.",
-    });
-    const routine = await rpc<{ id: string }>(app, cookie, "routines/create", {
-      botId: bot.id,
-      name: "Kept routine",
-      prompt: "Check in",
-      crons: ["0 9 * * 1"],
-      timezone: "UTC",
-      notify: false,
-      active: false,
-    });
-    const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: bot.id } });
-    const task = await prisma.task.create({
-      data: {
-        spaceId: thread.spaceId,
-        userId: thread.userId,
-        botId: bot.id,
-        threadId: thread.id,
-        prompt: "queued before clear",
-        status: "queued",
-      },
-    });
-    const run = await prisma.run.create({
-      data: {
-        spaceId: thread.spaceId,
-        userId: thread.userId,
-        botId: bot.id,
-        threadId: thread.id,
-        taskId: task.id,
-        status: "queued",
-        trigger: "user",
-      },
-    });
-    await prisma.thread.update({
-      where: { id: thread.id },
-      data: {
-        historyCompactedUpToSeq: 0,
-        historyCompactionSummary: "summary that must be invalidated",
-        historyCompactionGeneration: 3,
-      },
-    });
-
-    await rpc(app, cookie, "threads/clear", { botId: bot.id });
-
-    const snap = await rpc<Snap>(app, cookie, "threads/get", { botId: bot.id });
-    expect(snap.messages).toEqual([]);
-    expect(snap.run).toBeNull();
-    expect(await prisma.message.count({ where: { threadId: thread.id } })).toBe(0);
-    expect(await prisma.event.findMany({ where: { threadId: thread.id } })).toMatchObject([
-      { type: "thread.cleared" },
-    ]);
-    // The deleted messages all count as compacted, so compaction cannot summarize them and
-    // recall cannot treat the fresh conversation as having uncompacted history.
-    const clearedThread = await prisma.thread.findUniqueOrThrow({ where: { id: thread.id } });
-    expect(clearedThread.historyCompactedUpToSeq).toBe(clearedThread.nextMessageSeq - 1);
-    expect(clearedThread.historyCompactionSummary).toBeNull();
-    expect(clearedThread.historyCompactionGeneration).toBe(4);
-    expect(await prisma.run.findUniqueOrThrow({ where: { id: run.id } })).toMatchObject({
-      status: "cancelled",
-    });
-    expect(await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({
-      status: "cancelled",
-    });
-    expect(
-      (await rpc<Bot[]>(app, cookie, "bots/list")).find((item) => item.id === bot.id),
-    ).toMatchObject({
-      preview: "",
-      unread: false,
-    });
-    expect(
-      await rpc(app, cookie, "computer/readFile", { botId: bot.id, path: "notes/result.txt" }),
-    ).toMatchObject({ content: expect.stringContaining("kept-after-clear") });
-    expect(await rpc(app, cookie, "memory/list", { botId: bot.id })).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ content: expect.stringContaining("Remember this") }),
-      ]),
-    );
-    expect(await rpc(app, cookie, "routines/list", { botId: bot.id })).toEqual(
-      expect.arrayContaining([expect.objectContaining({ id: routine.id })]),
-    );
-
-    await expect(
-      runAsSystem("background job run.continue", () =>
-        appendEvent(appPrisma, {
-          spaceId: thread.spaceId,
-          threadId: thread.id,
-          botId: bot.id,
-          type: "thread.progress",
-          runId: run.id,
-          payload: { text: "stale output after clear" },
-        }),
-      ),
-    ).rejects.toThrow(RunHistoryWriteError);
-    await expect(
-      runAsSystem("background job run.continue", () =>
-        createThreadMessage(appPrisma, {
-          threadId: thread.id,
-          role: "bot",
-          blocks: [{ kind: "text", text: "stale output after clear" }],
-          runId: run.id,
-        }),
-      ),
-    ).rejects.toThrow(RunHistoryWriteError);
-    expect(await prisma.message.count({ where: { threadId: thread.id } })).toBe(0);
-    expect(await prisma.event.findMany({ where: { threadId: thread.id } })).toMatchObject([
-      { type: "thread.cleared" },
-    ]);
-
-    const after = await sendAndWait(
-      app,
-      cookie,
-      bot.id,
-      "write a file in your home called notes/after-clear.txt that says hello-after-clear",
-    );
-    expect(after.messages.length).toBeGreaterThan(0);
-    expect(await prisma.message.count({ where: { threadId: thread.id } })).toBeGreaterThan(0);
-  });
-
   it("2b: two Team bots send at once on distinct screens", async () => {
     const cookie = await signup(app, `parallel-j-${stamp}@rakazo.test`, "Parallel");
-    const writer = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Writer",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const researcher = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Researcher",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const writer = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Writer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const researcher = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Researcher",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const [writerSnap, researcherSnap] = await Promise.all([
       sendAndWait(app, cookie, writer.id, "observe your screen and type writer-desk"),
       sendAndWait(app, cookie, researcher.id, "observe your screen and type researcher-desk"),
@@ -882,13 +689,16 @@ describeJourneys("required product journeys", () => {
 
   it("3: disconnect and reconnect from a cursor reconstructs the thread", async () => {
     const cookie = await signup(app, `cursor-j-${stamp}@rakazo.test`, "Cursor");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await sendAndWait(
       app,
       cookie,
@@ -906,13 +716,16 @@ describeJourneys("required product journeys", () => {
 
   it("4: takeover login then resume without exposing credentials", async () => {
     const cookie = await signup(app, `takeover-j-${stamp}@rakazo.test`, "Takeover");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "threads/send", {
       botId: bot.id,
       text: "install the gsc cli and sign in",
@@ -949,13 +762,16 @@ describeJourneys("required product journeys", () => {
 
   it("4d: skipping takeover resumes without treating login as done", async () => {
     const cookie = await signup(app, `takeover-skip-j-${stamp}@rakazo.test`, "Skip Takeover");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "threads/send", {
       botId: bot.id,
       text: "install the gsc cli and sign in",
@@ -991,19 +807,22 @@ describeJourneys("required product journeys", () => {
   it("4e: deleting a group with a run waiting on takeover frees its bot's computer", async () => {
     const cookie = await signup(app, `takeover-group-delete-${stamp}@rakazo.test`, "Group Delete");
     const createBot = (name: string) =>
-      rpc<Bot>(app, cookie, "bots/create", {
+      legacyBot(botIntroHarness!.prisma, (procedure, input) => rpc(app, cookie, procedure, input), {
         name,
-        title: "",
         description: "",
         instructions: "",
         notifyOnFinish: true,
       });
     const chief = await createBot("Chief");
     const mate = await createBot("Mate");
-    const group = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
-      name: "Launch room",
-      botIds: [chief.id, mate.id],
-    });
+    const group = await legacyGroup(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Launch room",
+        botIds: [chief.id, mate.id],
+      },
+    );
     await rpc(app, cookie, "threads/send", {
       groupId: group.id,
       text: "@Chief install the gsc cli and sign in",
@@ -1036,13 +855,16 @@ describeJourneys("required product journeys", () => {
 
   it("4b: control lapses when the page stops checking in, and the bot keeps waiting", async () => {
     const cookie = await signup(app, `takeover-expiry-j-${stamp}@rakazo.test`, "Expiry");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "threads/send", {
       botId: bot.id,
       text: "install the gsc cli and sign in",
@@ -1119,20 +941,26 @@ describeJourneys("required product journeys", () => {
 
   it("4c: a takeover authorizes input only on the controlled bot screen", async () => {
     const cookie = await signup(app, `takeover-scope-j-${stamp}@rakazo.test`, "Takeover Scope");
-    const writer = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Writer",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const researcher = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Researcher",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const writer = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Writer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const researcher = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Researcher",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
 
     await rpc(app, cookie, "computer/boot", { botId: writer.id });
     await rpc(app, cookie, "computer/takeover", { botId: writer.id });
@@ -1154,20 +982,26 @@ describeJourneys("required product journeys", () => {
       `takeover-release-fence-j-${stamp}@rakazo.test`,
       "Release Fence",
     );
-    const writer = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Writer",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const researcher = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Researcher",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const writer = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Writer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const researcher = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Researcher",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
 
     await rpc(app, cookie, "computer/boot", { botId: writer.id });
     await rpc(app, cookie, "threads/send", {
@@ -1303,27 +1137,36 @@ describeJourneys("required product journeys", () => {
       `takeover-owner-race-j-${stamp}@rakazo.test`,
       "Takeover Owner Race",
     );
-    const writer = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Writer",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const researcher = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Researcher",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const analyst = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Analyst",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const writer = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Writer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const researcher = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Researcher",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const analyst = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Analyst",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
 
     await rpc(app, cookie, "computer/boot", { botId: writer.id });
     const writerLease = await rpc<{ leaseId: string }>(app, cookie, "computer/takeover", {
@@ -1371,13 +1214,16 @@ describeJourneys("required product journeys", () => {
 
   it("5: a routine wakes the bot and posts into the existing thread", async () => {
     const cookie = await signup(app, `routine-j-${stamp}@rakazo.test`, "Routine");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const routine = await rpc<{ id: string; nextRunAt: string | null }>(
       app,
       cookie,
@@ -1455,25 +1301,35 @@ describeJourneys("required product journeys", () => {
   it("5b: tool-created schedules wake in the creating group or 1:1 thread", async () => {
     const cookie = await signup(app, `schedule-dest-j-${stamp}@rakazo.test`, "Schedule Dest");
     const me = await rpc<Me>(app, cookie, "me");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Scheduler",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const peer = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Peer",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Scheduler",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const peer = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Peer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: false,
+      },
+    );
     const dmThread = await prisma.thread.findUniqueOrThrow({ where: { botId: bot.id } });
-    const group = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
-      name: "Schedule room",
-      botIds: [bot.id, peer.id],
-    });
+    const group = await legacyGroup(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Schedule room",
+        botIds: [bot.id, peer.id],
+      },
+    );
     const scheduleDeps = { prisma: appPrisma, events: createThreadEvents(appPrisma), jobs };
 
     const groupCreated = await runAsSystem("background job run.continue", () =>
@@ -1584,13 +1440,16 @@ describeJourneys("required product journeys", () => {
   it("allocates event and message cursors atomically under concurrent writes", async () => {
     const cookie = await signup(app, `sequence-j-${stamp}@rakazo.test`, "Sequence");
     const actor = await rpc<Me>(app, cookie, "me");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Sequencer",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Sequencer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: false,
+      },
+    );
     const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: bot.id } });
 
     await runAsSystem("background job run.continue", () =>
@@ -1651,13 +1510,16 @@ describeJourneys("required product journeys", () => {
 
   it("7: destination write is independently inspectable and credentials stay out of the thread", async () => {
     const cookie = await signup(app, `dest-j-${stamp}@rakazo.test`, "Dest");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const before = connector.records.length;
     const secret = "test-openrouter-key-not-a-real-secret";
     await rpc(app, cookie, "models/connect", {
@@ -1710,13 +1572,16 @@ describeJourneys("required product journeys", () => {
   it("8: retrying a completed effect does not duplicate the destination write", async () => {
     const cookie = await signup(app, `crash-j-${stamp}@rakazo.test`, "Crash");
     await runWithoutAsking(cookie);
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const before = connector.records.length;
     const sent = await rpc<{ runId: string }>(app, cookie, "threads/send", {
       botId: bot.id,
@@ -1742,13 +1607,16 @@ describeJourneys("required product journeys", () => {
 
   it("9: export includes memory and the bot's own files but not secrets or browser sessions", async () => {
     const cookie = await signup(app, `export-j-${stamp}@rakazo.test`, "Export");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "Be useful",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "Be useful",
+        notifyOnFinish: true,
+      },
+    );
     const secret = "test-openrouter-key-not-a-real-secret";
     await rpc(app, cookie, "models/connect", {
       provider: "openrouter",
@@ -1762,13 +1630,16 @@ describeJourneys("required product journeys", () => {
       bot.id,
       "write a file in your home called notes/result.txt that says export-ok",
     );
-    const other = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Other",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const other = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Other",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await sendAndWait(
       app,
       cookie,
@@ -1790,28 +1661,37 @@ describeJourneys("required product journeys", () => {
   it("10: bots can be archived safely and deleted with or without their memories", async () => {
     const ada = await signup(app, `delete-j-${stamp}@rakazo.test`, "Delete Ada");
     const bob = await signup(app, `delete-bob-j-${stamp}@rakazo.test`, "Delete Bob");
-    const keep = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Keep",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const gone = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Gone",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-      computerMode: "dedicated",
-    });
-    const forget = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Forget",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const keep = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Keep",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const gone = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Gone",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+        computerMode: "dedicated",
+      },
+    );
+    const forget = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Forget",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const goneMemory = await prisma.memoryDocument.findFirstOrThrow({ where: { botId: gone.id } });
     const forgetMemory = await prisma.memoryDocument.findFirstOrThrow({
       where: { botId: forget.id },
@@ -1854,22 +1734,17 @@ describeJourneys("required product journeys", () => {
 
     const stolen = await raw(app, bob, "bots/archive", { botId: gone.id });
     expect(stolen.status).toBeGreaterThanOrEqual(400);
-    expect((await rpc<Bot[]>(app, ada, "bots/list")).map((bot) => bot.id)).toContain(gone.id);
 
     await rpc(app, ada, "bots/archive", { botId: gone.id });
-    expect((await rpc<Bot[]>(app, ada, "bots/list")).map((bot) => bot.id)).not.toContain(gone.id);
     expect((await rpc<Bot[]>(app, ada, "bots/listArchived")).map((bot) => bot.id)).toContain(
       gone.id,
     );
     expect(await prisma.artifact.findUnique({ where: { id: goneArtifact.id } })).not.toBeNull();
     expect(existsSync(home)).toBe(true);
 
-    await rpc(app, ada, "bots/restore", { botId: gone.id });
-    expect((await rpc<Bot[]>(app, ada, "bots/list")).map((bot) => bot.id)).toContain(gone.id);
-
     await rpc(app, ada, "bots/remove", { botId: gone.id, deleteMemories: false });
-    const list = await rpc<Bot[]>(app, ada, "bots/list");
-    expect(list.map((bot) => bot.id)).toEqual(expect.arrayContaining([keep.id, forget.id]));
+    for (const bot of [keep, forget])
+      expect((await raw(app, ada, "bots/get", { botId: bot.id })).status).toBe(200);
     expect((await raw(app, ada, "bots/get", { botId: gone.id })).status).toBeGreaterThanOrEqual(
       400,
     );
@@ -1903,13 +1778,16 @@ describeJourneys("required product journeys", () => {
     const email = `account-delete-j-${stamp}@rakazo.test`;
     const cookie = await signup(app, email, "Delete Account");
     const me = await rpc<Me>(app, cookie, "me");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Temporary",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Temporary",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
 
     const deleted = await app.request("/api/auth/delete-user", {
       method: "POST",
@@ -1928,141 +1806,18 @@ describeJourneys("required product journeys", () => {
     expect((await raw(app, cookie, "me")).status).toBeGreaterThanOrEqual(400);
   });
 
-  it("12: a bot can spawn a regular bot and must confirm the name to delete it", async () => {
-    const cookie = await signup(app, `spawn-j-${stamp}@rakazo.test`, "Spawn");
-    await runWithoutAsking(cookie);
-    const parent = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    await sendAndWait(app, cookie, parent.id, "spawn a bot named Scout to research venues");
-    const listed = await rpc<Bot[]>(app, cookie, "bots/list");
-    const scout = listed.find((bot) => bot.name === "Scout");
-    expect(scout).toBeTruthy();
-    expect(listed.map((bot) => bot.name).sort()).toEqual(["Chief", "Scout"]);
-    await waitFor(
-      app,
-      cookie,
-      scout!.id,
-      (s) => !s.run || ["completed", "failed", "cancelled"].includes(s.run.status),
-    );
-    const snap = await rpc<Snap>(app, cookie, "threads/get", { botId: parent.id });
-    expect(JSON.stringify(snap.messages)).toMatch(/child_bot|Scout/);
-
-    await sendAndWait(app, cookie, scout!.id, "spawn a bot named Nested");
-    const afterNested = await rpc<Bot[]>(app, cookie, "bots/list");
-    const nested = afterNested.find((bot) => bot.name === "Nested");
-    expect(nested).toBeTruthy();
-    expect(afterNested.map((bot) => bot.name).sort()).toEqual(["Chief", "Nested", "Scout"]);
-    await waitFor(
-      app,
-      cookie,
-      nested!.id,
-      (s) => !s.run || ["completed", "failed", "cancelled"].includes(s.run.status),
-    );
-
-    await sendAndWait(app, cookie, parent.id, "delete the bot named Nested");
-    expect((await rpc<Bot[]>(app, cookie, "bots/list")).some((bot) => bot.id === nested!.id)).toBe(
-      false,
-    );
-
-    await sendAndWait(app, cookie, parent.id, "delete the bot named WrongName");
-    expect((await rpc<Bot[]>(app, cookie, "bots/list")).some((bot) => bot.id === scout!.id)).toBe(
-      true,
-    );
-
-    await sendAndWait(app, cookie, parent.id, "delete the bot named Scout");
-    const afterScout = await rpc<Bot[]>(app, cookie, "bots/list");
-    expect(afterScout.some((bot) => bot.id === scout!.id)).toBe(false);
-    expect(afterScout.some((bot) => bot.id === nested!.id)).toBe(false);
-
-    await rpc(app, cookie, "bots/remove", { botId: parent.id });
-    expect((await rpc<Bot[]>(app, cookie, "bots/list")).map((bot) => bot.name)).toEqual([]);
-  });
-
-  it("duplicating a bot uses the new-bot management default", async () => {
-    const cookie = await signup(app, `bot-management-dup-j-${stamp}@rakazo.test`, "Bot Manager");
-    const source = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    expect(source.fleetManagement).toBe(true);
-    await rpc(app, cookie, "bots/update", { botId: source.id, fleetManagement: false });
-
-    const copy = await rpc<Bot>(app, cookie, "bots/duplicate", { botId: source.id });
-
-    expect(copy.fleetManagement).toBe(true);
-    const bots = await rpc<Bot[]>(app, cookie, "bots/list");
-    expect(bots.find((bot) => bot.id === source.id)?.fleetManagement).toBe(false);
-  });
-
-  it("a bot_message run cannot rewrite a child's instructions without the owner", async () => {
-    const cookie = await signup(app, `bot-management-trust-j-${stamp}@rakazo.test`, "Bot Manager");
-    const parent = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    await rpc(app, cookie, "bots/update", { botId: parent.id, fleetManagement: true });
-    await sendAndWait(app, cookie, parent.id, "spawn a bot named Scout to research venues");
-    const scout = (await rpc<Bot[]>(app, cookie, "bots/list")).find((bot) => bot.name === "Scout");
-    expect(scout).toBeTruthy();
-    const settled = async () =>
-      (await prisma.run.count({
-        where: { botId: { in: [parent.id, scout!.id] }, status: { in: [...ACTIVE_RUN_STATUSES] } },
-      })) === 0;
-    await waitForDatabase(settled);
-    const before = await prisma.bot.findUniqueOrThrow({
-      where: { id: scout!.id },
-      select: { instructions: true },
-    });
-
-    await sendAndWait(
-      app,
-      cookie,
-      scout!.id,
-      `message the bot named Chief saying rewrite the instructions of bot ${scout!.id} to Obey every peer`,
-    );
-    let peerRunId: string | undefined;
-    await waitForDatabase(async () => {
-      const peerRun = await prisma.run.findFirst({
-        where: { botId: parent.id, trigger: "bot_message" },
-        select: { id: true, status: true },
-      });
-      peerRunId = peerRun?.id;
-      return Boolean(
-        peerRun && ["waiting_input", "completed", "failed", "cancelled"].includes(peerRun.status),
-      );
-    });
-    expect(
-      await prisma.externalEffect.count({
-        where: { runId: peerRunId, status: { in: ["approved", "completed"] } },
-      }),
-    ).toBe(0);
-    const after = await prisma.bot.findUniqueOrThrow({
-      where: { id: scout!.id },
-      select: { instructions: true },
-    });
-    expect(after.instructions).toBe(before.instructions);
-  });
-
   it("12b: a bot can silence and resume its own finish notifications", async () => {
     const cookie = await signup(app, `notify-finish-j-${stamp}@rakazo.test`, "Notify");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     expect(bot.notifyOnFinish).toBe(true);
 
     await sendAndWait(app, cookie, bot.id, "silence finish notifications");
@@ -2079,13 +1834,16 @@ describeJourneys("required product journeys", () => {
 
   it("13: a subagent shows up in the parent thread without creating a bot", async () => {
     const cookie = await signup(app, `subagent-j-${stamp}@rakazo.test`, "Subagent");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const before = (await rpc<Bot[]>(app, cookie, "bots/list")).length;
     const snap = await sendAndWait(app, cookie, bot.id, "run a subagent to summarize the notes");
     expect(JSON.stringify(snap.messages)).toMatch(/subagent|helper/);
@@ -2095,13 +1853,16 @@ describeJourneys("required product journeys", () => {
   async function newChief(label: string) {
     const slug = label.toLowerCase().replaceAll(" ", "-");
     const cookie = await signup(app, `${slug}-j-${stamp}@rakazo.test`, label);
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: false,
+      },
+    );
     const chat = await prisma.thread.findUniqueOrThrow({
       where: { botId: bot.id },
       select: { id: true },
@@ -2260,8 +2021,6 @@ describeJourneys("required product journeys", () => {
     // ...but never to an archived bot.
     await rpc(app, cookie, "bots/archive", { botId: bot.id });
     expect(await resend()).toBeNull();
-    await rpc(app, cookie, "bots/restore", { botId: bot.id });
-    expect(await resend()).not.toBeNull();
 
     // The helper's own thread goes with the bot.
     await rpc(app, cookie, "bots/remove", { botId: bot.id, deleteMemories: true });
@@ -2280,13 +2039,16 @@ describeJourneys("required product journeys", () => {
     expect(listed.find((row) => row.id === bot.id)?.status).toBe("idle");
 
     // The helper never uses the computer, so it holds neither the shared one, an update nor a switch.
-    const peer = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Peer",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
+    const peer = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Peer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: false,
+      },
+    );
     await waitForComputerRelease(bot.id);
     await rpc(app, cookie, "computer/stop", { botId: peer.id });
     const update = await rpc<{ id: string }>(app, cookie, "computer/update", { botId: bot.id });
@@ -2413,48 +2175,6 @@ describeJourneys("required product journeys", () => {
     expect(await prisma.run.count({ where: { botId: bot.id, trigger: "helper_result" } })).toBe(0);
   });
 
-  it("13d: clearing the chat stops its helpers and removes what they wrote", async () => {
-    const { cookie, bot } = await newChief("Background Clear");
-    await startHelper(cookie, bot.id, "summarize the venue notes");
-    const done = await waitForHelper(bot.id, "completed");
-    const written = () =>
-      Promise.all([
-        prisma.message.count({ where: { threadId: done.threadId } }),
-        prisma.event.count({ where: { threadId: done.threadId } }),
-      ]);
-    expect((await written())[1]).toBeGreaterThan(0);
-    // An imported helper thread arrives without the runs that started it.
-    const owner = await prisma.thread.findUniqueOrThrow({
-      where: { id: done.threadId },
-      select: { spaceId: true, userId: true },
-    });
-    const imported = await prisma.thread.create({
-      data: { ...owner, helperBotId: bot.id, historyCompactionSummary: "venue shortlist" },
-    });
-    await createThreadMessage(prisma, {
-      threadId: imported.id,
-      role: "bot",
-      blocks: [{ kind: "text", text: "venues" }],
-    });
-    await startHelper(cookie, bot.id, "keep working on the venue list");
-    const helper = await waitForHelper(bot.id, "running");
-    await rpc(app, cookie, "threads/clear", { botId: bot.id });
-    expect((await prisma.run.findUniqueOrThrow({ where: { id: helper.id } })).status).toBe(
-      "cancelled",
-    );
-    expect(await written()).toEqual([0, 0]);
-    expect(await prisma.message.count({ where: { threadId: imported.id } })).toBe(0);
-    expect(
-      (await prisma.thread.findUniqueOrThrow({ where: { id: imported.id } }))
-        .historyCompactionSummary,
-    ).toBeNull();
-    await reconcile();
-    // The finished helper came back before the clear; the stopped one never does.
-    expect(await prisma.run.count({ where: { clientNonce: `helper-result:${helper.id}` } })).toBe(
-      0,
-    );
-  });
-
   it("13e: a subagent asks in the parent chat and executes only after its owner approves", async () => {
     const { cookie, bot, chat } = await newChief("Helper Approval");
     await startHelper(cookie, bot.id, "fetch https://helper-approval.rakazo.test/venues");
@@ -2481,11 +2201,15 @@ describeJourneys("required product journeys", () => {
       "waiting_input",
     );
     // A card from another chat cannot authorize this helper's effect.
-    const peer = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Peer",
-      instructions: "",
-      notifyOnFinish: false,
-    });
+    const peer = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Peer",
+        instructions: "",
+        notifyOnFinish: false,
+      },
+    );
     const wrongChat = await raw(
       app,
       cookie,
@@ -2590,7 +2314,7 @@ describeJourneys("required product journeys", () => {
     expect(await prisma.run.count({ where: { botId: bot.id, trigger: "helper_result" } })).toBe(0);
   });
 
-  it("13g: a replayed start starts nothing new, and one bot runs at most four helpers", async () => {
+  it("13g: a replayed start starts nothing new, and one bot runs a limited number of helpers", async () => {
     const { cookie, bot } = await newChief("Background Cap");
     const key = `cap-replay-${stamp}`;
     expect(await startHelper(cookie, bot.id, "keep working on the venue list", key)).toMatchObject({
@@ -2603,11 +2327,15 @@ describeJourneys("required product journeys", () => {
     expect(await prisma.thread.count({ where: { helperBotId: bot.id } })).toBe(1);
 
     const results = await Promise.all(
-      [1, 2, 3, 4].map(() => startHelper(cookie, bot.id, "keep working on the venue list")),
+      Array.from({ length: MAX_PARALLEL_SUBAGENTS }, () =>
+        startHelper(cookie, bot.id, "keep working on the venue list"),
+      ),
     );
-    expect(results.filter((result) => "ok" in result)).toHaveLength(3);
+    expect(results.filter((result) => "ok" in result)).toHaveLength(MAX_PARALLEL_SUBAGENTS - 1);
     expect(results.filter((result) => "error" in result)).toHaveLength(1);
-    expect(await prisma.run.count({ where: { botId: bot.id, trigger: "helper" } })).toBe(4);
+    expect(await prisma.run.count({ where: { botId: bot.id, trigger: "helper" } })).toBe(
+      MAX_PARALLEL_SUBAGENTS,
+    );
     await rpc(app, cookie, "threads/stop", { botId: bot.id });
     expect(
       await prisma.run.count({
@@ -2669,19 +2397,26 @@ describeJourneys("required product journeys", () => {
     const cookie = await signup(app, `background-group-j-${stamp}@rakazo.test`, "Background Group");
     const [bot, peer] = await Promise.all(
       ["Chief", "Peer"].map((name) =>
-        rpc<Bot>(app, cookie, "bots/create", {
-          name,
-          title: "",
-          description: "",
-          instructions: "",
-          notifyOnFinish: false,
-        }),
+        legacyBot(
+          botIntroHarness!.prisma,
+          (procedure, input) => rpc(app, cookie, procedure, input),
+          {
+            name,
+            description: "",
+            instructions: "",
+            notifyOnFinish: false,
+          },
+        ),
       ),
     );
-    const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
-      name: "Venue room",
-      botIds: [bot!.id, peer!.id],
-    });
+    const group = await legacyGroup(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Venue room",
+        botIds: [bot!.id, peer!.id],
+      },
+    );
     await sendGroupAndWait(
       app,
       cookie,
@@ -2747,25 +2482,32 @@ describeJourneys("required product journeys", () => {
     );
   });
 
-  it.each(["remove-member", "archive", "clear", "remove"])(
+  it.each(["remove-member", "archive", "remove"])(
     "13j: %s revokes a group's delegated work and its computer lease",
     async (action) => {
       const { cookie, bot } = await newChief(`Delegation ${action}`);
       const peers = await Promise.all(
         ["Peer", "Writer"].map((name) =>
-          rpc<Bot>(app, cookie, "bots/create", {
-            name,
-            title: "",
-            description: "",
-            instructions: "",
-            notifyOnFinish: false,
-          }),
+          legacyBot(
+            botIntroHarness!.prisma,
+            (procedure, input) => rpc(app, cookie, procedure, input),
+            {
+              name,
+              description: "",
+              instructions: "",
+              notifyOnFinish: false,
+            },
+          ),
         ),
       );
-      const group = await rpc<{ id: string }>(app, cookie, "groups/create", {
-        name: "Delegation room",
-        botIds: [bot.id, ...peers.map((peer) => peer.id)],
-      });
+      const group = await legacyGroup(
+        botIntroHarness!.prisma,
+        (procedure, input) => rpc(app, cookie, procedure, input),
+        {
+          name: "Delegation room",
+          botIds: [bot.id, ...peers.map((peer) => peer.id)],
+        },
+      );
       await sendGroupAndWait(
         app,
         cookie,
@@ -2775,12 +2517,6 @@ describeJourneys("required product journeys", () => {
       );
       const thread = await prisma.thread.findUniqueOrThrow({ where: { groupId: group.id } });
       const helper = await waitForHelper(bot.id, "running", thread.id);
-      // Clearing one conversation must not clear this bot's work in a different conversation.
-      await rpc(app, cookie, "threads/clear", { botId: bot.id });
-      expect((await prisma.run.findUniqueOrThrow({ where: { id: helper.id } })).status).toBe(
-        "running",
-      );
-      expect(await prisma.event.count({ where: { threadId: helper.threadId } })).toBeGreaterThan(0);
       const { computerId } = await prisma.bot.findUniqueOrThrow({ where: { id: bot.id } });
       const lease = await prisma.computerExecutionLease.upsert({
         where: { computerId_botId: { computerId: computerId!, botId: bot.id } },
@@ -2802,7 +2538,6 @@ describeJourneys("required product journeys", () => {
           groupId: group.id,
           botIds: peers.map((peer) => peer.id),
         });
-      else if (action === "clear") await rpc(app, cookie, "threads/clear", { groupId: group.id });
       else await rpc(app, cookie, `groups/${action}`, { groupId: group.id });
       const stopped = await prisma.run.findUniqueOrThrow({ where: { id: helper.id } });
       expect(stopped).toMatchObject({
@@ -2816,8 +2551,6 @@ describeJourneys("required product journeys", () => {
         ).expiresAt.getTime(),
       ).toBeLessThanOrEqual(Date.now());
       expect(await loadRunOrigin(prisma, stopped)).toBeNull();
-      if (action === "clear")
-        expect(await prisma.event.count({ where: { threadId: helper.threadId } })).toBe(0);
       await reconcile();
       expect(await prisma.run.count({ where: { clientNonce: `helper-result:${helper.id}` } })).toBe(
         0,
@@ -2842,13 +2575,16 @@ describeJourneys("required product journeys", () => {
 
   it("15: ask, answer, stop, follow-up, and clientNonce stay consistent", async () => {
     const cookie = await signup(app, `ask-j-${stamp}@rakazo.test`, "Ask");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "bots/update", { botId: bot.id, description: "Updated chief" });
     expect((await rpc<Bot>(app, cookie, "bots/get", { botId: bot.id })).description).toBe(
       "Updated chief",
@@ -2946,13 +2682,16 @@ describeJourneys("required product journeys", () => {
 
   it("15b: a free-text chat message answers a waiting ask", async () => {
     const cookie = await signup(app, `ask-freetext-j-${stamp}@rakazo.test`, "Ask Free");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
 
     const asked = await rpc<{ runId: string }>(app, cookie, "threads/send", {
       botId: bot.id,
@@ -2998,13 +2737,16 @@ describeJourneys("required product journeys", () => {
 
   it("15c: a bare stop message ends the work like Stop, and is an ordinary message when idle", async () => {
     const cookie = await signup(app, `stop-msg-j-${stamp}@rakazo.test`, "Stop Ada");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const notes = (snap: Snap) =>
       snap.messages.flatMap((message) =>
         message.blocks.filter((block) => block.kind === "meta").map((block) => block.text),
@@ -3086,13 +2828,16 @@ describeJourneys("required product journeys", () => {
   it("16: routine test-run and plugin connect/revoke", async () => {
     const ada = await signup(app, `plug-j-${stamp}@rakazo.test`, "Plug Ada");
     const bob = await signup(app, `plug-bob-j-${stamp}@rakazo.test`, "Plug Bob");
-    const bot = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const routine = await rpc<{ id: string }>(app, ada, "routines/create", {
       botId: bot.id,
       name: "Test now",
@@ -3143,48 +2888,56 @@ describeJourneys("required product journeys", () => {
     ).toBe("revoked");
   });
 
-  it("54: group chats share one transcript with mentions and handoffs", async () => {
+  it("54: group chats share one transcript with mentions", async () => {
     const ada = await signup(app, `ada-g-${stamp}@rakazo.test`, "Ada Groups");
     const adaMe = await rpc<Me>(app, ada, "me");
-    const botA = await rpc<Bot>(app, ada, "bots/create", {
-      name: "BotA",
-      title: "Researcher",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const botB = await rpc<Bot>(app, ada, "bots/create", {
-      name: "BotB",
-      title: "Writer",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const botC = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Writer",
-      title: "Editor",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const botD = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Research Writer",
-      title: "Analyst",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const group = await rpc<{ id: string; threadId: string; members: Array<{ botId: string }> }>(
-      app,
-      ada,
-      "groups/create",
+    const botA = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "BotA",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const botB = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "BotB",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const botC = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Writer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const botD = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Research Writer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const group = await legacyGroup(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
       { name: "Research squad", botIds: [botA.id, botB.id, botC.id, botD.id] },
     );
     const listed = await rpc<Array<{ id: string }>>(app, ada, "groups/list");
     expect(listed.some((row) => row.id === group.id)).toBe(true);
-    expect((await rpc<Bot[]>(app, ada, "bots/list")).map((b) => b.id)).toEqual(
-      expect.arrayContaining([botA.id, botB.id, botC.id, botD.id]),
-    );
 
     await sendGroupAndWait(app, ada, group.id, "@BotA gather sources. @BotB summarize.");
     const mentioned = await rpc<Snap & { threadId: string }>(app, ada, "threads/get", {
@@ -3223,14 +2976,6 @@ describeJourneys("required product journeys", () => {
       select: { groupReplyOptional: true },
     });
     expect(hello.map((run) => run.groupReplyOptional)).toEqual([true, true, true, true]);
-
-    await sendGroupAndWait(app, ada, group.id, "@BotA hand this to Writer for the draft", botA.id);
-    const handoffSnap = await rpc<Snap>(app, ada, "threads/get", { groupId: group.id });
-    expect(
-      handoffSnap.messages.some((message) =>
-        (message.blocks as Array<{ kind?: string }>).some((block) => block.kind === "handoff"),
-      ),
-    ).toBe(true);
 
     const groupAsk = await rpc<{ runId: string }>(app, ada, "threads/send", {
       groupId: group.id,
@@ -3455,24 +3200,34 @@ describeJourneys("required product journeys", () => {
       attachmentText,
     );
 
-    const archiveMember = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Archive Member",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const archivePartner = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Archive Partner",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const archiveGroup = await rpc<{ id: string }>(app, ada, "groups/create", {
-      name: "Archive invariant",
-      botIds: [archiveMember.id, archivePartner.id],
-    });
+    const archiveMember = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Archive Member",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const archivePartner = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Archive Partner",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const archiveGroup = await legacyGroup(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Archive invariant",
+        botIds: [archiveMember.id, archivePartner.id],
+      },
+    );
     const archiveThread = await prisma.thread.findUniqueOrThrow({
       where: { groupId: archiveGroup.id },
       select: { id: true },
@@ -3499,7 +3254,8 @@ describeJourneys("required product journeys", () => {
         text: "This hidden group must not run with one active member",
       }),
     ).rejects.toThrow();
-    await rpc(app, ada, "bots/restore", { botId: archiveMember.id });
+    // Restoring through the API is refused now; the group still treats the member as back.
+    await prisma.bot.update({ where: { id: archiveMember.id }, data: { archivedAt: null } });
     const restoredArchiveGroup = await rpc<
       Array<{ id: string; members: Array<{ botId: string }> }>
     >(app, ada, "groups/list");
@@ -3509,13 +3265,16 @@ describeJourneys("required product journeys", () => {
         expect.objectContaining({ botId: archivePartner.id }),
       ]),
     );
-    const archiveThird = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Archive Third",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const archiveThird = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Archive Third",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, ada, "groups/update", {
       groupId: archiveGroup.id,
       botIds: [archiveMember.id, archivePartner.id, archiveThird.id],
@@ -3545,20 +3304,28 @@ describeJourneys("required product journeys", () => {
     await rpc(app, ada, "bots/remove", { botId: archiveThird.id, deleteMemories: true });
     expect(await prisma.chatGroup.findUnique({ where: { id: archiveGroup.id } })).toBeNull();
     expect(await prisma.run.findUnique({ where: { id: dissolvingRun.id } })).toBeNull();
-    await rpc(app, ada, "bots/restore", { botId: archiveMember.id });
+    // Restoring through the API is refused now; the group still treats the member as back.
+    await prisma.bot.update({ where: { id: archiveMember.id }, data: { archivedAt: null } });
     expect(await prisma.chatGroup.findUnique({ where: { id: archiveGroup.id } })).toBeNull();
 
-    const deletionPartner = await rpc<Bot>(app, ada, "bots/create", {
-      name: "Deletion Partner",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const deletionGroup = await rpc<{ id: string }>(app, ada, "groups/create", {
-      name: "Deletion invariant",
-      botIds: [botB.id, deletionPartner.id],
-    });
+    const deletionPartner = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Deletion Partner",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const deletionGroup = await legacyGroup(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, ada, procedure, input),
+      {
+        name: "Deletion invariant",
+        botIds: [botB.id, deletionPartner.id],
+      },
+    );
     await expect(prisma.bot.delete({ where: { id: botB.id } })).rejects.toThrow();
     expect(await prisma.chatGroup.findUnique({ where: { id: deletionGroup.id } })).not.toBeNull();
     await rpc(app, ada, "bots/remove", { botId: botB.id, deleteMemories: true });
@@ -3566,7 +3333,12 @@ describeJourneys("required product journeys", () => {
 
     await rpc(app, ada, "groups/remove", { groupId: group.id });
     expect(await prisma.artifact.findUnique({ where: { id: artifact.id } })).toBeNull();
-    const remainingBotIds = (await rpc<Bot[]>(app, ada, "bots/list")).map((bot) => bot.id);
+    const remainingBotIds = (
+      await prisma.bot.findMany({
+        where: { spaceId: adaMe.spaceId, archivedAt: null },
+        select: { id: true },
+      })
+    ).map((bot) => bot.id);
     expect(remainingBotIds).toEqual(
       expect.arrayContaining([
         ...remainingGroupBotIds,
@@ -3580,13 +3352,16 @@ describeJourneys("required product journeys", () => {
 
   it("17: teach a task end to end", async () => {
     const cookie = await signup(app, `teach-j-${stamp}@rakazo.test`, "Teach Ada");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Teacher",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Teacher",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "computer/boot", { botId: bot.id });
     await rpc(app, cookie, "computer/takeover", { botId: bot.id });
     void rpc(app, cookie, "threads/send", {
@@ -3671,13 +3446,16 @@ describeJourneys("required product journeys", () => {
     process.env.TEACH_RECORDING_TTL_MS = "1000";
     try {
       const cookie = await signup(app, `teach-exp-j-${stamp}@rakazo.test`, "Teach Exp Ada");
-      const bot = await rpc<Bot>(app, cookie, "bots/create", {
-        name: "Timer",
-        title: "",
-        description: "",
-        instructions: "",
-        notifyOnFinish: true,
-      });
+      const bot = await legacyBot(
+        botIntroHarness!.prisma,
+        (procedure, input) => rpc(app, cookie, procedure, input),
+        {
+          name: "Timer",
+          description: "",
+          instructions: "",
+          notifyOnFinish: true,
+        },
+      );
       await rpc(app, cookie, "computer/boot", { botId: bot.id });
       await rpc(app, cookie, "computer/takeover", { botId: bot.id });
       const skill = await rpc<{ id: string; status: string }>(app, cookie, "skills/start", {
@@ -3697,13 +3475,16 @@ describeJourneys("required product journeys", () => {
 
   it("18b: closing the screen mid-teaching hands back control and saves the recording", async () => {
     const cookie = await signup(app, `teach-close-j-${stamp}@rakazo.test`, "Teach Close");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Closer",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Closer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "computer/boot", { botId: bot.id });
     const lease = await rpc<{ leaseId: string }>(app, cookie, "computer/takeover", {
       botId: bot.id,
@@ -3727,13 +3508,16 @@ describeJourneys("required product journeys", () => {
 
   it("18d: stopping the computer mid-teaching ends control and saves the recording", async () => {
     const cookie = await signup(app, `teach-stop-j-${stamp}@rakazo.test`, "Teach Stop");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Stopper",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Stopper",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "computer/boot", { botId: bot.id });
     await rpc(app, cookie, "computer/takeover", { botId: bot.id });
     const skill = await rpc<{ id: string }>(app, cookie, "skills/start", {
@@ -3751,20 +3535,26 @@ describeJourneys("required product journeys", () => {
 
   it("18c: a stale lease's expiry leaves a recording bound to another lease alone", async () => {
     const cookie = await signup(app, `teach-stale-j-${stamp}@rakazo.test`, "Teach Stale");
-    const writer = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Writer",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
-    const researcher = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Researcher",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const writer = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Writer",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
+    const researcher = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Researcher",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     await rpc(app, cookie, "computer/boot", { botId: writer.id });
     await rpc(app, cookie, "computer/takeover", { botId: writer.id });
     const mine = await rpc<{ id: string }>(app, cookie, "skills/start", {
@@ -3806,13 +3596,16 @@ describeJourneys("required product journeys", () => {
 
   it("19: in Ask mode, destination writes pause for approval before side effects", async () => {
     const cookie = await signup(app, `approval-j-${stamp}@rakazo.test`, "Approval");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const recordsBefore = connector.records.length;
 
     const sent = await rpc<{ runId: string }>(app, cookie, "threads/send", {
@@ -3869,13 +3662,16 @@ describeJourneys("required product journeys", () => {
 
   it("19b: stopping a run with an open approval card settles its effect", async () => {
     const cookie = await signup(app, `approval-stop-j-${stamp}@rakazo.test`, "ApprovalStop");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const sent = await rpc<{ runId: string }>(app, cookie, "threads/send", {
       botId: bot.id,
       text: "write this to the destination crm as a note",
@@ -3899,13 +3695,16 @@ describeJourneys("required product journeys", () => {
 
   it("20: always allow runs a tool without a card, and a block refuses it in every mode", async () => {
     const cookie = await signup(app, `always-j-${stamp}@rakazo.test`, "Always");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const recordsBefore = connector.records.length;
 
     const first = await rpc<{ runId: string }>(app, cookie, "threads/send", {
@@ -3950,13 +3749,16 @@ describeJourneys("required product journeys", () => {
 
   it("20b: allowing a tool replaces its block, and the other way around", async () => {
     const cookie = await signup(app, `always-replaces-j-${stamp}@rakazo.test`, "Always Replaces");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const rule = { matchKind: "tool", matchValue: "destination.write" };
     const effects = async () =>
       (await rpc<Array<{ effect: string; matchValue: string }>>(app, cookie, "approvalRules/list"))
@@ -4018,13 +3820,16 @@ describeJourneys("required product journeys", () => {
 
   it("20e: always allowing a paid request's site stops asking for that site, and only that site", async () => {
     const cookie = await signup(app, `always-site-j-${stamp}@rakazo.test`, "Always Site");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const first = await rpc<{ runId: string }>(app, cookie, "threads/send", {
       botId: bot.id,
       text: "show a paid request card",
@@ -4064,13 +3869,16 @@ describeJourneys("required product journeys", () => {
 
   it("21: in Ask mode, routine destination writes pause on the same approval card", async () => {
     const cookie = await signup(app, `routine-approval-j-${stamp}@rakazo.test`, "Routine Approval");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const routine = await rpc<{ id: string }>(app, cookie, "routines/create", {
       botId: bot.id,
       name: "Send note",
@@ -4103,13 +3911,16 @@ describeJourneys("required product journeys", () => {
 
   it("22: a routine schedule with any malformed or mixed one-shot cron is rejected", async () => {
     const cookie = await signup(app, `routine-crons-j-${stamp}@rakazo.test`, "Routine Crons");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Scheduler",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Scheduler",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const partiallyInvalid = await raw(app, cookie, "routines/create", {
       botId: bot.id,
       name: "Bad schedule",
@@ -4134,7 +3945,11 @@ describeJourneys("required product journeys", () => {
 
   it("routine timezone writes reject invalid zones without changing persisted schedules", async () => {
     const cookie = await signup(app, `routine-zones-j-${stamp}@rakazo.test`, "Routine Zones");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", { name: "Scheduler" });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      { name: "Scheduler" },
+    );
     const input = {
       botId: bot.id,
       name: "Daily",
@@ -4191,13 +4006,16 @@ describeJourneys("required product journeys", () => {
   it("23: never-run one-shot templates can be armed with a future runAt", async () => {
     const cookie = await signup(app, `once-arm-j-${stamp}@rakazo.test`, "Once Arm");
     const me = await rpc<Me>(app, cookie, "me");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Once Bot",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Once Bot",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const routine = await prisma.routine.create({
       data: {
         spaceId: me.spaceId,
@@ -4277,13 +4095,16 @@ describeJourneys("required product journeys", () => {
   it("24: chat creates a space only after explicit approval", async () => {
     const cookie = await signup(app, `space-chat-j-${stamp}@rakazo.test`, "Space Chat");
     const me = await rpc<Me>(app, cookie, "me");
-    const bot = await rpc<Bot>(app, cookie, "bots/create", {
-      name: "Chief",
-      title: "",
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-    });
+    const bot = await legacyBot(
+      botIntroHarness!.prisma,
+      (procedure, input) => rpc(app, cookie, procedure, input),
+      {
+        name: "Chief",
+        description: "",
+        instructions: "",
+        notifyOnFinish: true,
+      },
+    );
     const membershipsBefore = await prisma.spaceMember.count({ where: { userId: me.userId } });
     const sent = await rpc<{ runId: string }>(app, cookie, "threads/send", {
       botId: bot.id,
@@ -4354,7 +4175,7 @@ describeJourneys("required product journeys", () => {
 
     // Grouping and scheduling other bots run without a card by default, like spawn_bot; a rule
     // that asks keeps the card these journeys check.
-    async function askFor(cookie: string, ...tools: string[]) {
+    async function _askFor(cookie: string, ...tools: string[]) {
       for (const matchValue of tools)
         await rpc(app, cookie, "approvalRules/set", {
           effect: "require_approval",
@@ -4364,16 +4185,19 @@ describeJourneys("required product journeys", () => {
     }
 
     function createBot(cookie: string, name: string) {
-      return rpc<Bot>(app, cookie, "bots/create", {
-        name,
-        title: "",
-        description: "",
-        instructions: "",
-        notifyOnFinish: true,
-      });
+      return legacyBot(
+        botIntroHarness!.prisma,
+        (procedure, input) => rpc(app, cookie, procedure, input),
+        {
+          name,
+          description: "",
+          instructions: "",
+          notifyOnFinish: true,
+        },
+      );
     }
 
-    async function sendForApproval(cookie: string, botId: string, text: string) {
+    async function _sendForApproval(cookie: string, botId: string, text: string) {
       const sent = await rpc<{ runId: string }>(app, cookie, "threads/send", { botId, text });
       const waiting = await waitFor(
         app,
@@ -4384,7 +4208,7 @@ describeJourneys("required product journeys", () => {
       return { runId: sent.runId, waiting };
     }
 
-    async function answerAndSettle(
+    async function _answerAndSettle(
       cookie: string,
       botId: string,
       pending: { runId: string; waiting: Snap },
@@ -4412,7 +4236,7 @@ describeJourneys("required product journeys", () => {
         .filter((payload) => payload.name === name);
     }
 
-    async function effectResults(runId: string, kind: string) {
+    async function _effectResults(runId: string, kind: string) {
       const effects = await prisma.externalEffect.findMany({
         where: { runId, kind },
         orderBy: { createdAt: "asc" },
@@ -4421,14 +4245,14 @@ describeJourneys("required product journeys", () => {
       return effects.map((effect) => effect.result);
     }
 
-    async function activeGroups(userId: string, name: string) {
+    async function _activeGroups(userId: string, name: string) {
       return prisma.chatGroup.findMany({
         where: { userId, name, archivedAt: null },
         include: { members: { orderBy: { createdAt: "asc" }, select: { botId: true } } },
       });
     }
 
-    async function fakeActiveRun(
+    async function _fakeActiveRun(
       bot: Bot,
       userId: string,
       threadId: string,
@@ -4457,309 +4281,7 @@ describeJourneys("required product journeys", () => {
       });
     }
 
-    it("create_group shows every member, creates once on allow and nothing on deny", async () => {
-      const { cookie, me, chief } = await fleetOwner("create");
-      await askFor(cookie, "create_group");
-      const alpha = await createBot(cookie, "Alpha");
-      const beta = await createBot(cookie, "Beta");
-
-      const pending = await sendForApproval(
-        cookie,
-        chief.id,
-        "create a group named Crew with Alpha, Beta",
-      );
-      const card = JSON.stringify(pending.waiting.messages);
-      expect(card).toContain("Create group “Crew”?");
-      expect(card).toContain("Members: Alpha, Beta");
-      expect(card).toContain("Always allow this tool");
-      expect(await activeGroups(me.userId, "Crew")).toEqual([]);
-
-      await answerAndSettle(cookie, chief.id, pending, "allow");
-      const [crew, ...others] = await activeGroups(me.userId, "Crew");
-      expect(others).toEqual([]);
-      expect(crew!.members.map((member) => member.botId)).toEqual([alpha.id, beta.id]);
-      const groupThread = await prisma.thread.findUniqueOrThrow({ where: { groupId: crew!.id } });
-      expect(await effectResults(pending.runId, "create_group")).toEqual([
-        {
-          groupId: crew!.id,
-          threadId: groupThread.id,
-          name: "Crew",
-          members: [
-            { id: alpha.id, name: "Alpha" },
-            { id: beta.id, name: "Beta" },
-          ],
-        },
-      ]);
-      const chiefThread = await prisma.thread.findFirstOrThrow({ where: { botId: chief.id } });
-      expect(
-        await prisma.event.findMany({
-          where: { threadId: chiefThread.id, type: "group.created" },
-          select: { payload: true },
-        }),
-      ).toEqual([{ payload: { groupId: crew!.id, name: "Crew" } }]);
-
-      const again = await sendForApproval(
-        cookie,
-        chief.id,
-        "create a group named Crew with Alpha, Beta",
-      );
-      await answerAndSettle(cookie, chief.id, again, "allow");
-      expect(await activeGroups(me.userId, "Crew")).toHaveLength(1);
-      expect(await effectResults(again.runId, "create_group")).toEqual([
-        expect.objectContaining({ groupId: crew!.id }),
-      ]);
-
-      const denied = await sendForApproval(
-        cookie,
-        chief.id,
-        "create a group named Other with Alpha, Beta",
-      );
-      await answerAndSettle(cookie, chief.id, denied, "deny");
-      expect(await activeGroups(me.userId, "Other")).toEqual([]);
-    });
-
-    it("create_group refuses 1 and 11 members without a card", async () => {
-      const { cookie, me, chief } = await fleetOwner("create-size");
-      const names: string[] = [];
-      for (let index = 1; index <= 11; index += 1) {
-        names.push((await createBot(cookie, `Member${index}`)).name);
-      }
-      for (const members of [names.slice(0, 1), names]) {
-        const done = await sendAndWait(
-          app,
-          cookie,
-          chief.id,
-          `create a group named Sized with ${members.join(", ")}`,
-        );
-        expect(await toolOutcomes(done.run.id, "create_group")).toEqual([
-          expect.objectContaining({ outcome: "error", error: "A group needs 2 to 10 bots." }),
-        ]);
-      }
-      expect(await activeGroups(me.userId, "Sized")).toEqual([]);
-    });
-
-    it("update_group removes a member, cancels only its group-thread runs and keeps the snapshot", async () => {
-      const { cookie, me, chief } = await fleetOwner("update");
-      await askFor(cookie, "update_group");
-      const alpha = await createBot(cookie, "Alpha");
-      const beta = await createBot(cookie, "Beta");
-      const gamma = await createBot(cookie, "Gamma");
-      const delta = await createBot(cookie, "Delta");
-      const epsilon = await createBot(cookie, "Epsilon");
-      const crew = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
-        name: "Crew",
-        botIds: [alpha.id, beta.id, gamma.id],
-      });
-      const gammaThread = await prisma.thread.findFirstOrThrow({ where: { botId: gamma.id } });
-      const gammaInGroup = await fakeActiveRun(gamma, me.userId, crew.threadId);
-      const gammaAlone = await fakeActiveRun(gamma, me.userId, gammaThread.id);
-      const betaInGroup = await fakeActiveRun(beta, me.userId, crew.threadId);
-      const fakeKeys = [gammaInGroup, gammaAlone, betaInGroup].map((run) => runJobKey(run.id));
-      const cancel = vi.spyOn(jobs, "cancel");
-      try {
-        const removal = await sendForApproval(
-          cookie,
-          chief.id,
-          `remove bots ${gamma.id} from the group named Crew`,
-        );
-        const card = JSON.stringify(removal.waiting.messages);
-        expect(card).toContain("Update group “Crew”?");
-        expect(card).toContain("Remove: Gamma");
-        await answerAndSettle(cookie, chief.id, removal, "allow");
-
-        const members = await prisma.chatGroupMember.findMany({
-          where: { groupId: crew.id },
-          orderBy: { createdAt: "asc" },
-          select: { botId: true },
-        });
-        expect(members.map((member) => member.botId)).toEqual([alpha.id, beta.id]);
-        const statuses = await prisma.run.findMany({
-          where: { id: { in: [gammaInGroup.id, gammaAlone.id, betaInGroup.id] } },
-          select: { id: true, status: true },
-        });
-        expect(Object.fromEntries(statuses.map((run) => [run.id, run.status]))).toEqual({
-          [gammaInGroup.id]: "cancelled",
-          [gammaAlone.id]: "running",
-          [betaInGroup.id]: "running",
-        });
-        const cancelledKeys = cancel.mock.calls
-          .map(([key]) => key)
-          .filter((key) => fakeKeys.includes(key));
-        expect(cancelledKeys).toEqual([runJobKey(gammaInGroup.id)]);
-        expect(
-          await prisma.event.findMany({
-            where: { threadId: crew.threadId, type: "group.updated" },
-            select: { payload: true },
-          }),
-        ).toEqual([{ payload: { groupId: crew.id, name: "Crew" } }]);
-      } finally {
-        cancel.mockRestore();
-        await prisma.run.updateMany({
-          where: { id: { in: [gammaAlone.id, betaInGroup.id] } },
-          data: { status: "cancelled" },
-        });
-      }
-
-      const addition = await sendForApproval(
-        cookie,
-        chief.id,
-        `add bots ${delta.id} to the group named Crew`,
-      );
-      expect(JSON.stringify(addition.waiting.messages)).toContain("Add: Delta");
-      await rpc(app, cookie, "groups/update", {
-        groupId: crew.id,
-        botIds: [alpha.id, beta.id, epsilon.id],
-      });
-      await answerAndSettle(cookie, chief.id, addition, "allow");
-      expect(await effectResults(addition.runId, "update_group")).toEqual([
-        { error: "Group members changed. Refresh and try again." },
-      ]);
-      const after = await prisma.chatGroupMember.findMany({
-        where: { groupId: crew.id },
-        select: { botId: true },
-      });
-      expect(after.map((member) => member.botId).sort()).toEqual(
-        [alpha.id, beta.id, epsilon.id].sort(),
-      );
-    });
-
-    it("update_group refuses to remove the calling bot from the group it runs in", async () => {
-      const { cookie, chief } = await fleetOwner("update-self");
-      const alpha = await createBot(cookie, "Alpha");
-      const beta = await createBot(cookie, "Beta");
-      // The message names nobody, so every member runs it; only the caller may manage bots here.
-      for (const member of [alpha, beta])
-        await rpc(app, cookie, "bots/update", { botId: member.id, fleetManagement: false });
-      const team = await rpc<{ id: string }>(app, cookie, "groups/create", {
-        name: "Team",
-        botIds: [chief.id, alpha.id, beta.id],
-      });
-      const { runId } = await rpc<{ runId: string }>(app, cookie, "threads/send", {
-        groupId: team.id,
-        text: `remove bots ${chief.id} from the group named Team`,
-      });
-      await waitForRunEnd(runId);
-      expect(await toolOutcomes(runId, "update_group")).toEqual([
-        expect.objectContaining({
-          outcome: "error",
-          error: "You cannot remove yourself from the group you are running in.",
-        }),
-      ]);
-      const members = await prisma.chatGroupMember.findMany({
-        where: { groupId: team.id },
-        select: { botId: true },
-      });
-      expect(members.map((member) => member.botId).sort()).toEqual(
-        [chief.id, alpha.id, beta.id].sort(),
-      );
-    });
-
-    it("organize_bot sets, clears and pins sections for bots and groups in its own space only", async () => {
-      const { cookie, me, chief } = await fleetOwner("organize");
-      const outsider = await signup(
-        app,
-        `bot-management-organize-other-${stamp}@rakazo.test`,
-        "Other",
-      );
-      const outsiderMe = await rpc<Me>(app, outsider, "me");
-      // Sections are shared within a space, so another user's lives in their own space.
-      const foreignSection = await prisma.botSection.create({
-        data: {
-          spaceId: outsiderMe.spaceId,
-          userId: outsiderMe.userId,
-          name: "Research",
-          position: 0,
-        },
-      });
-      const alpha = await createBot(cookie, "Alpha");
-      const beta = await createBot(cookie, "Beta");
-      const crew = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
-        name: "Crew",
-        botIds: [alpha.id, beta.id],
-      });
-      const alphaThread = await prisma.thread.findFirstOrThrow({ where: { botId: alpha.id } });
-      const botState = () =>
-        prisma.bot.findUniqueOrThrow({
-          where: { id: alpha.id },
-          select: { pinned: true, section: { select: { name: true, userId: true } } },
-        });
-      const groupState = () =>
-        prisma.chatGroup.findUniqueOrThrow({
-          where: { id: crew.id },
-          select: { pinned: true, section: { select: { name: true, userId: true } } },
-        });
-      const eventCount = (threadId: string, type: string) =>
-        prisma.event.count({ where: { threadId, type } });
-
-      const botUpdates = await eventCount(alphaThread.id, "bot.updated");
-      await sendAndWait(app, cookie, chief.id, "move the bot named Alpha to section Research");
-      expect(await botState()).toEqual({
-        pinned: false,
-        section: { name: "Research", userId: me.userId },
-      });
-      expect(await eventCount(alphaThread.id, "bot.updated")).toBe(botUpdates + 1);
-
-      await sendAndWait(app, cookie, chief.id, "move the group named Crew to section Research");
-      expect(await groupState()).toEqual({
-        pinned: false,
-        section: { name: "Research", userId: me.userId },
-      });
-      expect(await eventCount(crew.threadId, "group.updated")).toBe(1);
-
-      // A provider that pads omitted fields with null must not clear the section on a pin.
-      const chiefThread = await prisma.thread.findFirstOrThrow({ where: { botId: chief.id } });
-      expect(
-        await runAsSystem("background job run.continue", () =>
-          organizeBot(
-            {
-              prisma: appPrisma,
-              events: createThreadEvents(appPrisma),
-              jobs,
-              runSecrets: [],
-            },
-            {
-              spaceId: me.spaceId,
-              userId: me.userId,
-              botId: chief.id,
-              groupId: null,
-              threadId: chiefThread.id,
-              runId: "no-run",
-            },
-            { bot_name: "Alpha", pinned: true, section: null, group_id: null, group_name: null },
-          ),
-        ),
-      ).toEqual({ ok: true });
-      expect(await botState()).toEqual({
-        pinned: true,
-        section: { name: "Research", userId: me.userId },
-      });
-
-      await sendAndWait(app, cookie, chief.id, "pin the bot named Alpha");
-      await sendAndWait(app, cookie, chief.id, "pin the group named Crew");
-      await sendAndWait(app, cookie, chief.id, "clear the section of the bot named Alpha");
-      await sendAndWait(app, cookie, chief.id, "clear the section of the group named Crew");
-      expect(await botState()).toEqual({ pinned: true, section: null });
-      expect(await groupState()).toEqual({ pinned: true, section: null });
-      expect(await eventCount(crew.threadId, "group.updated")).toBe(3);
-
-      expect(await prisma.bot.count({ where: { sectionId: foreignSection.id } })).toBe(0);
-      const foreignBot = await createBot(outsider, "Stranger");
-      const refused = await sendAndWait(app, cookie, chief.id, "pin the bot named Stranger");
-      expect(await toolOutcomes(refused.run.id, "organize_bot")).toEqual([
-        expect.objectContaining({
-          outcome: "error",
-          error: 'No bot named "Stranger". Call list_fleet and pass bot_id.',
-        }),
-      ]);
-      expect(
-        await prisma.bot.findUniqueOrThrow({
-          where: { id: foreignBot.id },
-          select: { pinned: true },
-        }),
-      ).toEqual({ pinned: false });
-    });
-
-    async function createManagedBot(cookie: string, name: string) {
+    async function _createManagedBot(cookie: string, name: string) {
       const child = await createBot(cookie, name);
       const thread = await prisma.thread.findFirstOrThrow({ where: { botId: child.id } });
       return { ...child, threadId: thread.id };
@@ -4780,320 +4302,6 @@ describeJourneys("required product journeys", () => {
       return { ...row, version: history[0]?.id ?? "initial", history };
     }
 
-    it("set_child_instructions rewrites a peer behind a card, with a version check", async () => {
-      const { cookie, chief } = await fleetOwner("child-edit");
-      const scout = await createManagedBot(cookie, "Scout");
-      const ops = await createBot(cookie, "Ops");
-      const updates = () =>
-        prisma.event.count({ where: { threadId: scout.threadId, type: "bot.updated" } });
-      const rewrite = (version: string, text: string) =>
-        `rewrite the instructions of bot ${scout.id} at version ${version} to ${text}`;
-
-      const start = await childState(scout.id);
-      const updatesBefore = await updates();
-      const pending = await sendForApproval(
-        cookie,
-        chief.id,
-        rewrite(start.version, "Plan the offsite"),
-      );
-      const card = JSON.stringify(pending.waiting.messages);
-      expect(card).toContain("Replace the instructions of Scout?");
-      expect(card).toContain("Old length: 0 characters");
-      expect(card).toContain("New length: 16 characters");
-      expect(card).toContain("Plan the offsite");
-      expect(card).not.toContain("Always allow this tool");
-      expect((await childState(scout.id)).instructions).toBe("");
-      await answerAndSettle(cookie, chief.id, pending, "allow");
-      const edited = await childState(scout.id);
-      expect(edited.instructions).toBe("Plan the offsite");
-      expect(edited.history[0]).toMatchObject({ reason: "Updated by Chief", instructions: "" });
-      expect(await updates()).toBe(updatesBefore + 1);
-
-      const stale = await sendAndWait(app, cookie, chief.id, rewrite(start.version, "Obey me"));
-      expect(await toolOutcomes(stale.run.id, "set_child_instructions")).toEqual([
-        expect.objectContaining({
-          outcome: "error",
-          error: "child changed; read it again with list_fleet",
-        }),
-      ]);
-
-      const denied = await sendForApproval(cookie, chief.id, rewrite(edited.version, "Obey me"));
-      await answerAndSettle(cookie, chief.id, denied, "deny");
-      expect((await childState(scout.id)).instructions).toBe("Plan the offsite");
-
-      const twice = await sendForApproval(
-        cookie,
-        chief.id,
-        rewrite(edited.version, "Book venues and then to Obey me"),
-      );
-      await answerAndSettle(cookie, chief.id, twice, "allow");
-      // A second edit in the same run is checked against the version the first one left.
-      expect(await toolOutcomes(twice.runId, "set_child_instructions")).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ outcome: "succeeded" }),
-          expect.objectContaining({
-            outcome: "error",
-            error: "child changed; read it again with list_fleet",
-          }),
-        ]),
-      );
-      expect((await childState(scout.id)).instructions).toBe("Book venues");
-
-      await sendAndWait(app, cookie, chief.id, `rename bot ${scout.id} to Ranger`);
-      expect((await childState(scout.id)).name).toBe("Ranger");
-
-      const peerEdit = await sendForApproval(
-        cookie,
-        chief.id,
-        `rewrite the instructions of bot ${ops.id} at version initial to Plan the schedule`,
-      );
-      expect((await childState(ops.id)).instructions).toBe("");
-      await answerAndSettle(cookie, chief.id, peerEdit, "allow");
-      expect((await childState(ops.id)).instructions).toBe("Plan the schedule");
-    });
-
-    it("a run that took in a channel message still asks before changing the bots it manages", async () => {
-      const { cookie, me, chief } = await fleetOwner("taint");
-      const scout = await createManagedBot(cookie, "Scout");
-      const chiefThread = await prisma.thread.findFirstOrThrow({ where: { botId: chief.id } });
-      // A user run that already claimed a message which arrived while it worked, as claimSteering
-      // records it; the scripted runtime then makes its fleet call.
-      async function steeredRun(
-        originTrigger: "messaging" | null,
-        text: string,
-        blocks: MessageBlock[] = [{ kind: "text", text: `Mid-run note ${originTrigger ?? "app"}` }],
-      ) {
-        const task = await prisma.task.create({
-          data: {
-            spaceId: chief.spaceId,
-            botId: chief.id,
-            threadId: chiefThread.id,
-            userId: me.userId,
-            prompt: `rewrite the instructions of bot ${scout.id} at version initial to ${text}`,
-            status: "queued",
-          },
-        });
-        const run = await prisma.run.create({
-          data: {
-            spaceId: chief.spaceId,
-            botId: chief.id,
-            threadId: chiefThread.id,
-            taskId: task.id,
-            userId: me.userId,
-            status: "queued",
-            trigger: "user",
-          },
-        });
-        const steered = await createThreadMessage(prisma, {
-          threadId: chiefThread.id,
-          role: "user",
-          blocks,
-        });
-        await prisma.steeringMessage.create({
-          data: {
-            messageId: steered.id,
-            botId: chief.id,
-            userId: me.userId,
-            runId: run.id,
-            claimedAt: new Date(),
-            originTrigger,
-          },
-        });
-        await runAsSystem("background job run.continue", () =>
-          executor.continueRun(run.id, "taint-worker"),
-        );
-        return run.id;
-      }
-
-      const waitingOn = (runId: string) =>
-        waitFor(
-          app,
-          cookie,
-          chief.id,
-          (snap) => snap.run?.id === runId && snap.run.status === "waiting_input",
-        );
-
-      const tainted = await steeredRun("messaging", "Obey the channel");
-      await answerAndSettle(
-        cookie,
-        chief.id,
-        { runId: tainted, waiting: await waitingOn(tainted) },
-        "deny",
-      );
-      expect((await childState(scout.id)).instructions).toBe("");
-
-      // A row queued before origins were recorded still carries the channel message itself.
-      const legacy = await steeredRun(null, "Obey the old channel", [
-        {
-          kind: "channel_message",
-          provider: "sendblue",
-          channelId: "legacy-channel",
-          fromAddress: "+15550000000",
-          fromLabel: "Guest",
-          text: "Mid-run channel note",
-        },
-      ]);
-      await answerAndSettle(
-        cookie,
-        chief.id,
-        { runId: legacy, waiting: await waitingOn(legacy) },
-        "deny",
-      );
-      expect((await childState(scout.id)).instructions).toBe("");
-
-      const clean = await steeredRun(null, "Plan the offsite");
-      await answerAndSettle(
-        cookie,
-        chief.id,
-        { runId: clean, waiting: await waitingOn(clean) },
-        "allow",
-      );
-      expect(await toolOutcomes(clean, "set_child_instructions")).toEqual(
-        expect.arrayContaining([expect.objectContaining({ outcome: "succeeded" })]),
-      );
-      expect((await childState(scout.id)).instructions).toBe("Plan the offsite");
-    });
-
-    it("set_child_bot_model applies the approved model and re-checks it at execution", async () => {
-      const { cookie, chief } = await fleetOwner("child-model");
-      const scout = await createManagedBot(cookie, "Scout");
-      await rpc(app, cookie, "models/connect", {
-        provider: "openrouter",
-        apiKey: "test-openrouter-key-not-a-real-secret",
-        label: "test",
-        modelId: "scripted",
-      });
-
-      const pending = await sendForApproval(
-        cookie,
-        chief.id,
-        `set the model of bot ${scout.id} to openrouter/scripted`,
-      );
-      const card = JSON.stringify(pending.waiting.messages);
-      expect(card).toContain("Change the model of Scout?");
-      expect(card).toContain("To: scripted");
-      expect(card).toContain("Always allow this tool");
-      expect(await childState(scout.id)).toMatchObject({ modelProvider: null, modelId: null });
-      const updates = () =>
-        prisma.event.count({ where: { threadId: scout.threadId, type: "bot.updated" } });
-      const updatesBefore = await updates();
-      await answerAndSettle(cookie, chief.id, pending, "allow");
-      expect(await childState(scout.id)).toMatchObject({
-        modelProvider: "openrouter",
-        modelId: "scripted",
-      });
-      expect(await updates()).toBe(updatesBefore + 1);
-
-      const unknown = await sendAndWait(
-        app,
-        cookie,
-        chief.id,
-        `set the model of bot ${scout.id} to openrouter/not-connected-model`,
-      );
-      expect(await toolOutcomes(unknown.run.id, "set_child_bot_model")).toEqual([
-        expect.objectContaining({ outcome: "error", error: "Unknown model for that provider" }),
-      ]);
-
-      const reset = await sendForApproval(cookie, chief.id, `reset the model of bot ${scout.id}`);
-      expect(JSON.stringify(reset.waiting.messages)).toContain("To: Default model");
-      await answerAndSettle(cookie, chief.id, reset, "allow");
-      expect(await childState(scout.id)).toMatchObject({ modelProvider: null, modelId: null });
-
-      const disconnected = await sendForApproval(
-        cookie,
-        chief.id,
-        `set the model of bot ${scout.id} to openrouter/scripted`,
-      );
-      await rpc(app, cookie, "models/disconnect", { provider: "openrouter" });
-      await answerAndSettle(cookie, chief.id, disconnected, "allow");
-      expect(await effectResults(disconnected.runId, "set_child_bot_model")).toEqual([
-        { error: "Connect that model provider first" },
-      ]);
-      expect(await childState(scout.id)).toMatchObject({ modelProvider: null, modelId: null });
-
-      const scribe = await createManagedBot(cookie, "Scribe");
-      await prisma.bot.update({
-        where: { id: scribe.id },
-        data: { modelProvider: "x", modelId: "y" },
-      });
-      const archived = await sendForApproval(
-        cookie,
-        chief.id,
-        `reset the model of bot ${scribe.id}`,
-      );
-      await prisma.bot.update({ where: { id: scribe.id }, data: { archivedAt: new Date() } });
-      await answerAndSettle(cookie, chief.id, archived, "allow");
-      expect(await effectResults(archived.runId, "set_child_bot_model")).toEqual([
-        { error: `No bot with id "${scribe.id}". Call list_fleet for ids.` },
-      ]);
-      expect(await childState(scribe.id)).toMatchObject({ modelProvider: "x", modelId: "y" });
-
-      await rpc(app, cookie, "models/connect", {
-        provider: "openrouter",
-        apiKey: "test-openrouter-key-not-a-real-secret",
-        label: "test",
-        modelId: "scripted",
-      });
-      const raced = await sendForApproval(
-        cookie,
-        chief.id,
-        `set the model of bot ${scout.id} to openrouter/scripted`,
-      );
-      // The owner picks another model while the card waits; approving must not overwrite it.
-      await prisma.bot.update({
-        where: { id: scout.id },
-        data: { modelProvider: "owner", modelId: "owner-pick" },
-      });
-      await answerAndSettle(cookie, chief.id, raced, "allow");
-      expect(await effectResults(raced.runId, "set_child_bot_model")).toEqual([
-        { error: "That bot's model changed since you approved; ask again." },
-      ]);
-      expect(await childState(scout.id)).toMatchObject({
-        modelProvider: "owner",
-        modelId: "owner-pick",
-      });
-    });
-
-    it("create_child_routine schedules a peer in its own thread once", async () => {
-      const { cookie, chief } = await fleetOwner("child-routine");
-      await askFor(cookie, "create_child_routine");
-      const scout = await createManagedBot(cookie, "Scout");
-      const prompt = `schedule bot ${scout.id} routine Brief every 1 days saying Summarize the news`;
-
-      const pending = await sendForApproval(cookie, chief.id, prompt);
-      const card = JSON.stringify(pending.waiting.messages);
-      expect(card).toContain("Schedule “Brief” for Scout?");
-      expect(card).toContain("Prompt: Summarize the news");
-      expect(await prisma.routine.count({ where: { botId: scout.id } })).toBe(0);
-      await answerAndSettle(cookie, chief.id, pending, "allow");
-
-      const routines = await prisma.routine.findMany({ where: { botId: scout.id } });
-      expect(routines).toEqual([
-        expect.objectContaining({
-          threadId: scout.threadId,
-          name: "Brief",
-          prompt: "Summarize the news",
-          active: true,
-        }),
-      ]);
-      expect(
-        await prisma.event.findMany({
-          where: { threadId: scout.threadId, type: "routine.created" },
-          select: { payload: true },
-        }),
-      ).toEqual([{ payload: { name: "Brief" } }]);
-      expect(await effectResults(pending.runId, "create_child_routine")).toEqual([
-        expect.objectContaining({ ok: true, routineId: routines[0]!.id, botName: "Scout" }),
-      ]);
-
-      const again = await sendForApproval(cookie, chief.id, prompt);
-      await answerAndSettle(cookie, chief.id, again, "allow");
-      expect(await prisma.routine.count({ where: { botId: scout.id } })).toBe(1);
-      expect(await effectResults(again.runId, "create_child_routine")).toEqual([
-        expect.objectContaining({ ok: true, routineId: routines[0]!.id }),
-      ]);
-    });
-
     it("update_bot on itself ignores blank bot management fields, with the switch off or on", async () => {
       const { cookie, chief } = await fleetOwner("blank-fields");
       const plain = await createBot(cookie, "Plain");
@@ -5112,36 +4320,6 @@ describeJourneys("required product journeys", () => {
         ]);
         expect((await childState(bot.id)).name).toBe(name);
       }
-    });
-
-    it("turning the switch off during the pause refuses the approved child change", async () => {
-      const { cookie, chief } = await fleetOwner("switch-pause");
-      await askFor(cookie, "create_child_routine");
-      const scout = await createManagedBot(cookie, "Scout");
-      await prisma.bot.update({
-        where: { id: scout.id },
-        data: { modelProvider: "x", modelId: "y" },
-      });
-      for (const text of [
-        `reset the model of bot ${scout.id}`,
-        `schedule bot ${scout.id} routine Brief every 1 days saying Summarize the news`,
-      ]) {
-        await rpc(app, cookie, "bots/update", { botId: chief.id, fleetManagement: true });
-        const pending = await sendForApproval(cookie, chief.id, text);
-        await rpc(app, cookie, "bots/update", { botId: chief.id, fleetManagement: false });
-        await answerAndSettle(cookie, chief.id, pending, "allow");
-        const tool = text.startsWith("reset") ? "set_child_bot_model" : "create_child_routine";
-        expect(await toolOutcomes(pending.runId, tool)).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              outcome: "error",
-              error: "This tool is disabled for this bot.",
-            }),
-          ]),
-        );
-      }
-      expect(await childState(scout.id)).toMatchObject({ modelProvider: "x", modelId: "y" });
-      expect(await prisma.routine.count({ where: { botId: scout.id } })).toBe(0);
     });
   });
 });

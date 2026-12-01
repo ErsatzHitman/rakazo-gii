@@ -8,6 +8,9 @@ import {
   writeRightPanelState,
 } from "./right-panel-state";
 
+/** The query parameter that names the specialist whose panel is open. */
+export const SPECIALIST_PARAM = "specialist";
+
 /** The panel beside the chat. Each chat remembers its own; see `useRightPanelRestore`. */
 export function useRightPanel({
   searchParams,
@@ -33,12 +36,31 @@ export function useRightPanel({
     setRestoredPanelKey(panelStorageKeyRef.current);
     setModelFocusRequest(0);
     setPanelState(next);
+    // Another panel replaces a routine link and a chosen specialist.
     const currentSearch = panelSearch.current;
-    if (currentSearch.searchParams.has("routine")) {
+    if (
+      currentSearch.searchParams.has("routine") ||
+      currentSearch.searchParams.has(SPECIALIST_PARAM)
+    ) {
       const params = new URLSearchParams(currentSearch.searchParams);
       params.delete("routine");
+      params.delete(SPECIALIST_PARAM);
       currentSearch.setSearchParams(params, { replace: true });
     }
+  }, []);
+
+  /** Opens a specialist's panel; the URL keeps which one, so a reload or a link returns to it. */
+  const openSpecialist = useCallback((runId: string) => {
+    pendingPanelRestore.current = null;
+    pendingExplicitPanel.current = panelStorageKeyRef.current === null;
+    setRestoredPanelKey(panelStorageKeyRef.current);
+    setModelFocusRequest(0);
+    setPanelState("specialist");
+    const currentSearch = panelSearch.current;
+    const params = new URLSearchParams(currentSearch.searchParams);
+    params.delete("routine");
+    params.set(SPECIALIST_PARAM, runId);
+    currentSearch.setSearchParams(params, { replace: true });
   }, []);
 
   /** Opens `next` in another chat, saved under that chat's `destKey` rather than this one's. */
@@ -55,6 +77,7 @@ export function useRightPanel({
     panel,
     setPanel,
     setPanelState,
+    openSpecialist,
     openPanelInChat,
     modelFocusRequest,
     setModelFocusRequest,
@@ -75,7 +98,6 @@ export function useRightPanelRestore({
   rightPanel,
   userId,
   spaceId,
-  inGroup,
   panelTarget,
   activeId,
   routines,
@@ -88,7 +110,6 @@ export function useRightPanelRestore({
   rightPanel: RightPanel;
   userId: string | undefined;
   spaceId: string | undefined;
-  inGroup: boolean;
   panelTarget: string | undefined;
   activeId: string | undefined;
   routines: Routine[];
@@ -110,9 +131,7 @@ export function useRightPanelRestore({
     pendingExplicitPanel,
   } = rightPanel;
   const panelStorageKey =
-    userId && spaceId && panelTarget
-      ? rightPanelStorageKey(userId, spaceId, inGroup ? "group" : "bot", panelTarget)
-      : null;
+    userId && spaceId && panelTarget ? rightPanelStorageKey(userId, spaceId, panelTarget) : null;
   panelStorageKeyRef.current = panelStorageKey;
 
   useEffect(() => {
@@ -120,6 +139,14 @@ export function useRightPanelRestore({
       leaveRoutine();
     }
   }, [panel]);
+
+  // The URL names the open specialist: a link or a reload opens its panel, and leaving it closes it.
+  const specialistRunId = searchParams.get(SPECIALIST_PARAM);
+  useEffect(() => {
+    setPanelState((current) =>
+      specialistRunId ? "specialist" : current === "specialist" ? null : current,
+    );
+  }, [specialistRunId]);
 
   useEffect(() => {
     if (!panelStorageKey) return;
@@ -138,8 +165,8 @@ export function useRightPanelRestore({
     }
     const saved = pendingPanelRestore.current;
     if (!saved) return;
-    // Explicit routine links take precedence over a local layout preference.
-    if (searchParams.has("routine")) {
+    // Explicit routine and specialist links take precedence over a local layout preference.
+    if (searchParams.has("routine") || searchParams.has(SPECIALIST_PARAM)) {
       pendingPanelRestore.current = null;
       return;
     }

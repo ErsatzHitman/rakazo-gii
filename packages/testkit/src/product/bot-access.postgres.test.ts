@@ -5,6 +5,7 @@ import path from "node:path";
 import type { createApp } from "@rakazo/api/app";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
+import { createFixtureBot, fixtureOwner } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 
 type AppHandles = Awaited<ReturnType<typeof createApp>>;
@@ -22,10 +23,11 @@ describe.skipIf(!databaseUrl)("bot access with an API key, through the composed 
   let key: { id: string; key: string };
 
   async function signUp(name: string) {
+    const email = `${name}-${Date.now()}@example.test`;
     const response = await handles.app.request("/api/auth/sign-up/email", {
       method: "POST",
       headers: { "content-type": "application/json", origin },
-      body: JSON.stringify({ email: `${name}-${Date.now()}@example.test`, password, name }),
+      body: JSON.stringify({ email, password, name }),
     });
     expect(response.status).toBeLessThan(400);
     const cookie = sessionCookieHeader(response);
@@ -37,16 +39,11 @@ describe.skipIf(!databaseUrl)("bot access with an API key, through the composed 
       });
       return { status: answer.status, body: ((await answer.json()) as { json: never }).json };
     };
+    // The Space's one assistant, named so that a client can ask for it by name.
     const createBot = async (botName: string) => {
-      const created = await call("bots/create", {
-        name: botName,
-        title: "",
-        description: "",
-        instructions: "",
-        notifyOnFinish: false,
-      });
-      const id = (created.body as { id: string }).id;
+      const { botId: id } = (await call("onboarding/firstBot")).body as { botId: string };
       await discardBotIntroRun(handles, cookie, id);
+      await call("bots/update", { botId: id, name: botName });
       return id;
     };
     const confirm = () =>
@@ -55,7 +52,7 @@ describe.skipIf(!databaseUrl)("bot access with an API key, through the composed 
         headers: { "content-type": "application/json", cookie, origin },
         body: JSON.stringify({ password }),
       });
-    return { call, createBot, confirm };
+    return { call, createBot, confirm, email };
   }
 
   const api = (route: string, init: RequestInit = {}, bearer = key.key) =>
@@ -347,6 +344,20 @@ describe.skipIf(!databaseUrl)("bot access with an API key, through the composed 
       expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
     } finally {
       clock.mockRestore();
+    }
+  });
+
+  it("answers an older bot's id or name with the Chief of Staff", async () => {
+    const older = await createFixtureBot(
+      handles.prisma,
+      await fixtureOwner(handles.prisma, owner.email),
+      { name: "Older" },
+    );
+    for (const ref of [older.id, "older"]) {
+      const answer = await chat(ref, "Hello");
+      expect(answer.status).toBe(200);
+      const task = await api(`/tasks/${answer.headers.get("x-rakazo-task-id")}`);
+      expect(await task.json()).toMatchObject({ bot_id: botId });
     }
   });
 

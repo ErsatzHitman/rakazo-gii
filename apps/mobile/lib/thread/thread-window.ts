@@ -10,8 +10,8 @@ import type { Dispatch, RefObject, SetStateAction } from "react";
 import { rpc } from "../api/api";
 import type { MobileSnapshot } from "../api/mobile-types";
 import { isVerifiedScopeCurrent } from "../api/verified-scope";
-import type { SavedChatsScope } from "../inbox/saved-chats";
-import { liveSavedChatsScope } from "../inbox/saved-chats";
+import type { SavedChatsScope } from "./saved-chats";
+import { liveSavedChatsScope } from "./saved-chats";
 import type { ThreadScrollBehavior } from "./scroll/thread-scroll";
 import type { ThreadJumpAnchor } from "./thread-jump";
 

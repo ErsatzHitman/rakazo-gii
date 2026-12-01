@@ -138,7 +138,6 @@ export default function RoutineDetail() {
       ) : botId && routine ? (
         <RoutineView
           botId={botId}
-          botName={botName}
           routine={routine}
           editable={editable}
           showConversation={origin !== "profile"}
@@ -158,7 +157,6 @@ export default function RoutineDetail() {
 /** What the routine does and when, with the switch first; changing it is behind Edit. */
 function RoutineView({
   botId,
-  botName,
   routine,
   editable,
   showConversation,
@@ -166,7 +164,6 @@ function RoutineView({
   onCopy,
 }: {
   botId: string;
-  botName: string | undefined;
   routine: Routine;
   /** False for another member's routine: only its owner changes it, anyone may turn it on or off. */
   editable: boolean;
@@ -302,7 +299,7 @@ function RoutineView({
           title={t`Run history`}
           chevron="right"
           onPress={() =>
-            router.push({ pathname: "/routine-runs", params: { routineId: routine.id, botName } })
+            router.push({ pathname: "/routine-runs", params: { routineId: routine.id } })
           }
         />
         {showConversation ? (
@@ -311,12 +308,7 @@ function RoutineView({
             accessibilityRole="button"
             title={t`Open conversation`}
             chevron="right"
-            onPress={() =>
-              router.push({
-                pathname: "/thread",
-                params: { botId, name: botName ?? t`Bot` },
-              })
-            }
+            onPress={() => router.dismissTo("/")}
           />
         ) : null}
       </SettingsGroup>

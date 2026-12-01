@@ -3,7 +3,7 @@
 import type { AppBootstrap, Bot, Group, Me } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import type { ComponentType } from "react";
-import { act, lazy, StrictMode, Suspense, useLayoutEffect, useRef, useState } from "react";
+import { act, lazy, Suspense, useLayoutEffect, useRef, useState } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import type { NavigateFunction } from "react-router-dom";
@@ -117,7 +117,6 @@ const thread = {
 
 /** The shell's roster, first load and space switch, wired as the shell wires them. */
 function SpaceShell() {
-  const groupId = useMatch("/app/g/:groupId")?.params.groupId;
   const botId = useMatch("/app/:botId")?.params.botId;
   const [shellSpaceId] = useState(state.space);
   const [rpc] = useState(() => rpcOf(shellSpaceId));
@@ -126,7 +125,6 @@ function SpaceShell() {
   const roster = useSpaceRoster({
     rpc,
     seed: undefined,
-    navigate,
     redirectKeepingOverlay,
   });
   const openSpaceChatRef = useRef<(spaceId: string, path: string) => void>(() => {});
@@ -139,9 +137,7 @@ function SpaceShell() {
     seed: undefined,
     startChat: undefined,
     botId,
-    groupId,
     chat: undefined,
-    navigate,
     redirectKeepingOverlay,
     openSpaceChat: openSpaceChatRef,
   });
@@ -179,20 +175,6 @@ async function open(path: string) {
       <BrowserRouter useTransitions={false}>
         <ShellPage />
       </BrowserRouter>,
-    ),
-  );
-}
-
-/** Opens `path` as development does: the shell's effects run, are torn down, and run again. */
-async function openStrict(path: string) {
-  window.history.replaceState({ idx: 0 }, "", path);
-  await act(async () =>
-    root.render(
-      <StrictMode>
-        <BrowserRouter useTransitions={false}>
-          <ShellPage />
-        </BrowserRouter>
-      </StrictMode>,
     ),
   );
 }
@@ -355,17 +337,6 @@ describe("a roster re-read while the shell opens a chat in another space", () =>
     expect(window.location.pathname).toBe("/app/sales");
   });
 
-  it("keeps a switch to another space's group when the open chat is archived meanwhile", async () => {
-    await open("/app/home");
-    act(() => shell.openSpaceChat("work", "/app/g/standup"));
-    server.personal!.bots = ["errands"];
-    await rosterSignal();
-    expect(window.location.pathname).toBe("/app/home");
-    await finishLoadingSpace();
-    expect(state.space).toBe("work");
-    expect(window.location.pathname).toBe("/app/g/standup");
-  });
-
   it("moves off a chat that is gone when no switch is on its way", async () => {
     await open("/app/home");
     server.personal!.bots = ["errands"];
@@ -455,70 +426,6 @@ it("keeps the linked pricing plan when the shell opens an existing chat", async 
   );
 });
 
-describe("a first load that sends an empty space to onboarding", () => {
-  let answerFirstLoad: () => void;
-  beforeEach(() => {
-    server.work = { bots: [], groups: [] };
-    state.space = "work";
-    state.take.mockReturnValueOnce(
-      new Promise<AppBootstrap>((resolve) => {
-        answerFirstLoad = () => resolve(bootstrapOf("work"));
-      }),
-    );
-  });
-
-  it("goes to onboarding when the window was focused during the first load", async () => {
-    await openApp("/app");
-    await windowFocus();
-    await act(async () => {
-      answerFirstLoad();
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(window.location.pathname).toBe("/onboarding");
-    expect(pageShown).toBe("onboarding");
-  });
-
-  it("carries the linked pricing plan into onboarding", async () => {
-    await openApp("/app?plans=pro&interval=month");
-    await act(async () => answerFirstLoad());
-    expect(window.location.pathname + window.location.search).toBe(
-      "/onboarding?plans=pro&interval=month",
-    );
-  });
-
-  it("stays on onboarding when the roster is re-read while onboarding's code loads", async () => {
-    const onboarding = stillLoading(OnboardingPage);
-    await openApp("/app", { Onboarding: onboarding.Loading });
-    // The stream opens with a signal, which is held until the first load settles.
-    await rosterSignal();
-    await act(async () => {
-      answerFirstLoad();
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(window.location.pathname).toBe("/onboarding");
-    await act(() => vi.advanceTimersByTimeAsync(50));
-    expect(window.location.pathname).toBe("/onboarding");
-    await onboarding.finish();
-    expect(window.location.pathname).toBe("/onboarding");
-    expect(pageShown).toBe("onboarding");
-  });
-
-  it("stays on onboarding when a re-read answers before the shell has gone", async () => {
-    await openApp("/app");
-    const answerRoster = holdRoster();
-    // An action in the shell re-reads at once; focus and signals wait for the first load.
-    act(() => void shell.refreshBots());
-    // Both answers arrive before React has rendered the page the first one moved to.
-    await act(async () => {
-      answerFirstLoad();
-      answerRoster();
-      await vi.advanceTimersByTimeAsync(0);
-    });
-    expect(window.location.pathname).toBe("/onboarding");
-    expect(pageShown).toBe("onboarding");
-  });
-});
-
 describe("another page under /app whose code is still loading", () => {
   it("stays on the page when the chat the shell had open is gone", async () => {
     const artifacts = stillLoading(ArtifactsPage);
@@ -581,9 +488,7 @@ describe("a re-read that answers as the user opens another chat", () => {
 
 describe("a first load that answers after the user moved on", () => {
   it.each([
-    ["a group", "/app/g/standup"],
     ["a bot", "/app/sales"],
-    ["a group that is gone", "/app/g/retired"],
     ["a bot that is gone", "/app/retired"],
   ])("stays on the chat opened while a link to %s was loading", async (_, link) => {
     const answerFirstLoad = await openHoldingFirstLoad(link);
@@ -596,23 +501,21 @@ describe("a first load that answers after the user moved on", () => {
     expect(window.location.pathname).toBe("/app/errands");
   });
 
-  it.each([
-    ["a group", "/app/g/standup"],
-    ["a bot", "/app/sales"],
-  ])("opens a link to %s that the user came back to", async (_, link) => {
-    const answerFirstLoad = await openHoldingFirstLoad(link);
-    act(() => void shell.navigate("/app/errands"));
-    act(() => void shell.navigate(link));
-    await answerFirstLoad();
-    await finishLoadingSpace();
-    expect(state.space).toBe("work");
-    expect(window.location.pathname).toBe(link);
-  });
+  it.each([["a bot", "/app/sales"]])(
+    "opens a link to %s that the user came back to",
+    async (_, link) => {
+      const answerFirstLoad = await openHoldingFirstLoad(link);
+      act(() => void shell.navigate("/app/errands"));
+      act(() => void shell.navigate(link));
+      await answerFirstLoad();
+      await finishLoadingSpace();
+      expect(state.space).toBe("work");
+      expect(window.location.pathname).toBe(link);
+    },
+  );
 
   it.each([
-    ["a group in another space", "/app/g/standup"],
     ["a bot in another space", "/app/sales"],
-    ["a group that is gone", "/app/g/retired"],
     ["a bot that is gone", "/app/retired"],
   ])("keeps a switch the user started while a link to %s was loading", async (_, link) => {
     server.club = { bots: ["chess"], groups: [] };
@@ -625,100 +528,6 @@ describe("a first load that answers after the user moved on", () => {
     expect(state.space).toBe("club");
     expect(window.location.pathname).toBe("/app/chess");
   });
-});
-
-describe("a link to a group chat in another space", () => {
-  it("opens the group in its space, keeping the link's query", async () => {
-    await open("/app/g/standup?message=m1");
-    expect(state.prime).toHaveBeenCalledWith("work", undefined, undefined);
-    expect(window.location.pathname).toBe("/app/g/standup");
-    await finishLoadingSpace();
-    expect(state.space).toBe("work");
-    expect(window.location.pathname + window.location.search).toBe("/app/g/standup?message=m1");
-  });
-
-  it("opens the group in its space when the signal came during the first load", async () => {
-    const firstLoad = deferred<AppBootstrap>();
-    state.take.mockReturnValueOnce(firstLoad.promise);
-    await open("/app/g/standup");
-    await rosterSignal();
-    await act(async () => {
-      firstLoad.resolve(bootstrapOf("personal", undefined, "standup"));
-      await vi.advanceTimersByTimeAsync(50);
-    });
-    expect(window.location.pathname).toBe("/app/g/standup");
-    await finishLoadingSpace();
-    expect(state.space).toBe("work");
-    expect(window.location.pathname).toBe("/app/g/standup");
-  });
-
-  it("opens the group in its space when a discarded first load answers before the kept one", async () => {
-    const kept = deferred<AppBootstrap>();
-    state.take
-      .mockImplementationOnce(async (botId?: string, groupId?: string) =>
-        bootstrapOf("personal", botId, groupId),
-      )
-      .mockReturnValueOnce(kept.promise);
-    await openStrict("/app/g/standup");
-    expect(state.take).toHaveBeenCalledTimes(2);
-    await rosterSignal();
-    expect(window.location.pathname).toBe("/app/g/standup");
-    await act(async () => {
-      kept.resolve(bootstrapOf("personal", undefined, "standup"));
-      await vi.advanceTimersByTimeAsync(50);
-    });
-    await finishLoadingSpace();
-    expect(state.space).toBe("work");
-    expect(window.location.pathname).toBe("/app/g/standup");
-  });
-
-  it("opens the group in its space when the signal comes while that space loads", async () => {
-    await open("/app/g/standup");
-    await rosterSignal();
-    await rosterSignal();
-    expect(window.location.pathname).toBe("/app/g/standup");
-    await finishLoadingSpace();
-    expect(state.space).toBe("work");
-    expect(window.location.pathname).toBe("/app/g/standup");
-  });
-
-  it("moves off the group after the switch was given up", async () => {
-    await open("/app/g/standup");
-    act(() => void shell.navigate("/app/g/retired"));
-    await rosterSignal();
-    expect(window.location.pathname).toBe("/app/home");
-    await finishLoadingSpace();
-    expect(state.space).toBe("personal");
-    expect(window.location.pathname).toBe("/app/home");
-  });
-
-  it("moves off a group that no space of the user's has", async () => {
-    await open("/app/g/retired");
-    expect(state.prime).not.toHaveBeenCalled();
-    expect(state.space).toBe("personal");
-    expect(window.location.pathname).toBe("/app/home");
-  });
-
-  it("moves off the group when it is archived just after its space opened", async () => {
-    await open("/app/g/standup");
-    await finishLoadingSpace();
-    expect(state.space).toBe("work");
-    server.work!.groups = [];
-    await rosterSignal();
-    expect(window.location.pathname).toBe("/app/sales");
-    expect(state.space).toBe("work");
-  });
-
-  it.each(["finish", "fail"] as const)(
-    "moves off the group when its space cannot be selected (%s)",
-    async (outcome) => {
-      state.storageWritable = false;
-      await open("/app/g/standup");
-      await finishLoadingSpace(0, outcome);
-      expect(state.space).toBe("personal");
-      expect(window.location.pathname).toBe("/app/home");
-    },
-  );
 });
 
 describe("a first load that fails", () => {

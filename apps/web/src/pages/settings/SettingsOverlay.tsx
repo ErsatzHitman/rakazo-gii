@@ -25,6 +25,7 @@ import {
 import { computersAreUnavailable } from "../../components/computers/ComputersUnavailableHint";
 import { ApprovalRulesSettings } from "../../components/settings/ApprovalRulesSettings";
 import { SETTINGS_CONTENT_WIDTH } from "../../components/settings/SettingsRows";
+import { SpecialistProfilesSettings } from "../../components/specialists/SpecialistProfilesSettings";
 import { VaultSettings } from "../../components/vault/VaultSettings";
 import { canChooseOwnComputer } from "../../lib/computers/computer-sandbox";
 import { desktopBridge } from "../../lib/platform/desktop";
@@ -70,7 +71,6 @@ export function SettingsOverlay({
   botAvatarSet,
   onBotAvatarSetChange,
   onAccountImported,
-  onImportAgent,
   labs,
   labsAvailable,
   onLabsChange,
@@ -105,7 +105,6 @@ export function SettingsOverlay({
   botAvatarSet?: BotAvatarSet;
   onBotAvatarSetChange?: (set: BotAvatarSet) => Promise<void>;
   onAccountImported?: () => Promise<void>;
-  onImportAgent?: () => void;
   labs: readonly LabFeature[];
   /** The Labs features this account can switch; Labs is hidden when there are none. */
   labsAvailable: readonly LabFeature[];
@@ -420,7 +419,6 @@ export function SettingsOverlay({
                       botAvatarSet={botAvatarSet}
                       onBotAvatarSetChange={onBotAvatarSetChange}
                       onAccountImported={onAccountImported}
-                      onImportAgent={onImportAgent}
                     />
                   ) : null}
                   {section === "spaces" ? (
@@ -453,6 +451,7 @@ export function SettingsOverlay({
                   ) : null}
                   {section === "confirmations" ? <ApprovalRulesSettings scope="account" /> : null}
                   {section === "vault" ? <VaultSettings scope="account" /> : null}
+                  {section === "specialists" ? <SpecialistProfilesSettings /> : null}
                   {section === "messaging" && messagingEnabled ? <MessagingSettingsPanel /> : null}
                   {section === "wallet" && paymentWalletProvider ? (
                     <PaymentWalletSettingsPanel provider={paymentWalletProvider} />

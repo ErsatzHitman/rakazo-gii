@@ -25,10 +25,13 @@ const openHelpers = new Set<string>();
 export function SubagentCard({
   block,
   onStop,
+  onOpen,
 }: {
   block: SubagentBlock;
   /** Stops this background helper; absent for a helper inside a turn. */
   onStop?: () => Promise<unknown>;
+  /** Opens the specialist's own panel; absent when it has none. */
+  onOpen?: () => void;
 }) {
   const [open, setOpen] = useState(() => openHelpers.has(block.agentId));
   const [stopping, setStopping] = useState(false);
@@ -91,20 +94,28 @@ export function SubagentCard({
           {block.task}
         </span>
       </CollapsibleTrigger>
-      {running && onStop ? (
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-3"
-          disabled={stopping}
-          onClick={() => {
-            setStopping(true);
-            // The card settles from the chat's events once the helper stops.
-            onStop().catch(() => setStopping(false));
-          }}
-        >
-          <Trans>Stop</Trans>
-        </Button>
+      {(running && onStop) || onOpen ? (
+        <div className="mt-3 flex gap-2">
+          {running && onStop ? (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={stopping}
+              onClick={() => {
+                setStopping(true);
+                // The card settles from the chat's events once the helper stops.
+                onStop().catch(() => setStopping(false));
+              }}
+            >
+              <Trans>Stop</Trans>
+            </Button>
+          ) : null}
+          {onOpen ? (
+            <Button variant="outline" size="sm" onClick={onOpen}>
+              <Trans>Open</Trans>
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {body ? (
         <CollapsibleContent>

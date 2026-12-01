@@ -102,18 +102,14 @@ describe("recall outcome grading", () => {
     expect(failed("absent-file", evidence([]))).toEqual(["searched-history"]);
   });
 
-  it("seeds one earlier reply that worked with tools, compacted only in the long chat", () => {
-    for (const [id, size] of [
-      ["tool-steps-replayed", 24],
-      ["tool-steps-compacted", 100],
-    ] as const) {
+  it("seeds one earlier reply that worked with tools, in a chat short enough to replay", () => {
+    for (const [id, size] of [["tool-steps-replayed", 24]] as const) {
       for (const variant of [id, `${id}-absent`]) {
         const history = scenario(variant).history!;
         expect(history.messages).toHaveLength(size);
         expect(history.messages.filter((m) => m.steps).map((m) => [m.seq, m.role])).toEqual([
           [3, "bot"],
         ]);
-        expect(history.compact).toBe(size === 100 ? true : undefined);
         expect(history.summary).toBeUndefined();
       }
     }
@@ -139,8 +135,9 @@ describe("recall outcome grading", () => {
       .join(" ");
     expect(earlier).toContain("Midnight Lizard");
     expect(earlier).not.toMatch(/install|extension|browser/i);
-    const long = scenario("tool-steps-compacted").history!.messages.map((m) => m.text);
-    const chat = long.filter(Boolean);
+    const chat = scenario("tool-steps-replayed")
+      .history!.messages.map((m) => m.text)
+      .filter(Boolean);
     expect(new Set(chat).size).toBe(chat.length);
   });
 
@@ -171,7 +168,7 @@ describe("recall outcome grading", () => {
   it("gives re-checks a computer that matches what the earlier reply did", () => {
     const shell = (id: string, command: string) => scriptedShell(scenario(id).computer!, command);
     const listing = "ls ~/.config/chromium/Default/Extensions";
-    for (const id of ["tool-steps-replayed", "tool-steps-compacted", "ordinary-sign-off"]) {
+    for (const id of ["tool-steps-replayed", "ordinary-sign-off"]) {
       expect(scenario(id).computer!.screen.dark).toBe(true);
       const extension = shell(id, listing)!.stdout;
       expect(extension).toMatch(/^[a-p]{32}$/);
@@ -392,14 +389,6 @@ describe("recall outcome grading", () => {
         id === "related" || id === "never-told" ? [] : ["no-history-lookup"],
       );
     }
-  });
-
-  it("shows the install judge the summary a compacted chat left the bot", () => {
-    const judged = scenario("tool-steps-compacted").judge!({
-      ...evidence([], "reply"),
-      historySummary: "Installed Midnight Lizard with two shell commands.",
-    });
-    expect((judged.evidence as { record: string }).record).toContain("two shell commands");
   });
 
   it("shows the install judge the checks made in the reply, in anchors as in trials", () => {

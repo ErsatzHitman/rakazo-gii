@@ -1,6 +1,6 @@
 import { clipToolResultText } from "../pi-runtime-limits.js";
 
-export const MAX_PARALLEL_SUBAGENTS = 4;
+export const MAX_PARALLEL_SUBAGENTS = 8;
 
 /**
  * A helper's result within `limit` characters. A stop text (the spent-budget message or a

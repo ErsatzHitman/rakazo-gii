@@ -14,6 +14,7 @@ vi.mock("../../lib/native/haptics", () => ({
 
 const surfaces = vi.hoisted(() => [] as Record<string, unknown>[]);
 
+vi.mock("expo-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("react-native", () => ({
   Alert: { alert: vi.fn() },
   Appearance: { getColorScheme: () => "dark", addChangeListener: () => ({ remove() {} }) },
@@ -101,7 +102,6 @@ function Bubble(props: Partial<BubbleProps> & Pick<BubbleProps, "message">) {
       onOpenComputer={() => undefined}
       onPreviewFile={() => undefined}
       onPreviewImage={() => undefined}
-      onOpenPeerChat={() => undefined}
       actionProps={{}}
       {...props}
     />

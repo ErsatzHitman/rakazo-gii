@@ -12,28 +12,16 @@
     "screens": ["index", "artifacts"]
   },
   {
-    "id": "inbox",
-    "title": "Inbox",
-    "flow": "flows/inbox.yaml",
-    "screens": ["index", "artifacts"]
-  },
-  {
     "id": "thread",
     "title": "Thread",
     "flow": "flows/thread.yaml",
-    "screens": ["thread", "group-thread", "artifact", "invite"]
+    "screens": ["index", "artifact", "invite"]
   },
   {
     "id": "thread-errors",
     "title": "Thread error recovery",
     "flow": "flows/thread-errors.yaml",
-    "screens": ["thread"]
-  },
-  {
-    "id": "cards",
-    "title": "Request cards",
-    "flow": "flows/cards.yaml",
-    "screens": ["thread"]
+    "screens": ["index"]
   },
   {
     "id": "search",
@@ -45,13 +33,7 @@
     "id": "compose",
     "title": "Compose",
     "flow": "flows/compose.yaml",
-    "screens": ["new-space", "new-bot", "new-group"]
-  },
-  {
-    "id": "split-view",
-    "title": "Split view",
-    "flow": "flows/split-view.yaml",
-    "screens": ["thread"]
+    "screens": ["new-space"]
   },
   {
     "id": "settings",
@@ -73,7 +55,6 @@
       "routine",
       "routine-runs",
       "bot-settings",
-      "group-settings",
       "computer",
       "language",
       "app-icon",
@@ -90,7 +71,7 @@
     "id": "bots",
     "title": "Bots",
     "flow": "flows/bots.yaml",
-    "screens": ["bot-profile", "routines", "bot-model", "chat-model", "peer-chat", "routine"]
+    "screens": ["bot-profile", "routines", "bot-model", "chat-model", "routine"]
   },
   {
     "id": "files",
@@ -102,7 +83,7 @@
     "id": "skills",
     "title": "Skills",
     "flow": "flows/skills.yaml",
-    "screens": ["skills", "skill", "plugin", "bot-templates", "bot-template"]
+    "screens": ["skills", "skill", "plugin"]
   },
   {
     "id": "memory",
@@ -119,7 +100,6 @@
       "approvals",
       "approval-rule-add",
       "vault",
-      "archived-bots",
       "spaces",
       "space",
       "space-members"

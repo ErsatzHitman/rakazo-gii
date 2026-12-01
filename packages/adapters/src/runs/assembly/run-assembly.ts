@@ -77,6 +77,7 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     saved,
     records,
     connected,
+    thread,
     turnContext,
     model,
     computer,

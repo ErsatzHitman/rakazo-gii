@@ -78,7 +78,6 @@ export function BotSettings({
   routines,
   onSave,
   onExport,
-  onClear,
   focusModel = 0,
 }: {
   bot: Bot;
@@ -97,8 +96,6 @@ export function BotSettings({
     notifyOnFinish?: boolean;
     computerMode?: ComputerMode;
     autoSpeak?: boolean;
-    fleetManagement?: boolean;
-    crossSpaceCommunication?: boolean;
     dailyCheckIns?: boolean;
     voiceId?: string | null;
     modelProvider?: string | null;
@@ -107,7 +104,6 @@ export function BotSettings({
     disabledBuiltinTools?: string[];
   }) => Promise<void>;
   onExport: () => Promise<void>;
-  onClear: () => void;
 }) {
   const { t } = useLingui();
   const ids = useId();
@@ -140,24 +136,13 @@ export function BotSettings({
   const automaticRevision = useRef({ color: 0, avatarSet: 0, notifyOnFinish: 0 });
   const [computerMode, setComputerMode] = useState(bot.computerMode);
   const [autoSpeak, setAutoSpeak] = useState(bot.autoSpeak);
-  const [crossSpaceCommunication, setCrossSpaceCommunication] = useState(
-    bot.crossSpaceCommunication ?? true,
-  );
-  useEffect(
-    () => setCrossSpaceCommunication(bot.crossSpaceCommunication ?? true),
-    [bot.crossSpaceCommunication],
-  );
   const [dailyCheckIns, setDailyCheckIns] = useState(bot.dailyCheckIns ?? true);
   useEffect(() => setDailyCheckIns(bot.dailyCheckIns ?? true), [bot.dailyCheckIns]);
-  const [fleetManagement, setFleetManagement] = useState(bot.fleetManagement);
-  useEffect(() => setFleetManagement(bot.fleetManagement), [bot.fleetManagement]);
   // A setting this panel no longer offers still shows while the bot has it changed from the
   // default, so it can be put back. Decided once, so the row stays to undo a change.
   const changedNow = {
     readAloud: bot.autoSpeak || Boolean(bot.voiceId),
     dailyCheckIns: bot.dailyCheckIns === false,
-    crossSpaceCommunication: bot.crossSpaceCommunication === false,
-    fleetManagement: !bot.fleetManagement,
     tools: (bot.disabledBuiltinTools ?? []).length > 0,
   };
   // Once shown, a row stays, so newer bot data can reveal one but never hide one mid-edit.
@@ -165,9 +150,6 @@ export function BotSettings({
   const changed = {
     readAloud: changedBefore.readAloud || changedNow.readAloud,
     dailyCheckIns: changedBefore.dailyCheckIns || changedNow.dailyCheckIns,
-    crossSpaceCommunication:
-      changedBefore.crossSpaceCommunication || changedNow.crossSpaceCommunication,
-    fleetManagement: changedBefore.fleetManagement || changedNow.fleetManagement,
     tools: changedBefore.tools || changedNow.tools,
   };
   if (
@@ -236,8 +218,6 @@ export function BotSettings({
         color?: string;
         avatarSet?: BotAvatarSet;
         notifyOnFinish?: boolean;
-        fleetManagement?: boolean;
-        crossSpaceCommunication?: boolean;
         dailyCheckIns?: boolean;
         disabledBuiltinTools?: string[];
         baseDisabledBuiltinTools?: string[];
@@ -299,8 +279,6 @@ export function BotSettings({
       color?: string;
       avatarSet?: BotAvatarSet;
       notifyOnFinish?: boolean;
-      fleetManagement?: boolean;
-      crossSpaceCommunication?: boolean;
       dailyCheckIns?: boolean;
       disabledBuiltinTools?: string[];
       baseDisabledBuiltinTools?: string[];
@@ -310,16 +288,8 @@ export function BotSettings({
     try {
       setSaving(true);
       setError(null);
-      if (patchOverrides?.crossSpaceCommunication !== undefined) {
-        await onSave({ crossSpaceCommunication: patchOverrides.crossSpaceCommunication });
-        return;
-      }
       if (patchOverrides?.dailyCheckIns !== undefined) {
         await onSave({ dailyCheckIns: patchOverrides.dailyCheckIns });
-        return;
-      }
-      if (patchOverrides?.fleetManagement !== undefined) {
-        await onSave({ fleetManagement: patchOverrides.fleetManagement });
         return;
       }
       const selected = selectedModel;
@@ -419,12 +389,8 @@ export function BotSettings({
         revisions?.notifyOnFinish === automaticRevision.current.notifyOnFinish
       )
         setNotifyOnFinish(acceptedAutomatic.current.notifyOnFinish);
-      if (patchOverrides?.crossSpaceCommunication !== undefined)
-        setCrossSpaceCommunication(!patchOverrides.crossSpaceCommunication);
       if (patchOverrides?.dailyCheckIns !== undefined)
         setDailyCheckIns(!patchOverrides.dailyCheckIns);
-      if (patchOverrides?.fleetManagement !== undefined)
-        setFleetManagement(!patchOverrides.fleetManagement);
       // A refused model, computer or voice change goes back to what the server still holds.
       if (!patchOverrides) {
         const saved = JSON.parse(savedAdvanced) as ReturnType<typeof advancedValues>;
@@ -462,8 +428,6 @@ export function BotSettings({
     color?: string;
     avatarSet?: BotAvatarSet;
     notifyOnFinish?: boolean;
-    fleetManagement?: boolean;
-    crossSpaceCommunication?: boolean;
     dailyCheckIns?: boolean;
     disabledBuiltinTools?: string[];
   }) {
@@ -543,9 +507,6 @@ export function BotSettings({
                 }}
               >
                 <Trans>Export</Trans>
-              </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={onClear}>
-                <Trans>Clear conversation</Trans>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -715,30 +676,6 @@ export function BotSettings({
                   onChange={(checked) => {
                     setDailyCheckIns(checked);
                     void enqueueSave({ dailyCheckIns: checked });
-                  }}
-                />
-              ) : null}
-              {changed.crossSpaceCommunication ? (
-                <SwitchRow
-                  id={`${ids}-cross-space`}
-                  label={<Trans>Allow cross-space bot communication</Trans>}
-                  checked={crossSpaceCommunication}
-                  disabled={saving}
-                  onChange={(checked) => {
-                    setCrossSpaceCommunication(checked);
-                    void enqueueSave({ crossSpaceCommunication: checked });
-                  }}
-                />
-              ) : null}
-              {changed.fleetManagement ? (
-                <SwitchRow
-                  id={`${ids}-fleet-management`}
-                  label={<Trans>Manage other bots</Trans>}
-                  checked={fleetManagement}
-                  disabled={saving}
-                  onChange={(checked) => {
-                    setFleetManagement(checked);
-                    void enqueueSave({ fleetManagement: checked });
                   }}
                 />
               ) : null}

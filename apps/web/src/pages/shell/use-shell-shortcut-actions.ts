@@ -1,13 +1,12 @@
-import type { Bot, BotSection, Group } from "@rakazo/contracts";
-import { chatSnoozed, groupBotsForSidebar } from "@rakazo/core";
+import type { Bot } from "@rakazo/contracts";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import type { Dispatch, SetStateAction } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { NavigateFunction } from "react-router-dom";
 import { hasOpenDialog } from "../../lib/platform/has-open-dialog";
 import type { Panel } from "./right-panel-state";
 import type { ShellOverlay } from "./shell-overlay-url";
-import { cycleBotId, findPanelAction, useShellShortcuts } from "./shell-shortcuts";
+import { findPanelAction, useShellShortcuts } from "./shell-shortcuts";
 import { focusSidebarSearch } from "./sidebar/shell-sidebar";
 
 /**
@@ -16,16 +15,9 @@ import { focusSidebarSearch } from "./sidebar/shell-sidebar";
  */
 export function useShellShortcutActions({
   botId,
-  groupId,
   active,
-  activeGroup,
-  bots,
-  botSections,
-  snoozeNow,
   navigate,
-  selectBot,
   setCommandPaletteOpen,
-  setCreateMenuOpen,
   setOverlay,
   panel,
   setPanel,
@@ -42,16 +34,9 @@ export function useShellShortcutActions({
 }: {
   /** The chat the route names. */
   botId: string | undefined;
-  groupId: string | undefined;
   active: Bot | undefined;
-  activeGroup: Group | undefined;
-  bots: Bot[];
-  botSections: BotSection[];
-  snoozeNow: number;
   navigate: NavigateFunction;
-  selectBot: (id: string) => void;
   setCommandPaletteOpen: Dispatch<SetStateAction<boolean>>;
-  setCreateMenuOpen: (open: boolean) => void;
   setOverlay: (overlay: ShellOverlay) => void;
   panel: Panel;
   setPanel: (panel: Panel) => void;
@@ -69,23 +54,17 @@ export function useShellShortcutActions({
   };
   refreshThread: (botId: string) => Promise<unknown>;
 }) {
-  const inGroup = Boolean(groupId);
-  const chatPanelOpen = inGroup
-    ? panel === "group-settings"
-    : panel === "routines" || panel === "pages" || panel === "settings" || panel === "routine";
-  const cycleBots = useMemo(
-    () =>
-      groupBotsForSidebar(
-        bots.filter((bot) => !chatSnoozed(bot, snoozeNow)),
-        botSections,
-      ).flatMap((group) => group.bots),
-    [bots, botSections, snoozeNow],
-  );
+  const chatPanelOpen =
+    panel === "routines" ||
+    panel === "pages" ||
+    panel === "settings" ||
+    panel === "routine" ||
+    panel === "specialist";
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const findInputRef = useRef<HTMLInputElement>(null);
   // Matches belong to the chat they were found in.
-  useEffect(() => setFindOpen(false), [botId, groupId]);
+  useEffect(() => setFindOpen(false), [botId]);
   const quoteShortcutRef = useRef<(() => boolean) | null>(null);
   const registerQuoteShortcut = useCallback((handler: (() => boolean) | null) => {
     quoteShortcutRef.current = handler;
@@ -99,7 +78,6 @@ export function useShellShortcutActions({
   }, []);
   function toggleChatPanel() {
     if (chatPanelOpen) setPanel(null);
-    else if (inGroup) setPanel("group-settings");
     else if (active) {
       setPanel("settings");
       // Refresh run/computer so Take control isn't stuck on a stale busyBotName.
@@ -112,9 +90,6 @@ export function useShellShortcutActions({
       switch (shortcut.type) {
         case "command-menu":
           setCommandPaletteOpen((open) => !open);
-          return true;
-        case "new":
-          setCreateMenuOpen(true);
           return true;
         case "shortcuts":
           setShortcutsOpen((open) => !open);
@@ -145,19 +120,13 @@ export function useShellShortcutActions({
       ) {
         return modelShortcuts.run(shortcut.type);
       }
-      // The command menu picks its own Cmd/Ctrl+1–9 from what it lists.
       if (hasOpenDialog(document, true)) return false;
       switch (shortcut.type) {
-        case "new-group":
-          // A space without bots has nobody to add, and the side panel needs a chat to open in.
-          if (!active && !activeGroup) return false;
-          setPanel("create-group");
-          return true;
         case "integrations":
           setOverlay({ kind: "integrations" });
           return true;
         case "chat-panel":
-          // A form in the side panel (a new group, an import) keeps its unsaved input.
+          // A form in the side panel (a routine) keeps its unsaved input.
           if (panel && !chatPanelOpen) return false;
           return toggleChatPanel();
         case "focus-composer":
@@ -169,7 +138,7 @@ export function useShellShortcutActions({
           if (mobileSidebarOpen || (isMobileSidebar && panel)) return false;
           return quoteShortcutRef.current?.() ?? false;
         case "find":
-          if (!active && !activeGroup) return false;
+          if (!active) return false;
           // The drawer makes the chat inert and a side panel can cover it, so either would hide
           // the bar. A panel holding a form keeps its input instead.
           {
@@ -190,13 +159,7 @@ export function useShellShortcutActions({
           });
           return true;
       }
-      const nextBotId =
-        shortcut.type === "bot"
-          ? cycleBots[shortcut.index]?.id
-          : cycleBotId(cycleBots, active?.id, shortcut.type === "next-bot" ? 1 : -1);
-      if (!nextBotId) return false;
-      selectBot(nextBotId);
-      return true;
+      return false;
     },
     onTyping: () => {
       if (computerOpen || hasOpenDialog(document, true)) return;

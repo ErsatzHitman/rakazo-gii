@@ -303,6 +303,15 @@ export interface RunSource {
   userComputerOwner: string | undefined;
   /** A routine run its owner let use their computer: it may call only the tools it was offered. */
   ownerComputerRoutine: boolean;
+  /** The conversation log this run remembers as a view. */
+  optchat: OptChatLogScope | undefined;
+}
+
+export interface OptChatLogScope {
+  /** The conversation whose log the run reads: its own chat. */
+  threadId: string;
+  /** Whether the tool calls of a reply show: the rule for replaying a reply's tool history. */
+  toolCalls: boolean;
 }
 
 export interface RunTools {

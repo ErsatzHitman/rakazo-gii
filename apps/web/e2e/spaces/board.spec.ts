@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 import {
   captureScreenshot,
   completeOnboarding,
-  createNamedBot,
   openUserSettings,
   signup,
 } from "../helpers/helpers";
@@ -14,8 +13,6 @@ test("board creates, edits, and moves a ticket across its views", async ({ page 
   const description = "Track the kanban launch.";
   await signup(page, `board-${stamp}@rakazo.test`, "password12", "Board QA");
   await completeOnboarding(page);
-  await createNamedBot(page, "Planner");
-  await createNamedBot(page, "Reviewer");
 
   await page.getByTestId("user-menu-trigger").click();
   await expect(page.getByRole("button", { name: "Board", exact: true })).toHaveCount(0);
@@ -63,7 +60,7 @@ test("board creates, edits, and moves a ticket across its views", async ({ page 
   await dialog.getByLabel("Description").fill(description);
   const owner = dialog.getByLabel("Owner");
   await owner.click();
-  const planner = page.getByRole("option", { name: "Planner", exact: true });
+  const planner = page.getByRole("option", { name: "Chief of Staff", exact: true });
   await expect(planner).toHaveCount(1);
   await planner.click();
   await dialog.getByRole("button", { name: "Create", exact: true }).click();
@@ -71,7 +68,7 @@ test("board creates, edits, and moves a ticket across its views", async ({ page 
   await expect(dialog).toBeHidden();
   const card = page.locator("[data-testid^='board-card-']").filter({ hasText: title });
   await expect(card).toBeVisible();
-  await expect(card).toContainText("Planner");
+  await expect(card).toContainText("Chief of Staff");
   await captureScreenshot(page, testInfo, "board-ticket-created");
 
   await card.click();
@@ -79,16 +76,13 @@ test("board creates, edits, and moves a ticket across its views", async ({ page 
   await expect(detail.getByLabel("Title")).toHaveValue(title);
   await expect(detail.getByTestId("ticket-description")).toHaveValue(description);
   await expect(detail.getByTestId("ticket-comments")).toBeVisible();
-  await expect(detail.getByRole("link", { name: "Chat with Planner" })).toBeVisible();
+  await expect(detail.getByRole("link", { name: "Chat with Chief of Staff" })).toBeVisible();
   const save = detail.getByRole("button", { name: "Save", exact: true });
   await expect(save).toBeHidden();
   await detail.getByLabel("Description").fill("A draft");
   await detail.getByLabel("Priority").click();
   await page.getByRole("option", { name: "High", exact: true }).click();
   await expect(detail.getByLabel("Priority")).toHaveText("High");
-  await detail.getByLabel("Owner").click();
-  await page.getByRole("option", { name: "Reviewer", exact: true }).click();
-  await expect(detail.getByRole("link", { name: "Chat with Reviewer" })).toBeVisible();
   await detail.getByLabel("Status").click();
   await page.getByRole("option", { name: "Blocked", exact: true }).click();
   await expect(detail.getByLabel("Status")).toHaveText("Blocked");
@@ -113,13 +107,13 @@ test("board creates, edits, and moves a ticket across its views", async ({ page 
   await expect(page).toHaveURL(/\/app\/board\?view=table$/);
   const row = page.getByRole("row").filter({ hasText: title });
   await expect(row).toContainText("Done");
-  await expect(row).toContainText("Reviewer");
+  await expect(row).toContainText("Chief of Staff");
   await expect(row).toContainText("High");
   await captureScreenshot(page, testInfo, "board-table");
 
   await page.reload();
   await expect(row).toContainText("Done");
-  await expect(row).toContainText("Reviewer");
+  await expect(row).toContainText("Chief of Staff");
   await expect(row).toContainText("High");
   await row.getByRole("button", { name: new RegExp(title) }).click();
   await expect(detail.getByLabel("Description")).toHaveValue(description);

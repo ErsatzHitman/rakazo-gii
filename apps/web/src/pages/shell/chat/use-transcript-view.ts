@@ -1,4 +1,4 @@
-import type { Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
+import type { Bot, ThreadSnapshot } from "@rakazo/contracts";
 import {
   activeThreadRuns,
   answerableAskMessageIds,
@@ -17,30 +17,16 @@ import { resolveTranscriptMemberName as groupTranscriptMemberName } from "./tran
 /** What the open chat's transcript shows: its snapshot, the runs working in it, and who is who. */
 export function useTranscriptView({
   snapshot,
-  inGroup,
-  groupId,
   active,
-  activeGroup,
   bots,
-  archivedBots,
   meId,
 }: {
   snapshot: ThreadSnapshot | null;
-  inGroup: boolean;
-  groupId: string | undefined;
   active: Bot | undefined;
-  activeGroup: Group | undefined;
   bots: Bot[];
-  archivedBots: Bot[];
   meId: string | undefined;
 }) {
-  const activeSnapshot = inGroup
-    ? snapshot?.groupId === groupId
-      ? snapshot
-      : null
-    : snapshot?.botId === active?.id
-      ? snapshot
-      : null;
+  const activeSnapshot = snapshot?.botId === active?.id ? snapshot : null;
   const currentRuns = activeThreadRuns(activeSnapshot);
   const answerableAskIds = useMemo(
     () => answerableAskMessageIds(activeSnapshot, meId),
@@ -55,11 +41,8 @@ export function useTranscriptView({
     () => foldPeerReplies(activeSnapshot?.messages ?? [], { includePeerReceipts: true }),
     [activeSnapshot?.messages],
   );
-  const artifactTarget = useMemo<ArtifactTarget>(
-    () => (inGroup ? { groupId: groupId ?? "" } : { botId: active?.id ?? "" }),
-    [active?.id, groupId, inGroup],
-  );
-  const transcriptMembers = activeSnapshot?.members ?? activeGroup?.members;
+  const artifactTarget = useMemo<ArtifactTarget>(() => ({ botId: active?.id ?? "" }), [active?.id]);
+  const transcriptMembers = activeSnapshot?.members;
   const resolveBot = useCallback(
     (botId: string) => {
       const bot = bots.find((candidate) => candidate.id === botId);
@@ -84,9 +67,9 @@ export function useTranscriptView({
         botId,
         members: transcriptMembers,
         bots,
-        archivedBots,
+        archivedBots: [],
       }),
-    [archivedBots, bots, transcriptMembers],
+    [bots, transcriptMembers],
   );
   return {
     activeSnapshot,

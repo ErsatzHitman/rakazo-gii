@@ -54,7 +54,7 @@ vi.mock("../../lib/api/api", () => ({ rpc: vi.fn() }));
 vi.mock("../../lib/api/verified-scope", () => ({
   isVerifiedScopeCurrent: () => true,
 }));
-vi.mock("../../lib/inbox/saved-chats", () => ({ liveSavedChatsScope: async () => null }));
+vi.mock("../../lib/thread/saved-chats", () => ({ liveSavedChatsScope: async () => null }));
 vi.mock("../../lib/native/native", () => ({
   native: { fill: "native-fill" },
   useMobileTokens: () => ({ card: "token-card" }),

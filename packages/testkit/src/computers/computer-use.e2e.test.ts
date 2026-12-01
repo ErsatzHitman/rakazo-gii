@@ -91,9 +91,11 @@ describeLive("real model and sandbox computer journey", () => {
     });
     expect(signup.status).toBeLessThan(400);
     const cookie = sessionCookieHeader(signup);
-    const bot = await rpc<{ id: string }>(handles.app, cookie, "bots/create", {
-      name: "Operator",
-      title: "Computer acceptance test",
+    const bot = {
+      id: (await rpc<{ botId: string }>(handles.app, cookie, "onboarding/firstBot", {})).botId,
+    };
+    await rpc(handles.app, cookie, "bots/update", {
+      botId: bot.id,
       description: "Uses the visible desktop and its tools.",
       instructions:
         "This is an acceptance test. Follow the requested computer tool sequence exactly and do not claim a visual action succeeded until its result is visible.",

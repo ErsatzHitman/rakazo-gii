@@ -1,7 +1,6 @@
 import { ORPCError } from "@orpc/server";
 import {
   archiveBot,
-  carriedBotModelPin,
   defaultVaultItemTitle,
   forgetBotSecret,
   forgetPageShareSecrets,
@@ -48,30 +47,28 @@ import {
   vaultImportOrigin,
 } from "@rakazo/contracts";
 import { ClientError, displayName } from "@rakazo/core";
-import type { Prisma } from "@rakazo/db";
 import {
   botProfileLabelsChanged,
+  CHIEF_KIND,
   commitBotUpdate,
   IsolationError,
   isRecordNotFound,
   recordSecurityEvent,
-  restoreBotUnderComputerQuota,
+  SingleAssistantError,
   settingsTarget,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
-import { managedAppCatalog } from "../account/onboarding.js";
+import { consolidateIntoChief } from "../account/chief-consolidation.js";
+import type { FirstBotDeps } from "../account/first-bot.js";
+import { ensureFirstBotUnlessDeleting } from "../account/first-bot.js";
+import { promptFocus } from "../account/onboarding.js";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import type { AgentImportServices } from "../bots/agent-import.js";
-import {
-  agentImportSetupState,
-  createImportedBot,
-  createImportedBots,
-  previewAgentImport,
-} from "../bots/agent-import.js";
+import { agentImportSetupState, previewAgentImport } from "../bots/agent-import.js";
 import { deleteAgentSecret, listAgentSecrets, putAgentSecret } from "../bots/agent-secrets.js";
 import { loadBotForRemoval } from "../bots/bot-removal.js";
-import { createBotFromTemplate, listBotTemplates } from "../bots/bot-templates.js";
+import { listBotTemplates } from "../bots/bot-templates.js";
 import { botIntroPrompt } from "../bots/hidden-turns.prompt.js";
 import {
   botEmailAddress,
@@ -79,7 +76,6 @@ import {
   claimBotEmailAddress,
 } from "../email/bot-email-address.js";
 import type { RouterDeps } from "../router.js";
-import { resumeRoutinesAfterRestore } from "../routines/routine-resume.js";
 import { changedBotSettings } from "../telemetry/bot-setting-analytics.js";
 import { purgeClearedThreadMemory } from "../threads/thread-memory.js";
 import { loadMessagePage } from "../threads/thread-message-pages.js";
@@ -332,12 +328,49 @@ export async function enqueueBotIntroRun(deps: RouterDeps, actor: Actor, bot: Bo
   if (run) await wakeRun(deps.jobs, run.id);
 }
 
+/** What makes or finds a Space's Chief of Staff, greets a new one and folds older bots into it. */
+export function firstBotDeps(ctx: RouterContext): FirstBotDeps {
+  const { deps, repos, onboardingDeps } = ctx;
+  return {
+    prisma: deps.prisma,
+    getBot: (actor, botId) => repos.getBotView(actor, botId),
+    introduce: (actor, bot) => enqueueBotIntroRun(deps, actor, bot),
+    promptFocus: (actor, botId) => promptFocus(onboardingDeps, actor, botId),
+    consolidate: (actor, chiefId) =>
+      consolidateIntoChief(
+        {
+          prisma: deps.prisma,
+          archive: (bot, caller) =>
+            archiveBot(
+              {
+                prisma: deps.prisma,
+                sandbox: deps.sandbox,
+                home: deps.home,
+                jobs: deps.jobs,
+                events: deps.events,
+                artifacts: deps.artifacts,
+                dataDir: deps.dataDir,
+              },
+              bot,
+              computerContext(caller, bot.id, "archive"),
+            ),
+        },
+        actor,
+        chiefId,
+      ),
+  };
+}
+
 export function botsRoutes(ctx: RouterContext) {
   const { deps, repos, botModelValidation, removeBot, agentImportServices, groupRepos, authed } =
     ctx;
   return {
     bots: {
-      list: authed.bots.list.handler(async ({ context }) => repos.listBots(context.actor)),
+      list: authed.bots.list.handler(async ({ context }) => {
+        // A Space nobody has opened since the upgrade still lists its assistant, to API keys too.
+        await ensureFirstBotUnlessDeleting(firstBotDeps(ctx), context.actor);
+        return repos.listBots(context.actor, { chiefOnly: true });
+      }),
       listArchived: authed.bots.listArchived.handler(async ({ context }) =>
         repos.listBots(context.actor, { archived: true }),
       ),
@@ -345,78 +378,20 @@ export function botsRoutes(ctx: RouterContext) {
         const found = await repos.getBotView(context.actor, input.botId);
         return { ...found, meetingsEnabled: await deps.meetings?.visible(context.actor, found.id) };
       }),
-      create: authed.bots.create.handler(async ({ context, input }) => {
-        // Older apps always send Original, which would pin every new bot to it.
-        const { avatarSet: _ignored, ...request } = input;
-        const bot = await repos.createBot(context.actor, request);
-        await enqueueBotIntroRun(deps, context.actor, bot).catch((error) => {
-          getLogger().error("bot intro run enqueue", error);
-        });
-        return bot;
-      }),
+      create: authed.bots.create.handler(() => refuseNewAssistant()),
       importPreview: authed.bots.importPreview.handler(async ({ context, input }) =>
         previewAgentImport(agentImportServices as AgentImportServices, context.actor, input),
       ),
-      // An imported bot starts inert: no intro run, paused routines, unapproved servers.
-      importCreate: authed.bots.importCreate.handler(async ({ context, input }) =>
-        createImportedBot(agentImportServices, context.actor, input, context.signal),
-      ),
-      importMany: authed.bots.importMany.handler(async ({ context, input }) =>
-        createImportedBots(agentImportServices, context.actor, input, context.signal),
-      ),
+      importCreate: authed.bots.importCreate.handler(() => refuseNewAssistant()),
+      importMany: authed.bots.importMany.handler(() => refuseNewAssistant()),
       importSetupState: authed.bots.importSetupState.handler(async ({ context, input }) =>
         agentImportSetupState(agentImportServices as AgentImportServices, context.actor, input),
       ),
       templates: authed.bots.templates.handler(async ({ context }) =>
         listBotTemplates(agentImportServices, context.actor),
       ),
-      // Like an import, the bot starts inert: no intro run, and its routines are paused.
-      createFromTemplate: authed.bots.createFromTemplate.handler(async ({ context, input }) =>
-        createBotFromTemplate(
-          agentImportServices,
-          () => managedAppCatalog(deps.connectors, context.actor, "bots.createFromTemplate"),
-          context.actor,
-          input,
-          context.signal,
-        ),
-      ),
-      duplicate: authed.bots.duplicate.handler(async ({ context, input }) => {
-        const source = await repos.getBot(context.actor, input.botId);
-        const duplicate = await repos.createBot(context.actor, {
-          name: duplicateBotName(source.name),
-          description: source.description,
-          instructions: source.instructions,
-          notifyOnFinish: source.notifyOnFinish,
-          dailyCheckIns: source.dailyCheckIns,
-          color: source.color,
-          avatarSet: resolveBotAvatarSet(source.avatarSet),
-          avatarSetPinned: source.avatarSetPinned,
-          computerMode: source.computer?.scope === "dedicated" ? "dedicated" : "team",
-          ...carriedBotModelPin(source),
-          disabledBuiltinTools: source.disabledBuiltinTools,
-          replyMode: source.replyMode,
-        });
-        const assignments = await deps.prisma.botMcpServer.findMany({
-          where: {
-            botId: source.id,
-            spaceId: context.actor.spaceId,
-            userId: context.actor.userId,
-          },
-        });
-        if (assignments.length) {
-          await deps.prisma.botMcpServer.createMany({
-            data: assignments.map((assignment) => ({
-              spaceId: context.actor.spaceId,
-              userId: context.actor.userId,
-              botId: duplicate.id,
-              serverId: assignment.serverId,
-              allowAllTools: assignment.allowAllTools,
-              allowedTools: assignment.allowedTools as Prisma.InputJsonValue,
-            })),
-          });
-        }
-        return duplicate;
-      }),
+      createFromTemplate: authed.bots.createFromTemplate.handler(() => refuseNewAssistant()),
+      duplicate: authed.bots.duplicate.handler(() => refuseNewAssistant()),
       reorder: authed.bots.reorder.handler(async ({ context, input }) => {
         await repos.reorderBots(context.actor, input.botIds);
         return { ok: true as const };
@@ -546,6 +521,7 @@ export function botsRoutes(ctx: RouterContext) {
       }),
       archive: authed.bots.archive.handler(async ({ context, input }) => {
         const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
+        if (bot.kind === CHIEF_KIND) throw new SingleAssistantError();
         await archiveBot(
           {
             prisma: deps.prisma,
@@ -561,26 +537,7 @@ export function botsRoutes(ctx: RouterContext) {
         );
         return { ok: true as const };
       }),
-      restore: authed.bots.restore.handler(async ({ context, input }) => {
-        const bot = await repos.getBot(context.actor, input.botId, { includeArchived: true });
-        if (!bot.archivedAt) {
-          // Finishes a restore that brought the bot back but stopped before its routines.
-          await resumeRoutinesAfterRestore(deps, context.actor.userId, [bot.id]);
-          return { ok: true as const };
-        }
-        if (bot.computer) {
-          // The limit is the computer's owner's: a shared Team Computer is the space owner's.
-          await restoreBotUnderComputerQuota(deps.prisma, {
-            userId: bot.computer.userId,
-            botId: bot.id,
-            computerId: bot.computer.id,
-          });
-        } else {
-          await deps.prisma.bot.update({ where: { id: bot.id }, data: { archivedAt: null } });
-        }
-        await resumeRoutinesAfterRestore(deps, context.actor.userId, [bot.id]);
-        return { ok: true as const };
-      }),
+      restore: authed.bots.restore.handler(() => refuseNewAssistant()),
       remove: authed.bots.remove.handler(async ({ context, input }) => {
         const result = await removeBot(context.actor, input.botId, {
           deleteMemories: input.deleteMemories,
@@ -718,9 +675,7 @@ export function botsRoutes(ctx: RouterContext) {
       }),
     },
     groups: {
-      create: authed.groups.create.handler(async ({ context, input }) =>
-        groupRepos.createGroup(context.actor, input),
-      ),
+      create: authed.groups.create.handler(() => refuseNewAssistant()),
       list: authed.groups.list.handler(async ({ context }) => groupRepos.listGroups(context.actor)),
       listArchived: authed.groups.listArchived.handler(async ({ context }) =>
         groupRepos.listGroups(context.actor, { archived: true }),
@@ -739,13 +694,7 @@ export function botsRoutes(ctx: RouterContext) {
           ).messages,
         };
       }),
-      duplicate: authed.groups.duplicate.handler(async ({ context, input }) => {
-        const source = await groupRepos.getGroup(context.actor, input.groupId);
-        return groupRepos.createGroup(context.actor, {
-          name: duplicateBotName(source.name),
-          botIds: source.members.flatMap((member) => (member.bot ? [member.bot.id] : [])),
-        });
-      }),
+      duplicate: authed.groups.duplicate.handler(() => refuseNewAssistant()),
       update: authed.groups.update.handler(async ({ context, input }) => {
         if (input.sectionId) {
           const section = await deps.prisma.botSection.findFirst({
@@ -766,20 +715,7 @@ export function botsRoutes(ctx: RouterContext) {
         await stopCancelledGroupRuns(deps, context.actor, archived);
         return { ok: true as const };
       }),
-      restore: authed.groups.restore.handler(async ({ context, input }) => {
-        await groupRepos.restoreGroup(context.actor, input.groupId);
-        // Its archived bots came back with it, and so do the routines archiving them turned off.
-        const members = await deps.prisma.chatGroupMember.findMany({
-          where: { groupId: input.groupId, group: { spaceId: context.actor.spaceId } },
-          select: { botId: true },
-        });
-        await resumeRoutinesAfterRestore(
-          deps,
-          context.actor.userId,
-          members.map((member) => member.botId),
-        );
-        return { ok: true as const };
-      }),
+      restore: authed.groups.restore.handler(() => refuseNewAssistant()),
       remove: authed.groups.remove.handler(async ({ context, input }) => {
         const removed = await groupRepos.removeGroup(context.actor, input.groupId);
         try {
@@ -823,9 +759,7 @@ export function botsRoutes(ctx: RouterContext) {
       list: authed.botSections.list.handler(async ({ context }) =>
         repos.listBotSections(context.actor),
       ),
-      create: authed.botSections.create.handler(async ({ context, input }) =>
-        repos.createBotSection(context.actor, input),
-      ),
+      create: authed.botSections.create.handler(() => refuseNewAssistant()),
       update: authed.botSections.update.handler(async ({ context, input }) =>
         repos.updateBotSection(context.actor, input),
       ),
@@ -924,7 +858,7 @@ export function botsRoutes(ctx: RouterContext) {
   };
 }
 
-function duplicateBotName(name: string) {
-  const label = displayName(name, "");
-  return label ? `${label.slice(0, 75)} copy` : "";
+/** compat-shim(after v0.16.0): older apps still call the ways of adding a bot or a group. */
+function refuseNewAssistant(): never {
+  throw new SingleAssistantError();
 }

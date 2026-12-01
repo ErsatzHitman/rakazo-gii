@@ -57,6 +57,7 @@ vi.mock("expo-router", () => ({
     back: () => host.went.push("back"),
     canGoBack: () => true,
     push: (href: unknown) => host.went.push(href),
+    dismissTo: (href: unknown) => host.went.push(href),
     replace: (href: unknown) => host.went.push(href),
   }),
   useNavigation: () => ({
@@ -306,7 +307,7 @@ it("does not let a page that reloads right after a tap act on that tap", async (
   await act(async () => root.unmount());
 });
 
-it("puts a tapped reply in the page's own chat unsent, closing the page or opening that chat", async () => {
+it("puts a tapped reply in the conversation unsent, closing the page or opening the conversation", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const now = vi.spyOn(Date, "now").mockReturnValue(2_000_000);
   const show = async () => {
@@ -325,33 +326,31 @@ it("puts a tapped reply in the page's own chat unsent, closing the page or openi
   };
   host.went = [];
 
-  // Opened from its chat: the reply goes back there.
-  host.routes = [{ name: "thread", params: { botId: "bot-1" } }];
+  // Opened from the conversation: the reply goes back there.
+  host.routes = [{ name: "index" }];
   let root = await show();
   expect(host.html).toContain('{"reply":true,"ask":true}');
   await act(async () =>
     host.message?.(JSON.stringify({ type: "rakazo-page:reply", text: "B" }), () => {}),
   );
   await tapThenReply("Pick  option\n B", 1_200);
-  expect([host.went, takePageReply("bot-1")]).toEqual([[], null]);
+  expect([host.went, takePageReply()]).toEqual([[], null]);
   await tapThenReply("Pick  option\n B");
   expect(host.went).toEqual(["back"]);
-  expect(takePageReply("bot-2")).toBeNull();
-  expect(takePageReply("bot-1")).toEqual({
+  expect(takePageReply()).toEqual({
     text: "Pick option B",
     page: { id: "page-1", title: "Plan" },
   });
-  expect(takePageReply("bot-1")).toBeNull();
+  expect(takePageReply()).toBeNull();
   await act(async () => root.unmount());
 
-  // Opened from somewhere else, such as another chat: the page's group chat opens in its place.
+  // Opened from somewhere else, such as a routine: the conversation opens in its place.
   host.went = [];
-  host.routes = [{ name: "thread", params: { botId: "bot-9" } }];
-  host.page = { ...host.page, groupId: "group-1" };
+  host.routes = [{ name: "routine" }];
   root = await show();
   await tapThenReply("Watch it");
-  expect(host.went).toEqual([{ pathname: "/group-thread", params: { groupId: "group-1" } }]);
-  expect(takePageReply("group-1")).toEqual({
+  expect(host.went).toEqual(["/"]);
+  expect(takePageReply()).toEqual({
     text: "Watch it",
     page: { id: "page-1", title: "Plan" },
   });

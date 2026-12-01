@@ -1,13 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot } from "@rakazo/contracts";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@rakazo/ui-web";
-import { Bell, PanelLeft, PanelLeftClose, Plus, Search } from "lucide-react";
+import { Button } from "@rakazo/ui-web";
+import { Bell, PanelLeft, PanelLeftClose, Search } from "lucide-react";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
 import { useAppRail } from "../app-rail";
-import { BotCreatePicker } from "../bots/bot-picker";
-import type { Panel } from "../right-panel-state";
 
 // A size class, since the Button sizes any svg without one to 16px.
 const ICON = "size-4";
@@ -16,36 +13,18 @@ const STROKE = 1.75;
 
 export function SidebarHeader({
   mini = false,
-  createMenuOpen,
-  setCreateMenuOpen,
   activityMode,
   toggleActivityMode,
   searchOpen = false,
   onSearch,
   setBotsSidebarCollapsedPref,
-  bots,
-  setMobileSidebarOpen,
-  setPanel,
-  navigate,
-  setNewSpaceOpen,
-  openAgentImport,
-  setCreateBotOpen,
 }: {
   mini?: boolean;
-  createMenuOpen: boolean;
-  setCreateMenuOpen: (open: boolean) => void;
   activityMode: boolean;
   toggleActivityMode: () => void;
   searchOpen?: boolean;
   onSearch?: () => void;
   setBotsSidebarCollapsedPref: (collapsed: boolean) => void;
-  bots: Bot[];
-  setMobileSidebarOpen: (open: boolean) => void;
-  setPanel: (panel: Panel) => void;
-  navigate: (path: string) => void;
-  setNewSpaceOpen: (open: boolean) => void;
-  openAgentImport: () => void;
-  setCreateBotOpen: (open: boolean) => void;
 }) {
   const { t } = useLingui();
   const chromeKind = windowChromeKind(desktopBridge());
@@ -124,59 +103,6 @@ export function SidebarHeader({
             </Button>
           </IconTooltip>
         )}
-        <Popover open={createMenuOpen} onOpenChange={setCreateMenuOpen}>
-          <IconTooltip label={t`Create`} side={labelSide}>
-            <PopoverTrigger
-              render={
-                <Button
-                  variant={mini ? "ghost" : "floating"}
-                  size="icon"
-                  className={`app-no-drag ${railTile}`}
-                />
-              }
-              aria-label={t`Create`}
-              data-testid="create-menu-trigger"
-            >
-              <Plus className={ICON} strokeWidth={STROKE} aria-hidden="true" />
-            </PopoverTrigger>
-          </IconTooltip>
-          {/* Unmount with the state change so the panel it opens never coexists with the menu. */}
-          {createMenuOpen ? (
-            <PopoverContent
-              align="end"
-              className="app-no-drag w-auto gap-0 overflow-hidden p-0 data-closed:animate-none"
-            >
-              <BotCreatePicker
-                bots={bots}
-                onCreateBot={() => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  setCreateBotOpen(true);
-                }}
-                onImportAgent={() => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  openAgentImport();
-                }}
-                onOpenBot={(id) => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  navigate(`/app/${id}`);
-                }}
-                onCreateGroup={() => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  setPanel("create-group");
-                }}
-                onCreateSpace={() => {
-                  setCreateMenuOpen(false);
-                  setMobileSidebarOpen(false);
-                  setNewSpaceOpen(true);
-                }}
-              />
-            </PopoverContent>
-          ) : null}
-        </Popover>
       </div>
     </div>
   );

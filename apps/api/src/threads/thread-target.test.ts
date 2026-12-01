@@ -1914,6 +1914,15 @@ describe("sendThreadMessage", () => {
     };
     const prisma = {
       message: { findUnique: vi.fn().mockResolvedValue(null) },
+      thread: {
+        findUnique: vi.fn().mockResolvedValue({
+          id: "thread-1",
+          spaceId: "workspace-1",
+          userId: "user-1",
+          botId: "bot-1",
+          bot: { kind: "chief" },
+        }),
+      },
       $transaction: vi.fn(async (callback: (client: typeof tx) => unknown) => callback(tx)),
     } as unknown as PrismaClient;
     const actor = { spaceId: "workspace-1", userId: "user-1" } as Actor;
@@ -2005,7 +2014,14 @@ describe("sendThreadMessage", () => {
         payload: expect.objectContaining({ runIds: ["run-waiting-1"] }),
       }),
     });
-    expect(enqueue).toHaveBeenCalledTimes(1);
+    // The run, and the backup job that keeps the conversation log summarized.
+    expect(enqueue).toHaveBeenCalledTimes(2);
+    expect(enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "optchat.summarize",
+        payload: { threadId: "thread-1", userId: "user-1" },
+      }),
+    );
     expect(enqueue).toHaveBeenCalledWith(
       expect.objectContaining({ name: "run.continue", payload: { runId: "run-waiting-1" } }),
     );
@@ -2535,7 +2551,7 @@ describe("sendThreadMessage", () => {
       where: { id: "msg-1" },
       data: { runId: "intro-run" },
     });
-    expect(enqueue).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalledWith(expect.objectContaining({ name: "run.continue" }));
   });
 
   describe("in a shared space", () => {
@@ -2925,7 +2941,7 @@ describe("sendThreadMessage", () => {
         expect(tx.message.update).not.toHaveBeenCalled();
         expect(tx.event.create.mock.calls[0]![0].data.runId).toBeUndefined();
       }
-      expect(enqueue).not.toHaveBeenCalled();
+      expect(enqueue).not.toHaveBeenCalledWith(expect.objectContaining({ name: "run.continue" }));
     },
   );
   it("keeps a group message pending instead of steering into a member's webhook run", async () => {
@@ -3659,7 +3675,7 @@ describe("sendThreadMessage", () => {
     expect(tx.task.updateMany).not.toHaveBeenCalled();
     expect(tx.task.create).not.toHaveBeenCalled();
     expect(tx.run.create).not.toHaveBeenCalled();
-    expect(enqueue).not.toHaveBeenCalled();
+    expect(enqueue).not.toHaveBeenCalledWith(expect.objectContaining({ name: "run.continue" }));
   });
   it("steers a group conversational run instead of answering a waiting webhook", async () => {
     let messageSeq = 0;

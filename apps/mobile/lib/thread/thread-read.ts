@@ -22,7 +22,7 @@ export function useThreadRead({
   botId?: string;
   groupId?: string;
   focused: boolean;
-  readOnly: boolean;
+  readOnly?: boolean;
 }) {
   const { t } = useLingui();
   const navigation = useNavigation();

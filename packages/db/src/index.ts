@@ -26,6 +26,7 @@ export * from "./bots/bot-email-sends.js";
 export * from "./bots/bot-instructions.js";
 export * from "./bots/bot-repository.js";
 export * from "./bots/bot-update.js";
+export * from "./bots/chief.js";
 export * from "./bots/memory-config.js";
 export * from "./bots/roster-changes.js";
 export * from "./bots/teaching-recordings.js";
@@ -53,6 +54,9 @@ export * from "./messaging/messaging.js";
 export * from "./models/model-credentials.js";
 export * from "./models/model-roles.js";
 export * from "./models/voice-credentials.js";
+export * from "./optchat/chat-log-entries.js";
+export * from "./optchat/chat-log-nodes.js";
+export * from "./optchat/chat-log-view.js";
 export * from "./pages/page-collaboration.js";
 export * from "./pages/page-images.js";
 export * from "./pages/page-reader-state.js";
@@ -77,6 +81,7 @@ export * from "./spaces/space-changes.js";
 export * from "./spaces/space-members.js";
 export * from "./spaces/space-settings.js";
 export * from "./spaces/spaces.js";
+export * from "./specialists/specialist-profiles.js";
 export * from "./speech/costs.js";
 export * from "./threads/chat-alerts.js";
 export {
@@ -86,6 +91,7 @@ export {
   observeThreadChanges,
 } from "./threads/event-stream.js";
 export * from "./threads/events.js";
+export * from "./threads/history-permanent.js";
 export * from "./threads/message-blocks.js";
 export * from "./threads/messages.js";
 export * from "./threads/thread-ask.js";

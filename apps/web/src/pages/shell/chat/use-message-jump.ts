@@ -1,5 +1,5 @@
 import type { Bot, ComputerStatus, Routine } from "@rakazo/contracts";
-import { foldPeerReplies, jumpTargetId, searchHitThreadTarget } from "@rakazo/core";
+import { foldPeerReplies, jumpTargetId } from "@rakazo/core";
 import { fetchFresh } from "@rakazo/core/query";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -10,7 +10,7 @@ import type { createSpaceRpc } from "../../../lib/query/rpc";
 import type { Panel } from "../right-panel-state";
 import type { ThreadState } from "./use-thread-state";
 
-type JumpTarget = { botId?: string; groupId?: string; messageId: string };
+type JumpTarget = { botId: string; messageId: string };
 
 /**
  * Opening a chat at a message: search hits and deep links (`?m=`, `?routine=`), reply quotes,
@@ -23,10 +23,7 @@ export function useMessageJump({
   commitComputer,
   transcript,
   active,
-  inGroup,
-  groupId,
   activeBotId,
-  activeGroupId,
   searchParams,
   setSearchParams,
   setPanel,
@@ -40,10 +37,7 @@ export function useMessageJump({
   commitComputer: (next: ComputerStatus | null) => void;
   transcript: ReturnType<typeof foldPeerReplies>;
   active: Bot | undefined;
-  inGroup: boolean;
-  groupId: string | undefined;
   activeBotId: RefObject<string | undefined>;
-  activeGroupId: RefObject<string | undefined>;
   searchParams: URLSearchParams;
   setSearchParams: SetURLSearchParams;
   setPanel: (panel: Panel) => void;
@@ -90,8 +84,7 @@ export function useMessageJump({
    */
   function clearJumpParam(target: JumpTarget) {
     if (!mounted.current) return;
-    if (target.groupId && activeGroupId.current !== target.groupId) return;
-    if (target.botId && activeBotId.current !== target.botId) return;
+    if (activeBotId.current !== target.botId) return;
     const next = new URLSearchParams(searchParamsRef.current);
     if (next.get("m") !== target.messageId) return;
     next.delete("m");
@@ -99,7 +92,7 @@ export function useMessageJump({
   }
 
   async function jumpToMessage(target: JumpTarget) {
-    const threadTarget = searchHitThreadTarget(target);
+    const threadTarget = { botId: target.botId };
     const epoch = historyEpoch.current;
     jumpGeneration.current += 1;
     const jumpId = jumpGeneration.current;
@@ -111,8 +104,7 @@ export function useMessageJump({
     // the fetched page would pin deleted messages that every later refresh keeps restoring.
     // jumpId drops an older jump that finished after a newer click.
     if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
-    if (target.groupId && activeGroupId.current !== target.groupId) return;
-    if (target.botId && activeBotId.current !== target.botId) return;
+    if (activeBotId.current !== target.botId) return;
     // A reply folded under its peer marker counts: the transcript expands the marker to show it.
     const pageTranscript = foldPeerReplies(page.messages, { includePeerReceipts: true });
     // A relay's dropped marker (e.g. a search hit) lands on its "Messaged X" receipt.
@@ -136,25 +128,19 @@ export function useMessageJump({
       messages: targetInPage ? page.messages : snap.messages,
       olderCursor: targetInPage ? page.olderCursor : snap.olderCursor,
     });
-    if (threadTarget.botId) {
-      commitComputer(snap.computer ?? null);
-      // Don't block parent-scroll on routines metadata; a list failure must not abort the jump.
-      void fetchFresh(
-        queryClient,
-        queries.routines.list.queryOptions({ input: { botId: threadTarget.botId } }),
-      )
-        .then((routines) => {
-          if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
-          if (activeBotId.current !== threadTarget.botId) return;
-          setRoutines(routines);
-          setRoutinesBotId(threadTarget.botId);
-        })
-        .catch(() => undefined);
-    } else {
-      commitComputer(null);
-      setRoutines([]);
-      setRoutinesBotId(null);
-    }
+    commitComputer(snap.computer ?? null);
+    // Don't block parent-scroll on routines metadata; a list failure must not abort the jump.
+    void fetchFresh(
+      queryClient,
+      queries.routines.list.queryOptions({ input: { botId: threadTarget.botId } }),
+    )
+      .then((routines) => {
+        if (epoch !== historyEpoch.current || jumpId !== jumpGeneration.current) return;
+        if (activeBotId.current !== threadTarget.botId) return;
+        setRoutines(routines);
+        setRoutinesBotId(threadTarget.botId);
+      })
+      .catch(() => undefined);
     if (targetInPage) {
       // The transcript owns the scroll: it retries until the pinned row is
       // mounted and unfollows the tail, so live commits cannot cancel it.
@@ -182,12 +168,6 @@ export function useMessageJump({
   useEffect(() => {
     const messageId = searchParams.get("m");
     const routineId = searchParams.get("routine");
-    if (inGroup && groupId && messageId) {
-      const target = { groupId, messageId };
-      // Keep expandedHistoryThread; only strip the jump URL so refresh does not remount.
-      void jumpToMessage(target).finally(() => clearJumpParam(target));
-      return;
-    }
     if (!active) return;
     if (routineId && routinesBotId === active.id) {
       const routine = routines.find((item) => item.id === routineId);
@@ -205,7 +185,7 @@ export function useMessageJump({
       const target = { botId: active.id, messageId };
       void jumpToMessage(target).finally(() => clearJumpParam(target));
     }
-  }, [active?.id, groupId, inGroup, routines, routinesBotId, searchParams, setSearchParams]);
+  }, [active?.id, routines, routinesBotId, searchParams, setSearchParams]);
 
   const transcriptRef = useRef(transcript);
   useLayoutEffect(() => {
@@ -214,22 +194,15 @@ export function useMessageJump({
 
   useLayoutEffect(() => {
     const pin = pinnedAroundRef.current;
-    if (inGroup) {
-      if (!groupId || !snapshot || snapshot.groupId !== groupId) return;
-      if (initiallyScrolledThread.current === snapshot.threadId) return;
-      if (expandedHistoryThread.current === snapshot.threadId) return;
-      if (pin?.groupId === groupId) return;
-    } else {
-      if (!active || !snapshot || snapshot.botId !== active.id) return;
-      if (initiallyScrolledThread.current === snapshot.threadId) return;
-      if (expandedHistoryThread.current === snapshot.threadId) return;
-      if (pin?.botId === active.id) return;
-    }
+    if (!active || !snapshot || snapshot.botId !== active.id) return;
+    if (initiallyScrolledThread.current === snapshot.threadId) return;
+    if (expandedHistoryThread.current === snapshot.threadId) return;
+    if (pin?.botId === active.id) return;
     const element = messageScroll.current;
     if (!element) return;
     element.scrollTop = element.scrollHeight;
     initiallyScrolledThread.current = snapshot.threadId;
-  }, [active, groupId, inGroup, snapshot?.botId, snapshot?.groupId, snapshot?.threadId]);
+  }, [active, snapshot?.botId, snapshot?.threadId]);
 
   const jumpToMessageRef = useRef(jumpToMessage);
   jumpToMessageRef.current = jumpToMessage;
@@ -242,11 +215,6 @@ export function useMessageJump({
       // Cancel any in-flight around-fetch so it cannot overwrite this scroll.
       jumpGeneration.current += 1;
       setScrollRequest({ messageId, nonce: jumpGeneration.current });
-      return;
-    }
-    const groupId = activeGroupId.current;
-    if (groupId) {
-      void jumpToMessageRef.current({ groupId, messageId }).catch(() => undefined);
       return;
     }
     const botId = activeBotId.current;

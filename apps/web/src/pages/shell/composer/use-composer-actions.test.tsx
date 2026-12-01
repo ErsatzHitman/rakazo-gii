@@ -42,7 +42,6 @@ type Rpc = {
 
 let rpc: Rpc;
 let me: Me | null;
-let navigate: ReturnType<typeof vi.fn>;
 let root: ReturnType<typeof createQueryRoot>;
 let latest: ReturnType<typeof useComposerActions>;
 let pageSession: PageSession;
@@ -53,7 +52,6 @@ let activeSnapshot: ThreadSnapshot | null;
 // render would leave stale closures reading the previous chat. The same goes
 // for the plain functions; a fresh arrow per render would recreate callbacks.
 const activeBotId = ref<string | undefined>(undefined);
-const activeGroupId = ref<string | undefined>(undefined);
 const botsRef = ref<Bot[]>([]);
 const terminalRunReceipts = ref(new Set<string>());
 const computerRef = ref<ComputerStatus | null>(null);
@@ -74,17 +72,12 @@ function Harness({ extras }: { extras?: Record<string, unknown> }) {
     rpc: rpc as unknown as ReturnType<typeof createSpaceRpc>,
     pageSession,
     activeId: activeChat,
-    inGroup: false,
-    groupId: undefined,
     activeBotId,
-    activeGroupId,
     botsRef,
     bootstrapMe: me,
     activeSnapshot,
-    navigate: navigate as never,
     refreshBots,
     refreshThreadRef,
-    refreshGroupThreadRef: ref(async () => ({}) as ThreadSnapshot),
     updateSnapshot,
     terminalRunReceipts,
     computerRef,
@@ -110,12 +103,10 @@ async function flush() {
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   me = null;
-  navigate = vi.fn();
   activeChat = "bot-1";
   refreshThread = async () => ({}) as ThreadSnapshot;
   activeSnapshot = null;
   activeBotId.current = activeChat;
-  activeGroupId.current = undefined;
   botsRef.current = [];
   terminalRunReceipts.current = new Set();
   computerRef.current = null;
@@ -192,23 +183,6 @@ it("keeps an attachment added while a send is in flight", async () => {
     expect.objectContaining({ artifactIds: ["artifact-a.txt"] }),
   );
   expect(latest.activePendingAttachments.map((pending) => pending.file)).toEqual([fileB]);
-});
-
-it("discards a deleted chat's attachments with their previews and unsaved-work flag", () => {
-  const file = new File(["a"], "photo.png", { type: "image/png" });
-  const create = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:preview-a");
-  const revoke = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
-  try {
-    act(() => void latest.onAttachmentPick([file]));
-    expect(composerHoldsUnsavedWork()).toBe(true);
-    act(() => latest.discardThreadAttachments("bot-1"));
-    expect(latest.activePendingAttachments).toEqual([]);
-    expect(revoke).toHaveBeenCalledWith("blob:preview-a");
-    expect(composerHoldsUnsavedWork()).toBe(false);
-  } finally {
-    create.mockRestore();
-    revoke.mockRestore();
-  }
 });
 
 it("keeps an attachment and its preview when the chat is archived and restored", () => {
@@ -359,40 +333,6 @@ it("counts a routines-only send as sent when its follow-up refresh fails", async
   expect(latest.sendError).toBeNull();
 });
 
-it("opens a mentioned group without running anything", async () => {
-  const team = { kind: "group" as const, id: "group-2", name: "Team" };
-  let accepted!: boolean;
-  await act(async () => {
-    accepted = await latest.sendMessage("@Team", [team], "nonce-1");
-  });
-
-  expect(accepted).toBe(true);
-  expect(navigate).toHaveBeenCalledWith("/app/g/group-2");
-  expect(rpc.threads.sendWithRoutines).not.toHaveBeenCalled();
-  expect(rpc.threads.send).not.toHaveBeenCalled();
-});
-
-it.each(["bot-2", "bot-1"])(
-  "keeps the selected chat %s when a group send finishes late",
-  async (selectedChat) => {
-    const team = { kind: "group" as const, id: "group-2", name: "Team" };
-    const response = deferred<{ runId: string; taskId: string; seq: number }>();
-    rpc.threads.send.mockReturnValueOnce(response.promise);
-    let submitted!: Promise<boolean>;
-    act(() => {
-      submitted = latest.sendMessage("@Team hi all", [team], "nonce-1");
-    });
-    expect(rpc.threads.send).toHaveBeenCalledWith(expect.objectContaining({ groupId: "group-2" }));
-    switchChat("bot-2");
-    if (selectedChat !== "bot-2") switchChat(selectedChat);
-    await act(async () => {
-      response.resolve({ runId: "run-1", taskId: "task-1", seq: 1 });
-      expect(await submitted).toBe(true);
-    });
-    expect(navigate).not.toHaveBeenCalled();
-  },
-);
-
 it("asks the chat to follow on submit, before the send lands", async () => {
   let finishSend!: () => void;
   rpc.threads.send.mockReturnValue(
@@ -419,7 +359,6 @@ it("asks the chat to follow on submit, before the send lands", async () => {
 
 it("names the open page only on text the chat itself sends", async () => {
   pageSession.dock.set({ page: { id: "p1", title: "Sales" } });
-  const team = { kind: "group" as const, id: "group-2", name: "Team" };
   rpc.threads.sendWithRoutines.mockResolvedValue({ routineRunIds: ["routine-run"] });
   rpc.threads.send.mockResolvedValue(null);
 
@@ -429,15 +368,6 @@ it("names the open page only on text the chat itself sends", async () => {
     clientNonce: "nonce-1",
     routineIds: ["routine-1"],
   });
-  await act(async () => void (await latest.sendMessage("@Team", [team], "nonce-2")));
-  expect(navigate).toHaveBeenLastCalledWith("/app/g/group-2");
-  expect(rpc.threads.send).not.toHaveBeenCalled();
-
-  await act(async () => void (await latest.sendMessage("@Team hi all", [team], "nonce-3")));
-  expect(rpc.threads.send).toHaveBeenLastCalledWith(
-    expect.objectContaining({ groupId: "group-2", text: "hi all" }),
-  );
-
   await send("bigger", []);
   expect(rpc.threads.send).toHaveBeenLastCalledWith(
     expect.objectContaining({ botId: "bot-1", text: "[Sales](page:p1)\nbigger" }),

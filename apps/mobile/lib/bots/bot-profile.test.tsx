@@ -18,7 +18,6 @@ import type * as NativeControls from "../native/native-controls";
 import { queryClient } from "../query/query";
 import type * as RoutineHelpers from "../routines/routine";
 import { ROUTINES_RETRY_MS } from "../routines/routine-store";
-import { onConversationCleared } from "../thread/conversation-cleared";
 
 vi.mock("../native/haptics", () => ({
   hapticImpact: vi.fn(),
@@ -29,6 +28,7 @@ vi.mock("../native/haptics", () => ({
 const {
   rpc,
   push,
+  dismissTo,
   alert,
   afterChatNotifyChange,
   listSpaceArtifacts,
@@ -42,6 +42,7 @@ const {
 } = vi.hoisted(() => ({
   rpc: vi.fn(),
   push: vi.fn(),
+  dismissTo: vi.fn(),
   alert: vi.fn(),
   afterChatNotifyChange: vi.fn(async () => undefined),
   listSpaceArtifacts: vi.fn(),
@@ -106,7 +107,7 @@ vi.mock("expo-router", () => ({
       return null;
     },
   },
-  useRouter: () => ({ push }),
+  useRouter: () => ({ push, dismissTo }),
   useNavigationContainerRef: () => ({
     getCurrentRoute: () => ({ name: "bot-profile", params: params.current }),
   }),
@@ -410,36 +411,6 @@ describe("bot profile", () => {
       [{ pathname: "/artifacts", params: { botId: "bot-fixture" } }],
       [{ pathname: "/meetings", params: { botId: "bot-fixture" } }],
     ]);
-  });
-
-  it("keeps the bot's less common actions in its … menu, and clears the open chat", async () => {
-    profileRpc(async () => []);
-    await render(createElement(BotProfile));
-    const [menu] = (
-      screen.options.unstable_headerRightItems as () => {
-        menu: { items: { label: string; onPress: () => void }[] };
-      }[]
-    )();
-    const items = menu!.menu.items;
-    expect(items.map((item) => item.label)).toEqual([
-      "Duplicate",
-      "Clear conversation",
-      "Archive",
-      "Delete…",
-    ]);
-    const cleared = vi.fn();
-    const stop = onConversationCleared(cleared);
-    items[1]!.onPress();
-    const [, , buttons] = alert.mock.lastCall as [
-      string,
-      string,
-      { text: string; onPress?: () => void }[],
-    ];
-    rpc.mockResolvedValueOnce({});
-    await act(async () => buttons.find((button) => button.text === "Clear")!.onPress!());
-    expect(rpc).toHaveBeenCalledWith("threads/clear", { botId: "bot-fixture" });
-    expect(cleared).toHaveBeenCalledWith("bot-fixture");
-    stop();
   });
 
   it.each([
@@ -1258,7 +1229,7 @@ describe("routine detail", () => {
     button("Run history").click();
     expect(push).toHaveBeenCalledWith({
       pathname: "/routine-runs",
-      params: { routineId: "r1", botName: "Fixture" },
+      params: { routineId: "r1" },
     });
   });
 
@@ -1314,14 +1285,14 @@ describe("routine detail", () => {
     ]);
     expect(container.textContent).not.toContain("Started 3h late");
     rows[0]!.click();
-    expect(push).toHaveBeenLastCalledWith({
-      pathname: "/thread",
-      params: { botId: "bot-fixture", messageId: "reply-1", name: "Fixture" },
+    expect(dismissTo).toHaveBeenLastCalledWith({
+      pathname: "/",
+      params: { messageId: "reply-1" },
     });
     rows[1]!.click();
-    expect(push).toHaveBeenLastCalledWith({
-      pathname: "/group-thread",
-      params: { groupId: "group-1", messageId: "reply-2" },
+    expect(dismissTo).toHaveBeenLastCalledWith({
+      pathname: "/",
+      params: { messageId: "reply-2" },
     });
     await act(async () => rows[2]!.click());
     expect(container.querySelector("dialog")?.textContent).toBe("504: timed out");
@@ -1398,10 +1369,7 @@ describe("routine detail", () => {
   it("offers Open conversation without the Profile origin", async () => {
     await render(createElement(RoutineDetail));
     button("Open conversation").click();
-    expect(push).toHaveBeenCalledWith({
-      pathname: "/thread",
-      params: { botId: "bot-fixture", name: "Fixture" },
-    });
+    expect(dismissTo).toHaveBeenCalledWith("/");
   });
 });
 

@@ -17,6 +17,9 @@ import {
   messagingInboundSettleJob,
   messagingInboundSettleJobKey,
   messagingSendJob,
+  OPTCHAT_SUMMARIZE_MAX_ATTEMPTS,
+  optchatSummarizeJob,
+  optchatSummarizeJobKey,
   parseBackgroundJob,
   RetryJobLaterError,
   routineRetryJob,
@@ -38,6 +41,7 @@ function handlers(): BackgroundJobHandlers {
     "run.forget-secrets": vi.fn(async () => undefined),
     "approval.expire": vi.fn(async () => undefined),
     "call.expire": vi.fn(async () => undefined),
+    "optchat.summarize": vi.fn(async () => undefined),
     "history.compact": vi.fn(async () => undefined),
     "memory.retain-turn": vi.fn(async () => undefined),
     "memory.purge-history": vi.fn(async () => undefined),
@@ -394,5 +398,20 @@ describe("historyCompactJob", () => {
 
   it("keys different threads differently", () => {
     expect(historyCompactJobKey("thread-1")).not.toBe(historyCompactJobKey("thread-2"));
+  });
+});
+
+describe("optchatSummarizeJob", () => {
+  it("is one job per thread, due at the time given and paid for by the requester", () => {
+    const availableAt = new Date("2027-01-01T00:00:00Z");
+    expect(optchatSummarizeJob("thread-1", "user-1", availableAt)).toEqual({
+      name: "optchat.summarize",
+      payload: { threadId: "thread-1", userId: "user-1" },
+      replaceKey: optchatSummarizeJobKey("thread-1"),
+      maxAttempts: OPTCHAT_SUMMARIZE_MAX_ATTEMPTS,
+      availableAt,
+    });
+    expect(optchatSummarizeJob("thread-1")).not.toHaveProperty("availableAt");
+    expect(optchatSummarizeJobKey("thread-1")).not.toBe(optchatSummarizeJobKey("thread-2"));
   });
 });

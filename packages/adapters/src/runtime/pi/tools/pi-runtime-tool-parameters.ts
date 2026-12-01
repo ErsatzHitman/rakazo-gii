@@ -95,7 +95,8 @@ function builtinParameters(tool: ConnectorTool) {
   }
   if (tool.name === "run_subagent") {
     return Type.Object({
-      name: Type.String(),
+      name: Type.Optional(Type.String()),
+      specialist: Type.Optional(Type.String()),
       task: Type.String(),
       instructions: Type.Optional(Type.String()),
       model_provider: Type.Optional(Type.String()),

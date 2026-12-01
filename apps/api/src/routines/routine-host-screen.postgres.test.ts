@@ -53,15 +53,9 @@ it.skipIf(!databaseUrl)("never offers Use my computer for the server's own scree
       });
       return { status: response.status, json: (await response.json()).json };
     };
-    const bot = await call("bots/create", {
-      name: "Backups",
-      title: "Backups",
-      description: "",
-      instructions: "",
-      notifyOnFinish: false,
-    });
+    const bot = await call("onboarding/firstBot", {});
     const routine = await call("routines/create", {
-      botId: bot.json.id,
+      botId: bot.json.botId,
       name: "Backups",
       prompt: "Check the backups",
       crons: ["0 9 * * *"],
@@ -70,7 +64,7 @@ it.skipIf(!databaseUrl)("never offers Use my computer for the server's own scree
       notify: false,
     });
     expect(routine.status).toBe(200);
-    const listed = await call("routines/list", { botId: bot.json.id });
+    const listed = await call("routines/list", { botId: bot.json.botId });
     expect(listed.json[0]).not.toHaveProperty("useComputer");
     const approved = await call("routines/update", {
       routineId: routine.json.id,

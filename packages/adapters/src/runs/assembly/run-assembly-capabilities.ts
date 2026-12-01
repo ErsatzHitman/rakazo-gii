@@ -47,6 +47,7 @@ import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
 import { ROUTINE_MCP_EVENT_NOTE_START } from "../../routines/routine-watch.prompt.js";
 import { filterStrategicInitiativeTools } from "../../routines/strategic-initiative.js";
+import { narrowRunTools, runToolScope } from "../../specialists/specialist-run-tools.js";
 import {
   createEarlierFileQueue,
   listCurrentTurnFiles,
@@ -62,6 +63,7 @@ import {
 import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
 import { TASK_CATALOG_GUIDANCE } from "../../tasks/task-catalog.prompt.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
+import { SPECIALIST_TOOL_NAMES } from "../../tools/builtin-specialists.tool-definition.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { APPROVED_EFFECT_REPLAY_ORDER } from "../lifecycle/run-effects.js";
 import { createRunWorkspaceCheckpoint, failRunBeforeTurn } from "../lifecycle/run-lifecycle.js";
@@ -675,6 +677,7 @@ export async function selectRunTools(
     ticketBoardEnabled,
     unknownChannelSourceId,
     ownerComputerRoutine,
+    optchat,
   } = parts.records;
   const { connectedPlugins, semanticMemory } = parts.connected;
   const { discovered, groupReplyOptional, history, semanticMemoryEnabled } = parts.turnContext;
@@ -706,8 +709,9 @@ export async function selectRunTools(
   );
   // In a group the members are the room's; a bot elsewhere messages the Space's other bots. A
   // routine with its owner's computer messages none, nor reads their names and descriptions.
+  // A Space has one assistant: a run that remembers its conversation as a view has no teammates.
   const teammates =
-    conversationThread.groupId || ownerComputerRoutine
+    conversationThread.groupId || ownerComputerRoutine || optchat
       ? []
       : await deps.prisma.bot.findMany({
           where: {
@@ -721,17 +725,19 @@ export async function selectRunTools(
           take: BOT_DIRECTORY_LIMIT,
         });
   // Another group the bot belongs to, which post_to_group can post into.
-  const otherGroups = await deps.prisma.chatGroup.findMany({
-    where: {
-      spaceId: run.spaceId,
-      archivedAt: null,
-      thread: { isNot: null },
-      members: { some: { botId: bot.id } },
-      ...(conversationThread.groupId ? { id: { not: conversationThread.groupId } } : {}),
-    },
-    select: { id: true },
-    take: 1,
-  });
+  const otherGroups = optchat
+    ? []
+    : await deps.prisma.chatGroup.findMany({
+        where: {
+          spaceId: run.spaceId,
+          archivedAt: null,
+          thread: { isNot: null },
+          members: { some: { botId: bot.id } },
+          ...(conversationThread.groupId ? { id: { not: conversationThread.groupId } } : {}),
+        },
+        select: { id: true },
+        take: 1,
+      });
   const builtins = [
     ...selectBuiltinToolsForRun({
       ticketBoardEnabled,
@@ -748,6 +754,7 @@ export async function selectRunTools(
           }),
         ),
       historyRetrievalEnabled: contextStrategy !== "current" && !unknownChannelSourceId,
+      optchat: Boolean(optchat),
       historyMyChats: myChatsAllowed,
       ownPromptOnly: ownerComputerRoutine,
       meetingTranscriptsAvailable: parts.meetingTranscriptsAvailable,
@@ -780,7 +787,11 @@ export async function selectRunTools(
       emailClaimable: Boolean(deps.inboundEmailDomain) && !emailName && run.userId === bot.userId,
       emailSend: Boolean(deps.email),
     }).filter(
-      (tool) => tool.name !== "run_subagent" || backgroundHelpersAllowed({ trigger: run.trigger }),
+      (tool) =>
+        (tool.name !== "run_subagent" && !SPECIALIST_TOOL_NAMES.has(tool.name)) ||
+        (backgroundHelpersAllowed({ trigger: run.trigger }) &&
+          // Saved specialists belong to the owner's own Chief, as skills do.
+          (tool.name === "run_subagent" || !nonOwnerChatRun)),
     ),
     // Cross-owner agent connections only exist for chat-linked bots. The chat link is its
     // creator's, and a connected agent's messages run as them, so only their runs may
@@ -795,19 +806,27 @@ export async function selectRunTools(
       ? agentConnectionTools.filter((tool) => !disabledBuiltinTools.has(tool.name))
       : []),
   ];
-  const strategicBuiltins = filterStrategicInitiativeTools(builtins, {
-    trigger: run.trigger,
-    clientNonce: run.clientNonce,
-  });
+  // A specialist's saved tool scope only takes tools away from what this helper run would get.
+  const toolScope = runToolScope(run);
+  const strategicBuiltins = narrowRunTools(
+    filterStrategicInitiativeTools(builtins, {
+      trigger: run.trigger,
+      clientNonce: run.clientNonce,
+    }),
+    toolScope,
+  );
   // Connector and MCP results are other services' text, which a routine with its owner's computer
   // never reads (see selectBuiltinToolsForRun's ownPromptOnly).
   const exposedConnectorTools = ownerComputerRoutine
     ? []
     : discovered.filter((tool) => !builtinAgentTools.some((builtin) => builtin.name === tool.name));
-  const strategicConnectorTools = filterStrategicInitiativeTools(exposedConnectorTools, {
-    trigger: run.trigger,
-    clientNonce: run.clientNonce,
-  });
+  const strategicConnectorTools = narrowRunTools(
+    filterStrategicInitiativeTools(exposedConnectorTools, {
+      trigger: run.trigger,
+      clientNonce: run.clientNonce,
+    }),
+    toolScope,
+  );
   const connectorTools = new Map(strategicConnectorTools.map((tool) => [tool.name, tool] as const));
   const trustLoaders = createRunTrustLoaders(deps, {
     run,

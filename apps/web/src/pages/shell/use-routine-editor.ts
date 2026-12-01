@@ -39,7 +39,6 @@ export function useRoutineEditor({
   inboundOrigin,
   setBots,
   refreshThread,
-  openGroup,
   setPanel,
   messageProviders,
 }: {
@@ -52,7 +51,6 @@ export function useRoutineEditor({
   messageProviders: string[];
   setBots: Dispatch<SetStateAction<Bot[]>>;
   refreshThread: (botId: string) => Promise<ThreadSnapshot>;
-  openGroup: (groupId: string) => void;
   setPanel: (panel: Panel) => void;
 }) {
   const { t } = useLingui();
@@ -420,13 +418,8 @@ export function useRoutineEditor({
           setRunningRoutine(true);
           setRoutineError(null);
           try {
-            const { groupId } = await rpc.routines.testRun({ routineId: targetRoutine.id });
-            // A group routine runs in its group; follow it there unless they've moved on.
-            if (groupId) {
-              if (activeBotId.current === targetBotId) openGroup(groupId);
-            } else {
-              await refreshThread(targetBotId);
-            }
+            await rpc.routines.testRun({ routineId: targetRoutine.id });
+            await refreshThread(targetBotId);
           } catch (error) {
             if (activeBotId.current === targetBotId) {
               setRoutineError(errorText(error, t`Could not run routine`));

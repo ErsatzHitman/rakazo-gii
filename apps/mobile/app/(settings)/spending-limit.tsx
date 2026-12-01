@@ -18,7 +18,7 @@ import { TextFieldDialog } from "../../components/ui/name-dialog";
 import { spendingSpentSummary } from "../../lib/account/spending-limit";
 import { errorText } from "../../lib/api/user-error";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
-import { formatActivityRelativeTime } from "../../lib/inbox/activity";
+import { formatActivityRelativeTime } from "../../lib/i18n/relative-time";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native } from "../../lib/native/native";
 import { accountRpcQuery, formRead, queryClient, useSave } from "../../lib/query/query";

@@ -18,7 +18,6 @@ import { currentApiBase, rpc, selectedSpaceId } from "../../api/api";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../api/mobile-types";
 import { currentSessionGeneration, loadSessionToken } from "../../api/session";
 import { errorText } from "../../api/user-error";
-import { findSwitchTarget } from "../../calls/bot-switch";
 import { subscribeComposerOffer } from "../../composer/composer-offer";
 import { dateLocaleForUi } from "../../i18n/i18n";
 import { hapticImpact, hapticSuccess } from "../../native/haptics";
@@ -49,32 +48,28 @@ export function useThreadSend({
   scroll,
   feedback,
   attachments,
-  mentionBotsRef,
+  botsRef,
   activeBotId,
-  activeGroupId,
   isCurrentTarget,
   refresh,
   showLatest,
   markCaughtUp,
-  openBotChat,
 }: {
   botId?: string;
   groupId?: string;
-  readOnly: boolean;
+  readOnly?: boolean;
   threadKey: string | undefined;
   history: ThreadHistory;
   scroll: ThreadListScroll;
   feedback: ReturnType<typeof useThreadFeedback>;
   attachments: ReturnType<typeof useThreadAttachments>;
-  mentionBotsRef: RefObject<MobileBot[]>;
+  botsRef: RefObject<MobileBot[]>;
   activeBotId: RefObject<string | undefined>;
-  activeGroupId: RefObject<string | undefined>;
   isCurrentTarget: (botId: string | undefined, groupId: string | undefined) => boolean;
   refresh: () => Promise<MobileSnapshot | undefined>;
   showLatest: () => void;
   /** Clears the "New" divider: the user has caught up. */
   markCaughtUp: () => void;
-  openBotChat: (target: MobileBot, ring: boolean) => void;
 }) {
   const { t } = useLingui();
   const router = useRouter();
@@ -102,7 +97,7 @@ export function useThreadSend({
   /** A reply tapped on one of this chat's pages lands in the composer unsent, about that page. */
   const receivePageReply = useCallback(() => {
     const handle = composerRef.current;
-    const reply = handle ? takePageReply(threadKey) : null;
+    const reply = handle ? takePageReply() : null;
     if (!handle || !reply) return;
     handle.addReply(reply.text);
     // The page is what it answers now, not a message picked before the page opened.
@@ -124,7 +119,7 @@ export function useThreadSend({
 
   function runSlashAction(action: SlashActionId) {
     if (action === "chat-settings") {
-      const settings = chatSettingsRoute({ groupId, botId });
+      const settings = chatSettingsRoute({ botId });
       if (settings) router.push(settings);
       return;
     }
@@ -156,14 +151,6 @@ export function useThreadSend({
       hasAttachments: attachments.length > 0,
     });
     if (plan.isNoOp) return;
-    const typedSwitch =
-      initialBotTarget && attachments.length === 0
-        ? findSwitchTarget(plan.trimmed, mentionBotsRef.current)
-        : undefined;
-    if (typedSwitch && typedSwitch.id !== initialBotTarget) {
-      openBotChat(typedSwitch, false);
-      return;
-    }
     preparingSend.current = true;
     hapticImpact();
     try {
@@ -240,12 +227,12 @@ export function useThreadSend({
   }
 
   function afterDelivered(attempt: SendAttempt) {
-    const { initialBotTarget, botTarget, groupTarget, reroutedToGroup, plan } = attempt.payload;
+    const { initialBotTarget, botTarget, groupTarget } = attempt.payload;
     if (initialBotTarget) cancelFocusPrompt(initialBotTarget);
     const target = groupTarget ? { groupId: groupTarget } : botTarget ? { botId: botTarget } : null;
     if (attempt.acceptedRun && target && attempt.spaceId) {
       startWorkActivity({
-        title: mentionBotsRef.current?.find((bot) => bot.id === botTarget)?.name ?? "",
+        title: botsRef.current?.find((bot) => bot.id === botTarget)?.name ?? "",
         spaceId: attempt.spaceId,
         target,
       });
@@ -263,19 +250,8 @@ export function useThreadSend({
           return resumeLiveNotifications(apiBase, token, spaceId ?? "");
       })
       .catch(() => undefined);
-    if (
-      attempt.payload.originThreadKey !== (activeGroupId.current ?? activeBotId.current) ||
-      !navigation.isFocused()
-    )
-      return;
+    if (attempt.payload.originThreadKey !== activeBotId.current || !navigation.isFocused()) return;
     hapticSuccess();
-    if (reroutedToGroup && groupTarget) {
-      router.push({
-        pathname: "/group-thread",
-        params: { groupId: groupTarget, name: plan.rerouteGroupName ?? t`Group` },
-      });
-      return;
-    }
     if (isCurrentTarget(botTarget, groupTarget)) {
       // Show the accepted run right away, but only where a refresh follows: if the run already
       // finished and its terminal event was missed, that refresh drops the queued run shown here.

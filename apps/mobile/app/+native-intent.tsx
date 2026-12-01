@@ -3,6 +3,7 @@ import {
   MOBILE_MEETING_CALENDAR_CALLBACK_URL,
 } from "@rakazo/contracts";
 import { receiveIncomingShare } from "../lib/composer/incoming-share";
+import { conversationLinkPath } from "../lib/notifications/notification-open";
 import {
   closeSettingsSheet,
   isSettingsLink,
@@ -16,7 +17,8 @@ const browserCallbacks = new Set(
 
 /** A link to a screen outside settings closes the settings sheet first, so the screen opens on
  * the root stack instead of over the sheet. Settings links open inside the sheet. Something
- * shared from another app (expo-sharing opens `rakazo://expo-sharing`) opens the share target screen. */
+ * shared from another app (expo-sharing opens `rakazo://expo-sharing`) opens the share target screen.
+ * A link to a bot's or group's thread opens the one conversation. */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string {
   const screen = linkScreen(path);
   const isShare = screen === "expo-sharing";
@@ -24,5 +26,5 @@ export function redirectSystemPath({ path, initial }: { path: string; initial: b
   // The in-app browser already handed this to the sign-in that opened it; stay put.
   if (browserCallbacks.has(screen)) return "";
   if (!isSettingsLink(path)) closeSettingsSheet();
-  return isShare ? "/share" : stripSettingsReturn(path);
+  return isShare ? "/share" : (conversationLinkPath(path) ?? stripSettingsReturn(path));
 }

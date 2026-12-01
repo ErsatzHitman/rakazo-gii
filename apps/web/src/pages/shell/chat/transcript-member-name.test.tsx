@@ -112,7 +112,6 @@ function renderTranscript(messages: ThreadMessage[], roster: Roster) {
     onQuote: vi.fn(),
     onReact: vi.fn(),
     onJumpToMessage: vi.fn(),
-    onOpenPeerMessages: vi.fn(),
     memberName,
     peerBot,
     onRefresh: vi.fn(),

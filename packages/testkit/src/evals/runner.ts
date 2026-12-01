@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { AgentRuntime, JobPublisher, NotificationProvider } from "@rakazo/adapter-kit";
-import { historyCompactJob, runJobKey } from "@rakazo/adapter-kit";
+import { runJobKey } from "@rakazo/adapter-kit";
 import {
   CapturingNotificationProvider,
   handoffToGroupBot,
@@ -31,6 +31,7 @@ import { hostOverMcp } from "../apps/mcp-host.js";
 import type { SignInMail } from "../apps/sign-in-site.js";
 import { SignInSite } from "../apps/sign-in-site.js";
 import { discardBotIntroRun } from "../discard-bot-intro.js";
+import { createFixtureBot, createFixtureGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
 import type { EvalCase, Evidence, SettingsSnapshot } from "./cases.js";
@@ -275,14 +276,9 @@ export async function runTrial(
           provider,
           displayName: provider,
         });
-      const bot = await rpc<{ id: string }>(app, cookie, "bots/create", {
-        name: "Assistant",
-        title: "",
-        description: scenario.group?.roles?.Assistant ?? "",
-        instructions: scenario.group?.instructions?.Assistant ?? "",
-        notifyOnFinish: wakesRoutines(scenario),
-      });
-      botId = bot.id;
+      // The subject is the Space's one assistant, the Chief of Staff.
+      const chief = await rpc<{ botId: string }>(app, cookie, "onboarding/firstBot", {});
+      botId = chief.botId;
       const persistedBot = await prisma.bot.findUniqueOrThrow({
         where: { id: botId },
         select: { userId: true, spaceId: true },
@@ -290,8 +286,19 @@ export async function runTrial(
       // Register before discard so a timeout still reaches cleanupActors.
       actors.push({ botId, cookie, ...persistedBot });
       await discardBotIntroRun(trial, cookie, botId);
+      if (scenario.history || scenario.steps.some((step) => "clear" in step)) {
+        // Seeded messages are replayed, and a chat cleared, only for a bot that remembers its chat
+        // as messages. The Chief remembers a view of a permanent log instead, so the subject is an
+        // older bot of the Space.
+        botId = (await createFixtureBot(handles!.prisma, persistedBot, { name: "Assistant" })).id;
+        actors.push({ botId, cookie, ...persistedBot });
+      }
       await rpc(app, cookie, "bots/update", {
         botId,
+        name: "Assistant",
+        description: scenario.group?.roles?.Assistant ?? "",
+        instructions: scenario.group?.instructions?.Assistant ?? "",
+        notifyOnFinish: wakesRoutines(scenario),
         ...botModel,
         replyMode: options.replyMode,
       });
@@ -353,16 +360,15 @@ export async function runTrial(
         await prisma.memoryDocument.create({
           data: { ...persistedBot, botId, scope: "bot", path, content },
         });
+      // Other bots are old state a Space may still hold, so they are written directly.
       if (scenario.peer) {
-        const created = await rpc<{ id: string }>(app, cookie, "bots/create", {
+        const created = await createFixtureBot(handles!.prisma, persistedBot, {
           name: scenario.peer.name,
-          title: "",
           description: scenario.peer.description,
           instructions: scenario.peer.instructions,
           notifyOnFinish: false,
-          ...(scenario.peer.ownComputer ? { computerMode: "dedicated" } : {}),
+          ...(scenario.peer.ownComputer ? { computerMode: "dedicated" as const } : {}),
         });
-        await discardBotIntroRun(trial, cookie, created.id);
         await rpc(app, cookie, "bots/update", {
           botId: created.id,
           ...botModel,
@@ -372,13 +378,11 @@ export async function runTrial(
       }
       // Other bots in the space that the subject can see and manage; none runs a model.
       for (const teammate of scenario.teammates ?? []) {
-        const created = await rpc<{ id: string }>(app, cookie, "bots/create", {
+        await createFixtureBot(handles!.prisma, persistedBot, {
           ...teammate,
-          title: "",
           instructions: "",
           notifyOnFinish: false,
         });
-        await discardBotIntroRun(trial, cookie, created.id);
       }
       if (scenario.wallet) {
         // The offline wallet emulator connects on its first status check after the poll interval.
@@ -394,14 +398,12 @@ export async function runTrial(
         const { roles } = scenario.group;
         const memberIds = new Map<string, string>();
         for (const name of scenario.group.members) {
-          const member = await rpc<{ id: string }>(app, cookie, "bots/create", {
+          const member = await createFixtureBot(handles!.prisma, persistedBot, {
             name,
-            title: "",
             description: roles?.[name] ?? "",
             instructions: scenario.group.instructions?.[name] ?? "",
             notifyOnFinish: false,
           });
-          await discardBotIntroRun(trial, cookie, member.id);
           if (roles)
             await rpc(app, cookie, "bots/update", {
               botId: member.id,
@@ -409,11 +411,11 @@ export async function runTrial(
             });
           memberIds.set(name, member.id);
         }
-        const created = await rpc<{ id: string; threadId: string }>(app, cookie, "groups/create", {
+        const created = await createFixtureGroup(handles!.prisma, persistedBot, {
           name: scenario.group.name ?? "Launch desk",
           botIds: [botId, ...memberIds.values()],
         });
-        group = { ...created, memberIds };
+        group = { id: created.id, threadId: created.threadId, memberIds };
         if (!scenario.group.directChat) chatGroup = group;
       }
       messagingLinked = false;
@@ -630,21 +632,6 @@ export async function runTrial(
             : {}),
         },
       });
-      if (scenario.history.compact) {
-        // The product's own compaction job summarizes the oldest batch, paid like any turn's.
-        await trial.jobs.enqueue(historyCompactJob(thread.id, actors[actors.length - 1]!.userId));
-        if (!trial.awaitIdle) throw new EvalFailure("harness", "Compaction needs an idle queue");
-        await withinDeadline(trial.awaitIdle(), deadline);
-        const { historyCompactedUpToSeq } = await prisma.thread.findUniqueOrThrow({
-          where: { id: thread.id },
-          select: { historyCompactedUpToSeq: true },
-        });
-        if (historyCompactedUpToSeq === null)
-          throw new EvalFailure(
-            "harness",
-            "Seeded history was not compacted; only the current context strategy compacts",
-          );
-      }
     }
     if (scenario.taughtSkill) {
       // Human-authored fixture setup via the same API as the teaching UI; no model work is prefilled.
@@ -729,7 +716,16 @@ export async function runTrial(
       }
       if ("clear" in step) {
         await Promise.all([captureTools(), captureUsage()]);
-        await rpc(app, cookie, "threads/clear", threadOf(botId, chatGroup));
+        // The product no longer clears a chat, so this is written as an older Space held it.
+        const { spaceId } = actors[actors.length - 1]!;
+        await createThreadEvents(prisma).clearThread({
+          spaceId,
+          threadId: chatGroup
+            ? chatGroup.threadId
+            : (await prisma.thread.findFirstOrThrow({ where: { botId }, select: { id: true } })).id,
+          botId,
+          ...(chatGroup ? { groupId: chatGroup.id } : {}),
+        });
         clearedToolCount = seenTools.size - (await countCurrentTools());
         continue;
       }
@@ -1290,20 +1286,10 @@ export async function runTrial(
     ]);
     await captureTools();
     const finalStep = scenario.steps.length;
-    const historySummary =
-      scenario.history?.compact && seededThreadId
-        ? (
-            await prisma.thread.findUnique({
-              where: { id: seededThreadId },
-              select: { historyCompactionSummary: true },
-            })
-          )?.historyCompactionSummary
-        : undefined;
     const evidence: Evidence = {
       text: lastText,
       ...(site ? { site: structuredClone(site.state) } : {}),
       ...(delegation ? { delegation } : {}),
-      ...(historySummary ? { historySummary } : {}),
       replies,
       memberReplies,
       ...(group
@@ -1457,9 +1443,6 @@ export async function runTrial(
                 },
               }),
               summaryPresent: !!state.historyCompactionSummary?.trim(),
-              ...(scenario.history?.compact
-                ? { summary: redact(state.historyCompactionSummary ?? "", secrets) || null }
-                : {}),
               generation: state.historyCompactionGeneration,
             };
         }

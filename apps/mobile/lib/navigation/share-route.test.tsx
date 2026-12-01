@@ -30,11 +30,12 @@ const state = vi.hoisted(() => {
     prevented: new Set<string>() as ReadonlySet<string>,
     listener: undefined as undefined | ((event: { data: { action: NavigationAction } }) => void),
     reportBlocked: undefined as undefined | ((action: NavigationAction) => void),
+    chief: vi.fn(() => new Promise<string>(() => undefined)),
   };
 });
 const stackRouter = StackRouter({ initialRouteName: "index" });
 const config = {
-  routeNames: ["index", "note", "share", "thread", "sign-in"],
+  routeNames: ["index", "note", "share", "sign-in"],
   routeParamList: {},
   routeGetIdList: {},
 };
@@ -132,24 +133,14 @@ vi.mock("react-native", () => ({
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
   Text: ({ children }: { children: ReactNode }) => createElement("span", null, children),
   Image: () => null,
+  ActivityIndicator: () => null,
 }));
 vi.mock("../../components/native/glass-icon-button", () => ({
   GlassIconButton: ({ onPress }: { onPress: () => void }) =>
     createElement("button", { type: "button", onClick: onPress }, "Close"),
 }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
-vi.mock("../../app/index", () => ({
-  HomeSession: ({
-    onShareSelect,
-  }: {
-    onShareSelect: (bot: { id: string; name: string }) => void;
-  }) =>
-    createElement(
-      "button",
-      { type: "button", onClick: () => onShareSelect({ id: "example", name: "Bot" }) },
-      "Chat",
-    ),
-}));
+vi.mock("../chief/chief-id", () => ({ loadChiefId: () => state.chief() }));
 
 import ShareRoute from "../../app/share";
 
@@ -163,6 +154,9 @@ async function render() {
 }
 const routeNames = () => stack.routes.map((route) => route.name);
 const click = (index: number) => container.querySelectorAll("button")[index]?.click();
+const chiefArrives = (id = "chief-1") => {
+  state.chief.mockResolvedValue(id);
+};
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -175,10 +169,11 @@ afterEach(async () => {
   state.dropNextAction = false;
   vi.useRealTimers();
   vi.clearAllMocks();
+  state.chief.mockImplementation(() => new Promise<string>(() => undefined));
   vi.unstubAllGlobals();
 });
 describe("share route", () => {
-  it("returns safely to the inbox when the share is absent or expired", async () => {
+  it("returns safely home when the share is absent or expired", async () => {
     state.pending = null;
     shareOnStack();
     await render();
@@ -206,7 +201,7 @@ describe("share route", () => {
     expect(state.cancel).toHaveBeenCalledOnce();
     expect(routeNames()).toEqual(["index"]);
   });
-  it("opens the selected thread while preserving a protected screen and the share", async () => {
+  it("opens the Chief of Staff on its own while preserving a protected screen and the share", async () => {
     shareOnStack("index", "note");
     state.protect.add("note");
     const share = {
@@ -216,20 +211,26 @@ describe("share route", () => {
       generation: 1,
     };
     state.pending = share;
+    chiefArrives();
     await render();
-    await act(async () => click(1));
     expect(state.prevented.has("share")).toBe(false);
     expect(state.cancel).not.toHaveBeenCalled();
     expect(state.pending).toBe(share);
-    expect(state.choose).toHaveBeenCalledExactlyOnceWith("example");
-    expect(routeNames()).toEqual(["index", "note", "thread"]);
-    expect(stack.routes.at(-1)?.params).toEqual({ botId: "example", name: "Bot" });
+    expect(state.choose).toHaveBeenCalledExactlyOnceWith("chief-1");
+    expect(routeNames()).toEqual(["index", "note", "index"]);
+  });
+  it("waits for the Chief of Staff and lets the person close the picker meanwhile", async () => {
+    await render();
+    expect(state.choose).not.toHaveBeenCalled();
+    await act(async () => click(0));
+    expect(state.cancel).toHaveBeenCalledOnce();
+    expect(routeNames()).toEqual(["index"]);
   });
   it("reports dropped navigation and lets the user close the picker", async () => {
     vi.useFakeTimers();
     state.dropNextAction = true;
+    chiefArrives();
     await render();
-    await act(async () => click(1));
     expect(routeNames()).toEqual(["index", "share"]);
     expect(state.breadcrumb).toHaveBeenCalledWith("select");
     await act(async () => vi.runOnlyPendingTimersAsync());
@@ -243,27 +244,25 @@ describe("share route", () => {
   });
   it("keeps the choice when navigation succeeded and the picker is still mounted", async () => {
     vi.useFakeTimers();
+    chiefArrives();
     await render();
-    await act(async () => click(1));
-    expect(routeNames()).toEqual(["index", "thread"]);
+    expect(routeNames()).toEqual(["index"]);
     await act(async () => vi.runOnlyPendingTimersAsync());
     expect(state.releaseChoice).not.toHaveBeenCalled();
     expect(state.report).not.toHaveBeenCalled();
   });
-  it("returns to the existing chat when the picker is above the selected chat", async () => {
-    shareOnStack("index", "thread");
-    stack.routes[1] = { name: "thread", key: "thread", params: { botId: "example" } };
+  it("returns to the conversation under the picker without opening another", async () => {
+    chiefArrives();
     await render();
-    await act(async () => click(1));
-    expect(routeNames()).toEqual(["index", "thread"]);
-    expect(stack.routes[1]?.key).toBe("thread");
+    expect(routeNames()).toEqual(["index"]);
+    expect(stack.routes[0]?.key).toBe("index");
   });
-  it("ignores a second selection before leaving the picker", async () => {
+  it("chooses once however often it renders", async () => {
+    chiefArrives();
     await render();
-    await act(async () => {
-      click(1);
-      click(1);
-    });
+    await act(async () =>
+      root.render(createElement(RemovalPreventionProvider, null, createElement(NavigationHarness))),
+    );
     expect(state.choose).toHaveBeenCalledOnce();
     expect(state.cancel).not.toHaveBeenCalled();
   });

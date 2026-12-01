@@ -27,13 +27,11 @@ const ref = <T,>(current: T) => ({ current });
 const flush = () => act(async () => {});
 
 function syncInput({
-  inGroup,
   get,
   refreshBots = vi.fn(async () => {}),
   commitSnapshot,
   bot = { status: "idle", threadStatus: "idle" },
 }: {
-  inGroup: boolean;
   get: (input: unknown, options?: { signal?: AbortSignal }) => Promise<ThreadSnapshot>;
   refreshBots?: () => Promise<void>;
   commitSnapshot: (next: ThreadSnapshot | null) => void;
@@ -73,18 +71,13 @@ function syncInput({
       isOwnControlEvent: vi.fn(() => false),
       isOwnAnswer: vi.fn(() => false),
     },
-    active: inGroup ? undefined : { id: "bot-1", name: "Bot", ...bot },
-    activeGroup: inGroup ? { id: "group-1", name: "Group" } : undefined,
-    inGroup,
-    groupId: inGroup ? "group-1" : undefined,
-    activeBotId: ref(inGroup ? undefined : "bot-1"),
-    activeGroupId: ref(inGroup ? "group-1" : undefined),
+    active: { id: "bot-1", name: "Bot", ...bot },
+    activeBotId: ref("bot-1"),
     botsRef: ref([]),
     searchParamsRef: ref(new URLSearchParams()),
     refreshBots,
     notifyBrowserForEvent: vi.fn(),
     markBotReadIfVisible: vi.fn(),
-    markGroupReadOnReply: vi.fn(),
     meId: "user-1",
   } as unknown as Parameters<typeof useThreadSync>[0];
 }
@@ -94,57 +87,54 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.each([false, true])(
-  "coalesces real %s group event callbacks and drops queued work on leave",
-  async (inGroup) => {
-    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const snapshot = {
-      threadId: "thread-1",
-      cursor: 1,
-      messages: [],
-      run: null,
-    } as unknown as ThreadSnapshot;
-    const reads = [deferred<ThreadSnapshot>(), deferred<ThreadSnapshot>()];
-    const get = vi.fn(() => reads[get.mock.calls.length - 1]!.promise);
-    const roster = deferred<void>();
-    const refreshBots = vi.fn(() => roster.promise);
-    const commitSnapshot = vi.fn();
-    const input = syncInput({ inGroup, get, refreshBots, commitSnapshot });
-    function Probe() {
-      useThreadSync(input);
-      return null;
-    }
-    const root = createRoot(document.createElement("div"));
-    await act(async () => root.render(createElement(Probe)));
-    const subscription = vi.mocked(runThreadSubscription).mock.calls[0]![0];
-    const event = { type: "run.completed", payload: {}, runId: "run-1" } as ProductEvent;
-    const deliver = () => subscription.onEvent(event, snapshot);
-    deliver();
-    await flush();
-    for (let i = 0; i < 100; i++) deliver();
-    await flush();
-    expect(get).toHaveBeenCalledTimes(1);
-    expect(refreshBots).toHaveBeenCalledTimes(1);
-    reads[0]!.resolve(snapshot);
-    await flush();
-    expect(get).toHaveBeenCalledTimes(2);
-    expect(commitSnapshot).toHaveBeenCalledWith(snapshot);
-    // A pending trailing read from the burst must not run after teardown.
-    act(() => root.unmount());
-    reads[1]!.resolve(snapshot);
-    roster.resolve();
-    await flush();
-    expect(refreshBots).toHaveBeenCalledTimes(1);
-    expect(get).toHaveBeenCalledTimes(2);
-    expect(subscription.signal.aborted).toBe(true);
-  },
-);
-
-it("reads the group snapshot when a retry is queued", async () => {
+it("coalesces event callbacks and drops queued work on leave", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const snapshot = {
     threadId: "thread-1",
-    groupId: "group-1",
+    cursor: 1,
+    messages: [],
+    run: null,
+  } as unknown as ThreadSnapshot;
+  const reads = [deferred<ThreadSnapshot>(), deferred<ThreadSnapshot>()];
+  const get = vi.fn(() => reads[get.mock.calls.length - 1]!.promise);
+  const roster = deferred<void>();
+  const refreshBots = vi.fn(() => roster.promise);
+  const commitSnapshot = vi.fn();
+  const input = syncInput({ get, refreshBots, commitSnapshot });
+  function Probe() {
+    useThreadSync(input);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(createElement(Probe)));
+  const subscription = vi.mocked(runThreadSubscription).mock.calls[0]![0];
+  const event = { type: "run.completed", payload: {}, runId: "run-1" } as ProductEvent;
+  const deliver = () => subscription.onEvent(event, snapshot);
+  deliver();
+  await flush();
+  for (let i = 0; i < 100; i++) deliver();
+  await flush();
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(refreshBots).toHaveBeenCalledTimes(1);
+  reads[0]!.resolve(snapshot);
+  await flush();
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(commitSnapshot).toHaveBeenCalledWith(snapshot);
+  // A pending trailing read from the burst must not run after teardown.
+  act(() => root.unmount());
+  reads[1]!.resolve(snapshot);
+  roster.resolve();
+  await flush();
+  expect(refreshBots).toHaveBeenCalledTimes(1);
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(subscription.signal.aborted).toBe(true);
+});
+
+it("reads the snapshot when a retry is queued", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const snapshot = {
+    threadId: "thread-1",
+    botId: "bot-1",
     cursor: 1,
     messages: [],
     run: null,
@@ -152,7 +142,7 @@ it("reads the group snapshot when a retry is queued", async () => {
   const queued = { ...snapshot, cursor: 2 };
   const get = vi.fn(async () => queued);
   const commitSnapshot = vi.fn();
-  const input = syncInput({ inGroup: true, get, commitSnapshot });
+  const input = syncInput({ get, commitSnapshot });
   function Probe() {
     useThreadSync(input);
     return null;
@@ -179,54 +169,6 @@ it("reads the group snapshot when a retry is queued", async () => {
   act(() => root.unmount());
 });
 
-it.each([false, true])(
-  "refreshes a group computer unless this tab initiated it: %s",
-  async (own) => {
-    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const snapshot = {
-      threadId: "thread-1",
-      cursor: 1,
-      messages: [],
-      run: null,
-    } as unknown as ThreadSnapshot;
-    const get = vi.fn(() => Promise.resolve(snapshot));
-    const commitSnapshot = vi.fn();
-    const input = syncInput({ inGroup: true, get, commitSnapshot });
-    input.computerState.computerBotIdRef.current = "bot-computer";
-    vi.mocked(input.computerState.isOwnControlEvent).mockReturnValue(own);
-    vi.mocked(input.computerState.isOwnAnswer).mockReturnValue(own);
-    function Probe() {
-      useThreadSync(input);
-      return null;
-    }
-    const root = createRoot(document.createElement("div"));
-    await act(async () => root.render(createElement(Probe)));
-    const subscription = vi.mocked(runThreadSubscription).mock.calls[0]![0];
-    const released = (botId: string) =>
-      ({
-        type: "computer.takeover.released",
-        botId,
-        payload: { holder: "none" },
-      }) as unknown as ProductEvent;
-    subscription.onEvent(released("bot-computer"), snapshot);
-    await flush();
-    expect(input.computerState.refreshComputerScreen).toHaveBeenCalledTimes(own ? 0 : 1);
-    if (!own)
-      expect(input.computerState.refreshComputerScreen).toHaveBeenCalledWith("bot-computer");
-    subscription.onEvent(
-      {
-        ...released("bot-computer"),
-        payload: { answered: true, leaseId: null },
-      } as unknown as ProductEvent,
-      snapshot,
-    );
-    subscription.onEvent(released("bot-other"), snapshot);
-    await flush();
-    expect(input.computerState.refreshComputerScreen).toHaveBeenCalledTimes(own ? 0 : 2);
-    act(() => root.unmount());
-  },
-);
-
 it.each([
   [true, 0],
   [false, 1],
@@ -241,7 +183,6 @@ it.each([
       run: null,
     } as unknown as ThreadSnapshot;
     const input = syncInput({
-      inGroup: false,
       get: vi.fn(async () => snapshot),
       commitSnapshot: vi.fn(),
     });
@@ -282,7 +223,7 @@ it("reconciles a shared computer's own grant without reading the screen again", 
     run: null,
   } as unknown as ThreadSnapshot;
   const get = vi.fn(async () => snapshot);
-  const input = syncInput({ inGroup: false, get, commitSnapshot: vi.fn() });
+  const input = syncInput({ get, commitSnapshot: vi.fn() });
   input.computerState.computerRef.current = { shared: true } as never;
   vi.mocked(input.computerState.isOwnControlEvent).mockReturnValue(true);
   function Probe() {
@@ -310,38 +251,35 @@ it("reconciles a shared computer's own grant without reading the screen again", 
   act(() => root.unmount());
 });
 
-it.each([false, true])(
-  "gives the first read no deadline but leaving the chat, in a group: %s",
-  async (inGroup) => {
-    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const snapshot = {
-      threadId: "thread-1",
-      cursor: 1,
-      messages: [],
-      run: null,
-    } as unknown as ThreadSnapshot;
-    const read = deferred<ThreadSnapshot>();
-    const get = vi.fn((_input: unknown, _options?: { signal?: AbortSignal }) => read.promise);
-    const commitSnapshot = vi.fn();
-    const input = syncInput({ inGroup, get, commitSnapshot });
-    function Probe() {
-      useThreadSync(input);
-      return null;
-    }
-    const root = createRoot(document.createElement("div"));
-    await act(async () => root.render(createElement(Probe)));
-    const subscription = vi.mocked(runThreadSubscription).mock.calls[0]![0];
-    const loaded = subscription.loadInitial();
-    // A slow link must not cut the read short: only leaving the chat cancels it.
-    expect(get.mock.calls[0]![1]?.signal).toBe(subscription.signal);
-    read.resolve(snapshot);
-    await act(async () => {
-      await expect(loaded).resolves.toBe(snapshot);
-    });
-    expect(commitSnapshot).toHaveBeenCalledWith(snapshot);
-    act(() => root.unmount());
-  },
-);
+it("gives the first read no deadline but leaving the chat", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const snapshot = {
+    threadId: "thread-1",
+    cursor: 1,
+    messages: [],
+    run: null,
+  } as unknown as ThreadSnapshot;
+  const read = deferred<ThreadSnapshot>();
+  const get = vi.fn((_input: unknown, _options?: { signal?: AbortSignal }) => read.promise);
+  const commitSnapshot = vi.fn();
+  const input = syncInput({ get, commitSnapshot });
+  function Probe() {
+    useThreadSync(input);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(createElement(Probe)));
+  const subscription = vi.mocked(runThreadSubscription).mock.calls[0]![0];
+  const loaded = subscription.loadInitial();
+  // A slow link must not cut the read short: only leaving the chat cancels it.
+  expect(get.mock.calls[0]![1]?.signal).toBe(subscription.signal);
+  read.resolve(snapshot);
+  await act(async () => {
+    await expect(loaded).resolves.toBe(snapshot);
+  });
+  expect(commitSnapshot).toHaveBeenCalledWith(snapshot);
+  act(() => root.unmount());
+});
 
 it("leaves the screen to a caller that reads it itself", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -352,7 +290,6 @@ it("leaves the screen to a caller that reads it itself", async () => {
     run: null,
   } as unknown as ThreadSnapshot;
   const input = syncInput({
-    inGroup: false,
     get: vi.fn(async () => snapshot),
     commitSnapshot: vi.fn(),
   });
@@ -413,7 +350,6 @@ async function expectCachedPaint(
   vi.mocked(queryClient.getQueryData).mockReturnValueOnce(cached);
   const commitSnapshot = vi.fn();
   const input = syncInput({
-    inGroup: false,
     get: () => new Promise<ThreadSnapshot>(() => {}),
     commitSnapshot,
     bot,
@@ -449,7 +385,6 @@ it("anchors Load earlier on the first visible row, not the whole height delta", 
   });
   const snapshot = { botId: "bot-1", threadId: "thread-1", olderCursor: "cursor-1" };
   const input = syncInput({
-    inGroup: false,
     get: () => new Promise<ThreadSnapshot>(() => {}),
     commitSnapshot: vi.fn(),
   });
@@ -484,7 +419,7 @@ it("anchors Load earlier on the first visible row, not the whole height delta", 
   act(() => root.unmount());
 });
 
-it.each(["history reset", "different bot", "different group", "viewport replacement"])(
+it.each(["history reset", "different bot", "viewport replacement"])(
   "skips a queued Load earlier scroll adjustment after %s",
   async (change) => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -501,12 +436,10 @@ it.each(["history reset", "different bot", "different group", "viewport replacem
     const original = viewport(1_000);
     const replacement = viewport(1_200);
     const scroll = ref(original as unknown as HTMLDivElement);
-    const inGroup = change === "different group";
-    const target = inGroup ? { groupId: "group-1" } : { botId: "bot-1" };
+    const target = { botId: "bot-1" };
     const snapshot = { ...target, threadId: "thread-1", olderCursor: "cursor-1" } as never;
     const messages = vi.fn(async () => ({ threadId: "thread-1", messages: [], olderCursor: null }));
     const input = syncInput({
-      inGroup,
       get: () => new Promise<ThreadSnapshot>(() => {}),
       commitSnapshot: vi.fn(),
     });
@@ -535,7 +468,6 @@ it.each(["history reset", "different bot", "different group", "viewport replacem
 
       if (change === "history reset") input.thread.historyEpoch.current += 1;
       if (change === "different bot") input.activeBotId.current = "bot-2";
-      if (change === "different group") input.activeGroupId.current = "group-2";
       if (change === "viewport replacement")
         scroll.current = replacement as unknown as HTMLDivElement;
       act(() => frames[0]!(0));
@@ -548,7 +480,7 @@ it.each(["history reset", "different bot", "different group", "viewport replacem
   },
 );
 
-it.each([false, true])("snaps a remounted transcript for group=%s", async (inGroup) => {
+it("snaps a remounted transcript", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   // The reader is at the end of bot A when the refresh starts; the bot switch
   // to A remounts the transcript before the response arrives, detaching the
@@ -572,7 +504,6 @@ it.each([false, true])("snaps a remounted transcript for group=%s", async (inGro
     messages: [],
   } as unknown as ThreadSnapshot;
   const input = syncInput({
-    inGroup,
     get: () => Promise.resolve(snapshot),
     commitSnapshot: vi.fn(),
   });
@@ -587,9 +518,7 @@ it.each([false, true])("snaps a remounted transcript for group=%s", async (inGro
 
   // The switch remounts the transcript while the request is in flight: start
   // the refresh, swap the scroller before its continuation runs.
-  const pending = inGroup
-    ? controls.refreshGroupThread("group-1")
-    : controls.refreshThread("bot-1");
+  const pending = controls.refreshThread("bot-1");
   detached.isConnected = false;
   held.current = mounted as unknown as HTMLDivElement;
   await act(async () => void (await pending));
@@ -601,134 +530,126 @@ it.each([false, true])("snaps a remounted transcript for group=%s", async (inGro
   act(() => root.unmount());
 });
 
-it.each([false, true])(
-  "preserves reader intent and cleans up frames for group=%s",
-  async (inGroup) => {
-    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const frames = new Map<number, FrameRequestCallback>();
-    let nextFrame = 0;
-    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
-      frames.set(++nextFrame, callback);
-      return nextFrame;
+it("preserves reader intent and cleans up frames", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const frames = new Map<number, FrameRequestCallback>();
+  let nextFrame = 0;
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+    frames.set(++nextFrame, callback);
+    return nextFrame;
+  });
+  vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
+    frames.delete(id);
+  });
+  const runFrames = () => {
+    const queued = [...frames.values()];
+    frames.clear();
+    for (const callback of queued) callback(0);
+  };
+  const scroller = () => {
+    const element = document.createElement("div");
+    Object.defineProperties(element, {
+      scrollHeight: { value: 1200 },
+      clientHeight: { value: 100 },
     });
-    vi.spyOn(window, "cancelAnimationFrame").mockImplementation((id) => {
-      frames.delete(id);
-    });
-    const runFrames = () => {
-      const queued = [...frames.values()];
-      frames.clear();
-      for (const callback of queued) callback(0);
-    };
-    const scroller = () => {
-      const element = document.createElement("div");
-      Object.defineProperties(element, {
-        scrollHeight: { value: 1200 },
-        clientHeight: { value: 100 },
-      });
-      document.body.append(element);
-      return element;
-    };
-    const held = ref<HTMLDivElement | null>(scroller());
-    held.current!.scrollTop = 1100;
-    const snapshot = {
-      botId: "bot-1",
-      threadId: "thread-1",
-      messages: [],
-    } as unknown as ThreadSnapshot;
-    let read = deferred<ThreadSnapshot>();
-    const input = syncInput({ inGroup, get: () => read.promise, commitSnapshot: vi.fn() });
-    input.thread = { ...input.thread, messageScroll: held };
-    let controls!: ReturnType<typeof useThreadSync>;
-    function Probe() {
-      controls = useThreadSync(input);
-      return null;
-    }
-    const root = createRoot(document.createElement("div"));
-    await act(async () => root.render(createElement(Probe)));
-    const refresh = () =>
-      inGroup ? controls.refreshGroupThread("group-1") : controls.refreshThread("bot-1");
-    const replace = () => {
-      held.current?.remove();
-      held.current = scroller();
-    };
-    const finish = async () => {
-      await act(async () => {
-        read.resolve(snapshot);
-        await read.promise;
-      });
-      read = deferred<ThreadSnapshot>();
-    };
-
-    // A reader who scrolls the replacement while loading retains their position.
-    void refresh();
-    replace();
-    held.current!.scrollTop = 300;
-    held.current!.dispatchEvent(new Event("scroll"));
-    await finish();
-    runFrames();
-    expect(held.current?.scrollTop).toBe(300);
-
-    // Starting above the end never opts into sticking.
-    void refresh();
-    await finish();
-    runFrames();
-    expect(held.current?.scrollTop).toBe(300);
-
-    // Replacement after the response still snaps if the reader has not moved.
-    held.current!.scrollTop = 1100;
-    void refresh();
-    await finish();
-    replace();
-    runFrames();
-    expect(held.current?.scrollTop).toBe(1200);
-
-    // Scrolling a replacement before the frame cancels that snap too.
-    void refresh();
-    await finish();
-    replace();
-    held.current!.scrollTop = 200;
-    held.current!.dispatchEvent(new Event("scroll"));
-    runFrames();
-    expect(held.current?.scrollTop).toBe(200);
-
-    // A response for a chat left during the async load must not queue a snap.
-    held.current!.scrollTop = 1100;
-    void refresh();
-    input.activeBotId.current = "bot-2";
-    input.activeGroupId.current = "group-2";
-    replace();
-    await finish();
-    expect(frames.size).toBe(0);
-    expect(held.current?.scrollTop).toBe(0);
-    input.activeBotId.current = inGroup ? undefined : "bot-1";
-    input.activeGroupId.current = inGroup ? "group-1" : undefined;
-
-    // A queued frame cannot move a different chat.
-    held.current!.scrollTop = 1100;
-    void refresh();
-    await finish();
-    input.activeBotId.current = "bot-2";
-    input.activeGroupId.current = "group-2";
-    replace();
-    runFrames();
-    expect(held.current?.scrollTop).toBe(0);
-
-    input.activeBotId.current = inGroup ? undefined : "bot-1";
-    input.activeGroupId.current = inGroup ? "group-1" : undefined;
-    held.current!.scrollTop = 1100;
-    void refresh();
-    await finish();
-    expect(frames.size).toBe(1);
-    const lateRefresh = refresh();
-    act(() => root.unmount());
-    expect(frames.size).toBe(0);
-    await finish();
-    await lateRefresh;
-    expect(frames.size).toBe(0);
+    document.body.append(element);
+    return element;
+  };
+  const held = ref<HTMLDivElement | null>(scroller());
+  held.current!.scrollTop = 1100;
+  const snapshot = {
+    botId: "bot-1",
+    threadId: "thread-1",
+    messages: [],
+  } as unknown as ThreadSnapshot;
+  let read = deferred<ThreadSnapshot>();
+  const input = syncInput({ get: () => read.promise, commitSnapshot: vi.fn() });
+  input.thread = { ...input.thread, messageScroll: held };
+  let controls!: ReturnType<typeof useThreadSync>;
+  function Probe() {
+    controls = useThreadSync(input);
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(createElement(Probe)));
+  const refresh = () => controls.refreshThread("bot-1");
+  const replace = () => {
     held.current?.remove();
-    vi.restoreAllMocks();
-  },
-);
+    held.current = scroller();
+  };
+  const finish = async () => {
+    await act(async () => {
+      read.resolve(snapshot);
+      await read.promise;
+    });
+    read = deferred<ThreadSnapshot>();
+  };
+
+  // A reader who scrolls the replacement while loading retains their position.
+  void refresh();
+  replace();
+  held.current!.scrollTop = 300;
+  held.current!.dispatchEvent(new Event("scroll"));
+  await finish();
+  runFrames();
+  expect(held.current?.scrollTop).toBe(300);
+
+  // Starting above the end never opts into sticking.
+  void refresh();
+  await finish();
+  runFrames();
+  expect(held.current?.scrollTop).toBe(300);
+
+  // Replacement after the response still snaps if the reader has not moved.
+  held.current!.scrollTop = 1100;
+  void refresh();
+  await finish();
+  replace();
+  runFrames();
+  expect(held.current?.scrollTop).toBe(1200);
+
+  // Scrolling a replacement before the frame cancels that snap too.
+  void refresh();
+  await finish();
+  replace();
+  held.current!.scrollTop = 200;
+  held.current!.dispatchEvent(new Event("scroll"));
+  runFrames();
+  expect(held.current?.scrollTop).toBe(200);
+
+  // A response for a chat left during the async load must not queue a snap.
+  held.current!.scrollTop = 1100;
+  void refresh();
+  input.activeBotId.current = "bot-2";
+  replace();
+  await finish();
+  expect(frames.size).toBe(0);
+  expect(held.current?.scrollTop).toBe(0);
+  input.activeBotId.current = "bot-1";
+
+  // A queued frame cannot move a different chat.
+  held.current!.scrollTop = 1100;
+  void refresh();
+  await finish();
+  input.activeBotId.current = "bot-2";
+  replace();
+  runFrames();
+  expect(held.current?.scrollTop).toBe(0);
+
+  input.activeBotId.current = "bot-1";
+  held.current!.scrollTop = 1100;
+  void refresh();
+  await finish();
+  expect(frames.size).toBe(1);
+  const lateRefresh = refresh();
+  act(() => root.unmount());
+  expect(frames.size).toBe(0);
+  await finish();
+  await lateRefresh;
+  expect(frames.size).toBe(0);
+  held.current?.remove();
+  vi.restoreAllMocks();
+});
 
 it.each([false, true])(
   "keeps the takeover screen when the thread refresh fails: %s",
@@ -759,7 +680,7 @@ it.each([false, true])(
       },
     };
     const bot = { id: "bot-1", name: "Bot", status: "idle", threadStatus: "idle" };
-    const input = syncInput({ inGroup: false, get, commitSnapshot: vi.fn() });
+    const input = syncInput({ get, commitSnapshot: vi.fn() });
     let state!: ReturnType<typeof useComputerState>;
     let controls!: ReturnType<typeof useComputerControls>;
     let sync!: ReturnType<typeof useThreadSync>;
@@ -779,11 +700,9 @@ it.each([false, true])(
         bots: [bot as never],
         botsRef: { current: [bot as never] },
         activeBotId: input.activeBotId,
-        activeGroupId: input.activeGroupId,
         runStatus: undefined,
         sandboxProvider: undefined,
         refreshThread: sync.refreshThread,
-        refreshGroupThread: vi.fn(),
         onUpgrade: vi.fn(),
         onSendError: vi.fn(),
       });

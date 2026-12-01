@@ -6,7 +6,7 @@ name: Onboarding
     env:
       RAKAZO_ACTIVE_EMAIL: ${RAKAZO_SCREENSHOT_EMPTY_EMAIL}
 - extendedWaitUntil:
-    visible: "Personal|Tap \\+ to create a bot"
+    visible: "Message .*"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -18,22 +18,3 @@ name: Onboarding
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 02-empty-artifacts
-- openLink: "rakazo:///"
-- extendedWaitUntil:
-    visible: "Create"
-    timeout: 15000
-- tapOn: "Create"
-- tapOn: "New bot"
-- extendedWaitUntil:
-    visible: "What do you want me on first\\?"
-    timeout: 30000
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: 04-choice-card
-- tapOn: "Day-to-day work"
-- extendedWaitUntil:
-    notVisible: "Inbox & email"
-    timeout: 15000
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: 05-choice-selected

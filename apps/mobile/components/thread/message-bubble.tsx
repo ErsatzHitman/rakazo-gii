@@ -254,7 +254,6 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   onPreviewImage,
   imageStackMaxWidth,
   peerExchange,
-  onOpenPeerChat,
   actionProps,
   doubleTapSurface = false,
   userBubble,
@@ -288,7 +287,6 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   onPreviewImage: MessageRowActions["previewImage"];
   imageStackMaxWidth?: number;
   peerExchange?: PeerExchange;
-  onOpenPeerChat: (peer: { peerBotId: string; peerBotName: string }) => void;
   actionProps: MessageActionProps;
   doubleTapSurface?: boolean;
   userBubble?: UserBubble;
@@ -391,11 +389,6 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
         count={peerExchange?.count ?? 1}
         direction={sent ? "sent" : "received"}
         actionProps={actionProps}
-        onPress={
-          !groupId && botId && peerBotId !== botId
-            ? () => onOpenPeerChat({ peerBotId, peerBotName: peer ?? t`Bot` })
-            : undefined
-        }
       />
     );
   }

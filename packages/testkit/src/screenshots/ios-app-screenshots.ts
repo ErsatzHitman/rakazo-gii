@@ -109,8 +109,6 @@ async function main() {
         RAKAZO_SCREENSHOT_FREE_EMAIL: freeEmail,
         RAKAZO_SCREENSHOT_PASSWORD: password,
         RAKAZO_SCREENSHOT_BOT_ID: fixture.botId,
-        RAKAZO_SCREENSHOT_PEER_BOT_ID: fixture.peerBotId,
-        RAKAZO_SCREENSHOT_GROUP_ID: fixture.groupId,
         RAKAZO_SCREENSHOT_ROUTINE_ID: fixture.routineId,
         RAKAZO_SCREENSHOT_ARTIFACT_ID: fixture.artifactId,
         RAKAZO_SCREENSHOT_MARKDOWN_ID: fixture.markdownId,
@@ -120,7 +118,6 @@ async function main() {
         RAKAZO_SCREENSHOT_VIDEO_ID: fixture.videoId,
         RAKAZO_SCREENSHOT_TEAM_SPACE_ID: fixture.teamSpaceId,
         RAKAZO_SCREENSHOT_CONVERSATION_ID: fixture.conversationId,
-        RAKAZO_SCREENSHOT_CARDS_BOT_ID: fixture.cardsBotId,
       },
       botId: fixture.botId,
     });

@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { t } from "@lingui/core/macro";
 import type { BotAvatarSet } from "@rakazo/contracts";
 import type { CallExchange } from "@rakazo/core";
 import {
@@ -95,9 +95,6 @@ export type CallDeps = {
   ) => () => void;
 };
 
-/** The bot a caller asked to be put through to, and how to ring it once this call hangs up. */
-export type CallSwitch = { name: string; ring: () => void };
-
 /** What the bot's own `end_call` carries: the call it ends and the goodbye to speak. */
 export type CallEnded = { callId?: string; farewell?: string };
 
@@ -150,9 +147,6 @@ let opening = false;
 let guardTimer: ReturnType<typeof setTimeout> | null = null;
 let transcribing: AbortController | null = null;
 let pendingTranscript: string | { error: unknown } = "";
-/** Takes over a turn that asks for another bot: the bot to hand over to, or nothing. */
-let switchBot: ((text: string) => CallSwitch | undefined) | undefined;
-let switching = false;
 const watchers = new Set<() => void>();
 
 subscribeSessionGeneration(() => {
@@ -210,8 +204,6 @@ export function startCall(
     greeting?: string;
     answered?: { callId: string };
     requestContext?: ApiRequestContext;
-    /** Called with each finished turn; a target means the caller asked for that bot instead. */
-    switchBot?: (text: string) => CallSwitch | undefined;
     /** The session the caller's setup began in; no call starts once it has changed. */
     session?: number;
   },
@@ -223,7 +215,6 @@ export function startCall(
   callId = call.answered?.callId ?? newClientId();
   autoLanguage = call.autoLanguage === true;
   deps = { ...ownDeps(call.requestContext, autoLanguage), ...overrides };
-  switchBot = call.switchBot;
   callRunId = null;
   canTranscribe = call.transcribe ?? !autoLanguage;
   onDevice = null;
@@ -326,8 +317,6 @@ export function endCall(): void {
   failures = 0;
   micOpen = false;
   opening = false;
-  switchBot = undefined;
-  switching = false;
   spokenMemory.clear();
   if (!state) return;
   state = null;
@@ -531,11 +520,6 @@ async function handleTranscript(raw: string): Promise<void> {
   }
   // The caller's turn: a reply said as it was written ended with it.
   streamRunId = null;
-  const handOver = switchBot?.(text);
-  if (handOver) {
-    void switchCall(handOver, text);
-    return;
-  }
   const next = callTurn(thread, text);
   if (next.kind === "enter_code") {
     heldForCode = true;
@@ -664,7 +648,7 @@ function blockForConsent(error: AiConsentBlocked): void {
 
 function onReply(messageId: string, text: string, runId?: string): void {
   // Work the bot files after hanging up belongs in the thread, not in the caller's ear.
-  if (!state || switching || botEndedCall || messageId === spokenMessageId) return;
+  if (!state || botEndedCall || messageId === spokenMessageId) return;
   // A reply to something typed into the thread mid-call belongs on screen only.
   if (callRunId && runId && runId !== callRunId) return;
   spokenMessageId = messageId;
@@ -686,7 +670,7 @@ function onReply(messageId: string, text: string, runId?: string): void {
  */
 function speakAsWritten(nextReply: MobileMessage | undefined): void {
   const runId = callRunId;
-  if (!state || !thread || !runId || switching || botEndedCall || consentBlocked || opening) return;
+  if (!state || !thread || !runId || botEndedCall || consentBlocked || opening) return;
   const status = callRunStatus(thread, runId);
   // A run that stops to ask the caller ends this reply. The call does not say the question, so
   // nothing finishes it: forget it, and say what the run writes once it resumes from the start.
@@ -750,42 +734,6 @@ function onThread(next: MobileSnapshot, nextReply?: MobileMessage): void {
     if (state.phase === "listening" && !micOpen && !opening) void listen();
   }
   speakAsWritten(nextReply);
-}
-
-/** The bot on the line says it is handing over, then this call hangs up and the other bot rings. */
-async function switchCall(target: CallSwitch, heard: string): Promise<void> {
-  if (!state || switching) return;
-  switching = true;
-  clearEchoGuard();
-  const { botId } = state;
-  const switchingCallId = callId;
-  const notice = t`OK, switching to ${ph({ name: target.name })}.`;
-  turn?.abort();
-  turn = null;
-  micOpen = false;
-  set({
-    phase: "speaking",
-    heard: "",
-    exchanges: [...state.exchanges, { role: "user", text: heard }, { role: "bot", text: notice }],
-  });
-  // The caller can hang up during either await: then nothing more is said and nobody rings.
-  const stillOn = () => state !== null && callId === switchingCallId;
-  await deps.cue("end").catch(() => undefined);
-  if (!stillOn()) return;
-  try {
-    await deps.speak(botId, notice);
-  } catch (error) {
-    if (!stillOn()) return;
-    // A refused voice disclosure stays refused: mute here rather than ring a bot that would ask again.
-    if (error instanceof AiConsentBlocked) {
-      switching = false;
-      blockForConsent(error);
-      return;
-    }
-  }
-  if (!stillOn()) return;
-  endCall();
-  target.ring();
 }
 
 /**
@@ -866,7 +814,7 @@ function endTurn(): void {
 
 /** The bot hung up: speak the goodbye it wrote, then end — the rest lands in the thread. */
 function onCallEnded(ended: CallEnded): void {
-  if (!state || switching || ended.callId !== callId || botEndedCall) return;
+  if (!state || ended.callId !== callId || botEndedCall) return;
   hangUpAfterReply = true;
   botEndedCall = true;
   if (hangUpTimer) clearTimeout(hangUpTimer);

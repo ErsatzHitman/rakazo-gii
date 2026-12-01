@@ -3,12 +3,7 @@ import {
   FLEET_TOOL_NAMES,
   FLEET_WRITE_TOOL_NAMES,
 } from "@rakazo/contracts";
-import {
-  approvalCardExpires,
-  BACKGROUND_HELPER_TRIGGER,
-  isBackgroundRunTrigger,
-  isOwnerStartedRun,
-} from "@rakazo/core";
+import { BACKGROUND_HELPER_TRIGGER, isBackgroundRunTrigger, isOwnerStartedRun } from "@rakazo/core";
 import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-select.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { selectMemoryTools } from "../../memory/memory-tools.js";
@@ -16,6 +11,15 @@ import { filterImageReturningComputerTools } from "../../models/model-vision.js"
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { shellDescription } from "../../tools/builtin-computer.tool-definition.js";
 import { searchHistoryThisChat } from "../../tools/builtin-memory.tool-definition.js";
+import {
+  DATE_TOOL,
+  OPTCHAT_TOOL_NAMES,
+  ZOOM_TOOL,
+} from "../../tools/builtin-optchat.tool-definition.js";
+import {
+  FIND_SPECIALIST_TOOL,
+  SPECIALIST_TOOL_NAMES,
+} from "../../tools/builtin-specialists.tool-definition.js";
 import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
@@ -46,7 +50,10 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "search_history",
   "request_takeover",
   "run_subagent",
+  FIND_SPECIALIST_TOOL,
   "task_catalog",
+  ZOOM_TOOL,
+  DATE_TOOL,
   "recall_memory",
   "reflect_memory",
   "schedule_list",
@@ -90,6 +97,19 @@ const BUILTIN_REASON_TOOL_NAMES: ReadonlySet<string> = new Set([
 
 const FLEET_TOOL_NAMES_SET: ReadonlySet<string> = new Set(FLEET_TOOL_NAMES);
 
+/**
+ * A Space has one assistant, so no run creates, manages, messages or hands off to another bot or
+ * group. Never offered, and refused if called anyway (see prepareToolRequest).
+ */
+export const PEER_BOT_TOOL_NAMES: ReadonlySet<string> = new Set([
+  ...FLEET_TOOL_NAMES,
+  "spawn_bot",
+  "archive_bot",
+  "message_bot",
+  "handoff_to_bot",
+  "post_to_group",
+]);
+
 export const FLEET_WRITE_TOOL_NAMES_SET: ReadonlySet<string> = new Set(FLEET_WRITE_TOOL_NAMES);
 
 /**
@@ -113,6 +133,7 @@ const BACKGROUND_DROPPED_TOOL_NAMES: ReadonlySet<string> = new Set([
 /** Delegation stays one level deep; account settings and direct replies remain the parent's. */
 export const SUBAGENT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   "run_subagent",
+  ...SPECIALIST_TOOL_NAMES,
   "spawn_bot",
   "message_user",
   "call_user",
@@ -142,6 +163,8 @@ export function selectBuiltinToolsForRun(options: {
   ticketBoardEnabled?: boolean;
   phoneCallsEnabled?: boolean;
   historyRetrievalEnabled?: boolean;
+  /** The run remembers its conversation as a view: it reads it with zoom and date, not the history tools. */
+  optchat?: boolean;
   /** See historyMyChatsAllowed; otherwise search_history offers only this chat. */
   historyMyChats?: boolean;
   /** A routine with its owner's computer: only OWN_PROMPT_ONLY_TOOLS. */
@@ -230,19 +253,12 @@ export function selectBuiltinToolsForRun(options: {
       !disabled.has(tool.name) &&
       (options.trigger !== "created" || CREATED_RUN_TOOL_NAMES.has(tool.name)) &&
       (options.trigger !== BACKGROUND_HELPER_TRIGGER || !SUBAGENT_HIDDEN_TOOLS.has(tool.name)) &&
-      // A run nobody is watching is offered them too; its writes wait for the owner's approval.
-      (!FLEET_TOOL_NAMES_SET.has(tool.name) ||
-        (Boolean(options.fleetManagement) &&
-          (ownerStartedRun || approvalCardExpires(options.trigger)))) &&
+      !PEER_BOT_TOOL_NAMES.has(tool.name) &&
       (ownerStartedRun || (tool.name !== "update_preferences" && tool.name !== "feedback")) &&
       (options.paymentWalletEnabled || !PURCHASE_TOOL_NAMES.has(tool.name)) &&
       (options.mediaImagesEnabled || tool.name !== "generate_image") &&
       (options.mediaVideoEnabled || tool.name !== "generate_video") &&
       (options.paidServicesEnabled || tool.name !== "service_call") &&
-      // Alone in its Space a bot has nobody to message. A bot it creates gets its first task
-      // from spawn_bot, and its reply starts a run that offers message_bot.
-      (options.hasTeammates !== false || tool.name !== "message_bot") &&
-      (options.hasGroups === true || tool.name !== "post_to_group") &&
       (options.ticketBoardEnabled ||
         (tool.name !== "board_tickets" && !tool.name.startsWith("ticket_"))) &&
       (!isBackgroundRunTrigger(options.trigger) || !BACKGROUND_DROPPED_TOOL_NAMES.has(tool.name)) &&
@@ -262,6 +278,9 @@ export function selectBuiltinToolsForRun(options: {
         tool.name !== "call_user") &&
       (options.historyRetrievalEnabled ||
         !["search_history", "read_history"].includes(tool.name)) &&
+      (options.optchat
+        ? !["search_history", "read_history"].includes(tool.name)
+        : !OPTCHAT_TOOL_NAMES.has(tool.name)) &&
       (!options.ownPromptOnly || OWN_PROMPT_ONLY_TOOLS.has(tool.name)) &&
       (options.meetingTranscriptsAvailable || tool.name !== READ_MEETING_TRANSCRIPT) &&
       (!options.messagingChannelRun ||

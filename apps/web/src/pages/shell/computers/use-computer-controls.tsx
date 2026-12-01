@@ -36,11 +36,9 @@ export function useComputerControls({
   bots,
   botsRef,
   activeBotId,
-  activeGroupId,
   runStatus,
   sandboxProvider,
   refreshThread,
-  refreshGroupThread,
   onUpgrade,
   onSendError,
 }: {
@@ -51,7 +49,6 @@ export function useComputerControls({
   bots: Bot[];
   botsRef: RefObject<Bot[]>;
   activeBotId: RefObject<string | undefined>;
-  activeGroupId: RefObject<string | undefined>;
   runStatus: Run["status"] | undefined;
   sandboxProvider: Me["sandboxProvider"] | undefined;
   refreshThread: (
@@ -59,7 +56,6 @@ export function useComputerControls({
     signal?: AbortSignal,
     options?: { readScreen?: boolean },
   ) => Promise<ThreadSnapshot>;
-  refreshGroupThread: (groupId: string) => Promise<ThreadSnapshot>;
   onUpgrade: () => void;
   onSendError: (message: string) => void;
 }) {
@@ -401,10 +397,6 @@ export function useComputerControls({
       });
       if (computerBotIdRef.current !== botId && activeBotId.current !== botId) return;
       await refreshAfterControlChange(botId).catch(() => undefined);
-      const groupId = activeGroupId.current;
-      if (groupId) {
-        await refreshGroupThread(groupId).catch(() => undefined);
-      }
     } catch {
       if (computerBotIdRef.current !== botId && activeBotId.current !== botId) return;
       setComputerError(t`Could not continue`);
@@ -428,14 +420,8 @@ export function useComputerControls({
       await forgetOwnControlEvent(botId);
       throw error;
     });
-    const groupId = activeGroupId.current;
-    await Promise.all([
-      computerBotIdRef.current === botId || activeBotId.current === botId
-        ? refreshAfterControlChange(botId).catch(() => undefined)
-        : undefined,
-      // A group card may belong to a bot that is neither open nor active.
-      groupId ? refreshGroupThread(groupId).catch(() => undefined) : undefined,
-    ]);
+    if (computerBotIdRef.current === botId || activeBotId.current === botId)
+      await refreshAfterControlChange(botId).catch(() => undefined);
   }
   const answerTakeoverRef = useRef(answerTakeover);
   answerTakeoverRef.current = answerTakeover;

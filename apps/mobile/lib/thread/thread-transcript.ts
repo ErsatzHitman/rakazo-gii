@@ -18,7 +18,7 @@ import {
  * mentions and reactions folded into the message they belong to, and choices the user dismissed
  * here hidden.
  */
-export function useThreadTranscript(messages: MobileMessage[] | undefined, inGroup: boolean) {
+export function useThreadTranscript(messages: MobileMessage[] | undefined) {
   const [dismissedChoiceQuestions, setDismissedChoiceQuestions] = useState<
     ReadonlyMap<string, ReadonlySet<string>>
   >(() => new Map());
@@ -28,12 +28,12 @@ export function useThreadTranscript(messages: MobileMessage[] | undefined, inGro
   const showBotSenderName = useMemo(
     () =>
       shouldShowBotSenderName({
-        isGroup: inGroup,
+        isGroup: false,
         speakerBotIds: (messages ?? [])
           .filter((message) => message.role === "bot")
           .map((message) => message.botId),
       }),
-    [inGroup, messages],
+    [messages],
   );
   const peerTranscript = useMemo(
     () => foldPeerReplies(messages ?? [], { includePeerReceipts: true }),

@@ -18,6 +18,8 @@ import {
   retainsConversationTurn,
 } from "../../memory/conversation-memory.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
+import { CHIEF_THREAD_SELECT, isChiefThread } from "../../optchat/chief-thread.js";
+import { requestThreadLogSummary } from "../../optchat/summary-requests.js";
 import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
 import { deleteSpentRoutine } from "../../routines/routine-end.js";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
@@ -42,6 +44,7 @@ import {
   stripNoResponseReply,
   stripStrayNoResponse,
 } from "../assembly/silent-reply.js";
+import { resolveRunModel } from "../turn/run-model.js";
 import { keptTurnTranscript, saveLatestStepScreenshot } from "../turn/tool-step-calls.js";
 import { enqueueSteeringContinuation, renewRunLease } from "./run-lifecycle.js";
 import {
@@ -205,7 +208,7 @@ export async function completeRun(ctx: RunContext) {
     });
   }
   await enqueueConversationRetention(ctx, answeredMessageIds);
-  await enqueueHistoryCompaction(ctx);
+  await keepConversationMemory(ctx);
 }
 
 /** A scripted runtime's turns carry the files and memory it writes. */
@@ -351,8 +354,10 @@ async function finalReply(ctx: RunContext) {
 
 // Last, and never fatal: the run is already finalized, so a failure here must not reach
 // the failure path, where a second finalizeRun would match no rows and silently
-// skip the completion notification.
-async function enqueueHistoryCompaction(ctx: RunContext) {
+// skip the completion notification. The Chief of Staff's thread keeps a log of its conversation
+// summarized, which its runs read as a view; every other thread keeps the history compacted
+// that its runs replay.
+async function keepConversationMemory(ctx: RunContext) {
   const { deps, run, thread } = ctx;
   try {
     const updatedThread = await deps.prisma.thread.findUniqueOrThrow({
@@ -360,8 +365,25 @@ async function enqueueHistoryCompaction(ctx: RunContext) {
       select: {
         nextMessageSeq: true,
         historyCompactedUpToSeq: true,
+        ...CHIEF_THREAD_SELECT,
       },
     });
+    if (isChiefThread(updatedThread)) {
+      // Not awaited: the request never rejects, and a pass that does not finish leaves the
+      // backup job it queued to run.
+      void requestThreadLogSummary(
+        {
+          prisma: deps.prisma,
+          runtime: deps.runtime,
+          jobs: deps.jobs,
+          resolveModel: (scope) => resolveRunModel(deps, scope),
+          secrets: [...deps.secrets, ...ctx.secrets],
+        },
+        thread.id,
+        run.userId,
+      );
+      return;
+    }
     if (
       (deps.contextStrategy ?? DEFAULT_CONTEXT_STRATEGY) === "current" &&
       shouldEnqueueCompaction(
@@ -374,6 +396,6 @@ async function enqueueHistoryCompaction(ctx: RunContext) {
       await deps.jobs.enqueue(historyCompactJob(thread.id, run.userId));
     }
   } catch (error) {
-    getLogger().error("history.compact enqueue failed", error);
+    getLogger().error("conversation memory request failed", error);
   }
 }

@@ -28,6 +28,7 @@ export async function loadRunOrigin(prisma: PrismaClient, run: RunOrigin) {
       include: {
         thread: {
           include: {
+            bot: { select: { kind: true } },
             group: {
               select: {
                 archivedAt: true,

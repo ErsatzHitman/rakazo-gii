@@ -7,6 +7,7 @@ import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js
 import { personSpeaker } from "../../runtime/context/history-speakers.js";
 import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
+import { FIND_SPECIALIST_TOOL } from "../../tools/builtin-specialists.tool-definition.js";
 import { promptVersion } from "../assembly/prompt-version.js";
 import type { AssembledTurn } from "../assembly/run-assembly.js";
 import {
@@ -15,6 +16,7 @@ import {
   runIdentityInstruction,
   userTurnInstructions,
 } from "../assembly/run-instructions.prompt.js";
+import { optchatIdentityInstruction } from "../assembly/run-optchat.prompt.js";
 import {
   GROUP_UNADDRESSED_REPLY_GUIDANCE,
   runReplyGuidance,
@@ -102,7 +104,7 @@ function modelTurnRequest(
   const { deps, run, runId, workerId, fence, secrets: runSecrets } = hold;
   const { takeoverResume } = hold.takeover;
   const { checkpointModelResolver } = turn.saved;
-  const { agentEnvironmentInstruction, bot, thread } = turn.records;
+  const { agentEnvironmentInstruction, bot, optchat, thread } = turn.records;
   const { context } = turn.connected;
   const { people, speakers } = turn.thread;
   const {
@@ -197,11 +199,20 @@ function modelTurnRequest(
       ? { promptSpeaker: personSpeaker(people, run.userId) }
       : {}),
     // Keep an explicit executor override, but let the runtime select
-    // cache-aware context for connections declaring a cache window.
-    contextStrategy: deps.contextStrategy,
+    // cache-aware context for connections declaring a cache window. What a view tells is
+    // bounded, so its runs send it whole and the runtime only guards the model's window.
+    contextStrategy: optchat ? "current" : deps.contextStrategy,
     instructions: userTurnInstructions({
       botInstructions: [
-        runIdentityInstruction(bot, run.trigger),
+        optchat
+          ? optchatIdentityInstruction({
+              delegates:
+                backgroundHelpersAllowed({ trigger: run.trigger }) &&
+                tools.some((tool) => tool.name === "run_subagent"),
+              specialists: tools.some((tool) => tool.name === FIND_SPECIALIST_TOOL),
+              ownInstructions: bot.instructions ?? "",
+            })
+          : runIdentityInstruction(bot, run.trigger),
         botEmail
           ? botEmailInstruction(botEmail, {
               // Only the tools this bot has: its owner may turn any of them off.
@@ -251,6 +262,7 @@ function modelTurnRequest(
         trigger: run.trigger,
       }),
       userComputer,
+      ...(optchat ? { optchat: true } : {}),
     })
       .filter((instruction): instruction is string => Boolean(instruction))
       .join("\n\n"),

@@ -973,6 +973,7 @@ model Space {
   botEmailMessages            BotEmailMessage[]
   taughtSkills                TaughtSkill[]
   agentSkills                 AgentSkill[]
+  specialistProfiles          SpecialistProfile[]
   agentImports                AgentImport[]
   connections                 Connection[]
   capabilities                CapabilityInstall[]
@@ -1302,6 +1303,9 @@ model Bot {
   archivedAt        DateTime?
   parentBotId       String?
   spawnKey          String?
+  /// "chief" marks the Space's Chief of Staff. A partial unique index, bots_chief_space_key, allows
+  /// one per Space; it is raw SQL because Prisma cannot express partial indexes.
+  kind              String?
   memoryScope       String?
   parent            Bot?              @relation("BotChildren", fields: [parentBotId], references: [id], onDelete: SetNull)
   children          Bot[]             @relation("BotChildren")
@@ -1450,6 +1454,9 @@ model Thread {
   messages                    Message[]
   prunedMessageNonces         PrunedMessageNonce[]
   events                      Event[]
+  logEntries                  ChatLogEntry[]
+  logNodes                    ChatLogNode[]
+  logView                     ChatLogView?
   tasks                       Task[]
   runs                        Run[]
   routines                    Routine[]
@@ -1506,6 +1513,7 @@ model Message {
   sourceRuns            Run[]             @relation("RunSourceMessage")
   externalTranscriptFor  ExternalMessage?
   steeringMessages SteeringMessage[]
+  logEntry         ChatLogEntry?
   createdAt        DateTime  @default(now())
 
   @@unique([threadId, seq])
@@ -1529,6 +1537,63 @@ model PrunedMessageNonce {
 
   @@id([threadId, clientNonce])
   @@map("pruned_message_nonces")
+}
+
+/// A message's place in its thread's conversation log: the dense leaf index the summary tree is
+/// built over. Insert-only; the message rows stay the source of truth.
+model ChatLogEntry {
+  id        String   @id @default(cuid())
+  threadId  String
+  thread    Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  spaceId   String
+  index     Int
+  messageId String   @unique
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([threadId, index])
+  @@map("chat_log_entries")
+}
+
+/// One built node of a thread's summary tree. Insert-only and never rewritten; `content` is
+/// encrypted and `size` is its UTF-8 byte length in plaintext.
+model ChatLogNode {
+  id             String   @id
+  threadId       String
+  thread         Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  spaceId        String
+  level          Int
+  index          Int
+  content        String
+  size           Int
+  /// How many summarizing tries it took to get the content within its line limit.
+  lengthTries Int      @default(1)
+  createdAt      DateTime @default(now())
+
+  @@unique([threadId, level, index])
+  @@map("chat_log_nodes")
+}
+
+/// The persisted view of a thread's conversation: the lines shown to the model and the compaction
+/// view, with the number of log entries they cover. One row per thread, changed only by
+/// compare-and-set on `version`.
+model ChatLogView {
+  threadId            String   @id
+  thread              Thread   @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  spaceId             String
+  leafCount           Int      @default(0)
+  lines               Json     @default("[]")
+  shrinking           Boolean  @default(false)
+  compactionLines     Json     @default("[]")
+  compactionShrinking Boolean  @default(false)
+  viewBytes           Int      @default(0)
+  /// The first `leavesBuiltThrough` log entries all have a built node, and so does every node that
+  /// covers only them: a pass looks for work from there. Raised only by the pass holding the lease.
+  leavesBuiltThrough  Int      @default(0)
+  version             Int      @default(0)
+  updatedAt           DateTime @updatedAt
+
+  @@map("chat_log_views")
 }
 
 model Event {
@@ -1622,6 +1687,13 @@ model Run {
   computerUseStartedAt DateTime?
   // Original run for delegated work; authorization is recovered from its user message.
   delegatedFromRunId   String?
+  // The specialist profile a helper run started from, the version it started with, and the tool
+  // scope it was given (string[] or null for the helper's normal tools): the run keeps working
+  // from this snapshot when the profile is edited or retired. No foreign key: a profile only goes
+  // away with its Space, which takes its runs too, and a constraint on this table is not worth its lock.
+  specialistProfileId  String?
+  specialistProfileVersion Int?
+  specialistToolScope  Json?
   checkpoint           String?
   clientNonce          String?
   sourceMessageId      String?
@@ -2066,6 +2138,39 @@ model AgentSkill {
   @@index([installId])
   // Case-insensitive unique index agent_skills_spaceId_userId_name_lower_key is created in SQL.
   @@map("agent_skills")
+}
+
+/// A reusable specialist the Chief of Staff manages: instructions, skills and a narrower tool set.
+/// A run records the id and version it started with, so there is no revisions table.
+model SpecialistProfile {
+  id            String    @id @default(cuid())
+  spaceId       String
+  space         Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  /// The member whose Chief made it; the only one who may edit, retire or restore it.
+  userId        String
+  name          String
+  /// One line: when to use this specialist.
+  description   String
+  instructions  String
+  /// Names of the skills it loads (string[]).
+  skills        Json      @default("[]")
+  /// null: the helper's normal tools. A list can only narrow them (string[] of tool names or areas).
+  toolScope     Json?
+  modelProvider String?
+  modelId       String?
+  /// Bumps on every update.
+  version       Int       @default(1)
+  /// chief | user
+  source        String    @default("chief")
+  useCount      Int       @default(0)
+  lastUsedAt    DateTime?
+  retiredAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([spaceId, retiredAt, lastUsedAt])
+  // Partial unique index specialist_profiles_spaceId_name_lower_key (active names, case-insensitive) is created in SQL.
+  @@map("specialist_profiles")
 }
 
 model Connection {

@@ -19,6 +19,9 @@ const state = vi.hoisted(() => ({
   focusCount: 0,
   rules: [] as { id: string }[],
   selectedSpace: "space-selected",
+  spaces: [] as Record<string, unknown>[],
+  back: vi.fn(),
+  selectSpace: vi.fn(),
 }));
 type SwitchProps = {
   accessibilityLabel?: string;
@@ -61,11 +64,15 @@ vi.mock("../api/api", () => ({
   }),
 }));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
+vi.mock("../api/api-server", () => ({
+  selectSpace: state.selectSpace,
+  adoptDeletedSpaceFallback: async () => true,
+}));
 vi.mock("expo-router", () => ({
   useFocusEffect: (effect: () => undefined | (() => void)) =>
     useEffect(effect, [effect, state.focusCount]),
   useLocalSearchParams: () => ({ spaceId: "space-other", name: "Work" }),
-  useRouter: () => ({ push: state.push }),
+  useRouter: () => ({ push: state.push, back: state.back }),
 }));
 vi.mock("react-native", () => ({
   Alert: { alert: state.alert },
@@ -160,6 +167,9 @@ beforeEach(async () => {
   state.focusCount = 0;
   state.rules = [];
   state.selectedSpace = "space-selected";
+  state.spaces = [];
+  state.back.mockReset();
+  state.selectSpace.mockReset().mockResolvedValue(true);
   state.push.mockReset();
   state.alert.mockReset();
   state.announce.mockReset();
@@ -167,6 +177,8 @@ beforeEach(async () => {
     .mockReset()
     .mockImplementation(async (proc: string, input?: Record<string, unknown>) => {
       if (proc === "spaceSettings/overrides") return state.overrides;
+      if (proc === "spaces/list") return { current: {}, spaces: state.spaces };
+      if (proc === "spaces/remove") return { activeSpaceId: "space-fallback" };
       if (proc === "spaceSettings/setOverride") {
         const setting = input!.setting as string;
         state.overrides = input!.enabled
@@ -332,6 +344,31 @@ it("opens the Vault for the Space, and deletes its credentials only once confirm
   expect(control("Customize Vault")?.checked).toBe(false);
 });
 
+it("deletes a Space only once confirmed, then leaves for the Space the server names", async () => {
+  expect(container.textContent).not.toContain("Delete space");
+  act(() => root.unmount());
+  queryClient.clear();
+  state.selectedSpace = "space-other";
+  state.spaces = [
+    { id: "space-other", name: "Work", isDefault: false, canDelete: true, botCount: 3 },
+  ];
+  root = createRoot(container);
+  await render();
+
+  await press(container.querySelector<HTMLElement>("button:not([data-menu])")!);
+  expect(state.alert).toHaveBeenCalledWith(
+    "Delete Work and its 3 bots?",
+    "This removes the space for everyone.",
+    expect.any(Array),
+  );
+  expect(state.rpc).not.toHaveBeenCalledWith("spaces/remove", expect.anything(), expect.anything());
+  await act(async () => alertButton("Delete").onPress?.());
+  await act(flush);
+  expect(state.rpc).toHaveBeenCalledWith("spaces/remove", { spaceId: "space-other" }, spaceContext);
+  expect(state.selectSpace).toHaveBeenCalledWith("space-fallback");
+  expect(state.back).toHaveBeenCalled();
+});
+
 it("turns other settings off without asking", async () => {
   state.overrides = ["voice"];
   state.focusCount += 1;
@@ -351,7 +388,11 @@ it("offers a retry when the overrides fail to load, then enables the switches", 
   // A first open: nothing loaded yet.
   queryClient.clear();
   root = createRoot(container);
-  state.rpc.mockImplementationOnce(async () => {
+  const answer = state.rpc.getMockImplementation()!;
+  let failed = false;
+  state.rpc.mockImplementation(async (proc: string, ...rest: unknown[]) => {
+    if (proc !== "spaceSettings/overrides" || failed) return answer(proc, ...rest);
+    failed = true;
     throw new Error("offline");
   });
   await render();

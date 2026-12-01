@@ -2,6 +2,7 @@ import type { AccountExportManifest, AccountExportRecord } from "@rakazo/contrac
 import { PageIconColorSchema } from "@rakazo/contracts";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { runAsTenant } from "../database/row-security.js";
+import { listSpecialistProfiles } from "../specialists/specialist-profiles.js";
 
 const PAGE = 200;
 
@@ -447,6 +448,24 @@ async function* spaceRecords(
       content: skill.content,
       files: json(skill.files),
       createdAt: iso(skill.createdAt),
+    };
+
+  const profiles = await listSpecialistProfiles(prisma, spaceId, { retired: "include" });
+  for (const profile of profiles
+    .filter((candidate) => candidate.userId === userId)
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1)))
+    yield {
+      type: "specialist_profile",
+      id: profile.id,
+      name: profile.name,
+      description: profile.description,
+      instructions: profile.instructions,
+      skills: profile.skills,
+      toolScope: profile.toolScope,
+      modelProvider: profile.modelProvider,
+      modelId: profile.modelId,
+      retiredAt: profile.retiredAt ? iso(profile.retiredAt) : null,
+      createdAt: iso(profile.createdAt),
     };
 
   if (!owner) return;

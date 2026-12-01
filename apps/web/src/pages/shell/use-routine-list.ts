@@ -17,7 +17,6 @@ export function useRoutineList({
   queries,
   thread,
   active,
-  inGroup,
   activeBotId,
   refreshThread,
   startRoutine,
@@ -28,7 +27,6 @@ export function useRoutineList({
   queries: SpaceQueries;
   thread: ThreadState;
   active: Bot | undefined;
-  inGroup: boolean;
   activeBotId: RefObject<string | undefined>;
   refreshThread: (botId: string) => Promise<ThreadSnapshot>;
   startRoutine: (routine?: Routine) => void;
@@ -37,22 +35,20 @@ export function useRoutineList({
 }): Omit<ComponentProps<typeof RoutineList>, "preview"> {
   // Until this visit's read lands, a bot shows the routines and skills it had last time.
   const cachedRoutines =
-    inGroup || !active || thread.routinesBotId === active.id
+    !active || thread.routinesBotId === active.id
       ? undefined
       : queryClient.getQueryData(queries.routines.list.queryKey({ input: { botId: active.id } }));
   // The on/off choice still to send for each routine whose switch was just pressed.
   const routineToggles = useRef(new Map<string, boolean>());
   const { snapshot } = thread;
   return {
-    routines:
-      inGroup || !active
-        ? []
-        : thread.routinesBotId === active.id
-          ? thread.routines
-          : (cachedRoutines ?? []),
+    routines: !active
+      ? []
+      : thread.routinesBotId === active.id
+        ? thread.routines
+        : (cachedRoutines ?? []),
     // A bot opened for the first time has no routines to show yet, which is not the same as none.
-    loaded:
-      !active || inGroup || thread.routinesBotId === active.id || cachedRoutines !== undefined,
+    loaded: !active || thread.routinesBotId === active.id || cachedRoutines !== undefined,
     runningRoutineId:
       snapshot?.run && isActive(snapshot.run.status)
         ? (snapshot.run.routineId ?? undefined)

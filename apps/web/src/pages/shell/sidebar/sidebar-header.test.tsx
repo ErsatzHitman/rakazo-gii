@@ -39,18 +39,9 @@ function renderHeader(mini = false) {
     root.render(
       <SidebarHeader
         mini={mini}
-        createMenuOpen={false}
-        setCreateMenuOpen={noop}
         activityMode={false}
         toggleActivityMode={noop}
         setBotsSidebarCollapsedPref={noop}
-        bots={[]}
-        setMobileSidebarOpen={noop}
-        setPanel={noop}
-        navigate={noop}
-        setNewSpaceOpen={noop}
-        openAgentImport={noop}
-        setCreateBotOpen={noop}
       />,
     ),
   );

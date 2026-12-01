@@ -8,7 +8,8 @@ import { mobileThreadRefreshResult } from "../api/mobile-types";
 import { currentSessionGeneration } from "../api/session";
 import { errorText } from "../api/user-error";
 import { isVerifiedScopeCurrent } from "../api/verified-scope";
-import type { SavedChatsScope } from "../inbox/saved-chats";
+import { threadRefreshDelayMs } from "./refresh";
+import type { SavedChatsScope } from "./saved-chats";
 import {
   currentSavedChatsScope,
   liveSavedChatsScope,
@@ -16,9 +17,7 @@ import {
   savedChatsScope,
   savedChatTarget,
   writeSavedThread,
-} from "../inbox/saved-chats";
-import { onConversationCleared } from "./conversation-cleared";
-import { threadRefreshDelayMs } from "./refresh";
+} from "./saved-chats";
 import type { ThreadListScroll } from "./scroll/thread-list-scroll";
 import type { ThreadHistory } from "./thread-history";
 import { useThreadLiveSubscription } from "./thread-live";
@@ -33,6 +32,8 @@ import { applyThreadMessageJump, showLatestThread } from "./thread-window";
  * subscription bumps the history epoch before the search jump effect captures it, and the pending
  * save flush runs before a new save is scheduled.
  */
+const NO_GROUP: RefObject<string | undefined> = { current: undefined };
+
 export function useThreadSync({
   history,
   scroll,
@@ -45,12 +46,12 @@ export function useThreadSync({
   sessionEpoch,
   userId,
   activeBotId,
-  activeGroupId,
+  activeGroupId = NO_GROUP,
   readVisibleTarget,
   setExpandedPeerMarkers,
   setError,
   onRefreshed,
-  refreshMentionBots,
+  refreshBots,
   markReadIfVisible,
 }: {
   history: ThreadHistory;
@@ -59,20 +60,20 @@ export function useThreadSync({
   groupId?: string;
   /** A search hit to open the chat around. */
   messageId?: string;
-  readOnly: boolean;
+  readOnly?: boolean;
   foreground: boolean;
   focused: boolean;
   sessionEpoch: number;
   /** The signed-in person: another member's message is new to them, their own is not. */
   userId: string;
   activeBotId: RefObject<string | undefined>;
-  activeGroupId: RefObject<string | undefined>;
+  activeGroupId?: RefObject<string | undefined>;
   readVisibleTarget: RefObject<string | null>;
   setExpandedPeerMarkers: Dispatch<SetStateAction<ReadonlySet<string>>>;
   setError: (error: string | null) => void;
   /** A refresh for the chat on screen finished, committed or not. */
   onRefreshed: (threadKey: string | undefined) => void;
-  refreshMentionBots: () => Promise<unknown>;
+  refreshBots: () => Promise<unknown>;
   markReadIfVisible: () => void;
 }) {
   const { t } = useLingui();
@@ -98,7 +99,7 @@ export function useThreadSync({
 
   /** Shows the chat's saved copy until live data for it arrives; never under a search jump. */
   function showSavedThread(signal: AbortSignal) {
-    const target = savedChatTarget({ botId, groupId });
+    const target = savedChatTarget({ botId });
     // Another chat's messages must never stay on screen under this chat's name.
     if (snapRef.current && savedChatTarget(snapRef.current) !== target) {
       commitSnap(null);
@@ -222,19 +223,11 @@ export function useThreadSync({
     refresh,
     commitSnap,
     setError,
-    refreshMentionBots,
+    refreshBots,
     markReadIfVisible,
   });
 
   useEffect(() => () => pendingSave.current?.(), [botId, groupId]);
-
-  // A save still waiting when the chat is cleared would write the old messages back.
-  useEffect(() => {
-    if (!botId) return;
-    return onConversationCleared((clearedBotId) => {
-      if (clearedBotId === botId) pendingSave.current = null;
-    });
-  }, [botId]);
 
   // Save the latest messages of the live chat (not a jump or loaded history) once updates settle.
   useEffect(() => {
@@ -246,7 +239,7 @@ export function useThreadSync({
       expandedHistoryThread.current
     )
       return;
-    const target = savedChatTarget({ botId, groupId });
+    const target = savedChatTarget({ botId });
     const latest = snapRef.current;
     if (!latest || savedChatTarget(latest) !== target) return;
     const origin = snapshotOrigin.current;

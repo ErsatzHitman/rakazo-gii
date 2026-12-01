@@ -14,7 +14,6 @@ let account = deferred<unknown>();
 vi.mock("../../lib/query/rpc", () => ({
   selectedSpaceId: () => null,
   rpc: {
-    onboarding: { firstBot: vi.fn() },
     me: vi.fn(() => {
       account = deferred();
       return account.promise;
@@ -207,11 +206,7 @@ it.each([
   expect(router.pathname).toBe("/sign-in");
 });
 
-it.each([
-  ["opens the first bot the server made", "chief-1", "/app/chief-1"],
-  ["opens the Space as it is when the server made none", null, "/app"],
-])("%s", async (_name, botId, path) => {
-  vi.mocked(rpc.onboarding.firstBot).mockResolvedValue({ botId });
+it("opens the app once nothing else is needed", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = mountRoot(host);
   let pathname = "";
@@ -233,13 +228,10 @@ it.each([
   await act(async () =>
     account.resolve({ needsModel: false, needsSignupSurvey: false, billingEnabled: false }),
   );
-  await vi.waitFor(() => expect(pathname).toBe(path));
-  expect(rpc.onboarding.firstBot).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(pathname).toBe("/app"));
 });
 
-it("keeps the linked pricing plan when onboarding takes a user with access to their first bot", async () => {
-  const firstBot = deferred<{ botId: string }>();
-  vi.mocked(rpc.onboarding.firstBot).mockReturnValueOnce(firstBot.promise);
+it("keeps the linked pricing plan when onboarding opens the app", async () => {
   const root = mountRoot();
   let destination = "";
   function Location() {
@@ -262,10 +254,7 @@ it("keeps the linked pricing plan when onboarding takes a user with access to th
   await act(async () =>
     account.resolve({ needsModel: false, needsSignupSurvey: false, billingEnabled: true }),
   );
-  expect(destination).toBe(`/onboarding${search}`);
-
-  await act(async () => firstBot.resolve({ botId: "chief-1" }));
-  expect(destination).toBe(`/app/chief-1${search}`);
+  await vi.waitFor(() => expect(destination).toBe(`/app${search}`));
 });
 
 it("cleans up the account session before the browser globals are torn down", async () => {

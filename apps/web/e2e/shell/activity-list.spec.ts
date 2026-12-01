@@ -4,9 +4,7 @@ import {
   captureScreenshot,
   chooseOption,
   completeOnboarding,
-  createNamedBot,
   refocus,
-  rpc,
   signup,
 } from "../helpers/helpers";
 
@@ -57,7 +55,7 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   await expect(aside.getByText("Working", { exact: true })).toHaveCount(0);
   await expect(aside.getByText("Recent", { exact: true })).toHaveCount(0);
   await expect(aside.getByRole("status", { name: "Loading activity…" })).toHaveCount(0);
-  await expect(aside.locator("[data-sidebar-group]").getByText("Chief").first()).toBeVisible();
+  await expect(aside.getByTestId("chief-row")).toBeVisible();
   await captureActivitySidebar(page, testInfo, "57-activity-mode-off");
 
   const composer = page.getByPlaceholder(/Message/);
@@ -71,7 +69,7 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   await expect(activityToggle).toHaveAttribute("aria-pressed", "true");
   await expect(activityToggle).toHaveAttribute("data-activity-mode", "on");
   // Activity replaces the bot list instead of repeating it below.
-  await expect(aside.locator("[data-sidebar-group]")).toHaveCount(0);
+  await expect(aside.getByTestId("chief-row")).toHaveCount(0);
 
   // Reload so the list opens with the run already in flight.
   await page.reload();
@@ -85,10 +83,12 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   });
   await expect(aside.getByText("Working", { exact: true })).toBeVisible({ timeout: 20_000 });
   // Working starts folded; opening it is remembered across reloads.
-  await expect(activityRow(page, "Chief")).toBeHidden();
+  await expect(activityRow(page, "Chief of Staff")).toBeHidden();
   await aside.getByRole("button", { name: /^Working/ }).click();
-  await expect(activityRow(page, "Chief")).toBeVisible();
-  await expect(activityRow(page, "Chief")).toContainText(/keep working|Running|Queued|Starting/i);
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toContainText(
+    /keep working|Running|Queued|Starting/i,
+  );
   await page.emulateMedia({ colorScheme: "light" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   // Activity opens without the search field; Search reveals it with the Filters toggle.
@@ -103,21 +103,21 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   const runSearch = aside.getByRole("textbox", { name: "Search runs", exact: true });
   await expect(aside.getByRole("textbox")).toHaveCount(1);
   const searchBox = (await page.getByTestId("sidebar-search").boundingBox())!;
-  const rowBox = (await activityRow(page, "Chief").boundingBox())!;
+  const rowBox = (await activityRow(page, "Chief of Staff").boundingBox())!;
   expect(Math.abs(searchBox.x - rowBox.x)).toBeLessThanOrEqual(1);
   expect(Math.abs(searchBox.width - rowBox.width)).toBeLessThanOrEqual(1);
   await runSearch.fill("keep working");
-  await expect(activityRow(page, "Chief")).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible();
   await expect(aside.getByTestId("activity-filter-indicator")).toHaveCount(0);
   await captureActivitySidebar(page, testInfo, "58a-activity-now-search");
   await runSearch.fill("no-such-run");
-  await expect(activityRow(page, "Chief")).toHaveCount(0);
+  await expect(activityRow(page, "Chief of Staff")).toHaveCount(0);
   // Run searches must never invoke the space-wide search surface.
   await expect(aside.getByText("No runs match these filters.")).toBeVisible();
   // Escape clears the run search and closes it, as it does for the space search.
   await runSearch.press("Escape");
   await expect(runSearch).toHaveCount(0);
-  await expect(activityRow(page, "Chief")).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible();
   await aside.getByTestId("sidebar-search-trigger").click();
   await expect(runSearch).toHaveValue("");
   await filtersButton.focus();
@@ -145,7 +145,7 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   await activityToggle.click();
   await expect(runSearch).toHaveValue("");
   await expect(filtersButton).toHaveAttribute("aria-expanded", "false");
-  await expect(activityRow(page, "Chief")).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible();
 
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 30_000 });
@@ -157,8 +157,8 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
     timeout: 20_000,
   });
   await expect(aside.getByText("Recent", { exact: true })).toBeVisible({ timeout: 20_000 });
-  await expect(activityRow(page, "Chief")).toBeVisible();
-  await expect(activityRow(page, "Chief")).toContainText(/Cancelled|keep working/i);
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toContainText(/Cancelled|keep working/i);
   await expect(aside.getByText("Working", { exact: true })).toHaveCount(0);
   await captureActivitySidebar(page, testInfo, "59-activity-recent");
 
@@ -167,35 +167,35 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
     await aside.getByTestId("sidebar-search-trigger").click();
   await expect(aside.getByRole("textbox")).toHaveCount(1);
   await activitySearch.fill("Chief");
-  await expect(activityRow(page, "Chief")).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible();
   await expect(aside.getByText("Recent", { exact: true })).toBeVisible();
   await captureActivitySidebar(page, testInfo, "60-activity-search-match");
 
   await activitySearch.fill("no-such-run");
   await expect(aside.getByText("No runs match these filters.")).toBeVisible();
-  await expect(activityRow(page, "Chief")).toHaveCount(0);
+  await expect(activityRow(page, "Chief of Staff")).toHaveCount(0);
   await expect(aside.getByText("Recent", { exact: true })).toHaveCount(0);
   await captureActivitySidebar(page, testInfo, "61-activity-filters-empty");
 
   await page.getByTestId("activity-reset-filters").click();
-  await expect(activityRow(page, "Chief")).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible();
 
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   await chooseOption(page.getByTestId("activity-status-filter"), "Failed");
   await expect(aside.getByText("No runs match these filters.")).toBeVisible();
-  await expect(activityRow(page, "Chief")).toHaveCount(0);
+  await expect(activityRow(page, "Chief of Staff")).toHaveCount(0);
   await page.getByTestId("activity-reset-filters").click();
-  await expect(activityRow(page, "Chief")).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible();
 
   await page.getByTestId("activity-date-from").fill("2999-01-01");
   await expect(aside.getByText("No runs match these filters.")).toBeVisible();
-  await expect(activityRow(page, "Chief")).toHaveCount(0);
+  await expect(activityRow(page, "Chief of Staff")).toHaveCount(0);
   await page.getByTestId("activity-reset-filters").click();
-  await expect(activityRow(page, "Chief")).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible();
 
   await page.getByTestId("activity-date-to").fill("2000-01-01");
   await expect(aside.getByText("No runs match these filters.")).toBeVisible();
-  await expect(activityRow(page, "Chief")).toHaveCount(0);
+  await expect(activityRow(page, "Chief of Staff")).toHaveCount(0);
 });
 
 test("activity filters keep retry when a refresh fails", async ({ page }, testInfo) => {
@@ -213,7 +213,7 @@ test("activity filters keep retry when a refresh fails", async ({ page }, testIn
   const run = {
     runId: "run-filter",
     botId: "bot-filter",
-    botName: "Chief",
+    botName: "Chief of Staff",
     groupId: null,
     groupName: null,
     threadId: "thread-filter",
@@ -267,10 +267,12 @@ test("activity filters keep retry when a refresh fails", async ({ page }, testIn
   await page.clock.setFixedTime(now);
   await page.reload();
   await expect(activityToggle).toHaveAttribute("aria-pressed", "true");
-  await expect(activityRow(page, "Chief")).toBeVisible({ timeout: 20_000 });
+  await expect(activityRow(page, "Chief of Staff")).toBeVisible({ timeout: 20_000 });
 
-  await expect(activityRow(page, "Chief")).toContainText("filter me");
-  await expect(activityRow(page, "Chief").getByText("just now", { exact: true })).toBeVisible();
+  await expect(activityRow(page, "Chief of Staff")).toContainText("filter me");
+  await expect(
+    activityRow(page, "Chief of Staff").getByText("just now", { exact: true }),
+  ).toBeVisible();
   await expect(activityRow(page, "Helper")).toContainText("Update from Scout: filter me");
   const historyLabel = previousYearDate.toLocaleDateString("en", {
     month: "short",
@@ -283,12 +285,12 @@ test("activity filters keep retry when a refresh fails", async ({ page }, testIn
   const activitySearch = aside.getByRole("textbox", { name: "Search runs", exact: true });
   await activitySearch.fill("Update from Scout");
   await expect(activityRow(page, "Helper")).toBeVisible();
-  await expect(activityRow(page, "Chief")).toHaveCount(0);
+  await expect(activityRow(page, "Chief of Staff")).toHaveCount(0);
   await activitySearch.fill("Chief");
 
   phase = "empty";
   await refocus(page);
-  await expect(activityRow(page, "Chief")).toHaveCount(0);
+  await expect(activityRow(page, "Chief of Staff")).toHaveCount(0);
   await expect(aside.getByText("No runs match these filters.")).toHaveCount(0);
   await expect(activitySearch).toHaveValue("Chief");
 
@@ -311,55 +313,4 @@ test("activity filters keep retry when a refresh fails", async ({ page }, testIn
   await expect(retry).toHaveCount(0);
   await expect(aside.getByText("No runs match these filters.")).toHaveCount(0);
   await expect(activitySearch).toHaveValue("Chief");
-});
-
-test("activity groups what needs you, what is working, and unread chats", async ({
-  page,
-}, testInfo) => {
-  await signup(page, `activity-sections-${Date.now()}@rakazo.test`, "password12", "Sections");
-  await completeOnboarding(page);
-  const writer = await createNamedBot(page, "Writer");
-  await expect
-    .poll(async () => {
-      const active = await rpc<{ runs: Array<{ botId: string }> }>(page, "runs/list", {
-        filter: "active",
-      });
-      return active.runs.some((run) => run.botId === writer);
-    })
-    .toBe(false);
-  await createNamedBot(page, "Head of Marketing");
-  await rpc(page, "threads/markUnread", { botId: writer });
-  await page.getByPlaceholder("Message Head of Marketing").fill("ask me which city to use");
-  await page.keyboard.press("Enter");
-  // The sidebar row shows the same text as its preview once the run ends, so read the transcript.
-  await expect(
-    page.getByTestId("transcript").getByText("Which city should I use?", { exact: true }),
-  ).toBeVisible();
-  const researcher = await createNamedBot(page, "Researcher");
-  await page.getByPlaceholder("Message Researcher").fill("keep working until I stop you");
-  await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Activity", exact: true }).click();
-
-  const aside = page.locator("aside").first();
-  const attention = aside.getByRole("region", { name: "Needs attention", exact: true });
-  const working = aside.getByRole("region", { name: "Working", exact: true });
-  const unread = aside.getByRole("region", { name: "Unread", exact: true });
-  await expect(attention.getByRole("button", { name: /^Head of Marketing,/ })).toBeVisible({
-    timeout: 20_000,
-  });
-  await expect(attention).not.toContainText("Needs input");
-  await expect(working.getByRole("button", { name: /^Researcher,/ })).toBeHidden();
-  await working.getByRole("button", { name: /^Working/ }).click();
-  await expect(working.getByRole("button", { name: /^Researcher,/ })).toBeVisible();
-  await expect(unread.getByRole("button", { name: /^Unread/ })).toBeVisible();
-  await unread.getByRole("button", { name: /^Unread/ }).click();
-  await expect(unread).toContainText("Writer");
-  await captureActivitySidebar(page, testInfo, "61b-activity-sections");
-
-  await page.reload();
-  await expect(working.getByRole("button", { name: /^Researcher,/ })).toBeVisible({
-    timeout: 20_000,
-  });
-  await rpc(page, "threads/stop", { botId: researcher });
 });

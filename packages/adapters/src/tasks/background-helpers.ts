@@ -14,6 +14,7 @@ import {
   changeMessageBlocks,
   createThreadMessageInTransaction,
   loadRunSourceAttachmentMessages,
+  recordSpecialistProfileUse,
   storedMessageBlocks,
   THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
@@ -23,6 +24,7 @@ import {
   PINNED_PROVIDER_NOT_CONNECTED,
   validateBotModelChange,
 } from "../models/model-selection.js";
+import { enqueueThreadLogSummary } from "../optchat/summary-requests.js";
 import type { RunContext } from "../runs/assembly/run-context.js";
 import { runLeaseFor } from "../runs/assembly/run-messages.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
@@ -33,12 +35,16 @@ import {
   helperResultText,
   MAX_PARALLEL_SUBAGENTS,
 } from "../runtime/pi/tools/pi-runtime-subagent.js";
+import { loadSpecialistForRun } from "../specialists/specialist-run.js";
 import {
   backgroundHelperLimitNote,
   HELPER_MODEL_DECLINED,
   helperPrompt,
   resultPrompt,
+  SPECIALIST_CHANGED,
   SUBAGENT_DELEGATION_UNAVAILABLE,
+  specialistModelFallbackNote,
+  specialistSkillsMissingNote,
   startedNote,
 } from "./background-helpers.prompt.js";
 
@@ -46,14 +52,14 @@ const RESULT_LIMIT = 12_000;
 
 // Stop only settles a card, so it brings no job queue.
 type HelperDeps = Pick<ExecutorDeps, "prisma"> & {
-  events: Pick<ExecutorDeps["events"], "notify">;
+  events: Pick<ExecutorDeps["events"], "notify" | "publishSpaceChange">;
   jobs?: ExecutorDeps["jobs"];
 };
 type HelperBlock = Extract<MessageBlock, { kind: "subagent" }>;
 
-/** Delegation has one behavior in every conversation, without recursive result chains. */
+/** A conversation turn, including the one a specialist's report starts, may delegate. A specialist never does. */
 export function backgroundHelpersAllowed(turn: { trigger: string }): boolean {
-  return turn.trigger !== HELPER_RESULT_TRIGGER && isConversationalRun(turn.trigger);
+  return isConversationalRun(turn.trigger);
 }
 
 /** A catalog provider id, including the stored Azure alias. Display labels are not ids. */
@@ -67,7 +73,7 @@ function isCatalogProviderId(provider: string): boolean {
  * `provider/id` string matches the catalog. The provider filter is only a catalog id: a display
  * label would match no connection and then be returned unchanged.
  */
-async function resolveHelperModelPin(
+export async function resolveHelperModelPin(
   ctx: RunContext,
   modelProvider: string,
   modelId: string,
@@ -99,11 +105,14 @@ async function resolveHelperModelPin(
 export async function startBackgroundHelper(
   ctx: RunContext,
   input: {
+    /** Empty takes the saved specialist's name, or "helper". */
     name: string;
     task: string;
     instructions: string;
     modelProvider: string;
     modelId: string;
+    /** The name of a saved specialist to run, or empty for a one-off helper. */
+    specialist?: string;
     executionId: string;
     effectKey: string;
   },
@@ -117,21 +126,46 @@ export async function startBackgroundHelper(
   if (Boolean(input.modelProvider) !== Boolean(input.modelId)) {
     return { error: "model_provider and model_id must both be set" };
   }
+  const saved = input.specialist
+    ? await loadSpecialistForRun(
+        deps.prisma,
+        { spaceId: run.spaceId, userId: run.userId },
+        input.specialist,
+      )
+    : undefined;
+  if (saved && "error" in saved) return saved;
+  const { profile } = saved ?? {};
+  const name = input.name || profile?.name || "helper";
+  const notes: string[] = [];
+  if (saved?.missingSkills.length) notes.push(specialistSkillsMissingNote(saved.missingSkills));
   // An inherited parent pin is already stored and is not checked again.
-  let modelProvider = input.modelProvider || (run.modelPinned ? run.modelProvider : "");
-  let modelId = input.modelId || (run.modelPinned ? run.modelId : "");
-  if (input.modelProvider && input.modelId) {
-    const resolved = await resolveHelperModelPin(ctx, input.modelProvider, input.modelId);
-    if ("error" in resolved) return resolved;
-    modelProvider = resolved.provider;
-    modelId = resolved.model;
+  let modelProvider = run.modelPinned ? run.modelProvider : "";
+  let modelId = run.modelPinned ? run.modelId : "";
+  // The call's own model wins over the saved one. A saved model that is no longer available does
+  // not stop the specialist: it runs on the usual model and the Chief is told.
+  const chosen =
+    input.modelProvider && input.modelId
+      ? { provider: input.modelProvider, id: input.modelId }
+      : profile?.modelProvider && profile.modelId
+        ? { provider: profile.modelProvider, id: profile.modelId }
+        : undefined;
+  if (chosen) {
+    const resolved = await resolveHelperModelPin(ctx, chosen.provider, chosen.id);
+    if (!("error" in resolved)) {
+      modelProvider = resolved.provider;
+      modelId = resolved.model;
+    } else if (input.modelProvider && input.modelId) {
+      return resolved;
+    } else {
+      notes.push(specialistModelFallbackNote(resolved.error));
+    }
   }
   const clientNonce = `background-helper:${input.effectKey}`;
-  const started = { ok: true as const, name: input.name, note: startedNote(input.name) };
+  const started = { ok: true as const, name, note: startedNote(name, notes) };
   const card: HelperBlock = {
     kind: "subagent",
     agentId: input.executionId,
-    name: input.name,
+    name,
     task: input.task,
     status: "running",
   };
@@ -155,6 +189,16 @@ export async function startBackgroundHelper(
       },
     });
     if (running >= MAX_PARALLEL_SUBAGENTS) return "full" as const;
+    // Counts the use of the version this run reads, and refuses when it changed since.
+    if (
+      profile &&
+      !(await recordSpecialistProfileUse(tx, {
+        spaceId: run.spaceId,
+        id: profile.id,
+        version: profile.version,
+      }))
+    )
+      return "changed" as const;
     // Only this turn's live worker may start one, but the card is not part of the turn: a turn
     // ending settles its own helper cards as stopped, while this helper keeps working.
     await assertRunCanWriteHistory(tx, runId, { lease: runLeaseFor(deps, runId) });
@@ -184,7 +228,20 @@ export async function startBackgroundHelper(
         botId: bot.id,
         threadId: helperThread.id,
         userId: run.userId,
-        prompt: helperPrompt(input),
+        prompt: helperPrompt({
+          name,
+          task: input.task,
+          instructions: input.instructions,
+          ...(saved
+            ? {
+                specialist: {
+                  name: saved.profile.name,
+                  instructions: saved.profile.instructions,
+                  skills: saved.skills,
+                },
+              }
+            : {}),
+        }),
         status: "queued",
       },
     });
@@ -201,6 +258,13 @@ export async function startBackgroundHelper(
         delegatedFromRunId: runId,
         clientNonce,
         ...(modelProvider && modelId ? { modelProvider, modelId, modelPinned: true } : {}),
+        ...(profile
+          ? {
+              specialistProfileId: profile.id,
+              specialistProfileVersion: profile.version,
+              ...(profile.toolScope ? { specialistToolScope: profile.toolScope } : {}),
+            }
+          : {}),
       },
       select: { id: true },
     });
@@ -242,8 +306,10 @@ export async function startBackgroundHelper(
       error: backgroundHelperLimitNote(MAX_PARALLEL_SUBAGENTS),
     };
   }
+  if (committed === "changed") return { error: SPECIALIST_CHANGED };
   if (!committed) return started;
   await deps.events.notify(thread.id, committed.eventSeq);
+  await deps.events.publishSpaceChange?.(run.spaceId, "specialists");
   await wakeRun(deps.jobs, committed.helperRunId);
   return started;
 }
@@ -427,5 +493,12 @@ export async function returnHelperOutcome(
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
   if (!committed) return;
   await deps.events.notify(committed.threadId, committed.eventSeq);
+  await deps.events.publishSpaceChange?.(run.spaceId, "specialists");
+  if (deps.jobs)
+    await enqueueThreadLogSummary(
+      { prisma: deps.prisma, jobs: deps.jobs },
+      committed.threadId,
+      run.userId,
+    );
   if (committed.wakeRunId && deps.jobs) await wakeRun(deps.jobs, committed.wakeRunId);
 }

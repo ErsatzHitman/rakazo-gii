@@ -1,14 +1,15 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { useIsFocused, useNavigation, usePreventRemove } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import { Image, Text, View } from "react-native";
+import { ActivityIndicator, Image, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeSymbol } from "../components/native/native-symbol";
-import type { MobileBot } from "../lib/api/mobile-types";
+import { loadChiefId } from "../lib/chief/chief-id";
 import {
   cancelIncomingShare,
   chooseIncomingShareThread,
@@ -18,7 +19,6 @@ import {
 import { sharePreview } from "../lib/composer/share-preview";
 import { useMobileTokens } from "../lib/native/native";
 import { recordMobileShareAction, reportMobileError } from "../lib/platform/monitoring";
-import { HomeSession } from "./index";
 
 type LeaveAttempt = {
   action: "select" | "close" | "sign_in";
@@ -93,9 +93,20 @@ export default function ShareRoute() {
     if (!share && focused) closeOnce();
   }, [share, focused]);
 
-  const open = (bot: Pick<MobileBot, "id" | "name">) => {
+  // The Chief of Staff is the only conversation, so a share goes straight to it.
+  const [chiefId, setChiefId] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void bestEffort("find the Chief of Staff to share to", loadChiefId()).then((id) => {
+      if (!cancelled && id) setChiefId(id);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const open = (botId: string) => {
     if (leaving.current) return;
-    const releaseChoice = chooseIncomingShareThread(bot.id);
+    const releaseChoice = chooseIncomingShareThread(botId);
     if (!releaseChoice) return;
     leave({
       action: "select",
@@ -103,16 +114,18 @@ export default function ShareRoute() {
       navigate: () => {
         const stack = navigation.getState();
         if (!stack) return;
-        const previous = stack.routes[stack.index - 1];
-        const params = previous?.params;
         const action =
-          previous?.name === "thread" && params && "botId" in params && params.botId === bot.id
+          stack.routes[stack.index - 1]?.name === "index"
             ? StackActions.pop()
-            : StackActions.replace("thread", { botId: bot.id, name: bot.name });
+            : StackActions.replace("index");
         navigation.dispatch({ ...action, target: stack.key });
       },
     });
   };
+  const openOnce = useEffectEvent(open);
+  useEffect(() => {
+    if (share && chiefId && focused) openOnce(chiefId);
+  }, [share, chiefId, focused]);
   const preview = share ? sharePreview(share) : null;
 
   return (
@@ -190,7 +203,7 @@ export default function ShareRoute() {
           ) : null}
         </View>
       ) : null}
-      <HomeSession onShareSelect={open} />
+      <ActivityIndicator color={tokens.foreground} style={{ marginTop: 24 }} />
     </View>
   );
 }

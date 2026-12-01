@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import {
+  activeBotId,
   captureScreenshot,
   completeOnboarding,
   openBotPanel,
@@ -14,13 +15,7 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await page.setViewportSize({ width: 1400, height: 900 });
   await signup(page, `sidebar-rail-${Date.now()}@rakazo.test`, "password12", "Sidebar Sample");
   await completeOnboarding(page);
-  const bot = await rpc<{ id: string }>(page, "bots/create", {
-    name: "Research",
-    description: "",
-    instructions: "",
-    notifyOnFinish: true,
-    computerMode: "team",
-  });
+  const bot = { id: activeBotId(page) };
   await rpc(page, "threads/markUnread", { botId: bot.id });
   await page.reload();
   const sidebar = page.getByTestId("bots-sidebar");
@@ -44,7 +39,7 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await expect(row).toHaveCount(0);
   await page.getByTestId("minimize-bots-sidebar").click();
   await expect(sidebar).toHaveCSS("width", "72px");
-  await expect(row).toHaveAccessibleName("Research");
+  await expect(row).toHaveAccessibleName("Chief of Staff");
   await expect(row).toHaveAccessibleDescription(/unread/);
   await page.getByTestId("restore-bots-sidebar").click();
   await expect(sidebar.getByRole("textbox", { name: "Search", exact: true })).toHaveValue(
@@ -59,8 +54,9 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await expect(sidebar.locator("[data-roster-preview]")).toHaveCount(0);
   await page.mouse.move(700, 450);
   await row.hover();
-  const tooltip = page.locator('[data-slot="tooltip-content"]').filter({ hasText: "Research" });
-  const actionLabel = page.locator('[data-slot="tooltip-content"]').filter({ hasText: "Create" });
+  const tooltip = page
+    .locator('[data-slot="tooltip-content"]')
+    .filter({ hasText: "Chief of Staff" });
   await expect(tooltip).toBeVisible();
   await expect
     .poll(async () => {
@@ -70,19 +66,6 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
     })
     .toBe(true);
   await captureScreenshot(page, testInfo, "sidebar-mini-avatar-rail");
-  const action = sidebar.getByRole("button", { name: "Create", exact: true });
-  await page.mouse.move(700, 450);
-  await expect(actionLabel).toBeHidden();
-  await action.hover();
-  await expect(actionLabel).toBeVisible();
-  await expect
-    .poll(async () => {
-      const label = await actionLabel.boundingBox();
-      const button = await action.boundingBox();
-      return label && button ? label.x >= button.x + button.width : false;
-    })
-    .toBe(true);
-  await captureScreenshot(page, testInfo, "sidebar-mini-action-rail");
   await page.getByTestId("user-menu-trigger").click();
   await page.getByRole("button", { name: "Connect apps", exact: true }).click();
   await expect(page.getByTestId("account-menu-header")).toBeHidden();
@@ -143,18 +126,6 @@ test("sidebar resize follows RTL and reduced motion", async ({ page }, testInfo)
     })
     .toBe(true);
   await captureScreenshot(page, testInfo, "sidebar-mini-avatar-rail-rtl");
-  const action = sidebar.getByRole("button", { name: "Create", exact: true });
-  await page.mouse.move(650, 450);
-  await action.hover();
-  const actionLabel = page.locator('[data-slot="tooltip-content"]').filter({ hasText: "Create" });
-  await expect(actionLabel).toBeVisible();
-  await expect
-    .poll(async () => {
-      const label = await actionLabel.boundingBox();
-      const button = await action.boundingBox();
-      return label && button ? label.x + label.width <= button.x : false;
-    })
-    .toBe(true);
   await handle.press("ArrowLeft");
   await expect(sidebar).toHaveCSS("width", "240px");
   const box = (await sidebar.boundingBox())!;
@@ -196,15 +167,6 @@ test("sidebar snaps its layout during a held drag in both directions", async ({
   await page.emulateMedia({ colorScheme: "dark" });
   await signup(page, `sidebar-snaps-${Date.now()}@rakazo.test`, "password12", "Sidebar Sample");
   await completeOnboarding(page);
-  for (const name of ["Research", "Notes", "Planner"]) {
-    await rpc(page, "bots/create", {
-      name,
-      description: "",
-      instructions: "",
-      notifyOnFinish: true,
-      computerMode: "team",
-    });
-  }
   await page.reload();
   const sidebar = page.getByTestId("bots-sidebar");
   const captureFrame = async (name: string) => {

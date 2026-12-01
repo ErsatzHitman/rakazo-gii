@@ -39,19 +39,10 @@ export function useRoutineRuns(routineId: string) {
 }
 
 /** Where a run's reply lives, opened at that message; null when it finished silently. */
-export function routineRunDestination(run: RoutineRun, botName: string | undefined) {
+export function routineRunDestination(run: RoutineRun) {
   if (!run.messageId) return null;
-  return run.groupId
-    ? {
-        pathname: "/group-thread" as const,
-        params: { groupId: run.groupId, messageId: run.messageId },
-      }
-    : {
-        pathname: "/thread" as const,
-        params: {
-          botId: run.botId,
-          messageId: run.messageId,
-          ...(botName ? { name: botName } : {}),
-        },
-      };
+  return {
+    pathname: "/" as const,
+    params: { messageId: run.messageId },
+  };
 }

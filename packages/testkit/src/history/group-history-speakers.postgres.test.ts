@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { ComposioConnector, FakeComposioClient } from "@rakazo/adapters";
 import { describe, expect, it } from "vitest";
-import { discardBotIntroRun } from "../discard-bot-intro.js";
+import { createFixtureBot, createFixtureGroup, fixtureOwner } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import type { ModelEmulatorRequest } from "../model-emulator.js";
 import { startModelEmulator } from "../model-emulator.js";
@@ -97,11 +97,12 @@ describe.skipIf(!databaseAvailable)("group history keeps roles and speakers", ()
       });
       stop = handles.stop;
       const db = asSystem(handles.prisma);
+      const email = `group-history-${randomUUID()}@rakazo.test`;
       const signup = await handles.app.request("/api/auth/sign-up/email", {
         method: "POST",
         headers: { "content-type": "application/json", origin: fixtureOrigin },
         body: JSON.stringify({
-          email: `group-history-${randomUUID()}@rakazo.test`,
+          email,
           password: "password12",
           name: personName,
         }),
@@ -116,15 +117,12 @@ describe.skipIf(!databaseAvailable)("group history keeps roles and speakers", ()
         contextWindow: 160_000,
         maxTokens: 4096,
       });
+      const owner = await fixtureOwner(handles.prisma, email);
       const createBot = async (name: string) => {
-        const bot = await rpc<{ id: string }>(handles.app, cookie, "bots/create", {
+        const bot = await createFixtureBot(handles.prisma, owner, {
           name,
-          title: "",
-          description: "",
           instructions: "Answer in one sentence.",
-          notifyOnFinish: false,
         });
-        await discardBotIntroRun(handles, cookie, bot.id);
         await rpc(handles.app, cookie, "bots/update", {
           botId: bot.id,
           modelProvider: model.model.provider,
@@ -134,12 +132,10 @@ describe.skipIf(!databaseAvailable)("group history keeps roles and speakers", ()
       };
       const anya = await createBot("Anya");
       const boris = await createBot("Boris");
-      const group = await rpc<{ id: string; threadId: string }>(
-        handles.app,
-        cookie,
-        "groups/create",
-        { name: "Project desk", botIds: [anya.id, boris.id] },
-      );
+      const group = await createFixtureGroup(handles.prisma, owner, {
+        name: "Project desk",
+        botIds: [anya.id, boris.id],
+      });
       let completed = 0;
       const say = async (text: string, bot: { id: string }) => {
         await rpc(handles.app, cookie, "threads/send", {

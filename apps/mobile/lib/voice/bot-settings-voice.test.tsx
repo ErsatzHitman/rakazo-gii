@@ -400,16 +400,9 @@ describe("bot settings device voice menu", () => {
   };
   const menu = () => container.querySelector('[data-menu="Device voice"]');
 
-  it("hides read aloud and permission switches for a bot on the defaults", async () => {
-    mocks.crossSpaceCommunication = true;
-    mocks.fleetManagement = true;
+  it("hides read aloud and check-in switches for a bot on the defaults", async () => {
     await render();
-    for (const label of [
-      "Read replies aloud",
-      "Daily check-ins on unfinished work",
-      "Allow cross-space bot communication",
-      "Manage other bots",
-    ])
+    for (const label of ["Read replies aloud", "Daily check-ins on unfinished work"])
       expect(container.querySelector(`[aria-label="${label}"]`)).toBeNull();
     expect(container.textContent).not.toContain("Permissions");
     expect(menu()).not.toBeNull();
@@ -430,19 +423,6 @@ describe("bot settings device voice menu", () => {
     expect(
       container.querySelector('[aria-label="Daily check-ins on unfinished work"]'),
     ).not.toBeNull();
-  });
-
-  it("loads and saves a turned-off cross-space communication switch", async () => {
-    await render();
-    const toggle = container.querySelector<HTMLButtonElement>(
-      '[aria-label="Allow cross-space bot communication"]',
-    )!;
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    await act(async () => toggle.click());
-    expect(mocks.rpc).toHaveBeenCalledWith("bots/update", {
-      botId: "bot-fixture",
-      crossSpaceCommunication: true,
-    });
   });
 
   it.each(["ios", "android"])(
@@ -613,7 +593,7 @@ describe("bot settings device voice menu", () => {
     await act(async () => save.resolve());
   });
 
-  it("exports through the share sheet and confirms conversation clearing", async () => {
+  it("exports through the share sheet and offers no way to clear the conversation", async () => {
     await render();
     mocks.rpc.mockResolvedValueOnce({ version: 1 });
     const button = (label: string) =>
@@ -623,12 +603,7 @@ describe("bot settings device voice menu", () => {
     await act(async () => button("Export").click());
     expect(mocks.rpc).toHaveBeenCalledWith("export/bot", { botId: "bot-fixture" });
     expect(mocks.share).toHaveBeenCalledWith({ message: JSON.stringify({ version: 1 }, null, 2) });
-    mocks.rpc.mockClear();
-    await act(async () => button("Clear conversation").click());
-    expect(mocks.rpc).not.toHaveBeenCalled();
-    mocks.rpc.mockResolvedValueOnce({ ok: true });
-    await act(async () => mocks.alert.mock.calls.at(-1)![2][1].onPress());
-    expect(mocks.rpc).toHaveBeenCalledWith("threads/clear", { botId: "bot-fixture" });
+    expect(button("Clear conversation")).toBeUndefined();
   });
 
   it("opens avatar controls from the header and closes the sheet", async () => {
@@ -850,8 +825,6 @@ describe("bot settings device voice menu", () => {
       readAloud: "Read replies aloud",
       voice: "Device voice",
       dailyCheckIns: "Daily check-ins on unfinished work",
-      crossSpaceCommunication: "Allow cross-space bot communication",
-      fleetManagement: "Manage other bots",
     };
     const actual = [...container.querySelectorAll("span")].flatMap((span) =>
       Object.entries(labels)
@@ -867,15 +840,7 @@ describe("bot settings device voice menu", () => {
         .flat()
         .filter((key) => key in labels && key !== "instructions"),
     );
-    expect(actual).toEqual([
-      "model",
-      "computer",
-      "readAloud",
-      "voice",
-      "dailyCheckIns",
-      "crossSpaceCommunication",
-      "fleetManagement",
-    ]);
+    expect(actual).toEqual(["model", "computer", "readAloud", "voice", "dailyCheckIns"]);
 
     await expand();
     expect(container.textContent).not.toContain("Read replies aloud");
@@ -1088,17 +1053,20 @@ describe("bot settings device voice menu", () => {
     );
   });
 
-  it("persists bot management toggles immediately without adding them to unrelated saves", async () => {
+  it("persists check-in toggles immediately without adding them to unrelated saves", async () => {
+    mocks.dailyCheckIns = false;
     mocks.rpc.mockResolvedValue(undefined);
     await render();
-    const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Manage other bots"]');
-    if (!toggle) throw new Error("Missing bot management switch");
+    const toggle = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Daily check-ins on unfinished work"]',
+    );
+    if (!toggle) throw new Error("Missing check-in switch");
     await act(async () => {
       toggle.click();
     });
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("bots/update", {
       botId: "bot-fixture",
-      fleetManagement: true,
+      dailyCheckIns: true,
     });
     mocks.rpc.mockClear();
     const save = [...container.querySelectorAll("button")].find(
@@ -1111,16 +1079,18 @@ describe("bot settings device voice menu", () => {
     await act(async () => {
       save.click();
     });
-    for (const [, input] of mocks.rpc.mock.calls)
-      expect(input).not.toHaveProperty("fleetManagement");
+    for (const [, input] of mocks.rpc.mock.calls) expect(input).not.toHaveProperty("dailyCheckIns");
   });
 
   it("keeps the switch and Save enabled while saving and coalesces rapid toggles", async () => {
+    mocks.dailyCheckIns = false;
     const first = deferred();
     const last = deferred();
     mocks.rpc.mockReturnValueOnce(first.promise).mockReturnValueOnce(last.promise);
     await render();
-    const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Manage other bots"]')!;
+    const toggle = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Daily check-ins on unfinished work"]',
+    )!;
     const save = [...container.querySelectorAll("button")].find(
       (button) => button.textContent === "Save",
     )!;
@@ -1135,8 +1105,8 @@ describe("bot settings device voice menu", () => {
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
     await act(async () => first.resolve());
     expect(mocks.rpc.mock.calls).toEqual([
-      ["bots/update", { botId: "bot-fixture", fleetManagement: true }],
-      ["bots/update", { botId: "bot-fixture", fleetManagement: false }],
+      ["bots/update", { botId: "bot-fixture", dailyCheckIns: true }],
+      ["bots/update", { botId: "bot-fixture", dailyCheckIns: false }],
     ]);
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     await act(async () => last.reject(new Error("latest save failed")));
@@ -1148,20 +1118,21 @@ describe("bot settings device voice menu", () => {
   it.each([false, true])(
     "holds Save until the switches have saved (failure: %s)",
     async (fails) => {
+      mocks.dailyCheckIns = false;
       const first = deferred();
       const last = deferred();
-      let fleetCalls = 0;
-      mocks.rpc.mockImplementation((_procedure: string, input: { fleetManagement?: boolean }) =>
-        input.fleetManagement === undefined
+      let checkInCalls = 0;
+      mocks.rpc.mockImplementation((_procedure: string, input: { dailyCheckIns?: boolean }) =>
+        input.dailyCheckIns === undefined
           ? Promise.resolve(undefined)
-          : ++fleetCalls === 1
+          : ++checkInCalls === 1
             ? first.promise
             : last.promise,
       );
       mocks.autoSpeak = true;
       await render();
       const toggle = container.querySelector<HTMLButtonElement>(
-        '[aria-label="Manage other bots"]',
+        '[aria-label="Daily check-ins on unfinished work"]',
       )!;
       await act(async () =>
         container.querySelector<HTMLButtonElement>('[aria-label="Read replies aloud"]')!.click(),
@@ -1177,14 +1148,14 @@ describe("bot settings device voice menu", () => {
       expect(mocks.rpc).toHaveBeenCalledTimes(2);
       expect(save().disabled).toBe(true);
       await act(async () => {
-        if (fails) last.reject(new Error("bot management write failed"));
+        if (fails) last.reject(new Error("check-in write failed"));
         else last.resolve();
       });
       expect(save().disabled).toBe(false);
       expect(mocks.back).not.toHaveBeenCalled();
       if (fails) {
         expect(toggle.getAttribute("aria-checked")).toBe("true");
-        expect(container.textContent).toContain("bot management write failed");
+        expect(container.textContent).toContain("check-in write failed");
         expect(toggle.disabled).toBe(false);
       }
       await act(async () => save().click());
@@ -1196,11 +1167,14 @@ describe("bot settings device voice menu", () => {
     },
   );
 
-  it("keeps a failed bot management write visible without an unrelated Save", async () => {
+  it("keeps a failed check-in write visible without an unrelated Save", async () => {
+    mocks.dailyCheckIns = false;
     mocks.rpc.mockRejectedValueOnce(new Error("offline"));
     await render();
     await act(async () =>
-      container.querySelector<HTMLButtonElement>('[aria-label="Manage other bots"]')!.click(),
+      container
+        .querySelector<HTMLButtonElement>('[aria-label="Daily check-ins on unfinished work"]')!
+        .click(),
     );
     expect(
       [...container.querySelectorAll("button")].some((button) => button.textContent === "Save"),
@@ -1210,6 +1184,7 @@ describe("bot settings device voice menu", () => {
   });
 
   it("does not resend saved edits when Save is retried after a failed write", async () => {
+    mocks.dailyCheckIns = false;
     mocks.rpc.mockImplementation(async (procedure: string) => {
       if (procedure === "bots/update") throw new Error("offline");
     });
@@ -1240,10 +1215,13 @@ describe("bot settings device voice menu", () => {
   });
 
   it("coalesces a queued value matching the confirmed save", async () => {
+    mocks.dailyCheckIns = false;
     const first = deferred();
     mocks.rpc.mockReturnValueOnce(first.promise);
     await render();
-    const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Manage other bots"]')!;
+    const toggle = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Daily check-ins on unfinished work"]',
+    )!;
     await act(async () => toggle.click());
     await act(async () => toggle.click());
     await act(async () => toggle.click());
@@ -1252,17 +1230,20 @@ describe("bot settings device voice menu", () => {
     expect(toggle.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("restores the bot management toggle when saving fails", async () => {
+  it("restores the check-in toggle when saving fails", async () => {
+    mocks.dailyCheckIns = false;
     mocks.rpc.mockRejectedValueOnce(new Error("offline"));
     await render();
-    const toggle = container.querySelector<HTMLButtonElement>('[aria-label="Manage other bots"]');
-    if (!toggle) throw new Error("Missing bot management switch");
+    const toggle = container.querySelector<HTMLButtonElement>(
+      '[aria-label="Daily check-ins on unfinished work"]',
+    );
+    if (!toggle) throw new Error("Missing check-in switch");
     await act(async () => {
       toggle.click();
     });
     expect(mocks.rpc).toHaveBeenCalledExactlyOnceWith("bots/update", {
       botId: "bot-fixture",
-      fleetManagement: true,
+      dailyCheckIns: true,
     });
     expect(toggle.getAttribute("aria-checked")).toBe("false");
     expect(toggle.disabled).toBe(false);

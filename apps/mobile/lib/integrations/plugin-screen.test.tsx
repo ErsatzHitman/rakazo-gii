@@ -41,7 +41,7 @@ vi.mock("../spaces/organizations", () => ({
   activeOrganization: () => undefined,
 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
-vi.mock("../inbox/last-bot", () => ({ loadLastBotId: async () => state.botId }));
+vi.mock("../chief/chief-id", () => ({ loadChiefId: async () => state.botId }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({
   mobileTokens: () => ({ destructive: "red", success: "green" }),

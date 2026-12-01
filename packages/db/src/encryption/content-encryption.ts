@@ -71,6 +71,13 @@ export const ENCRYPTED_MODELS: Record<string, ModelSpec> = {
     space: { column: "spaceId" },
     ownerRelation: "thread",
   },
+  /** A summary line of the conversation log: derived message content. */
+  ChatLogNode: {
+    table: "chat_log_nodes",
+    fields: { content: {} },
+    space: { column: "spaceId" },
+    ownerRelation: "thread",
+  },
   NativeCalendarRequest: {
     table: "native_calendar_requests",
     fields: {

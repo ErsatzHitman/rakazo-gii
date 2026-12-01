@@ -13,6 +13,7 @@ import {
   Monitor,
   Settings,
   ShieldCheck,
+  UsersRound,
   Volume2,
   Wallet,
 } from "lucide-react";
@@ -70,6 +71,7 @@ export function useSettingsNavItems(available: {
       icon: Brain,
       description: t`What your bots remember between chats.`,
     },
+    { id: "specialists", label: t`Specialists`, icon: UsersRound },
     {
       id: "voice",
       label: t`Voice`,

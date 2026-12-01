@@ -29,7 +29,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bots/bot-avatar";
-import { useOrganizationMenuAction } from "../components/inbox/organization-menu";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSegmentedControl } from "../components/native/native-segmented-control";
@@ -62,6 +61,7 @@ import {
   organizationSwitchActions,
   useOrganizations,
 } from "../lib/spaces/organizations";
+import { useOrganizationMenuAction } from "../lib/spaces/use-organization-menu-action";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 type Amount = (typeof MODEL_CREDIT_AMOUNTS)[number];

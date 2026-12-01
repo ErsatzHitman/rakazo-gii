@@ -1,4 +1,4 @@
-import { runContinueJob } from "@rakazo/adapter-kit";
+import { optchatSummarizeJob, runContinueJob } from "@rakazo/adapter-kit";
 import { settleRunSubagents } from "@rakazo/core";
 import type * as Db from "@rakazo/db";
 import { appendEventInTransaction, createThreadMessageInTransaction } from "@rakazo/db";
@@ -37,8 +37,36 @@ function providerIds(provider: unknown): string[] | null {
   return null;
 }
 
+function profileRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "profile-1",
+    spaceId: "space",
+    userId: "user",
+    name: "Venue scout",
+    description: "Compares venues",
+    instructions: "Always rank venues by price.",
+    skills: ["Venue checklist"],
+    toolScope: ["web", "read_file"],
+    modelProvider: null,
+    modelId: null,
+    version: 3,
+    source: "chief",
+    useCount: 0,
+    lastUsedAt: null,
+    retiredAt: null,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+    ...overrides,
+  };
+}
+
 function harness(
-  overrides: { trigger?: string; threadBotId?: string | null; providers?: string[] } = {},
+  overrides: {
+    trigger?: string;
+    threadBotId?: string | null;
+    providers?: string[];
+    profiles?: Record<string, unknown>[];
+  } = {},
 ) {
   const createRun = vi.fn(async (_args: unknown) => ({ id: "helper-run" }));
   const credentials = (overrides.providers ?? []).map((provider) => ({
@@ -72,9 +100,22 @@ function harness(
       count: vi.fn(async () => 0),
       create: createRun,
     },
+    specialistProfile: { updateMany: vi.fn(async (_args: unknown) => ({ count: 1 })) },
   };
   const prisma = {
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
+    specialistProfile: { findMany: vi.fn(async () => overrides.profiles ?? []) },
+    agentSkill: {
+      findMany: vi.fn(async () => [
+        {
+          id: "skill-1",
+          name: "Venue checklist",
+          description: "What to check",
+          content: "Check capacity, price and access.",
+          source: "user",
+        },
+      ]),
+    },
     userModelCredential: {
       findMany: vi.fn(async (args?: { where?: { provider?: unknown } }) => {
         const ids = providerIds(args?.where?.provider);
@@ -212,16 +253,42 @@ describe("starting a background helper", () => {
     },
   );
 
+  it("delegates again from the turn a specialist's report starts", async () => {
+    const h = harness({ trigger: "helper_result" });
+    await expect(startBackgroundHelper(h.ctx, START)).resolves.toMatchObject({ ok: true });
+    expect(h.createRun).toHaveBeenCalled();
+  });
+
+  it("signals the specialists list once the start commits", async () => {
+    const h = harness();
+    const publishSpaceChange = vi.fn(async () => undefined);
+    Object.assign(h.ctx.deps.events, { publishSpaceChange });
+    await startBackgroundHelper(h.ctx, START);
+    expect(publishSpaceChange).toHaveBeenCalledExactlyOnceWith("space", "specialists");
+  });
+
   it.each([
     ["a routine", { trigger: "routine" }],
     ["another bot's request", { trigger: "bot_message" }],
-    ["a helper's result coming back", { trigger: "helper_result" }],
+    ["a specialist", { trigger: "helper" }],
   ])("refuses to start one from %s", async (_label, overrides) => {
     const h = harness(overrides);
     await expect(startBackgroundHelper(h.ctx, START)).resolves.toEqual({
       error: expect.stringContaining("cannot delegate further"),
     });
     expect(h.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("runs up to eight specialists at once for a bot", async () => {
+    const seven = harness();
+    seven.tx.run.count.mockResolvedValue(7);
+    await expect(startBackgroundHelper(seven.ctx, START)).resolves.toMatchObject({ ok: true });
+    const eight = harness();
+    eight.tx.run.count.mockResolvedValue(8);
+    await expect(startBackgroundHelper(eight.ctx, START)).resolves.toEqual({
+      error: expect.stringContaining("8 specialists are already working"),
+    });
+    expect(eight.createRun).not.toHaveBeenCalled();
   });
 
   it("inherits a model explicitly pinned on the parent run", async () => {
@@ -237,6 +304,72 @@ describe("starting a background helper", () => {
         }),
       }),
     );
+  });
+
+  describe("a saved specialist", () => {
+    const SAVED = { ...START, name: "", specialist: "venue scout" };
+
+    it("runs from its profile at the version it was read, and counts the use", async () => {
+      const h = harness({ profiles: [profileRow()] });
+      await expect(startBackgroundHelper(h.ctx, SAVED)).resolves.toMatchObject({
+        ok: true,
+        name: "Venue scout",
+      });
+      expect(h.tx.specialistProfile.updateMany).toHaveBeenCalledWith({
+        where: { id: "profile-1", spaceId: "space", version: 3, retiredAt: null },
+        data: { useCount: { increment: 1 }, lastUsedAt: expect.any(Date) },
+      });
+      expect(h.createRun).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          specialistProfileId: "profile-1",
+          specialistProfileVersion: 3,
+          specialistToolScope: ["web", "read_file"],
+        }),
+        select: { id: true },
+      });
+      const [{ data }] = h.tx.task.create.mock.calls[0] as unknown as [
+        { data: { prompt: string } },
+      ];
+      expect(data.prompt).toContain("Always rank venues by price.");
+      expect(data.prompt).toContain("Check capacity, price and access.");
+      expect(data.prompt.startsWith("You are a background helper")).toBe(true);
+    });
+
+    it("starts nothing when the profile changed or was retired since it was read", async () => {
+      const h = harness({ profiles: [profileRow()] });
+      h.tx.specialistProfile.updateMany.mockResolvedValue({ count: 0 });
+      await expect(startBackgroundHelper(h.ctx, SAVED)).resolves.toEqual({
+        error: expect.stringContaining("changed or was retired"),
+      });
+      expect(h.createRun).not.toHaveBeenCalled();
+      const missing = harness();
+      await expect(startBackgroundHelper(missing.ctx, SAVED)).resolves.toEqual({
+        error: expect.stringContaining("find_specialist"),
+      });
+      expect(missing.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("prefers a model named in the call to its own, and falls back when its own is gone", async () => {
+      const own = { modelProvider: "opencode-go", modelId: "claude-haiku-5-5" };
+      const called = harness({
+        providers: ["opencode-go", "opencode"],
+        profiles: [profileRow(own)],
+      });
+      await startBackgroundHelper(called.ctx, {
+        ...SAVED,
+        modelProvider: "opencode",
+        modelId: "gpt-5-5",
+      });
+      expect(called.createRun.mock.calls[0]?.[0]).toMatchObject({
+        data: { modelProvider: "opencode", modelPinned: true },
+      });
+      const gone = harness({ profiles: [profileRow(own)] });
+      await expect(startBackgroundHelper(gone.ctx, SAVED)).resolves.toMatchObject({
+        ok: true,
+        note: expect.stringContaining("saved model was not used"),
+      });
+      expect(gone.createRun.mock.calls[0]?.[0]).not.toHaveProperty("data.modelPinned");
+    });
   });
 
   it("refuses a model whose provider the user declined in this Space", async () => {
@@ -394,7 +527,12 @@ describe("returning a helper's outcome", () => {
 describe("passing a helper's result back in a shared space", () => {
   // The bot was made by "creator"; "member" shares the space and started the helper.
   function shared(
-    overrides: { member?: boolean; archived?: boolean; attachments?: unknown[] } = {},
+    overrides: {
+      member?: boolean;
+      archived?: boolean;
+      attachments?: unknown[];
+      botKind?: string | null;
+    } = {},
   ) {
     const createRun = vi.fn(async (_args: unknown) => ({ id: "wake" }));
     const tx = {
@@ -429,6 +567,15 @@ describe("passing a helper's result back in a shared space", () => {
     };
     const prisma = {
       message: { findUnique: vi.fn(async () => ({ threadId: "chat" })) },
+      thread: {
+        findUnique: vi.fn(async () => ({
+          id: "chat",
+          spaceId: "space",
+          userId: "creator",
+          botId: "bot",
+          bot: { kind: overrides.botKind === undefined ? "chief" : overrides.botKind },
+        })),
+      },
       $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
     };
     const enqueue = vi.fn(async () => undefined);
@@ -439,12 +586,17 @@ describe("passing a helper's result back in a shared space", () => {
       userId: "member",
       sourceMessageId: "card",
     };
+    const publishSpaceChange = vi.fn(async () => undefined);
     const returned = returnHelperOutcome(
-      { prisma, events: { notify: vi.fn(async () => undefined) }, jobs: { enqueue } } as never,
+      {
+        prisma,
+        events: { notify: vi.fn(async () => undefined), publishSpaceChange },
+        jobs: { enqueue },
+      } as never,
       run,
       { status: "completed", text: "found three venues" },
     );
-    return { returned, createRun, enqueue };
+    return { returned, createRun, enqueue, publishSpaceChange };
   }
 
   it("returns attached files to the conversation under the result run", async () => {
@@ -463,6 +615,12 @@ describe("passing a helper's result back in a shared space", () => {
     );
   });
 
+  it("signals the specialists list that the report is in", async () => {
+    const h = shared();
+    await h.returned;
+    expect(h.publishSpaceChange).toHaveBeenCalledExactlyOnceWith("space", "specialists");
+  });
+
   it("brings it back for a member who did not make the bot, as their own turn", async () => {
     const h = shared();
     await h.returned;
@@ -475,6 +633,14 @@ describe("passing a helper's result back in a shared space", () => {
       }),
       select: { id: true },
     });
+    expect(h.enqueue).toHaveBeenCalledTimes(2);
+    expect(h.enqueue).toHaveBeenCalledWith(runContinueJob("wake"));
+    expect(h.enqueue).toHaveBeenCalledWith(optchatSummarizeJob("chat", "member"));
+  });
+
+  it("leaves a card in a thread that has no conversation log alone", async () => {
+    const h = shared({ botKind: null });
+    await h.returned;
     expect(h.enqueue).toHaveBeenCalledExactlyOnceWith(runContinueJob("wake"));
   });
 
@@ -485,6 +651,7 @@ describe("passing a helper's result back in a shared space", () => {
     const h = shared(overrides);
     await h.returned;
     expect(h.createRun).not.toHaveBeenCalled();
-    expect(h.enqueue).not.toHaveBeenCalled();
+    // The settled card is still a message the conversation log needs to read.
+    expect(h.enqueue).toHaveBeenCalledExactlyOnceWith(optchatSummarizeJob("chat", "member"));
   });
 });

@@ -3,7 +3,6 @@ import {
   notificationOpenTarget,
   notificationOpenTargetFromLink,
   notificationResponseRoute,
-  threadRouteId,
   threadRouteSpaceOnFocus,
   threadSpaceRequest,
   threadSpaceSwitchResult,
@@ -11,41 +10,11 @@ import {
 
 const DEFAULT_ACTION = "expo.modules.notifications.actions.DEFAULT";
 
-describe("thread route identity", () => {
-  it("reuses a chat screen for the same bot or group", () => {
-    expect(threadRouteId("thread", { botId: "bot-1", name: "Ada" })).toBe(
-      threadRouteId("thread", { botId: "bot-1", threadId: "thread-1", spaceId: "space-1" }),
-    );
-    expect(threadRouteId("group-thread", { botId: "bot-1", groupId: "group-1" })).toBe(
-      threadRouteId("group-thread", { botId: "bot-2", groupId: "group-1" }),
-    );
-  });
-
-  it("keeps different bots and group chats distinct", () => {
-    const bot = threadRouteId("thread", { botId: "bot-1" });
-    expect(bot).not.toBe(threadRouteId("thread", { botId: "bot-2" }));
-    expect(bot).not.toBe(threadRouteId("group-thread", { botId: "bot-1", groupId: "group-1" }));
-  });
-
-  it("does not assign an identity without a bot or group", () => {
-    expect(threadRouteId("thread", {})).toBeUndefined();
-    expect(threadRouteId("thread", { botId: "" })).toBeUndefined();
-    expect(threadRouteId("thread", { botId: ["bot-1", "bot-2"] })).toBeUndefined();
-  });
-});
-
 describe("notification tap routing", () => {
-  it("opens the bot thread from an Expo push payload", () => {
+  it("opens the conversation from an Expo push payload", () => {
     expect(
-      notificationOpenTarget({
-        kind: "completion",
-        botId: "bot-1",
-        threadId: "thread-1",
-      }),
-    ).toEqual({
-      pathname: "/thread",
-      params: { botId: "bot-1", threadId: "thread-1" },
-    });
+      notificationOpenTarget({ kind: "completion", botId: "bot-1", threadId: "thread-1" }),
+    ).toEqual({ pathname: "/", params: { threadId: "thread-1" } });
   });
 
   it("keeps the space and the exact thread when the payload has them", () => {
@@ -56,25 +25,13 @@ describe("notification tap routing", () => {
         threadId: "thread-9",
         spaceId: "space-2",
       }),
-    ).toEqual({
-      pathname: "/thread",
-      params: { botId: "bot-1", threadId: "thread-9", spaceId: "space-2" },
-    });
+    ).toEqual({ pathname: "/", params: { threadId: "thread-9", spaceId: "space-2" } });
   });
 
-  it("opens the group thread when the run belongs to a group", () => {
+  it("opens the same conversation for a group payload from an earlier version", () => {
     expect(
-      notificationOpenTarget({
-        kind: "completion",
-        botId: "bot-1",
-        groupId: "group-1",
-        threadId: "thread-9",
-        spaceId: "space-2",
-      }),
-    ).toEqual({
-      pathname: "/group-thread",
-      params: { groupId: "group-1", threadId: "thread-9", spaceId: "space-2" },
-    });
+      notificationOpenTarget({ kind: "completion", groupId: "group-1", spaceId: "space-2" }),
+    ).toEqual({ pathname: "/", params: { spaceId: "space-2" } });
   });
 
   it("reads the Android notification extra keys", () => {
@@ -84,34 +41,21 @@ describe("notification tap routing", () => {
         "rakazo.threadId": "thread-9",
         "rakazo.spaceId": "space-2",
       }),
-    ).toEqual({
-      pathname: "/thread",
-      params: { botId: "bot-1", threadId: "thread-9", spaceId: "space-2" },
-    });
+    ).toEqual({ pathname: "/", params: { threadId: "thread-9", spaceId: "space-2" } });
   });
 
-  it("opens the thread named by an Android deep link, including its thread id", () => {
+  it("opens the conversation named by an Android deep link, including its thread id", () => {
+    const expected = { pathname: "/", params: { spaceId: "space-2", threadId: "thread-9" } };
     expect(
       notificationOpenTargetFromLink(
         "rakazo://thread?botId=bot-1&name=Ada%20Lovelace&spaceId=space-2&threadId=thread-9",
       ),
-    ).toEqual({
-      pathname: "/thread",
-      params: {
-        botId: "bot-1",
-        name: "Ada Lovelace",
-        spaceId: "space-2",
-        threadId: "thread-9",
-      },
-    });
+    ).toEqual(expected);
     expect(
       notificationOpenTargetFromLink(
-        "rakazo://group-thread?groupId=group-1&name=Squad&spaceId=space-2&threadId=thread-9",
+        "rakazo://group-thread?groupId=group-1&spaceId=space-2&threadId=thread-9",
       ),
-    ).toEqual({
-      pathname: "/group-thread",
-      params: { groupId: "group-1", name: "Squad", spaceId: "space-2", threadId: "thread-9" },
-    });
+    ).toEqual(expected);
   });
 
   it("ignores taps that do not name a bot or group", () => {
@@ -132,8 +76,8 @@ describe("notification tap routing", () => {
       },
     };
     expect(notificationResponseRoute(response, DEFAULT_ACTION)).toEqual({
-      pathname: "/thread",
-      params: { botId: "bot-1", threadId: "thread-1", spaceId: "space-2" },
+      pathname: "/",
+      params: { threadId: "thread-1", spaceId: "space-2" },
     });
     expect(
       notificationResponseRoute({ ...response, actionIdentifier: "dismiss" }, DEFAULT_ACTION),

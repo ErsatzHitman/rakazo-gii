@@ -1,22 +1,13 @@
-export type NotificationRoute =
-  | {
-      pathname: "/thread";
-      params: { botId: string; threadId?: string; spaceId?: string; name?: string };
-    }
-  | {
-      pathname: "/group-thread";
-      params: { groupId: string; threadId?: string; spaceId?: string; name?: string };
-    };
+/** The one conversation, in the Space and at the thread a notification or link names. */
+export type NotificationRoute = {
+  pathname: "/";
+  params: { threadId?: string; spaceId?: string };
+};
 
 export type ThreadSpaceRequest =
   | { action: "show" }
   | { action: "switch"; spaceId: string }
   | { action: "unavailable" };
-
-export function threadRouteId(name: string, params: Record<string, unknown>): string | undefined {
-  const ownerId = params.groupId ?? params.botId;
-  return typeof ownerId === "string" && ownerId ? JSON.stringify([name, ownerId]) : undefined;
-}
 
 function singleRouteParam(value: string | string[] | undefined): string | undefined {
   if (typeof value === "string") {
@@ -35,25 +26,19 @@ function notificationField(data: Record<string, unknown>, key: string): string |
 }
 
 /**
- * A bot and a group each have one thread. groupId wins when both are present
- * so a group run does not open that bot's direct chat.
+ * Every Space has one assistant, so a payload for any bot or group opens that one conversation;
+ * the Space and thread it names decide what shows.
  */
 export function notificationOpenTarget(data: unknown): NotificationRoute | null {
   if (!data || typeof data !== "object" || Array.isArray(data)) return null;
   const record = data as Record<string, unknown>;
+  if (!notificationField(record, "botId") && !notificationField(record, "groupId")) return null;
   const threadId = notificationField(record, "threadId");
   const spaceId = notificationField(record, "spaceId");
-  const name = notificationField(record, "name");
-  const shared = {
-    ...(threadId ? { threadId } : {}),
-    ...(spaceId ? { spaceId } : {}),
-    ...(name ? { name } : {}),
+  return {
+    pathname: "/",
+    params: { ...(threadId ? { threadId } : {}), ...(spaceId ? { spaceId } : {}) },
   };
-  const groupId = notificationField(record, "groupId");
-  if (groupId) return { pathname: "/group-thread", params: { groupId, ...shared } };
-  const botId = notificationField(record, "botId");
-  if (botId) return { pathname: "/thread", params: { botId, ...shared } };
-  return null;
 }
 
 export function notificationOpenTargetFromLink(url: string): NotificationRoute | null {
@@ -67,14 +52,22 @@ export function notificationOpenTargetFromLink(url: string): NotificationRoute |
   const screen = (parsed.hostname || parsed.pathname.replace(/^\//, "")).replace(/\/$/, "");
   const data: Record<string, string> = {};
   for (const [key, value] of parsed.searchParams) data[key] = value;
-  if (screen === "thread") {
-    delete data.groupId;
-  } else if (screen === "group-thread") {
-    delete data.botId;
-  } else {
-    return null;
-  }
+  if (screen !== "thread" && screen !== "group-thread") return null;
   return notificationOpenTarget(data);
+}
+
+/**
+ * The path of the one conversation for a link to a bot's or group's thread, such as the one an
+ * Android notification carries; null for any other link.
+ */
+export function conversationLinkPath(link: string): string | null {
+  const absolute = /^[a-z][a-z\d+.-]*:\/\//i.test(link)
+    ? link
+    : `rakazo://${link.replace(/^\/+/, "")}`;
+  const target = notificationOpenTargetFromLink(absolute);
+  if (!target) return null;
+  const query = new URLSearchParams(target.params).toString();
+  return query ? `/?${query}` : "/";
 }
 
 export function notificationResponseRoute(

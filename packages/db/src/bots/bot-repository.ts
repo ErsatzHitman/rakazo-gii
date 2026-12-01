@@ -188,12 +188,17 @@ export function createRepos(
     }));
   }
 
-  async function listSpaceBotsForSpaces(spaceIds: string[], userId: string): Promise<SpaceBot[]> {
+  async function listSpaceBotsForSpaces(
+    spaceIds: string[],
+    userId: string,
+    options: { chiefOnly?: boolean } = {},
+  ): Promise<SpaceBot[]> {
     if (spaceIds.length === 0) return [];
     const rows = await prisma.bot.findMany({
       where: {
         spaceId: { in: spaceIds },
         archivedAt: null,
+        ...(options.chiefOnly ? { kind: "chief" } : {}),
       },
       select: {
         id: true,
@@ -239,7 +244,7 @@ export function createRepos(
 
   async function readBotViews(
     actor: Actor,
-    options: { archived?: boolean; botId?: string },
+    options: { archived?: boolean; botId?: string; chiefOnly?: boolean },
   ): Promise<Bot[]> {
     const bots = await withLatestBotRuns(
       prisma,
@@ -248,6 +253,7 @@ export function createRepos(
           id: options.botId,
           spaceId: actor.spaceId,
           archivedAt: options.archived ? { not: null } : null,
+          ...(options.chiefOnly ? { kind: "chief" } : {}),
         },
         omit: { instructionHistory: options.botId === undefined },
         include: {
@@ -423,7 +429,10 @@ export function createRepos(
       });
     },
 
-    async listBots(actor: Actor, options: { archived?: boolean } = {}): Promise<ListedBot[]> {
+    async listBots(
+      actor: Actor,
+      options: { archived?: boolean; chiefOnly?: boolean } = {},
+    ): Promise<ListedBot[]> {
       return readBotViews(actor, options);
     },
 
@@ -467,6 +476,8 @@ export function createRepos(
         parentBotId?: string | null;
         computerMode?: ComputerMode;
         spawnKey?: string;
+        /** `"chief"` makes the Space's Chief of Staff; only `ensureChief` sets it. */
+        kind?: string;
         modelProvider?: string | null;
         modelId?: string | null;
         thinkingLevel?: string | null;
@@ -579,6 +590,7 @@ export function createRepos(
               parentBotId: input.parentBotId ?? null,
               computerId: computer.id,
               spawnKey,
+              kind: input.kind,
               modelProvider,
               modelId,
               thinkingLevel,

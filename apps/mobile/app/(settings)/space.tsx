@@ -11,6 +11,7 @@ import {
   ApprovalModeRow,
   ApprovalRulesRow,
 } from "../../components/settings/approval-settings-rows";
+import { DeleteSpaceGroup } from "../../components/settings/delete-space-group";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { errorText } from "../../lib/api/user-error";
@@ -165,6 +166,7 @@ export default function SpaceSettings() {
             ) : null}
           </SettingsGroup>
         ) : null}
+        {space ? <DeleteSpaceGroup spaceId={space} target={target} /> : null}
       </ScrollView>
     </SafeAreaView>
   );

@@ -52,13 +52,6 @@ name: Workspace
     timeout: 3000
 - takeScreenshot: 07-vault-new-card
 - tapOn: "Cancel"
-- openLink: "rakazo:///archived-bots"
-- extendedWaitUntil:
-    visible: ".*Archived fixture.*"
-    timeout: 15000
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: 08-archived-bots
 - openLink: "rakazo:///spaces"
 - extendedWaitUntil:
     visible: "New private space"

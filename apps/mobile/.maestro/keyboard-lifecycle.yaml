@@ -47,7 +47,7 @@ tags:
 - extendedWaitUntil:
     visible: "Researcher"
     timeout: 30000
-- openLink: "rakazo:///thread?botId=${RAKAZO_SCREENSHOT_BOT_ID}&name=Researcher"
+- openLink: "rakazo:///"
 - extendedWaitUntil:
     visible: "Message Researcher"
     timeout: 15000
@@ -97,7 +97,7 @@ tags:
 - extendedWaitUntil:
     visible: "Researcher"
     timeout: 15000
-- openLink: "rakazo:///thread?botId=${RAKAZO_SCREENSHOT_BOT_ID}&name=Researcher"
+- openLink: "rakazo:///"
 - extendedWaitUntil:
     visible: "Message Researcher"
     timeout: 15000

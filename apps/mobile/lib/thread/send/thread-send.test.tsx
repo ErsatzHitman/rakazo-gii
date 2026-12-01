@@ -91,7 +91,7 @@ async function chat(messages: object[]) {
         setAttachmentNotice: () => undefined,
         importingShare: { current: false },
       },
-      mentionBotsRef: { current: [] },
+      botsRef: { current: [] },
       activeBotId: { current: "bot-1" },
       activeGroupId: { current: undefined },
       isCurrentTarget: () => true,
@@ -137,7 +137,7 @@ async function chat(messages: object[]) {
     sent,
     tapOnPage: (pageId: string, title: string, text: string) =>
       act(async () => {
-        offerPageReply("bot-1", { text, page: { id: pageId, title } });
+        offerPageReply({ text, page: { id: pageId, title } });
         sender.receivePageReply();
       }),
   };

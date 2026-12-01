@@ -1,65 +1,124 @@
+import type { MenuAction } from "@expo/ui/community/menu";
+import { MenuView } from "@expo/ui/community/menu";
 import { t } from "@lingui/core/macro";
-import type { ImperativeRouter, NativeStackNavigationOptions } from "expo-router";
-import { Pressable } from "react-native";
+import type { NativeStackHeaderItemMenu, NativeStackNavigationOptions } from "expo-router";
+import { Pressable, View } from "react-native";
+import { useResolvedAppearance } from "../../../lib/native/native";
 import { iosAtLeast } from "../../../lib/native/native-controls";
 import { NativeSymbol } from "../../native/native-symbol";
 
-export function openInvite(router: ImperativeRouter) {
-  router.push("/invite");
+export type ConversationMenu = {
+  label: string;
+  actions: readonly MenuAction[];
+  onAction: (id: string) => void;
+};
+
+type MenuItems = NativeStackHeaderItemMenu["menu"]["items"];
+
+/** The same actions as a native bar menu: an inline group becomes a section. */
+function menuItems(actions: readonly MenuAction[], onAction: (id: string) => void): MenuItems {
+  return actions.map((action) =>
+    action.subactions
+      ? {
+          type: "submenu" as const,
+          label: action.title,
+          inline: action.displayInline,
+          items: menuItems(action.subactions, onAction),
+        }
+      : {
+          type: "action" as const,
+          label: action.title,
+          ...(typeof action.image === "string"
+            ? { icon: { type: "sfSymbol" as const, name: action.image } }
+            : {}),
+          ...(action.state ? { state: action.state } : {}),
+          onPress: () => onAction(action.id ?? ""),
+        },
+  ) as MenuItems;
 }
 
 /**
- * A chat header's right side: the group's settings button in a group, the invite gift in a bot
- * chat when the account can invite. The bot's own actions live in its profile, which the title
- * opens. The chat route declares it when the screen is created, so the title is centred against
- * it from the first frame; both use this one builder so the item never changes shape.
+ * The conversation header's right side: the specialists button while there are any, then the
+ * account menu. Native bar items from iOS 26, a button and a native popup menu elsewhere.
  */
-export function threadHeaderRight({
-  inGroup,
-  readOnly,
+export function conversationHeaderRight({
+  specialists,
+  menu,
   color,
-  onGroupSettings,
-  onInvite,
 }: {
-  inGroup: boolean;
-  readOnly: boolean;
+  /** Opens the specialists; absent while the Chief of Staff has started none. */
+  specialists?: () => void;
+  menu: ConversationMenu;
   color: string;
-  onGroupSettings: () => void;
-  /** Opens the invite sheet; absent when the account cannot invite. */
-  onInvite?: () => void;
 }): NativeStackNavigationOptions {
-  const label = inGroup ? t`Group settings` : t`Invite a friend`;
-  const onPress = inGroup ? onGroupSettings : onInvite;
-  // Undefined, not an empty list, so an older iOS header keeps a Restore button set elsewhere.
-  if (readOnly || !onPress) return { headerRight: undefined, unstable_headerRightItems: undefined };
+  const label = t`Specialists`;
+  if (iosAtLeast(26)) {
+    return {
+      headerRight: undefined,
+      unstable_headerRightItems: () => [
+        ...(specialists
+          ? [
+              {
+                type: "button" as const,
+                label,
+                accessibilityLabel: label,
+                icon: { type: "sfSymbol" as const, name: "person.2" as const },
+                onPress: specialists,
+              },
+            ]
+          : []),
+        {
+          type: "menu" as const,
+          label: menu.label,
+          accessibilityLabel: menu.label,
+          icon: { type: "sfSymbol" as const, name: "person.crop.circle" as const },
+          menu: { items: menuItems(menu.actions, menu.onAction) },
+        },
+      ],
+    };
+  }
   return {
-    ...(iosAtLeast(26)
-      ? {
-          unstable_headerRightItems: () => [
-            {
-              type: "button" as const,
-              label,
-              accessibilityLabel: label,
-              icon: { type: "sfSymbol" as const, name: inGroup ? "gearshape" : "gift" },
-              onPress,
-            },
-          ],
-        }
-      : { unstable_headerRightItems: undefined }),
+    unstable_headerRightItems: undefined,
     headerRight: () => (
-      <Pressable
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+        {specialists ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            hitSlop={8}
+            onPress={specialists}
+          >
+            <NativeSymbol ios="person.2" android="people-outline" size={21} color={color} />
+          </Pressable>
+        ) : null}
+        <AccountMenu menu={menu} color={color} />
+      </View>
+    ),
+  };
+}
+
+function AccountMenu({ menu, color }: { menu: ConversationMenu; color: string }) {
+  const colorScheme = useResolvedAppearance();
+  return (
+    <MenuView
+      actions={[...menu.actions]}
+      colorScheme={colorScheme}
+      onPressAction={({ nativeEvent }) => menu.onAction(nativeEvent.event)}
+    >
+      {/* A sized trigger: an unsized one can collapse to zero width on some Android builds. */}
+      <View
+        accessible
         accessibilityRole="button"
-        accessibilityLabel={label}
-        hitSlop={8}
-        onPress={onPress}
+        accessibilityLabel={menu.label}
+        style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
       >
         <NativeSymbol
-          ios={inGroup ? "gearshape" : "gift"}
-          android={inGroup ? "settings-outline" : "gift-outline"}
+          ios="person.crop.circle"
+          android="person-circle-outline"
           size={21}
           color={color}
         />
-      </Pressable>
-    ),
-  };
+      </View>
+    </MenuView>
+  );
 }

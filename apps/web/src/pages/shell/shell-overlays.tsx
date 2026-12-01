@@ -1,11 +1,4 @@
-import type {
-  Bot,
-  BotAvatarSet,
-  LabFeature,
-  Me,
-  Space,
-  SpaceMemoryConfig,
-} from "@rakazo/contracts";
+import type { LabFeature, Me, Space, SpaceMemoryConfig } from "@rakazo/contracts";
 import { parseLabs } from "@rakazo/contracts";
 import type { connectedAppMarks } from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
@@ -16,14 +9,10 @@ import { invalidateVoiceConsent } from "../../lib/calls/voice-consent";
 import type { SpaceQueries } from "../../lib/query/query";
 import { queryClient } from "../../lib/query/query";
 import type { createSpaceRpc, RpcClient } from "../../lib/query/rpc";
-import { FALLBACK_BOT_COLOR } from "./chat/chat-shared";
 import type { ShellOverlay } from "./shell-overlay-url";
 
 const SettingsOverlay = lazyOverlay(() =>
   import("../settings/SettingsOverlay").then((module) => module.SettingsOverlay),
-);
-const PeerMessagesOverlay = lazyOverlay(() =>
-  import("../settings/PeerMessagesOverlay").then((module) => module.PeerMessagesOverlay),
 );
 const PluginsOverlay = lazyOverlay(() =>
   import("../plugins/PluginsOverlay").then((module) => module.PluginsOverlay),
@@ -31,19 +20,11 @@ const PluginsOverlay = lazyOverlay(() =>
 const SkillsDialog = lazyOverlay(() =>
   import("../../components/integrations/skills-dialog").then((module) => module.SkillsDialog),
 );
-const BotTemplatesDialog = lazyOverlay(() =>
-  import("../../components/bot-templates/bot-templates-dialog").then(
-    (module) => module.BotTemplatesDialog,
-  ),
-);
-const AgentImportDialog = lazyOverlay(() =>
-  import("./bots/agent-import-dialog").then((module) => module.AgentImportDialog),
-);
 const McpServersOverlay = lazyOverlay(() =>
   import("../integrations/McpServersOverlay").then((module) => module.McpServersOverlay),
 );
 
-/** The integrations, skills, bot templates, import and MCP overlays the URL opens. */
+/** The integrations, skills and MCP overlays the URL opens. */
 export function AppOverlays({
   overlay,
   setOverlay,
@@ -51,7 +32,6 @@ export function AppOverlays({
   stdioEnabled,
   messagingEnabled,
   onConnectedAppsChange,
-  onOpenBot,
 }: {
   overlay: ShellOverlay;
   setOverlay: (next: ShellOverlay) => void;
@@ -60,9 +40,7 @@ export function AppOverlays({
   /** Messaging settings can be opened; a link there is shown only then. */
   messagingEnabled: boolean;
   onConnectedAppsChange: (apps: ReturnType<typeof connectedAppMarks>) => void;
-  onOpenBot: (bot: Bot) => void;
 }) {
-  const openTemplates = () => setOverlay({ kind: "templates" });
   return (
     <>
       {overlay?.kind === "integrations" ? (
@@ -71,7 +49,6 @@ export function AppOverlays({
           activeBotId={activeBotId}
           onClose={() => setOverlay(null)}
           onOpenMcp={() => setOverlay({ kind: "mcp" })}
-          onOpenTemplates={openTemplates}
           onOpenMessaging={
             messagingEnabled
               ? () => setOverlay({ kind: "settings", section: "messaging", spaceId: null })
@@ -79,27 +56,7 @@ export function AppOverlays({
           }
         />
       ) : null}
-      {overlay?.kind === "skills" ? (
-        <SkillsDialog onClose={() => setOverlay(null)} onOpenTemplates={openTemplates} />
-      ) : null}
-      {overlay?.kind === "templates" ? (
-        <BotTemplatesDialog
-          onClose={() => setOverlay(null)}
-          onOpenBot={(bot) => {
-            setOverlay(null);
-            onOpenBot(bot);
-          }}
-        />
-      ) : null}
-      {overlay?.kind === "import" ? (
-        <AgentImportDialog
-          onClose={() => setOverlay(null)}
-          onCreated={(bot) => {
-            setOverlay(null);
-            onOpenBot(bot);
-          }}
-        />
-      ) : null}
+      {overlay?.kind === "skills" ? <SkillsDialog onClose={() => setOverlay(null)} /> : null}
       {overlay?.kind === "mcp" ? (
         <McpServersOverlay
           editServerId={overlay.serverId}
@@ -111,7 +68,7 @@ export function AppOverlays({
   );
 }
 
-/** Settings, opened from the URL, and a bot's conversation with another bot. */
+/** Settings, opened from the URL. */
 export function SettingsOverlays({
   rpc,
   queries,
@@ -131,10 +88,6 @@ export function SettingsOverlays({
   setBootstrapMe,
   messagingEnabled,
   memoryConfig,
-  peerConversation,
-  setPeerConversation,
-  active,
-  peerBot,
   openNewSpace,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
@@ -155,10 +108,6 @@ export function SettingsOverlays({
   setBootstrapMe: (update: (prev: Me | null | undefined) => Me | null | undefined) => void;
   messagingEnabled: boolean;
   memoryConfig: SpaceMemoryConfig | null | undefined;
-  peerConversation: { peerBotId: string; peerBotName: string } | null;
-  setPeerConversation: (peer: null) => void;
-  active: Bot | undefined;
-  peerBot: (botId: string) => { color: string; avatarSet?: BotAvatarSet } | undefined;
   openNewSpace: () => void;
 }) {
   const voiceStatusKey = queries.voice.status.queryKey();
@@ -231,7 +180,6 @@ export function SettingsOverlays({
             }
           }}
           onAccountImported={refreshSpaces}
-          onImportAgent={() => setOverlay({ kind: "import" })}
           memoryConfig={memoryConfig}
           onMemoryConfigChange={(config) => {
             void writeSaved(queryClient, queries.memory.providerConfig.queryKey(), () => config);
@@ -246,19 +194,6 @@ export function SettingsOverlays({
             }
           }}
           onClose={() => setOverlay(null)}
-        />
-      ) : null}
-      {peerConversation && active ? (
-        <PeerMessagesOverlay
-          botId={active.id}
-          botName={active.name}
-          botColor={active.color}
-          botAvatarSet={active.avatarSet}
-          peerBotId={peerConversation.peerBotId}
-          peerBotName={peerConversation.peerBotName}
-          peerBotColor={peerBot(peerConversation.peerBotId)?.color ?? FALLBACK_BOT_COLOR}
-          peerBotAvatarSet={peerBot(peerConversation.peerBotId)?.avatarSet}
-          onClose={() => setPeerConversation(null)}
         />
       ) : null}
     </>

@@ -20,6 +20,7 @@ import {
   retainRunConversation,
   settleRetainedConversation,
 } from "../../memory/conversation-memory.js";
+import { summarizeThreadLog } from "../../optchat/summary-requests.js";
 import { compactHistory } from "../../runtime/context/history-compaction.js";
 import type { EncryptedSecretStore } from "../../secrets/secrets.js";
 import { createRunExecutor } from "../executor/executor.js";
@@ -29,6 +30,14 @@ vi.mock("../../memory/conversation-memory.js", () => ({
   abandonRetainedConversation: vi.fn(async () => undefined),
   retainRunConversation: vi.fn(async () => ({})),
   settleRetainedConversation: vi.fn(async () => ({ settled: true })),
+}));
+vi.mock("../../optchat/summary-requests.js", () => ({
+  summarizeThreadLog: vi.fn(async () => ({
+    status: "ran" as const,
+    built: 0,
+    failed: 0,
+    complete: true,
+  })),
 }));
 vi.mock("../../runtime/context/history-compaction.js", () => ({
   compactHistory: vi.fn(async () => undefined),
@@ -151,6 +160,45 @@ describe("createBackgroundJobHandlers", () => {
     expect(teamChat.ambientJob).toHaveBeenCalledExactlyOnceWith("conversation-1");
   });
 
+  it("summarizes the requested thread log as the member who asked, with the executor's model resolver", async () => {
+    const prisma = { thread: owned() } as unknown as PrismaClient;
+    const runtime = {} as unknown as AgentRuntime;
+    const jobs = {} as unknown as JobPublisher & JobQueueOrder;
+    const resolveModel = vi.fn();
+    const handlers = createBackgroundJobHandlers({
+      executor: { resolveModel } as unknown as ReturnType<typeof createRunExecutor>,
+      prisma,
+      runtime,
+      jobs,
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+
+    await handlers["optchat.summarize"]({ threadId: "thread-1", userId: "user-1" });
+
+    expect(summarizeThreadLog).toHaveBeenCalledWith(
+      { prisma, runtime, jobs, resolveModel },
+      "thread-1",
+      { requesterId: "user-1" },
+    );
+  });
+
+  it("fails the summarizing job when another process holds the thread or a pass was cut short, so it retries", async () => {
+    const handlers = createBackgroundJobHandlers({
+      executor: { resolveModel: vi.fn() } as unknown as ReturnType<typeof createRunExecutor>,
+      prisma: { thread: owned() } as unknown as PrismaClient,
+      runtime: {} as unknown as AgentRuntime,
+      jobs: {} as unknown as JobPublisher & JobQueueOrder,
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+    const cutShort = { status: "ran" as const, built: 3, failed: 0, complete: false };
+
+    vi.mocked(summarizeThreadLog).mockResolvedValueOnce({ status: "held" });
+    await expect(handlers["optchat.summarize"]({ threadId: "thread-1" })).rejects.toThrow();
+    vi.mocked(summarizeThreadLog).mockResolvedValueOnce(cutShort);
+    await expect(handlers["optchat.summarize"]({ threadId: "thread-1" })).rejects.toThrow();
+    // A node a model call could not write is not retried in a loop of paid calls.
+    vi.mocked(summarizeThreadLog).mockResolvedValueOnce({ ...cutShort, failed: 1 });
+    await expect(handlers["optchat.summarize"]({ threadId: "thread-1" })).resolves.toBeUndefined();
+  });
+
   it("compacts the requested thread with the runtime, job publisher, and model key it was given", async () => {
     const prisma = { thread: owned() } as unknown as PrismaClient;
     const runtime = {} as unknown as AgentRuntime;
@@ -223,6 +271,22 @@ describe("createBackgroundJobHandlers", () => {
       expect(runtime.run).not.toHaveBeenCalled();
     },
   );
+
+  it("leaves a queued history compaction of the Chief of Staff's thread, which has a log", async () => {
+    vi.mocked(compactHistory).mockClear();
+    const handlers = createBackgroundJobHandlers({
+      executor: { contextStrategy: "current" } as ReturnType<typeof createRunExecutor>,
+      prisma: {
+        thread: {
+          findUnique: vi.fn(async () => ({ ...owner, botId: "bot-1", bot: { kind: "chief" } })),
+        },
+      } as unknown as PrismaClient,
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+
+    await handlers["history.compact"]({ threadId: "thread-1", userId: "user-1" });
+
+    expect(compactHistory).not.toHaveBeenCalled();
+  });
 
   it("runs a job as the tenant of the row it acts for, and skips one whose row is gone", async () => {
     const seen: unknown[] = [];

@@ -1,5 +1,4 @@
 import { ORPCError } from "@orpc/server";
-import type { Actor, Bot } from "@rakazo/contracts";
 import { signupSurveyAsksTeamSize } from "@rakazo/contracts";
 import { ensureFirstBot } from "../account/first-bot.js";
 import {
@@ -9,17 +8,12 @@ import {
   promptFocus,
   startOnboarding,
 } from "../account/onboarding.js";
-import { enqueueBotIntroRun } from "./bots.js";
+import { firstBotDeps } from "./bots.js";
 import type { RouterContext } from "./context.js";
 
 export function onboardingRoutes(ctx: RouterContext) {
-  const { deps, onboardingDeps, repos, authed } = ctx;
-  const firstBotDeps = {
-    prisma: deps.prisma,
-    createBot: repos.createBot,
-    introduce: (actor: Actor, bot: Bot) => enqueueBotIntroRun(deps, actor, bot),
-    promptFocus: (actor: Actor, botId: string) => promptFocus(onboardingDeps, actor, botId),
-  };
+  const { deps, onboardingDeps, authed } = ctx;
+  const chiefDeps = firstBotDeps(ctx);
   return {
     onboarding: {
       signupSurvey: authed.onboarding.signupSurvey.handler(async ({ context, input }) => {
@@ -48,7 +42,7 @@ export function onboardingRoutes(ctx: RouterContext) {
         return { ok: true as const };
       }),
       firstBot: authed.onboarding.firstBot.handler(async ({ context }) =>
-        ensureFirstBot(firstBotDeps, context.actor),
+        ensureFirstBot(chiefDeps, context.actor),
       ),
       start: authed.onboarding.start.handler(async ({ context, input }) => {
         await startOnboarding(onboardingDeps, context.actor, input.botId);

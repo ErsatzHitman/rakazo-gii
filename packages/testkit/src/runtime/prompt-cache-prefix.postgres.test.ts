@@ -29,7 +29,7 @@ const TURNS: Array<{ ask: string; steps: Array<ReturnType<typeof write>[] | stri
 ];
 
 describe.skipIf(!databaseAvailable)("prompt cache prefix across turns", () => {
-  it("starts each turn's request with the previous turn's last request and its reply", async () => {
+  it("keeps the system prompt and tools fixed across turns and extends each request within one", async () => {
     const fixtureKey = "offline-cache-prefix-key";
     const turnOfRequest: number[] = [];
     const steps: ModelEmulatorStep[] = TURNS.flatMap((turn, turnIndex) =>
@@ -55,7 +55,8 @@ describe.skipIf(!databaseAvailable)("prompt cache prefix across turns", () => {
       const result = await runTrial(
         {
           id: "cache-prefix-fixture",
-          purpose: "Each new turn extends the request the previous turn ended with.",
+          purpose:
+            "The system prompt and tools stay fixed across turns, and each request extends the one before it within a turn.",
           steps: TURNS.map(({ ask }) => ({ ask })),
           grade: () => [],
         },
@@ -90,19 +91,26 @@ describe.skipIf(!databaseAvailable)("prompt cache prefix across turns", () => {
       model.assertComplete();
       expect(result.trace.map((step) => step.status)).toEqual(TURNS.map(() => "completed"));
       const requests = model.requests;
-      for (let turn = 1; turn < TURNS.length; turn += 1) {
-        const last = requests[turnOfRequest.lastIndexOf(turn - 1)]!;
-        const next = requests[turnOfRequest.indexOf(turn)]!;
-        expect(next.tools, `tools of turn ${turn}`).toEqual(last.tools);
-        expect(
-          next.messages.slice(0, last.messages.length),
-          `turn ${turn} starts with turn ${turn - 1}'s last request`,
-        ).toEqual(last.messages);
-        const reply = next.messages[last.messages.length];
-        expect(reply?.role).toBe("assistant");
-        expect(JSON.stringify(reply?.content)).toContain(
-          JSON.stringify(TURNS[turn - 1]!.steps.at(-1)).slice(1, -1),
-        );
+      const first = requests[0]!;
+      for (let turn = 0; turn < TURNS.length; turn += 1) {
+        const ofTurn = requests.filter((_, index) => turnOfRequest[index] === turn);
+        for (const request of ofTurn) {
+          expect(request.tools, `tools of turn ${turn}`).toEqual(first.tools);
+          expect(request.messages[0], `system prompt of turn ${turn}`).toEqual(first.messages[0]);
+        }
+        // Within a turn each request extends the one before it, tool results included.
+        for (let index = 1; index < ofTurn.length; index += 1) {
+          const previous = ofTurn[index - 1]!.messages;
+          expect(
+            ofTurn[index]!.messages.slice(0, previous.length),
+            `turn ${turn} request ${index} starts with the one before it`,
+          ).toEqual(previous);
+        }
+        // The Chief's history is the conversation view, which carries the previous reply.
+        if (turn > 0) {
+          const reply = TURNS[turn - 1]!.steps.at(-1) as string;
+          expect(JSON.stringify(ofTurn[0]!.messages.slice(1))).toContain(reply.replace(/.$/, ""));
+        }
       }
     } finally {
       await model.close();

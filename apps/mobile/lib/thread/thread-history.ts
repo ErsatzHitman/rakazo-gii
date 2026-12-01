@@ -2,11 +2,11 @@ import { liveMessageComposing, withLiveStreamingProgress } from "@rakazo/core";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { MobileSnapshot } from "../api/mobile-types";
-import type { SavedChatsScope } from "../inbox/saved-chats";
 import {
   getCachedResponseStreamingEnabled,
   subscribeResponseStreaming,
 } from "../preferences/response-streaming";
+import type { SavedChatsScope } from "./saved-chats";
 import { ThreadJumpAnchor } from "./thread-jump";
 import { reconcileVisibleThreadSnapshot } from "./thread-snapshot";
 import type { PinnedThreadWindow } from "./thread-window";

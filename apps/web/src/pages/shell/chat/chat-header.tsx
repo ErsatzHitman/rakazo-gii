@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Bot, Group, ThreadSnapshot } from "@rakazo/contracts";
+import type { Bot } from "@rakazo/contracts";
 import { MEETING_CALENDAR_RETURN_PARAM } from "@rakazo/contracts";
-import { BotAvatar, Button, GroupAvatar } from "@rakazo/ui-web";
+import { BotAvatar, Button } from "@rakazo/ui-web";
 import { Gift, Menu, Phone, Video } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -15,10 +15,7 @@ const MeetingsDialog = lazy(() => import("../meetings/meetings-dialog"));
 
 /** The floating header over the transcript: navigation, the chat's name, call and invite. */
 export function ChatHeader({
-  inGroup,
   active,
-  activeGroup,
-  activeSnapshot,
   phoneCallsEnabled,
   meetingsEnabled,
   voiceReady,
@@ -28,10 +25,7 @@ export function ChatHeader({
   onTogglePanel,
   onCall,
 }: {
-  inGroup: boolean;
   active: Bot | undefined;
-  activeGroup: Group | undefined;
-  activeSnapshot: ThreadSnapshot | null;
   phoneCallsEnabled: boolean;
   meetingsEnabled?: boolean;
   /** False while the voice status loads or no voice is connected; the button then opens voice settings. */
@@ -64,8 +58,8 @@ export function ChatHeader({
           <Menu strokeWidth={1.75} className="size-4.5" />
         </Button>
       </div>
-      {/* With no bot or group the chip has nothing to open, so it is left out. */}
-      {inGroup || active ? (
+      {/* Until the Chief of Staff loads the chip has nothing to open, so it is left out. */}
+      {active ? (
         <Button
           variant="floating"
           data-testid="bot-settings-trigger"
@@ -73,25 +67,16 @@ export function ChatHeader({
           onClick={onTogglePanel}
           className="app-no-drag h-auto min-w-0 gap-2 py-1 ps-1 pe-3.5"
         >
-          {inGroup ? (
-            <GroupAvatar
-              members={activeSnapshot?.members ?? activeGroup?.members ?? []}
-              size={26}
-            />
-          ) : active ? (
-            <BotAvatar
-              avatarSet={active.avatarSet}
-              color={active.color}
-              identity={active.id}
-              size={26}
-              status={active.status}
-            />
-          ) : null}
+          <BotAvatar
+            avatarSet={active.avatarSet}
+            color={active.color}
+            identity={active.id}
+            size={26}
+            status={active.status}
+          />
           <span className="min-w-0">
             <span className="block truncate text-body-lg font-medium text-foreground" dir="auto">
-              {inGroup
-                ? (activeGroup?.name ?? activeSnapshot?.groupName ?? t`Group`)
-                : active?.name}
+              {active.name}
             </span>
           </span>
         </Button>
@@ -99,7 +84,7 @@ export function ChatHeader({
         <div />
       )}
       <div className="flex items-center justify-self-end gap-2">
-        {phoneCallsEnabled && !inGroup && active ? (
+        {phoneCallsEnabled && active ? (
           <IconTooltip label={inCall ? t`Open call` : t`Call`}>
             <Button
               variant="floating"
@@ -115,10 +100,8 @@ export function ChatHeader({
             </Button>
           </IconTooltip>
         ) : null}
-        {meetingsEnabled && !inGroup && active ? (
-          <MeetingsControl key={active.id} botId={active.id} />
-        ) : null}
-        {referral && !inGroup && active ? (
+        {meetingsEnabled && active ? <MeetingsControl key={active.id} botId={active.id} /> : null}
+        {referral && active ? (
           <IconTooltip label={t`Invite a friend`}>
             <Button
               variant="floating"

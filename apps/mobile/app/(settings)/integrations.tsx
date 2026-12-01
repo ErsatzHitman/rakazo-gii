@@ -26,7 +26,6 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "e
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BotTemplateIcon } from "../../components/bots/bot-template-icon";
 import { AddCustomForm, AddCustomMenu } from "../../components/integrations/add-custom-integration";
 import {
   ConnectedApps,
@@ -45,11 +44,10 @@ import { useConnectionActions } from "../../components/integrations/use-connecti
 import { useCustomSourceForm } from "../../components/integrations/use-custom-source-form";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeMenuPicker } from "../../components/native/native-menu-picker";
-import { Chevron } from "../../components/ui/row-accessories";
 import { selectedSpaceId } from "../../lib/api/api";
 import { useLiveStream } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
-import { loadLastBotId } from "../../lib/inbox/last-bot";
+import { loadChiefId } from "../../lib/chief/chief-id";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import {
   gitImportParams,
@@ -235,7 +233,7 @@ export default function Integrations() {
     useCallback(() => {
       focus.current = { shown: true, visit: focus.current.visit + 1 };
       let cancelled = false;
-      void loadLastBotId().then((id) => {
+      void loadChiefId().then((id) => {
         if (!cancelled) setLastBotId(id);
       });
       return () => {
@@ -493,18 +491,6 @@ export default function Integrations() {
                 onAuthorize={authorizeMcp}
                 onRetry={retry}
               />
-            ) : null}
-            {!detailItem && !filtering ? (
-              <Pressable
-                testID="open-bot-templates"
-                accessibilityRole="button"
-                onPress={() => router.push("/bot-templates")}
-                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-              >
-                <BotTemplateIcon size={LOGO_SIZE} />
-                <Text style={[styles.title, styles.grow]}>{t`Templates`}</Text>
-                <Chevron />
-              </Pressable>
             ) : null}
             {!detailItem && savedServerMatches.length ? (
               <View testID="connected-apps" style={styles.catalogStack}>

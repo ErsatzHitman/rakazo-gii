@@ -5,9 +5,11 @@ import type {
   ToolSearchResult,
 } from "@rakazo/adapter-kit";
 import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
+import type { SpecialistToolArea } from "@rakazo/core";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
 import { bridgeToolDefinitions } from "./builtin.tool-definition.js";
+import { DATE_TOOL, ZOOM_TOOL } from "./builtin-optchat.tool-definition.js";
 import type { CatalogEntry } from "./lazy-tool-catalog.js";
 import {
   catalogEntries,
@@ -51,6 +53,7 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "request_secret",
   "connect_app",
   "run_subagent",
+  "find_specialist",
   "message_bot",
   "skill_read",
   "update_bot",
@@ -63,6 +66,8 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "schedule_list",
   "search_history",
   "read_history",
+  ZOOM_TOOL,
+  DATE_TOOL,
   READ_MEETING_TRANSCRIPT,
   "read_email",
   "send_email",
@@ -90,6 +95,27 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["cloud agents", (name) => name.startsWith("cloud_agent_")],
   ["purchases", (name) => name.includes("purchase") || name === "paid_request"],
   ["email", (name) => name.includes("email")],
+  ["specialists", (name) => name.endsWith("_specialist")],
+];
+
+/**
+ * What a saved specialist's tool list may name besides single tools. The bridge's groups come
+ * first, then areas for the everyday tools it lists directly. `apps` is every connector and MCP
+ * tool, which no built-in name matches.
+ */
+export const SPECIALIST_TOOL_AREAS: readonly SpecialistToolArea[] = [
+  ...AREAS.map(([name, includes]) => ({ name, includes })),
+  {
+    name: "files",
+    includes: (name) => ["read_file", "write_file", "list_files", "attach_file"].includes(name),
+  },
+  { name: "web", includes: (name) => name === "web_search" || name === "web_fetch" },
+  {
+    name: "computer",
+    includes: (name) =>
+      name === "shell" || name.startsWith("computer_") || name.startsWith("browser_"),
+  },
+  { name: "apps", includes: (name) => !BUILTIN_AGENT_TOOL_NAMES.has(name) },
 ];
 
 export function isDeferredTool(name: string): boolean {

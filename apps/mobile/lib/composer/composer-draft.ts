@@ -12,7 +12,7 @@ export type ComposerDraft = { text: string; bindings: ComposerMentionBinding[] }
 export function composerDraftScope(
   userId: string,
   botId: string | undefined,
-  groupId: string | undefined,
+  groupId?: string,
 ): ComposerDraftScope | undefined {
   if (!userId || (!botId && !groupId)) return undefined;
   try {

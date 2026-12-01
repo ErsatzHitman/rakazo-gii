@@ -1,5 +1,4 @@
 import { ORPCError } from "@orpc/server";
-import { createAdapterContext, runJobKey } from "@rakazo/adapter-kit";
 import {
   claimNativeCalendar,
   finishNativeCalendar,
@@ -24,6 +23,7 @@ import {
   appendEventInTransaction,
   createExternalConversationRepos,
   createThreadMessageInTransaction,
+  HistoryIsPermanentError,
   IsolationError,
   isUniqueViolation,
   loadMessageAuthor,
@@ -39,7 +39,6 @@ import {
   routineTestRunNonce,
   routineTestTarget,
 } from "../routines/routines.js";
-import { purgeClearedThreadMemory } from "../threads/thread-memory.js";
 import {
   createThreadRunClassifier,
   loadMessagePage,
@@ -295,32 +294,10 @@ export function threadsRoutes(ctx: RouterContext) {
         await stopThreadRuns(deps, context.actor, target, input.messageId);
         return { ok: true as const };
       }),
-      clear: authed.threads.clear.handler(async ({ context, input }) => {
-        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
-        const contextBotId = target.kind === "bot" ? target.botId : target.memberBotIds[0];
-        if (!contextBotId) throw new IsolationError();
-        const { cancelledRunIds, historyCompactionGeneration, removedStorageKeys } =
-          await deps.events.clearThread({
-            spaceId: context.actor.spaceId,
-            threadId: target.threadId,
-            botId: contextBotId,
-            ...(target.kind === "group" ? { groupId: target.groupId } : {}),
-          });
-        await Promise.all(
-          cancelledRunIds.map((runId) => deps.jobs.cancel(runJobKey(runId)).catch(() => undefined)),
-        );
-        const removal = createAdapterContext(
-          context.actor,
-          contextBotId,
-          `thread-clear:${target.threadId}`,
-        );
-        await Promise.all(
-          removedStorageKeys.map((storageKey) =>
-            deps.artifacts.remove(storageKey, removal).catch(() => undefined),
-          ),
-        );
-        await purgeClearedThreadMemory(deps, context.actor, target, historyCompactionGeneration);
-        return { ok: true as const };
+      // Chat history is permanent. clearThread stays in the database layer, unreachable from here,
+      // until a follow-up deletes it with the clear UI.
+      clear: authed.threads.clear.handler(() => {
+        throw new HistoryIsPermanentError();
       }),
       followUp: authed.threads.followUp.handler(async ({ context, input }) => {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);

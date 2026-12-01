@@ -7,7 +7,6 @@ export function initialBootstrapTarget(path: string, desktop: boolean) {
   if (!appRoute && !(desktop && pathname === "/")) return null;
   return {
     botId: appRoute ? botIdFromPath(pathname) : undefined,
-    groupId: appRoute ? groupIdFromPath(pathname) : undefined,
   };
 }
 
@@ -15,11 +14,6 @@ function botIdFromPath(pathname: string) {
   const segments = pathname.split("/");
   if (isReservedAppSegment(segments[2] ?? "")) return undefined;
   return decoded(segments[2]);
-}
-
-function groupIdFromPath(pathname: string) {
-  const segments = pathname.split("/");
-  return segments[2] === "g" ? decoded(segments[3]) : undefined;
 }
 
 function decoded(segment: string | undefined) {
@@ -44,19 +38,4 @@ export function linkedBotRoute(
     return undefined;
   if (bootstrap.bots.some((bot) => bot.id === botId)) return undefined;
   return { spaceId: bootstrap.botSpaceId, path: `/app/${encodeURIComponent(botId)}${search}` };
-}
-
-/** Where to open a linked group that the user can open, but not in the Space just loaded. */
-export function linkedGroupRoute(
-  bootstrap: Pick<AppBootstrap, "groupSpaceId" | "groups" | "me">,
-  groupId: string | undefined,
-  search: string,
-): { spaceId: string; path: string } | undefined {
-  if (!groupId || !bootstrap.groupSpaceId || bootstrap.groupSpaceId === bootstrap.me.spaceId)
-    return undefined;
-  if (bootstrap.groups.some((group) => group.id === groupId)) return undefined;
-  return {
-    spaceId: bootstrap.groupSpaceId,
-    path: `/app/g/${encodeURIComponent(groupId)}${search}`,
-  };
 }

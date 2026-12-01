@@ -142,7 +142,6 @@ type SavePatch = {
   disabledBuiltinTools?: string[];
   name?: string;
   title?: string;
-  fleetManagement?: boolean;
 };
 
 function setField(input: HTMLInputElement, value: string) {
@@ -171,7 +170,6 @@ async function renderSettings(onSave: (patch: SavePatch) => Promise<void>, curre
           bot={currentBot}
           onSave={onSave}
           onExport={async () => undefined}
-          onClear={() => undefined}
         />
       </QueryClientProvider>,
     );
@@ -180,7 +178,7 @@ async function renderSettings(onSave: (patch: SavePatch) => Promise<void>, curre
 }
 
 describe("BotSettings rarely changed settings", () => {
-  const rows = ["-auto-speak", "-daily-check-ins", "-cross-space", "-fleet-management"];
+  const rows = ["-auto-speak", "-daily-check-ins"];
 
   it("hides them while the bot keeps the defaults", async () => {
     await renderSettings(
@@ -197,8 +195,6 @@ describe("BotSettings rarely changed settings", () => {
       ...bot,
       autoSpeak: true,
       dailyCheckIns: false,
-      crossSpaceCommunication: false,
-      fleetManagement: false,
     });
     const speechToggle = container.querySelector<HTMLButtonElement>('[id$="-auto-speak"]');
     const speechRow = speechToggle?.closest("label");
@@ -207,11 +203,7 @@ describe("BotSettings rarely changed settings", () => {
     expect(container.querySelector('label[for$="-daily-check-ins"]')?.textContent?.trim()).toBe(
       "Daily check-ins on unfinished work",
     );
-    for (const [row, patch] of [
-      ["-fleet-management", { fleetManagement: true }],
-      ["-cross-space", { crossSpaceCommunication: true }],
-      ["-daily-check-ins", { dailyCheckIns: true }],
-    ] as const) {
+    for (const [row, patch] of [["-daily-check-ins", { dailyCheckIns: true }]] as const) {
       const toggle = container.querySelector<HTMLButtonElement>(`[id$="${row}"]`)!;
       expect(toggle.getAttribute("aria-checked")).toBe("false");
       await act(async () => toggle.click());

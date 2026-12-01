@@ -57,7 +57,6 @@ import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { projectPageCards } from "../../../lib/pages/page-cards";
 import type { createSpaceRpc } from "../../../lib/query/rpc";
 import { useEventListener } from "../../../lib/use-event-listener";
-import type { ImportSetupTarget } from "../bots/import-setup-card";
 import { isEditableTarget } from "../shell-shortcuts";
 import { TimeSeparator, UnreadDivider } from "./chat-context";
 import type { GalleryImage } from "./image-gallery";
@@ -106,7 +105,6 @@ export const Transcript = memo(function Transcript({
   onQuoteShortcutChange,
   onReact,
   onJumpToMessage,
-  onOpenPeerMessages,
   memberName,
   peerBot,
   onRefresh,
@@ -118,8 +116,6 @@ export const Transcript = memo(function Transcript({
   onSpeak,
   onOpenComputer,
   onReleaseComputer,
-  onOpenImportSetup,
-  onOpenAgentImport,
   rpc,
 }: {
   scrollRef: RefObject<HTMLDivElement | null>;
@@ -160,7 +156,6 @@ export const Transcript = memo(function Transcript({
   onQuoteShortcutChange?: (handler: (() => boolean) | null) => void;
   onReact: (message: ThreadMessage, reaction: MessageReaction) => Promise<void>;
   onJumpToMessage: (messageId: string) => void;
-  onOpenPeerMessages: (peer: { peerBotId: string; peerBotName: string }) => void;
   memberName?: (botId: string | undefined) => string | undefined;
   peerBot: (
     botId: string,
@@ -178,8 +173,6 @@ export const Transcript = memo(function Transcript({
     runId: string | undefined,
     reason: ComputerReleaseReason,
   ) => Promise<void>;
-  onOpenImportSetup?: (target: ImportSetupTarget) => void;
-  onOpenAgentImport?: () => void;
   rpc: ReturnType<typeof createSpaceRpc>;
 }) {
   const { t } = useLingui();
@@ -783,7 +776,6 @@ export const Transcript = memo(function Transcript({
                         canAnswer={answerableAskIds.has(message.id)}
                         canDismiss={dismissableAskIds.has(message.id)}
                         onOpenBot={onOpenBot}
-                        onOpenPeerMessages={onOpenPeerMessages}
                         peerExchange={exchanges.lines.get(message.id)}
                         hideSenderLabel={continuedSenderIds.has(message.id)}
                         onAnswer={onAnswer}
@@ -811,8 +803,6 @@ export const Transcript = memo(function Transcript({
                         onSpeak={onSpeak}
                         onOpenComputer={onOpenComputer}
                         onReleaseComputer={onReleaseComputer}
-                        onOpenImportSetup={onOpenImportSetup}
-                        onOpenAgentImport={onOpenAgentImport}
                         rpc={rpc}
                         showToolActivity={showToolActivity}
                         onReply={onReply}

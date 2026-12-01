@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rpc } from "../api/api";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../api/mobile-types";
 import { blockText } from "../api/mobile-types";
-import { clearSessionToken, currentSessionGeneration, saveSessionToken } from "../api/session";
+import { currentSessionGeneration, saveSessionToken } from "../api/session";
 import type { CallState } from "../calls/call-session";
 import { getSnapshot as getCallSnapshot, startCall } from "../calls/call-session";
 import { loadCallGreetingEnabled } from "../calls/call-sounds";
@@ -69,25 +69,19 @@ vi.mock("../calls/voice-chat-intent", () => ({
 }));
 
 const riley = { id: "riley", name: "Riley" } as MobileBot;
-const max = { id: "max", name: "Max" } as MobileBot;
-const bots = [riley, max];
+const bots = [riley];
 
-describe("useThreadVoiceCall hand-over", () => {
+describe("useThreadVoiceCall", () => {
   let root: Root;
-  let openBotChat: ((target: MobileBot, ring: boolean) => void) | undefined;
   let startVoiceCall: (() => Promise<void>) | undefined;
 
   function render(botId: string) {
     function Thread() {
       const voiceCall = useThreadVoiceCall({
         botId,
-        readOnly: false,
         displayName: bots.find((bot) => bot.id === botId)?.name,
-        mentionBots: bots,
-        mentionBotsRef: { current: bots },
-        activeBotId: { current: botId },
+        bots,
       });
-      openBotChat = voiceCall.openBotChat;
       startVoiceCall = voiceCall.startVoiceCall;
       return null;
     }
@@ -114,17 +108,6 @@ describe("useThreadVoiceCall hand-over", () => {
   afterEach(() => {
     act(() => root.unmount());
     vi.unstubAllGlobals();
-  });
-
-  it("rings the bot the caller was put through to in the same session", async () => {
-    render("riley");
-    const session = currentSessionGeneration();
-    openBotChat?.(max, true);
-    render("max");
-    await flush();
-
-    expect(startCall).toHaveBeenCalledOnce();
-    expect(startCall).toHaveBeenCalledWith(expect.objectContaining({ botId: "max", session }));
   });
 
   it("starts a shortcut call with a fresh greeting", async () => {
@@ -182,18 +165,14 @@ describe("useThreadVoiceCall hand-over", () => {
     });
   });
 
-  it("starts fresh and put-through calls straight to listening with the greeting off", async () => {
+  it("starts a call straight to listening with the greeting off", async () => {
     vi.mocked(loadCallGreetingEnabled).mockResolvedValue(false);
     vi.mocked(takeShortcutVoiceChat).mockReturnValueOnce(true);
     render("riley");
     await flush();
-    openBotChat?.(max, true);
-    render("max");
-    await flush();
 
     expect(vi.mocked(startCall).mock.calls.map(([call]) => [call.botId, call.greeting])).toEqual([
       ["riley", undefined],
-      ["max", undefined],
     ]);
   });
 
@@ -205,16 +184,6 @@ describe("useThreadVoiceCall hand-over", () => {
     expect(startCall).toHaveBeenCalledWith(
       expect.objectContaining({ botId: "riley", greeting: "Hello, Riley here." }),
     );
-  });
-
-  it("drops a hand-over queued before a sign-out", async () => {
-    render("riley");
-    openBotChat?.(max, true);
-    await clearSessionToken();
-    render("max");
-    await flush();
-
-    expect(startCall).not.toHaveBeenCalled();
   });
 });
 
@@ -243,7 +212,6 @@ describe("read-aloud while a call is active", () => {
   function AutoSpeakHarness({ snap }: { snap: MobileSnapshot }) {
     useAutoSpeakReply({
       botId: speakingBot.id,
-      inGroup: false,
       currentBot: speakingBot,
       snap,
       showingSaved: false,
@@ -257,7 +225,7 @@ describe("read-aloud while a call is active", () => {
       botId: speakingBot.id,
       members: undefined,
       displayName: speakingBot.name,
-      mentionBots: [],
+      bots: [],
     });
     return null;
   }

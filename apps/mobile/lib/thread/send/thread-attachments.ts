@@ -90,7 +90,7 @@ export function useThreadAttachments({
 }: {
   botId?: string;
   groupId?: string;
-  readOnly: boolean;
+  readOnly?: boolean;
   uploadConfig?: { maxUploadSizeBytes?: number; maxAttachmentsPerMessage?: number };
   /** The chat's draft key; unsent attachments stay under it between visits to the chat. */
   draftScope?: ComposerDraftScope;
@@ -255,7 +255,7 @@ export function useIncomingShareImport({
   attachments: ReturnType<typeof useThreadAttachments>;
   composerRef: RefObject<ThreadComposerHandle | null>;
   focused: boolean;
-  readOnly: boolean;
+  readOnly?: boolean;
   threadKey: string | undefined;
   uploadConfig?: { maxUploadSizeBytes?: number; maxAttachmentsPerMessage?: number };
 }) {

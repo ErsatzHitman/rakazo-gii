@@ -1,3 +1,4 @@
+import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { botMessageAllowsSilence, userTurnMessageForRun } from "@rakazo/core";
 import {
   isPartialReplyClientNonce,
@@ -35,12 +36,24 @@ import {
 } from "./reply-context.js";
 import type { ConnectedRun, RunRecords } from "./run-assembly-records.js";
 import { threadContextForRun } from "./run-instructions.prompt.js";
+import { loadOptChatView, optchatHistory } from "./run-optchat.js";
 import { DELEGATED_EMPTY_NOTICE, runAllowsSilentEmpty } from "./run-replies.prompt.js";
 
 export async function readThreadHistory(hold: RunHold, parts: { records: RunRecords }) {
   const { deps, run } = hold;
-  const { bot, historyReach, messages, nonOwnerChatRun, replaysToolHistory, thread } =
+  const { bot, historyReach, messages, nonOwnerChatRun, optchat, replaysToolHistory, thread } =
     parts.records;
+  // The conversation as a view comes first: the turn needs it before anything is said about it.
+  const memory = optchat
+    ? {
+        run: optchat,
+        view: await loadOptChatView(hold, optchat, {
+          messages,
+          nextMessageSeq: thread.nextMessageSeq,
+        }),
+      }
+    : undefined;
+  // The Chief of Staff reads nothing of the conversation but the view.
   // Group threads and spaces several people share: who wrote each message, so the model can
   // tell the bots and the people apart. A personal space's direct chat stays plain turns.
   const people = await loadSpacePeople(
@@ -59,7 +72,7 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
   const threadContext = threadContextForRun(
     run.trigger,
     {
-      messages: [...messages].reverse().map((m) => {
+      messages: (memory ? [] : [...messages]).reverse().map((m) => {
         const speaker = historySpeaker(speakers, m);
         // In a group, turns from several speakers are joined, so no line may pose as a label.
         const neutral = (value: string) => (speakers ? neutralizeSpeakerLabels(value) : value);
@@ -115,8 +128,8 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
           ...(transcript ? { transcript } : {}),
         };
       }),
-      summary: thread.historyCompactionSummary,
-      historyCompactedUpToSeq: thread.historyCompactedUpToSeq,
+      summary: memory ? null : thread.historyCompactionSummary,
+      historyCompactedUpToSeq: memory ? null : thread.historyCompactedUpToSeq,
     },
     nonOwnerChatRun,
     run.sourceMessageId,
@@ -127,7 +140,13 @@ export async function readThreadHistory(hold: RunHold, parts: { records: RunReco
     summary: threadContext.summary,
     historyCompactedUpToSeq: threadContext.historyCompactedUpToSeq,
   });
-  return { people, speakers, threadContext, compactedHistory };
+  return {
+    people,
+    speakers,
+    threadContext: memory ? { ...threadContext, includeSemanticRecall: false } : threadContext,
+    compactedHistory,
+    memory,
+  };
 }
 
 export type ThreadHistory = Awaited<ReturnType<typeof readThreadHistory>>;
@@ -152,18 +171,21 @@ export async function loadTurnContext(
   // with its owner's computer never reads.
   const savedContextHidden = nonOwnerChatRun || ownerComputerRoutine;
   const { context, discoveredPromise, memoryScope, semanticMemory } = parts.connected;
-  const { compactedHistory, threadContext } = parts.thread;
-  let history = compactedHistory.history.map(
-    ({ id, role, content, createdAt, speaker, segments, transcript }) => ({
-      id,
-      createdAt,
-      role,
-      content,
-      ...(speaker ? { speaker } : {}),
-      ...(segments ? { segments } : {}),
-      ...(transcript ? { transcript } : {}),
-    }),
-  );
+  const { compactedHistory, memory, threadContext } = parts.thread;
+  let history: AgentRunRequest["history"] = [
+    ...(memory ? optchatHistory(memory.run.threadId, memory.view, hold.secrets) : []),
+    ...compactedHistory.history.map(
+      ({ id, role, content, createdAt, speaker, segments, transcript }) => ({
+        id,
+        createdAt,
+        role,
+        content,
+        ...(speaker ? { speaker } : {}),
+        ...(segments ? { segments } : {}),
+        ...(transcript ? { transcript } : {}),
+      }),
+    ),
+  ];
   const historyMessages = messages
     .filter((message) => message.steeringMessages.length === 0)
     .map((message) => ({
@@ -279,7 +301,8 @@ export async function loadTurnContext(
       reportRecallFailure(recalled);
     }
   }
-  if (!compactedHistory.usedLocalSummary) {
+  // The view is the whole memory: no window of messages is cut from it.
+  if (!compactedHistory.usedLocalSummary && !memory) {
     history = history.slice(
       -historyWindowSize({
         semanticMemoryEnabled: semanticMemoryEnabled && !thread.historyCompactionSummary,

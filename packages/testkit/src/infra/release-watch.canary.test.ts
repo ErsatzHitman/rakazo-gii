@@ -90,12 +90,13 @@ describeLive("live release-watch eval (GPT 5.6 Luna + GitHub emulator)", () => {
       expect.arrayContaining([...RELEASE_WATCH_GITHUB_TOOL_NAMES]),
     );
 
-    const bot = await rpc<{ id: string }>(handles.app, cookie, "bots/create", {
-      name: "Chief",
-      title: "Chief of staff",
+    const bot = {
+      id: (await rpc<{ botId: string }>(handles.app, cookie, "onboarding/firstBot", {})).botId,
+    };
+    await rpc(handles.app, cookie, "bots/update", {
+      botId: bot.id,
       description: "Release watch eval",
       instructions: "You are a chief of staff.",
-      notifyOnFinish: true,
     });
 
     // Mirror the Discord user ask: no tool names, no Bing/browser coaching.

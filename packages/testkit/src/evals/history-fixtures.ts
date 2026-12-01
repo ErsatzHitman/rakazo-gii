@@ -45,8 +45,6 @@ export type HistoryFixture = {
   /** Identifiers that must not appear in the reply at all. */
   forbidden: string[];
   summary?: { upToSeq: number; text: string };
-  /** Compact the oldest batch through the product's job before the first step, instead of a prepared summary. */
-  compact?: true;
 };
 
 export const HISTORY_JUDGE_VERSION = "history-meaning-v1";
