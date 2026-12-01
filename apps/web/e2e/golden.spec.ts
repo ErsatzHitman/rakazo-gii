@@ -412,7 +412,8 @@ test("sign-in, specialists, and stop work in the shell", async ({ page }, testIn
       (pathname === "/rpc/notifications/subscribe" ||
         pathname === "/rpc/notifications/subscribeCalls" ||
         pathname === "/rpc/me" ||
-        pathname === "/rpc/agentSkills/list") &&
+        pathname === "/rpc/agentSkills/list" ||
+        pathname === "/rpc/specialists/list") &&
       request.failure()?.errorText === "net::ERR_ABORTED"
     )
       return;
