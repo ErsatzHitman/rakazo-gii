@@ -267,8 +267,8 @@ describePostgres("caller and tenant scoping (PostgreSQL)", () => {
   });
 
   it("runs authenticated procedures inside the caller's tenant", async () => {
-    const own = await bot(shared, userA, { name: "Own" });
-    const elsewhere = await bot(other, userA, { name: "Elsewhere" });
+    const own = await bot(shared, userA, { name: "Own", kind: "chief" });
+    const elsewhere = await bot(other, userA, { name: "Elsewhere", kind: "chief" });
     await system.user.update({ where: { id: userA }, data: { labs: ["board"] } });
     const router = createRouter({ prisma: runtime.prisma, env: {} } as unknown as RouterDeps);
     const call = async (procedure: string) => {
@@ -293,8 +293,10 @@ describePostgres("caller and tenant scoping (PostgreSQL)", () => {
   it("scopes a person with two organizations to the one their Space is in", async () => {
     const work = await createOrganizationForUser(system, { userId: userA, name: "Work" });
     const inWork: Actor = { ...actorA, spaceId: work.defaultSpaceId };
-    const workBot = await bot(work.defaultSpaceId, userA, { name: "Work" });
-    const sharedBot = await bot(shared, userA, { name: "Shared" });
+    const workBot = await bot(work.defaultSpaceId, userA, { name: "Work", kind: "chief" });
+    const sharedBot =
+      (await system.bot.findFirst({ where: { spaceId: shared, kind: "chief" } })) ??
+      (await bot(shared, userA, { name: "Shared", kind: "chief" }));
     const router = createRouter({ prisma: runtime.prisma, env: {} } as unknown as RouterDeps);
     const listed = async (actor: Actor) => {
       const { response } = await new RPCHandler(router).handle(

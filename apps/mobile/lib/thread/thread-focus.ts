@@ -1,7 +1,10 @@
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { useFocusEffect, useNavigation } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect } from "react";
 import { AppState } from "react-native";
+import { selectedSpaceId } from "../api/api";
+import { saveLastBotId } from "../inbox/last-bot";
 import { cancelFocusPrompt, focusPromptThreadActive } from "../notifications/focus-prompt";
 import {
   dismissThreadNotifications,
@@ -49,7 +52,10 @@ export function useThreadFocus({
   // Covers returning from a pushed screen; the AppState listener covers returning from background.
   useFocusEffect(
     useCallback(() => {
-      if (botId) focusPromptThreadActive(botId);
+      if (botId) {
+        focusPromptThreadActive(botId);
+        void bestEffort("remember the bot for shortcuts", saveLastBotId(botId, selectedSpaceId()));
+      }
       void refreshBots();
       markReadIfVisible();
       speakFinishedReplyRef.current();

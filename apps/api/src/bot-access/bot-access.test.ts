@@ -228,6 +228,15 @@ describe("bot access", () => {
     await expect(access.resolveBot(caller, "Nobody")).rejects.toMatchObject({ kind: "NOT_FOUND" });
   });
 
+  it("answers a bot reference holding a NUL byte as unknown without asking Postgres", async () => {
+    const { access, caller, prisma } = setup();
+    const lookups = vi.mocked(prisma.bot.findMany).mock.calls.length;
+    await expect(access.resolveBot(caller, "re\u0000search")).rejects.toMatchObject({
+      kind: "NOT_FOUND",
+    });
+    expect(vi.mocked(prisma.bot.findMany).mock.calls.length).toBe(lookups);
+  });
+
   it("sends a follow-up on a folded bot's task to the Chief", async () => {
     const { access, caller, sentAs } = setup(undefined, "task-next");
     await access.sendToTask(caller, "task-folded", "Keep going");

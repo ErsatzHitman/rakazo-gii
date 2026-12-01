@@ -60,6 +60,7 @@ import { startIncomingCalls } from "../lib/calls/incoming-calls";
 import { loadComposerEnterToSendPreference } from "../lib/composer/composer-enter-to-send-preference";
 import { loadComposerModelPickerPreference } from "../lib/composer/composer-model-picker-preference";
 import { bootstrapI18n, refreshDeviceDateFormat } from "../lib/i18n/i18n";
+import { clearLastBot } from "../lib/inbox/last-bot";
 import { loadLinkFavicon } from "../lib/messages/link-favicons";
 import { OpenPageContext } from "../lib/messages/message-mentions";
 import { loadHapticsPreference } from "../lib/native/haptics";
@@ -105,6 +106,9 @@ keepSavedReads(queryClient);
 registerSessionDiskCache(clearSavedReads);
 subscribeAiConsentGranted(() => void resetRpcQueries("aiConsent/status"));
 installClientUpdates();
+registerSessionDiskCache((sameAccount) => {
+  if (!sameAccount) return clearLastBot();
+});
 registerSessionDiskCache(() => void clearAppBadge());
 // Keep the splash up until the saved appearance applies, so the first frame isn't in the OS scheme.
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);

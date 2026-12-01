@@ -1074,6 +1074,28 @@ describe("webhook secret decryption", () => {
     expect(load).toHaveBeenCalledTimes(2);
   });
 
+  it("delivers to the Chief of Staff for the URL of a bot folded into it", async () => {
+    const deps = createDeps({});
+    const chief = await deps.prisma.bot.findUnique({ where: { id: "bot-1" } });
+    vi.mocked(deps.prisma.bot.findUnique).mockImplementation((async ({
+      where,
+    }: {
+      where: { id: string; archivedAt?: null };
+    }) => {
+      if (where.id === "chief-1") return chief;
+      if (where.archivedAt === null) return null;
+      return { spaceId: "ws-1", userId: "user-1", kind: null, archivedAt: new Date() };
+    }) as never);
+    Object.assign(deps.prisma.bot, { findFirst: vi.fn(async () => ({ id: "chief-1" })) });
+
+    const target = await loadWebhookTarget(deps, new Map(), "old-bot");
+
+    expect(target?.bot.id).toBe("bot-1");
+    expect(deps.prisma.bot.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ kind: "chief" }) }),
+    );
+  });
+
   it("decrypts a rotated secret instead of accepting the previous one", async () => {
     const load = vi.fn((ciphertext: string) => (ciphertext === "cipher" ? SECRET : "rotated"));
     const deps = createDeps({ load });

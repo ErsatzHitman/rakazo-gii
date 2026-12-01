@@ -4,7 +4,7 @@ import { RPCHandler } from "@orpc/server/fetch";
 import { skillReadFromTool } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
-import { asSystem, createDb, createGroupRepos, createRepos, runAsTenant } from "@rakazo/db";
+import { asSystem, createDb, createRepos, runAsTenant } from "@rakazo/db";
 import { MarkdownMemoryStore } from "@rakazo/memory";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
@@ -160,24 +160,18 @@ describePostgres("shared space content (PostgreSQL)", () => {
     const partner: Actor = { ...partnerHome, spaceId };
 
     const repos = createRepos(prisma);
-    const newBot = (actor: Actor, name: string) =>
+    const newBot = (actor: Actor, name: string, kind?: string) =>
       runAsTenant(actor, () =>
         repos.createBot(actor, {
           name,
           description: "",
           instructions: "",
           notifyOnFinish: false,
+          kind,
         }),
       );
-    const chef = await newBot(owner, "Chef");
-    const planner = await newBot(owner, "Planner");
+    const chef = await newBot(owner, "Chef", "chief");
     const privateBot = await newBot(ownerHome, "Diary");
-    const group = await runAsTenant(owner, () =>
-      createGroupRepos(prisma).createGroup(owner, {
-        name: "Kitchen",
-        botIds: [chef.id, planner.id],
-      }),
-    );
     await runAsTenant(owner, () =>
       new MarkdownMemoryStore(prisma).commit(
         {
@@ -230,12 +224,9 @@ describePostgres("shared space content (PostgreSQL)", () => {
 
     const bots = await call(partner, "bots/list");
     expect(bots.status).toBe(200);
-    expect((bots.json as Array<{ id: string }>).map((bot) => bot.id).sort()).toEqual(
-      [chef.id, planner.id].sort(),
-    );
+    // The roster lists only the Space's assistant.
+    expect((bots.json as Array<{ id: string }>).map((bot) => bot.id)).toEqual([chef.id]);
     expect((await call(partner, "bots/get", { botId: chef.id })).status).toBe(200);
-    const groups = await call(partner, "groups/list");
-    expect((groups.json as Array<{ id: string }>).map((row) => row.id)).toEqual([group.id]);
     const memory = await call(partner, "memory/list", { botId: chef.id });
     expect((memory.json as Array<{ path: string }>).map((doc) => doc.path)).toContain("pantry.md");
     const routines = await call(partner, "routines/list", { botId: chef.id });
@@ -277,7 +268,11 @@ describePostgres("shared space content (PostgreSQL)", () => {
     // Another space's bots stay out of reach.
     expect((await call(partner, "bots/get", { botId: privateBot.id })).status).not.toBe(200);
     const partnerOwnBots = await call(partnerHome, "bots/list");
-    expect(partnerOwnBots.json).toEqual([]);
+    // Their own Space starts with its own assistant, and none of the owner's bots.
+    const partnerOwnIds = (partnerOwnBots.json as Array<{ id: string }>).map((bot) => bot.id);
+    expect(partnerOwnIds).toHaveLength(1);
+    expect(partnerOwnIds).not.toContain(chef.id);
+    expect(partnerOwnIds).not.toContain(privateBot.id);
 
     // A member can archive the owner's bot but not delete it for good.
     expect(

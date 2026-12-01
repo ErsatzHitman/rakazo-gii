@@ -163,10 +163,25 @@ function loadWebhookSecret(
   return entry.plaintext;
 }
 
+/** The Chief of Staff a bot was folded into, so the webhook URL it published keeps working. */
+async function chiefFoldedInto(prisma: PrismaClient, botId: string): Promise<string | null> {
+  const folded = await prisma.bot.findUnique({
+    where: { id: botId },
+    select: { spaceId: true, userId: true, kind: true, archivedAt: true },
+  });
+  if (!folded?.archivedAt || folded.kind !== null) return null;
+  const chief = await prisma.bot.findFirst({
+    where: { spaceId: folded.spaceId, userId: folded.userId, kind: "chief", archivedAt: null },
+    select: { id: true },
+  });
+  return chief?.id ?? null;
+}
+
 export async function loadWebhookTarget(
   deps: Pick<WebhookDeps, "prisma" | "secrets">,
   cache: WebhookSecretCache,
   botId: string,
+  followFold = true,
 ): Promise<WebhookTarget | null> {
   const bot = await deps.prisma.bot.findUnique({
     where: { id: botId, archivedAt: null },
@@ -178,6 +193,10 @@ export async function loadWebhookTarget(
       thread: { select: { id: true } },
     },
   });
+  if (!bot && followFold) {
+    const chiefId = await chiefFoldedInto(deps.prisma, botId);
+    if (chiefId) return loadWebhookTarget(deps, cache, chiefId, false);
+  }
 
   // A deactivated owner's bot takes no deliveries; callers see the usual unauthorized reply.
   if (!bot?.thread || !bot.webhookSecretId || (await accountDeactivated(deps.prisma, bot.userId))) {

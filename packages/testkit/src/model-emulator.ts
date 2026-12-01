@@ -51,6 +51,13 @@ export interface ModelEmulatorStep {
   response: ModelEmulatorResponse | ((request: ModelEmulatorRequest) => ModelEmulatorResponse);
 }
 
+function isConversationCompaction(body: ModelEmulatorRequest): boolean {
+  const task = body.messages?.at(-1);
+  return (
+    task?.role === "user" && typeof task.content === "string" && /^Compaction: /m.test(task.content)
+  );
+}
+
 /**
  * A loopback-only model protocol fixture. Pi itself and its HTTP/SSE transport
  * stay real. This tests execution, not whether a model can choose these actions.
@@ -90,6 +97,29 @@ export async function startModelEmulator(options: {
         chunks.push(Buffer.from(chunk));
       }
       const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as ModelEmulatorRequest;
+      if (isConversationCompaction(body)) {
+        // The Chief of Staff's conversation summary runs beside its turns, whenever a pass starts,
+        // so a fixture's steps are only its turns' calls.
+        response.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-cache",
+        });
+        for (const [delta, finish_reason] of [
+          [{ role: "assistant", content: "Summary of the conversation so far." }, null],
+          [{}, "stop"],
+        ] as const)
+          response.write(
+            `data: ${JSON.stringify({
+              id: "fixture-compaction",
+              object: "chat.completion.chunk",
+              created: 0,
+              model: modelId,
+              choices: [{ index: 0, delta, finish_reason }],
+            })}\n\n`,
+          );
+        response.end("data: [DONE]\n\n");
+        return;
+      }
       requests.push(body);
       assert.equal(body.model, modelId, "Model routing changed");
       assert.equal(body.stream, true, "Expected streaming model request");

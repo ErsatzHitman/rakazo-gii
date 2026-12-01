@@ -286,9 +286,10 @@ export async function runTrial(
       // Register before discard so a timeout still reaches cleanupActors.
       actors.push({ botId, cookie, ...persistedBot });
       await discardBotIntroRun(trial, cookie, botId);
-      if (scenario.history) {
-        // Seeded messages are replayed only to a bot that remembers its chat as messages. The
-        // Chief remembers a view of its log instead, so the subject is an older bot of the Space.
+      if (scenario.history || scenario.steps.some((step) => "clear" in step)) {
+        // Seeded messages are replayed, and a chat cleared, only for a bot that remembers its chat
+        // as messages. The Chief remembers a view of a permanent log instead, so the subject is an
+        // older bot of the Space.
         botId = (await createFixtureBot(handles!.prisma, persistedBot, { name: "Assistant" })).id;
         actors.push({ botId, cookie, ...persistedBot });
       }
@@ -715,7 +716,16 @@ export async function runTrial(
       }
       if ("clear" in step) {
         await Promise.all([captureTools(), captureUsage()]);
-        await rpc(app, cookie, "threads/clear", threadOf(botId, chatGroup));
+        // The product no longer clears a chat, so this is written as an older Space held it.
+        const { spaceId } = actors[actors.length - 1]!;
+        await createThreadEvents(prisma).clearThread({
+          spaceId,
+          threadId: chatGroup
+            ? chatGroup.threadId
+            : (await prisma.thread.findFirstOrThrow({ where: { botId }, select: { id: true } })).id,
+          botId,
+          ...(chatGroup ? { groupId: chatGroup.id } : {}),
+        });
         clearedToolCount = seenTools.size - (await countCurrentTools());
         continue;
       }

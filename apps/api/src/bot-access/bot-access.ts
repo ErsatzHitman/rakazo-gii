@@ -205,6 +205,8 @@ export function createBotAccess(deps: BotAccessDeps) {
 
   /** The Chiefs whose Space has another bot with this id or name. */
   async function botsFoldedInto(chiefs: Array<PublicBot & { actor: Actor }>, ref: string) {
+    // Postgres stores no NUL byte, so such a ref names no bot and must not reach the query.
+    if (ref.includes("\u0000")) return [];
     const found = await Promise.all(
       chiefs
         .filter(
