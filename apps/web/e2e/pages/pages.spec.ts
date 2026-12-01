@@ -796,6 +796,12 @@ test("a bot's page shows in its reply, opens full screen, is shared by link and 
   await expect(
     page.getByTestId("message-user-bubble").filter({ hasText: "make the churn tile red" }),
   ).toBeVisible();
+  // A message sent while a turn is still running joins that turn and, with the scripted model,
+  // goes unanswered, so the next send waits for this reply and for the run to end.
+  await expect(
+    page.getByTestId("transcript").getByText("done. i handled: make the churn tile red"),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
   // It replies to the page's card, so the bot reads which page it is about by id.
   const history = await rpc<{
     messages: Array<{ id: string; replyToMessageId?: string; blocks: Array<{ kind: string }> }>;
