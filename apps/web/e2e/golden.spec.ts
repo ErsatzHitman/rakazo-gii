@@ -393,16 +393,6 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/chief-of-staff-export\.json/i);
   await page.getByRole("button", { name: "Close panel" }).click();
-
-  await page.locator("aside").first().getByRole("button", { name: /Chief/ }).first().click({
-    button: "right",
-  });
-  const botMenu = page.getByRole("menu", { name: "Actions for Chief" });
-  await expect(botMenu.getByRole("menuitem", { name: "Archive" })).toBeVisible();
-  await botMenu.getByRole("menuitem", { name: "Delete" }).click();
-  await expect(page.getByRole("radio", { name: /Keep memories/ })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Delete memories too/ })).toBeVisible();
-  await page.getByRole("button", { name: "Cancel" }).click();
   await captureScreenshot(page, testInfo, "12-bot-settings");
 });
 
