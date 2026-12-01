@@ -17,6 +17,10 @@ import {
   ZOOM_TOOL,
 } from "../../tools/builtin-optchat.tool-definition.js";
 import {
+  FIND_SPECIALIST_TOOL,
+  SPECIALIST_TOOL_NAMES,
+} from "../../tools/builtin-specialists.tool-definition.js";
+import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
   ROUTINE_RUN_HIDDEN_TOOLS,
@@ -46,6 +50,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   "search_history",
   "request_takeover",
   "run_subagent",
+  FIND_SPECIALIST_TOOL,
   "task_catalog",
   ZOOM_TOOL,
   DATE_TOOL,
@@ -128,6 +133,7 @@ const BACKGROUND_DROPPED_TOOL_NAMES: ReadonlySet<string> = new Set([
 /** Delegation stays one level deep; account settings and direct replies remain the parent's. */
 export const SUBAGENT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   "run_subagent",
+  ...SPECIALIST_TOOL_NAMES,
   "spawn_bot",
   "message_user",
   "call_user",

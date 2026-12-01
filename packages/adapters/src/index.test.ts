@@ -222,6 +222,10 @@ describe("builtin tools", () => {
     }
     for (const name of [
       "run_subagent",
+      "find_specialist",
+      "create_specialist",
+      "update_specialist",
+      "retire_specialist",
       "spawn_bot",
       "update_bot",
       "message_user",
@@ -229,6 +233,7 @@ describe("builtin tools", () => {
     ]) {
       expect(helper, name).not.toContain(name);
     }
+    expect(owner).toEqual(expect.arrayContaining(["find_specialist", "create_specialist"]));
   });
 
   it.each([false, true])(

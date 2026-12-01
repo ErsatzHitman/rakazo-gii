@@ -66,6 +66,7 @@ describePostgres("specialists of the Chief of Staff (PostgreSQL)", () => {
       card?: Partial<Extract<MessageBlock, { kind: "subagent" }>>;
       completedAt?: Date;
       userId?: string;
+      profile?: { id: string; version: number };
     },
   ) {
     const { actor, chiefId, threadId } = scene;
@@ -111,6 +112,8 @@ describePostgres("specialists of the Chief of Staff (PostgreSQL)", () => {
         sourceMessageId: message.id,
         startedAt: new Date(),
         completedAt: input.completedAt,
+        specialistProfileId: input.profile?.id,
+        specialistProfileVersion: input.profile?.version,
       },
     });
     return { run, message, helperThread };
@@ -197,6 +200,38 @@ describePostgres("specialists of the Chief of Staff (PostgreSQL)", () => {
       endedAt: expect.any(String),
     });
     expect(rows.find((row) => row.runId === stopped.run.id)?.result).toBeNull();
+  });
+
+  it("names the saved specialist a helper started from, with the version it started with", async () => {
+    const scene = await space();
+    const profile = await system.specialistProfile.create({
+      data: {
+        spaceId: scene.actor.spaceId,
+        userId: scene.actor.userId,
+        name: "Research analyst",
+        description: "Finds sources",
+        instructions: "Cite everything.",
+        version: 3,
+      },
+    });
+    await specialist(scene, {
+      name: "Venue scout",
+      status: "running",
+      profile: { id: profile.id, version: 2 },
+    });
+    await specialist(scene, { name: "One-off", status: "running" });
+    await system.specialistProfile.update({ where: { id: profile.id }, data: { name: "Analyst" } });
+
+    const rows = await client(scene.actor).specialists.list();
+
+    expect(
+      rows.map((row) => [row.name, row.profileId, row.profileName, row.profileVersion]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["Venue scout", profile.id, "Analyst", 2],
+        ["One-off", null, null, null],
+      ]),
+    );
   });
 
   it("opens a specialist's own conversation for the person whose run it is", async () => {

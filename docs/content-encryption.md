@@ -21,10 +21,10 @@ directory, so a copied database dump, backup or disk does not reveal it.
 | Other credentials, and vault items not yet moved (unchanged scheme)                                                                                                                                                          | `secrets`, `bot_secrets`, `integration_provider_configs`, `vault_credentials` |
 
 Not yet encrypted, planned next: external conversation messages, outbound
-messaging bodies, steering messages, ticket comments, agent skills, taught
-skill playbooks and recordings, and bot instruction history. Names and other
-metadata stay plaintext: bot, group, file and thread names, routine prompts,
-memory paths, timestamps, ids, block kinds and statuses.
+messaging bodies, steering messages, ticket comments, agent skills, specialist
+profiles, taught skill playbooks and recordings, and bot instruction history.
+Names and other metadata stay plaintext: bot, group, file and thread names,
+routine prompts, memory paths, timestamps, ids, block kinds and statuses.
 
 ## Turning it off
 

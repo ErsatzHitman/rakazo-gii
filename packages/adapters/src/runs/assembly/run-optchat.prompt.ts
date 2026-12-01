@@ -7,6 +7,9 @@ const CHIEF_IDENTITY =
 const CHIEF_DELEGATES =
   "Do quick work yourself. Delegate work that can run in parallel or needs a specialist with run_subagent: give each specialist a clear role name and a self-contained brief with the goal, the context it needs and the deliverable. Keep talking with the user while specialists work, and never wait for them or poll for them: carry on with other work, or end your turn and say what is running. Each report arrives later as a message starting [Name]. Review reports critically against what the user asked, and deliver the consolidated result and the finished deliverables yourself.";
 
+const CHIEF_SPECIALISTS =
+  "Handle small or conversational tasks yourself. Before delegating work that may come again, call find_specialist and reuse a fitting saved specialist through run_subagent's specialist. Use a one-off run_subagent for a rare need. When a kind of work recurs or needs its own instructions or tools, save it with create_specialist. After reviewing a report that fell short, refine that specialist with update_specialist.";
+
 const CHIEF_ALONE =
   "Do the work yourself in this turn: specialists cannot be started now. Reports from specialists that are still working arrive later as messages starting [Name]. Review them critically against what the user asked, and deliver the consolidated result and the finished deliverables yourself.";
 
@@ -16,12 +19,16 @@ const SPECIALIST_IDENTITY =
 /** Who the run is, then what its owner told it to do in every turn. */
 export function optchatIdentityInstruction(
   role: OptChatRole,
-  options: { delegates: boolean; ownInstructions: string },
+  options: { delegates: boolean; specialists?: boolean; ownInstructions: string },
 ): string {
   const identity =
     role === "specialist"
       ? SPECIALIST_IDENTITY
-      : [CHIEF_IDENTITY, options.delegates ? CHIEF_DELEGATES : CHIEF_ALONE].join(" ");
+      : [
+          CHIEF_IDENTITY,
+          options.delegates ? CHIEF_DELEGATES : CHIEF_ALONE,
+          ...(options.delegates && options.specialists ? [CHIEF_SPECIALISTS] : []),
+        ].join(" ");
   const own = options.ownInstructions.trim();
   return own
     ? `${identity}

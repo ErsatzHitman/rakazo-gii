@@ -224,6 +224,20 @@ export const AccountExportRecordSchema = z.discriminatedUnion("type", [
     files: json.nullable(),
     createdAt: IsoDate,
   }),
+  /** Specialists the user's Chief of Staff saved in the space. Their use counts and versions start over on import. */
+  z.object({
+    type: z.literal("specialist_profile"),
+    id: Id,
+    name: z.string(),
+    description: z.string(),
+    instructions: z.string(),
+    skills: z.array(z.string()),
+    toolScope: z.array(z.string()).nullable(),
+    modelProvider: z.string().nullable(),
+    modelId: z.string().nullable(),
+    retiredAt: IsoDate.nullable(),
+    createdAt: IsoDate,
+  }),
   /** Only in spaces the user owns. */
   z.object({
     type: z.literal("board"),

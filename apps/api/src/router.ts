@@ -74,6 +74,7 @@ import { pagesRoutes } from "./routes/pages.js";
 import { paymentWalletRoutes } from "./routes/payment-wallet.js";
 import { routinesRoutes } from "./routes/routines.js";
 import { spacesRoutes } from "./routes/spaces.js";
+import { specialistProfilesRoutes } from "./routes/specialist-profiles.js";
 import { specialistsRoutes } from "./routes/specialists.js";
 import { spendingLimitRoutes } from "./routes/spending-limit.js";
 import { threadsRoutes } from "./routes/threads.js";
@@ -232,6 +233,7 @@ export function createRouter(deps: RouterDeps) {
     ...paymentWalletRoutes(ctx),
     ...spendingLimitRoutes(ctx),
     ...specialistsRoutes(ctx),
+    ...specialistProfilesRoutes(ctx),
   });
 }
 

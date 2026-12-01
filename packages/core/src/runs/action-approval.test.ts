@@ -68,6 +68,7 @@ describe("toolRequiresApproval", () => {
     expect(toolRequiresApproval("forget_memory", false)).toBe(true);
     expect(toolRequiresApproval("delete_shared_memory", false)).toBe(true);
     expect(toolRequiresApproval("skill_delete", false)).toBe(true);
+    expect(toolRequiresApproval("retire_specialist", false)).toBe(true);
     expect(toolRequiresApproval("remove_mcp_server", false)).toBe(true);
     expect(toolRequiresApproval("list_secrets", false)).toBe(false);
     // A random value the bot cannot read exposes nothing, and never replaces a saved credential.
@@ -95,6 +96,7 @@ describe("toolRequiresApproval", () => {
       "remember",
       "spawn_bot",
       "run_subagent",
+      "find_specialist",
     ]) {
       expect(toolRequiresApproval(name, false)).toBe(false);
     }
@@ -1025,13 +1027,17 @@ describe("savedContextWriteNeedsReview", () => {
   const readOutside = async () => true;
   const readNothing = async () => false;
 
-  it.each(["remember", "save_memory", "skill_create", "skill_update"])(
-    "reviews %s only once outside content entered the run",
-    async (name) => {
-      await expect(savedContextWriteNeedsReview(name, readOutside)).resolves.toBe(true);
-      await expect(savedContextWriteNeedsReview(name, readNothing)).resolves.toBe(false);
-    },
-  );
+  it.each([
+    "remember",
+    "save_memory",
+    "skill_create",
+    "skill_update",
+    "create_specialist",
+    "update_specialist",
+  ])("reviews %s only once outside content entered the run", async (name) => {
+    await expect(savedContextWriteNeedsReview(name, readOutside)).resolves.toBe(true);
+    await expect(savedContextWriteNeedsReview(name, readNothing)).resolves.toBe(false);
+  });
 
   it("leaves other tools alone and does not check the run for them", async () => {
     let checked = false;

@@ -92,8 +92,22 @@ function SpecialistBody({
   statusWord: ReturnType<typeof useSpecialistStatusWord>;
 }) {
   const active = specialistIsActive(specialist.status);
+  // A run is named after its profile unless the Chief chose another name, so the line is only for that case.
+  const profileLine =
+    specialist.profileName && specialist.profileName !== specialist.name
+      ? `${specialist.profileName} v${specialist.profileVersion}`
+      : null;
   return (
     <>
+      {profileLine ? (
+        <p
+          dir="auto"
+          data-testid="specialist-profile-line"
+          className="text-body-sm text-muted-foreground wrap-anywhere"
+        >
+          {profileLine}
+        </p>
+      ) : null}
       <p
         data-testid="specialist-status"
         className={`text-body font-medium ${specialistStatusClass(specialist.status)}`}

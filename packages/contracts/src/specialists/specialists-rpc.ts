@@ -14,6 +14,11 @@ export const SpecialistSchema = z.object({
   /** The specialist's role. */
   name: z.string(),
   task: z.string(),
+  /** The saved specialist it runs as, when it was started from one. */
+  profileId: Id.nullable(),
+  profileName: z.string().nullable(),
+  /** The version of the profile it started with. */
+  profileVersion: z.number().int().nullable(),
   status: SpecialistStatus,
   /** What it is doing now, while it works. */
   progress: z.string().nullable(),

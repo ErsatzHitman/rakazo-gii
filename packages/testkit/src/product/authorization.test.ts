@@ -543,6 +543,11 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["agentSkills/create", { name: "Unauthenticated", description: "Nope", body: "Steps" }],
       ["agentSkills/update", { skillId: "missing-skill", description: "Nope" }],
       ["agentSkills/remove", { skillId: "missing-skill" }],
+      ["specialistProfiles/list"],
+      ["specialistProfiles/get", { id: "missing-profile" }],
+      ["specialistProfiles/update", { id: "missing-profile", name: "Nope" }],
+      ["specialistProfiles/retire", { id: "missing-profile" }],
+      ["specialistProfiles/restore", { id: "missing-profile" }],
       ["capabilities/list"],
       ["capabilities/sourcePresets"],
       ["capabilities/install", capabilityInput("Unauthenticated")],
@@ -794,6 +799,15 @@ describeWithDatabase("API authorization and resource isolation", () => {
         recording: { events: [], snapshots: [] },
       },
     });
+    const ownerSpecialist = await db.specialistProfile.create({
+      data: {
+        spaceId: ownerActor.spaceId,
+        userId: ownerActor.userId,
+        name: "Owner Specialist",
+        description: "Owner-only specialist",
+        instructions: "Do the private thing.",
+      },
+    });
     const ownerAgentSkill = await rpc<{ id: string }>(app, owner, "agentSkills/create", {
       name: "Owner Recipe",
       description: "Owner-only shared skill",
@@ -993,6 +1007,10 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["agentSkills/get", { skillId: ownerAgentSkill.id }],
       ["agentSkills/update", { skillId: ownerAgentSkill.id, description: "Stolen" }],
       ["agentSkills/remove", { skillId: ownerAgentSkill.id }],
+      ["specialistProfiles/get", { id: ownerSpecialist.id }],
+      ["specialistProfiles/update", { id: ownerSpecialist.id, name: "Stolen" }],
+      ["specialistProfiles/retire", { id: ownerSpecialist.id }],
+      ["specialistProfiles/restore", { id: ownerSpecialist.id }],
       ["memory/update", { documentId: ownerMemory.id, content: "stolen" }],
       ["connections/complete", { connectionId: ownerConnection.connectionId }],
     ] satisfies Array<[string, unknown]>;
@@ -1010,6 +1028,9 @@ describeWithDatabase("API authorization and resource isolation", () => {
     expect(await rpc<Array<{ id: string }>>(app, intruder, "agentSkills/list")).not.toContainEqual(
       expect.objectContaining({ id: ownerAgentSkill.id }),
     );
+    expect(
+      await rpc<Array<{ id: string }>>(app, intruder, "specialistProfiles/list"),
+    ).not.toContainEqual(expect.objectContaining({ id: ownerSpecialist.id }));
     expect(await rpc<Array<{ id: string }>>(app, intruder, "connections/list")).not.toContainEqual(
       expect.objectContaining({ id: ownerConnection.connectionId }),
     );

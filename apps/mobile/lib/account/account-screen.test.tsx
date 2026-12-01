@@ -892,6 +892,7 @@ it.each([false, true])(
       const links = [
         "Integrations",
         "Skills",
+        "Specialists",
         "Artifacts",
         "Pages shared with you",
         "General",

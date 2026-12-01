@@ -37,8 +37,36 @@ function providerIds(provider: unknown): string[] | null {
   return null;
 }
 
+function profileRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "profile-1",
+    spaceId: "space",
+    userId: "user",
+    name: "Venue scout",
+    description: "Compares venues",
+    instructions: "Always rank venues by price.",
+    skills: ["Venue checklist"],
+    toolScope: ["web", "read_file"],
+    modelProvider: null,
+    modelId: null,
+    version: 3,
+    source: "chief",
+    useCount: 0,
+    lastUsedAt: null,
+    retiredAt: null,
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+    ...overrides,
+  };
+}
+
 function harness(
-  overrides: { trigger?: string; threadBotId?: string | null; providers?: string[] } = {},
+  overrides: {
+    trigger?: string;
+    threadBotId?: string | null;
+    providers?: string[];
+    profiles?: Record<string, unknown>[];
+  } = {},
 ) {
   const createRun = vi.fn(async (_args: unknown) => ({ id: "helper-run" }));
   const credentials = (overrides.providers ?? []).map((provider) => ({
@@ -72,9 +100,22 @@ function harness(
       count: vi.fn(async () => 0),
       create: createRun,
     },
+    specialistProfile: { updateMany: vi.fn(async (_args: unknown) => ({ count: 1 })) },
   };
   const prisma = {
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
+    specialistProfile: { findMany: vi.fn(async () => overrides.profiles ?? []) },
+    agentSkill: {
+      findMany: vi.fn(async () => [
+        {
+          id: "skill-1",
+          name: "Venue checklist",
+          description: "What to check",
+          content: "Check capacity, price and access.",
+          source: "user",
+        },
+      ]),
+    },
     userModelCredential: {
       findMany: vi.fn(async (args?: { where?: { provider?: unknown } }) => {
         const ids = providerIds(args?.where?.provider);
@@ -263,6 +304,72 @@ describe("starting a background helper", () => {
         }),
       }),
     );
+  });
+
+  describe("a saved specialist", () => {
+    const SAVED = { ...START, name: "", specialist: "venue scout" };
+
+    it("runs from its profile at the version it was read, and counts the use", async () => {
+      const h = harness({ profiles: [profileRow()] });
+      await expect(startBackgroundHelper(h.ctx, SAVED)).resolves.toMatchObject({
+        ok: true,
+        name: "Venue scout",
+      });
+      expect(h.tx.specialistProfile.updateMany).toHaveBeenCalledWith({
+        where: { id: "profile-1", spaceId: "space", version: 3, retiredAt: null },
+        data: { useCount: { increment: 1 }, lastUsedAt: expect.any(Date) },
+      });
+      expect(h.createRun).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          specialistProfileId: "profile-1",
+          specialistProfileVersion: 3,
+          specialistToolScope: ["web", "read_file"],
+        }),
+        select: { id: true },
+      });
+      const [{ data }] = h.tx.task.create.mock.calls[0] as unknown as [
+        { data: { prompt: string } },
+      ];
+      expect(data.prompt).toContain("Always rank venues by price.");
+      expect(data.prompt).toContain("Check capacity, price and access.");
+      expect(data.prompt.startsWith("You are a background helper")).toBe(true);
+    });
+
+    it("starts nothing when the profile changed or was retired since it was read", async () => {
+      const h = harness({ profiles: [profileRow()] });
+      h.tx.specialistProfile.updateMany.mockResolvedValue({ count: 0 });
+      await expect(startBackgroundHelper(h.ctx, SAVED)).resolves.toEqual({
+        error: expect.stringContaining("changed or was retired"),
+      });
+      expect(h.createRun).not.toHaveBeenCalled();
+      const missing = harness();
+      await expect(startBackgroundHelper(missing.ctx, SAVED)).resolves.toEqual({
+        error: expect.stringContaining("find_specialist"),
+      });
+      expect(missing.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("prefers a model named in the call to its own, and falls back when its own is gone", async () => {
+      const own = { modelProvider: "opencode-go", modelId: "claude-haiku-5-5" };
+      const called = harness({
+        providers: ["opencode-go", "opencode"],
+        profiles: [profileRow(own)],
+      });
+      await startBackgroundHelper(called.ctx, {
+        ...SAVED,
+        modelProvider: "opencode",
+        modelId: "gpt-5-5",
+      });
+      expect(called.createRun.mock.calls[0]?.[0]).toMatchObject({
+        data: { modelProvider: "opencode", modelPinned: true },
+      });
+      const gone = harness({ profiles: [profileRow(own)] });
+      await expect(startBackgroundHelper(gone.ctx, SAVED)).resolves.toMatchObject({
+        ok: true,
+        note: expect.stringContaining("saved model was not used"),
+      });
+      expect(gone.createRun.mock.calls[0]?.[0]).not.toHaveProperty("data.modelPinned");
+    });
   });
 
   it("refuses a model whose provider the user declined in this Space", async () => {

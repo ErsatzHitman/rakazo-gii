@@ -20,6 +20,9 @@ const specialist = (overrides: Partial<Specialist> = {}): Specialist => ({
   result: null,
   startedAt: "2026-01-01T10:00:00.000Z",
   endedAt: null,
+  profileId: null,
+  profileName: null,
+  profileVersion: null,
   ...overrides,
 });
 

@@ -135,6 +135,9 @@ const specialist = (overrides: Partial<Specialist> = {}): Specialist => ({
   result: null,
   startedAt: "2026-01-01T10:00:00.000Z",
   endedAt: null,
+  profileId: null,
+  profileName: null,
+  profileVersion: null,
   ...overrides,
 });
 const message = (id: string, role: "user" | "bot", text: string) =>
@@ -272,6 +275,23 @@ describe("specialist detail", () => {
     expect(action.label).toBe("Stop");
     await act(async () => action.onPress());
     expect(calls("specialists/stop")[0]?.[1]).toEqual({ runId: "run-1" });
+  });
+
+  it("names the profile a run was made from only when the run goes by another name", async () => {
+    detail = {
+      ...specialist({ profileId: "p1", profileName: "Vendor analyst", profileVersion: 2 }),
+      transcript: null,
+    };
+    mocks.params.current = { runId: "run-1" };
+    await render(() => createElement(SpecialistScreen));
+    expect(text()).toContain("Vendor analyst");
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    queryClient.clear();
+    detail = { ...detail, name: "Vendor analyst" };
+    await render(() => createElement(SpecialistScreen));
+    expect(text().match(/Vendor analyst/g)).toBeNull();
   });
 
   it("shows a finished specialist's report as markdown and offers no Stop", async () => {

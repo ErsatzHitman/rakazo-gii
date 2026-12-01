@@ -7,6 +7,7 @@ import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js
 import { personSpeaker } from "../../runtime/context/history-speakers.js";
 import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
+import { FIND_SPECIALIST_TOOL } from "../../tools/builtin-specialists.tool-definition.js";
 import { promptVersion } from "../assembly/prompt-version.js";
 import type { AssembledTurn } from "../assembly/run-assembly.js";
 import {
@@ -208,6 +209,7 @@ function modelTurnRequest(
               delegates:
                 backgroundHelpersAllowed({ trigger: run.trigger }) &&
                 tools.some((tool) => tool.name === "run_subagent"),
+              specialists: tools.some((tool) => tool.name === FIND_SPECIALIST_TOOL),
               ownInstructions: bot.instructions ?? "",
             })
           : runIdentityInstruction(bot, run.trigger),

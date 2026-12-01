@@ -149,6 +149,26 @@ describe("private task tools after shared-channel messages", () => {
     }
   });
 
+  it("refuses a saved specialist but not a one-off helper after a shared-channel message", async () => {
+    const ctx = {
+      deps: { prisma: { steeringMessage: { findFirst: async () => null } } },
+      run: {},
+      bot: {},
+      state: {},
+      runId: "run-1",
+      source: { messagingChannelRun: true },
+    };
+    const call = (args: Record<string, unknown>) =>
+      prepareToolRequest(
+        ctx as never,
+        { name: "run_subagent", args, executionId: "call-1" } as ToolRequest,
+      );
+    await expect(call({ task: "Dig", specialist: "Researcher" })).resolves.toEqual({
+      error: "This tool is unavailable after a shared-channel message.",
+    });
+    await expect(call({ task: "Dig" })).resolves.toBeUndefined();
+  });
+
   it.each(["user", "bot_message", "webhook"])(
     "keeps %s task tools available without a channel message",
     async (trigger) => {

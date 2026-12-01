@@ -118,7 +118,13 @@ export const fleetTools: ConnectorTool[] = [
       properties: {
         name: {
           type: "string",
-          description: "The specialist's role, short, e.g. Researcher or Deck builder.",
+          description:
+            "The specialist's role, short, e.g. Researcher or Deck builder. Defaults to the saved specialist's name.",
+        },
+        specialist: {
+          type: "string",
+          description:
+            "Name of a saved specialist from find_specialist: its instructions, skills, tools and model apply.",
         },
         task: {
           type: "string",
@@ -138,7 +144,7 @@ export const fleetTools: ConnectorTool[] = [
           description: "Model id or provider/id. Set together with model_provider.",
         },
       },
-      required: ["name", "task"],
+      required: ["task"],
     },
   },
   {

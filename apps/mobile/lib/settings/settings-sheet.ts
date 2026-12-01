@@ -33,6 +33,8 @@ const settingsScreens = new Set([
   "skills",
   "space",
   "spaces",
+  "specialist-profile",
+  "specialist-profiles",
   "spending-limit",
   "team-conversation",
   "tool-source",

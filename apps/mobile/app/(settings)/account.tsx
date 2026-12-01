@@ -257,6 +257,11 @@ export default function Account() {
       icon: { ios: "scroll", android: "document-text-outline" },
     },
     {
+      title: t`Specialists`,
+      href: "/specialist-profiles",
+      icon: { ios: "person.2", android: "people-outline" },
+    },
+    {
       title: t`Artifacts`,
       href: "/artifacts",
       icon: { ios: "folder", android: "folder-outline" },

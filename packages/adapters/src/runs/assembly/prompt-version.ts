@@ -85,6 +85,11 @@ export function promptVersionParts() {
       ...[true, false].map((delegates) =>
         optchatIdentityInstruction(role, { delegates, ownInstructions: "Do the job." }),
       ),
+      optchatIdentityInstruction(role, {
+        delegates: true,
+        specialists: true,
+        ownInstructions: "Do the job.",
+      }),
       ...toolSets.map((disabledBuiltinTools) =>
         userTurnInstructions({
           botInstructions: "",

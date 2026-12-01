@@ -69,6 +69,9 @@ export default function SpecialistScreen() {
           >
             {specialistStatusWord(specialist.status)}
           </Text>
+          {specialist.profileName && specialist.profileName !== specialist.name ? (
+            <Text style={styles.progress}>{specialist.profileName}</Text>
+          ) : null}
           {specialist.task ? (
             <Text selectable style={styles.task}>
               {specialist.task}

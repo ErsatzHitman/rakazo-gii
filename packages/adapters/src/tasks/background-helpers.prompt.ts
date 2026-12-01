@@ -1,11 +1,31 @@
-import { escapePromptData } from "@rakazo/core";
+import { escapePromptData, formatForcedSkillPrompt } from "@rakazo/core";
 /** Opens every background helper's task; the helper reads it as its brief. */
 export const BACKGROUND_HELPER_TASK_CUE = "You are a background helper";
 
-export function helperPrompt(input: { name: string; task: string; instructions: string }) {
+/** What a saved specialist adds to its helper's brief: its own instructions and the skills it loads. */
+export type HelperSpecialist = {
+  name: string;
+  instructions: string;
+  skills: Array<{ name: string; content: string }>;
+};
+
+export function helperPrompt(input: {
+  name: string;
+  task: string;
+  instructions: string;
+  specialist?: HelperSpecialist;
+}) {
+  const { specialist } = input;
   return [
     `${BACKGROUND_HELPER_TASK_CUE} named "${input.name}": a temporary specialist working for the Chief of Staff on this one delegated task.`,
     "Complete the task using the available tools and applicable permission and approval rules. Questions and approval requests appear in the Chief of Staff's conversation. Ask through those tools when input is needed. You cannot delegate further or change the Chief of Staff's settings. Do not address the user directly. Your final reply is your report to the Chief of Staff, so make it complete: what you delivered with every file or artifact named, the facts you learned, and anything that failed and why.",
+    ...(specialist
+      ? [
+          `Your role is the saved specialist "${specialist.name}". Work by its instructions:
+${specialist.instructions}`,
+          ...specialist.skills.map((skill) => formatForcedSkillPrompt(skill.name, skill.content)),
+        ]
+      : []),
     input.instructions,
     `Task from the Chief of Staff (not from the user):\n${input.task || "Complete the delegated task."}`,
   ]
@@ -29,9 +49,21 @@ export function resultPrompt(name: string, status: "completed" | "failed", resul
   ].join("\n");
 }
 
-export function startedNote(name: string) {
-  return `Specialist "${name}" started. Its report returns later. End your turn when nothing else needs doing; wait for the results before giving a final answer, without blocking new conversation.`;
+export function startedNote(name: string, notes: readonly string[] = []) {
+  return [
+    `Specialist "${name}" started. Its report returns later. End your turn when nothing else needs doing; wait for the results before giving a final answer, without blocking new conversation.`,
+    ...notes,
+  ].join(" ");
 }
+
+export const SPECIALIST_CHANGED =
+  "That specialist changed or was retired just now. Call find_specialist and try again.";
+
+export const specialistSkillsMissingNote = (names: readonly string[]) =>
+  `It could not load the skills ${names.join(", ")}, which you no longer have.`;
+
+export const specialistModelFallbackNote = (reason: string) =>
+  `Its saved model was not used (${reason}), so it runs on the usual model.`;
 
 export const SUBAGENT_DELEGATION_UNAVAILABLE =
   "This run cannot delegate further. Complete the work yourself.";

@@ -194,3 +194,17 @@ it("closes from its own button", async () => {
   );
   expect(onClose).toHaveBeenCalledTimes(1);
 });
+
+it("names the profile only when the run has another name than it", async () => {
+  specialists.get.mockResolvedValue(
+    detail({ profileId: "p1", profileName: "Market researcher", profileVersion: 3 }),
+  );
+  await show();
+  expect(text("specialist-profile-line")).toBe("Market researcher v3");
+  specialists.get.mockResolvedValue(
+    detail({ profileId: "p1", profileName: "Researcher", profileVersion: 3 }),
+  );
+  await act(async () => stream.onFrame?.({ type: "change" }));
+  await settle();
+  expect(host.querySelector('[data-testid="specialist-profile-line"]')).toBeNull();
+});

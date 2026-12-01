@@ -44,17 +44,19 @@ const RUN_SELECT = {
   createdAt: true,
   startedAt: true,
   completedAt: true,
+  specialistProfileId: true,
+  specialistProfileVersion: true,
 } satisfies Prisma.RunSelect;
 type SpecialistRun = Prisma.RunGetPayload<{ select: typeof RUN_SELECT }>;
 
-type ChiefChat = { botId: string; threadId: string; target: ThreadTarget };
+type ChiefChat = { spaceId: string; botId: string; threadId: string; target: ThreadTarget };
 
 /** The Chief of Staff's conversation, when the Space has one the actor may open. */
 async function chiefChat(prisma: PrismaClient, actor: Actor): Promise<ChiefChat | null> {
   const botId = await findChiefId(prisma, actor.spaceId);
   if (!botId) return null;
   const target = await resolveThreadTarget(prisma, actor, { botId });
-  return { botId, threadId: target.threadId, target };
+  return { spaceId: actor.spaceId, botId, threadId: target.threadId, target };
 }
 
 const specialistRuns = (actor: Actor, chief: ChiefChat) => ({
@@ -111,6 +113,19 @@ async function toSpecialists(
       })
     ).map((message) => [message.id, storedMessageBlocks(message)]),
   );
+  const profileNames = new Map(
+    (
+      await prisma.specialistProfile.findMany({
+        where: {
+          spaceId: chief.spaceId,
+          id: {
+            in: runs.flatMap((run) => (run.specialistProfileId ? [run.specialistProfileId] : [])),
+          },
+        },
+        select: { id: true, name: true },
+      })
+    ).map((profile) => [profile.id, profile.name]),
+  );
   const rows = await Promise.all(
     runs.map(async (run): Promise<Specialist | null> => {
       const card = cards.get(run.sourceMessageId ?? "")?.find((block) => block.kind === "subagent");
@@ -123,6 +138,11 @@ async function toSpecialists(
         cardMessageId: run.sourceMessageId,
         name: card.name,
         task: card.task,
+        profileId: run.specialistProfileId,
+        profileName: run.specialistProfileId
+          ? (profileNames.get(run.specialistProfileId) ?? null)
+          : null,
+        profileVersion: run.specialistProfileVersion,
         status,
         progress: ended ? null : await latestProgress(prisma, run),
         result: ended && body ? (resultLimit ? truncatePlainText(body, resultLimit) : body) : null,

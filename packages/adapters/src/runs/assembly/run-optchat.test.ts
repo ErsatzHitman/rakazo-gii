@@ -199,6 +199,24 @@ describe("what a run that remembers its conversation is told", () => {
     ).toMatch(/standing instructions:\nBe brief\.$/);
   });
 
+  it("adds the specialist decision rule only where the saved specialists can be used", () => {
+    const base = optchatIdentityInstruction("chief", { delegates: true, ownInstructions: "" });
+    const withSpecialists = optchatIdentityInstruction("chief", {
+      delegates: true,
+      specialists: true,
+      ownInstructions: "",
+    });
+    expect(withSpecialists.startsWith(base)).toBe(true);
+    expect(withSpecialists).toContain("find_specialist");
+    expect(
+      optchatIdentityInstruction("chief", {
+        delegates: false,
+        specialists: true,
+        ownInstructions: "",
+      }),
+    ).not.toContain("find_specialist");
+  });
+
   it("keeps what varies per run out of the prompt", () => {
     const all = [
       optchatViewInstruction("chief"),

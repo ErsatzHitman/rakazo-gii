@@ -838,6 +838,24 @@ class AccountImporter implements ArchiveSink {
           },
         });
         return;
+      case "specialist_profile":
+        await prisma.specialistProfile.create({
+          data: {
+            id: newId(),
+            spaceId,
+            userId,
+            name: record.name,
+            description: record.description,
+            instructions: record.instructions,
+            skills: record.skills,
+            toolScope: record.toolScope ?? Prisma.DbNull,
+            modelProvider: record.modelProvider,
+            modelId: record.modelId,
+            retiredAt: record.retiredAt ? new Date(record.retiredAt) : null,
+            createdAt: new Date(record.createdAt),
+          },
+        });
+        return;
       case "board":
         if (space.boardId) throw unreadable();
         space.boardId = newId();

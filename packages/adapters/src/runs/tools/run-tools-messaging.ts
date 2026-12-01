@@ -264,10 +264,10 @@ export const messagingTools: ToolHandlers = {
     const { args } = call;
     return call.finish(
       await startBackgroundHelper(ctx, {
-        name:
-          String(args.name ?? "helper")
-            .trim()
-            .slice(0, 80) || "helper",
+        name: String(args.name ?? "")
+          .trim()
+          .slice(0, 80),
+        specialist: String(args.specialist ?? "").trim(),
         task: redactSecrets(String(args.task ?? "").trim(), ctx.secrets),
         instructions: redactSecrets(String(args.instructions ?? "").trim(), ctx.secrets),
         modelProvider: String(args.model_provider ?? "").trim(),

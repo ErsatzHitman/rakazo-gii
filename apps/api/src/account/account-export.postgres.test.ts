@@ -258,6 +258,17 @@ describePostgres("account export (PostgreSQL)", () => {
           },
         ],
       });
+      await prisma.specialistProfile.create({
+        data: {
+          spaceId: ownedSpace,
+          userId: exporter,
+          name: "Researcher",
+          description: "Finds sources",
+          instructions: "Cite everything.",
+          skills: ["Mine"],
+          toolScope: ["web"],
+        },
+      });
       for (const spaceId of [ownedSpace, sharedSpace]) {
         const board = await prisma.board.create({ data: { spaceId, name: `Board ${spaceId}` } });
         const ticket = await prisma.ticket.create({
@@ -353,6 +364,7 @@ describePostgres("account export (PostgreSQL)", () => {
       "memory_document",
       "memory_revision",
       "agent_skill",
+      "specialist_profile",
       "board",
       "ticket",
       "ticket_comment",
@@ -551,6 +563,8 @@ describePostgres("account export (PostgreSQL)", () => {
               return record.content.includes("TANGERINE") ? [`revision ${record.content}`] : [];
             case "agent_skill":
               return [`skill ${record.name}`];
+            case "specialist_profile":
+              return [`specialist ${record.name} ${record.skills} ${record.toolScope}`];
             case "board":
               return [`board ${record.name}`];
             case "ticket":

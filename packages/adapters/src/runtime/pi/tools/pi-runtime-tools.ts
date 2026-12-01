@@ -240,7 +240,12 @@ export function describeToolActivity(
   if (toolName === "browser_snapshot") return "Reading the page";
   if (toolName === "browser_act") return "Using the page";
   if (toolName === "computer_act") return "Operating the computer";
-  if (toolName === "run_subagent") return `Delegating to helper: ${detail(record.name)}`;
+  if (toolName === "run_subagent")
+    return `Delegating to helper: ${detail(record.name || record.specialist)}`;
+  if (toolName === "find_specialist") return "Looking for a specialist";
+  if (toolName === "create_specialist") return `Creating specialist: ${detail(record.name)}`;
+  if (toolName === "update_specialist") return `Updating specialist: ${detail(record.name)}`;
+  if (toolName === "retire_specialist") return `Retiring specialist: ${detail(record.name)}`;
   if (toolName === "create_space") return `Creating space: ${detail(record.name)}`;
   if (toolName === "list_fleet") return "Checking your bots";
   if (toolName === "create_group") return `Creating group: ${detail(record.name)}`;
@@ -453,7 +458,8 @@ function toAgentTool(
       }
       if (tool.name === "run_subagent") {
         return {
-          name: String(raw.name ?? "helper"),
+          name: raw.name ? String(raw.name) : "",
+          specialist: raw.specialist ? String(raw.specialist) : "",
           task: String(raw.task ?? ""),
           instructions: raw.instructions ? String(raw.instructions) : "",
           model_provider: String(raw.model_provider ?? ""),

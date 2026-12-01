@@ -973,6 +973,7 @@ model Space {
   botEmailMessages            BotEmailMessage[]
   taughtSkills                TaughtSkill[]
   agentSkills                 AgentSkill[]
+  specialistProfiles          SpecialistProfile[]
   agentImports                AgentImport[]
   connections                 Connection[]
   capabilities                CapabilityInstall[]
@@ -1686,6 +1687,13 @@ model Run {
   computerUseStartedAt DateTime?
   // Original run for delegated work; authorization is recovered from its user message.
   delegatedFromRunId   String?
+  // The specialist profile a helper run started from, the version it started with, and the tool
+  // scope it was given (string[] or null for the helper's normal tools): the run keeps working
+  // from this snapshot when the profile is edited or retired. No foreign key: a profile only goes
+  // away with its Space, which takes its runs too, and a constraint on this table is not worth its lock.
+  specialistProfileId  String?
+  specialistProfileVersion Int?
+  specialistToolScope  Json?
   checkpoint           String?
   clientNonce          String?
   sourceMessageId      String?
@@ -2130,6 +2138,39 @@ model AgentSkill {
   @@index([installId])
   // Case-insensitive unique index agent_skills_spaceId_userId_name_lower_key is created in SQL.
   @@map("agent_skills")
+}
+
+/// A reusable specialist the Chief of Staff manages: instructions, skills and a narrower tool set.
+/// A run records the id and version it started with, so there is no revisions table.
+model SpecialistProfile {
+  id            String    @id @default(cuid())
+  spaceId       String
+  space         Space     @relation(fields: [spaceId], references: [id], onDelete: Cascade)
+  /// The member whose Chief made it; the only one who may edit, retire or restore it.
+  userId        String
+  name          String
+  /// One line: when to use this specialist.
+  description   String
+  instructions  String
+  /// Names of the skills it loads (string[]).
+  skills        Json      @default("[]")
+  /// null: the helper's normal tools. A list can only narrow them (string[] of tool names or areas).
+  toolScope     Json?
+  modelProvider String?
+  modelId       String?
+  /// Bumps on every update.
+  version       Int       @default(1)
+  /// chief | user
+  source        String    @default("chief")
+  useCount      Int       @default(0)
+  lastUsedAt    DateTime?
+  retiredAt     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([spaceId, retiredAt, lastUsedAt])
+  // Partial unique index specialist_profiles_spaceId_name_lower_key (active names, case-insensitive) is created in SQL.
+  @@map("specialist_profiles")
 }
 
 model Connection {

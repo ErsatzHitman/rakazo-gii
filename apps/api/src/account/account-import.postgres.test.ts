@@ -281,6 +281,19 @@ function sourceRecords(): AccountExportRecord[] {
       files: null,
       createdAt: at,
     },
+    {
+      type: "specialist_profile",
+      id: "src-specialist",
+      name: "Researcher",
+      description: "Finds sources",
+      instructions: "Cite everything.",
+      skills: ["triage"],
+      toolScope: null,
+      modelProvider: null,
+      modelId: null,
+      retiredAt: null,
+      createdAt: at,
+    },
     { type: "board", id: "src-board", name: "Board", ticketPrefix: "ADA" },
     {
       type: "ticket",
@@ -566,6 +579,13 @@ describePostgres("account import (PostgreSQL)", () => {
       name: "triage",
       source: "user",
       allSpaces: false,
+    });
+    expect(await system.specialistProfile.findFirstOrThrow({ where: { spaceId } })).toMatchObject({
+      name: "Researcher",
+      instructions: "Cite everything.",
+      skills: ["triage"],
+      version: 1,
+      useCount: 0,
     });
     const board = await system.board.findUniqueOrThrow({
       where: { spaceId },

@@ -48,6 +48,7 @@ import {
   vaultCardUseOf,
   vaultLoginUseOf,
 } from "../../secrets/vault/vault-card-use.js";
+import { SPECIALIST_WRITE_TOOL_NAMES } from "../../tools/builtin-specialists.tool-definition.js";
 import {
   isFleetApprovalTool,
   modelLabel,
@@ -428,7 +429,11 @@ export async function prepareToolRequest(
       "This Space has one assistant, so this tool does not apply.",
     );
   if (
-    (SCHEDULE_TOOL_NAMES.has(name) || SKILL_TOOL_NAMES.has(name) || name === "remove_mcp_server") &&
+    (SCHEDULE_TOOL_NAMES.has(name) ||
+      SKILL_TOOL_NAMES.has(name) ||
+      SPECIALIST_WRITE_TOOL_NAMES.has(name) ||
+      (name === "run_subagent" && String(args.specialist ?? "").trim() !== "") ||
+      name === "remove_mcp_server") &&
     (ctx.source.messagingChannelRun ||
       (await deps.prisma.steeringMessage.findFirst({
         where: {

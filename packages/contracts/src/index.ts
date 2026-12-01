@@ -88,6 +88,8 @@ export * from "./skills/taught-skills.js";
 export * from "./spaces/groups.js";
 export * from "./spaces/organization.js";
 export * from "./spaces/space.js";
+export * from "./specialists/specialist-profiles.js";
+export * from "./specialists/specialist-profiles-rpc.js";
 export * from "./specialists/specialists-rpc.js";
 export * from "./text/link-label.js";
 export * from "./text/markdown-text.js";
