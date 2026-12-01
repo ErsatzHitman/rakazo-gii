@@ -114,11 +114,12 @@ test("an owner invites someone by link and both see the space's members", async 
   await ownerPage.reload();
   await expect(ownerPage.getByText("Bob Invitee", { exact: true })).toBeVisible();
   // The Space with someone from outside is marked in the sidebar, for screen readers too.
-  const homeHeading = ownerPage
+  const homeSection = ownerPage
     .locator("aside")
     .first()
-    .getByRole("button", { name: "Collapse Home, Shared with guests", exact: true });
-  await expect(homeHeading.locator("svg.lucide-globe")).toBeVisible();
+    .locator(`[data-sidebar-space="${home.id}"]`);
+  await expect(homeSection.locator("svg.lucide-globe")).toBeVisible();
+  await expect(homeSection.getByText("Shared with guests", { exact: true })).toHaveCount(1);
   await captureScreenshot(ownerPage, testInfo, "shared-thread-owner");
 
   // The link was single use. Leave the chat first: its open streams react to the session

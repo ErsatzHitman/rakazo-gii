@@ -63,6 +63,11 @@ export function SidebarRoster({
                     <Lock size={11} strokeWidth={2} aria-hidden="true" />
                   )}
                   <span className="truncate">{space.name}</span>
+                  {space.hasGuests ? (
+                    <span className="sr-only">
+                      <Trans>Shared with guests</Trans>
+                    </span>
+                  ) : null}
                 </span>
                 <IconTooltip label={settingsLabel}>
                   <Button

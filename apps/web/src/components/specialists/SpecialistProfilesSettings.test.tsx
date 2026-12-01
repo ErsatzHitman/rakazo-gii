@@ -114,7 +114,7 @@ function typeInto(element: HTMLInputElement | HTMLTextAreaElement, value: string
 }
 const field = (label: string) =>
   host.querySelector<HTMLInputElement | HTMLTextAreaElement>(
-    `#${[...host.querySelectorAll("label")].find((node) => node.textContent === label)!.htmlFor.replace(/:/g, "\\:")}`,
+    `#${CSS.escape([...host.querySelectorAll("label")].find((node) => node.textContent === label)!.htmlFor)}`,
   )!;
 
 it("lists active specialists, and retired ones only under their own heading", async () => {

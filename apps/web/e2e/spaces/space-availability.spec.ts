@@ -40,12 +40,13 @@ test("a new space chooses what it can use, and a skill can be limited to some sp
 
   // Continue switches to the new, empty space. Let that land before leaving it, or its late
   // remount overrides the click below or closes the Skills dialog.
-  const chiefs = page
-    .locator("aside")
-    .first()
-    .getByRole("button", { name: /^Chief/ });
-  await expect(chiefs).toHaveCount(1);
-  const personalChief = chiefs.first();
+  const sidebar = page.locator("aside").first();
+  await expect(sidebar.locator("[data-sidebar-space]")).toHaveCount(2);
+  const personalChief = sidebar
+    .locator("[data-sidebar-space]")
+    .filter({ hasText: "Personal" })
+    .getByTestId("chief-row");
+  await expect(personalChief).toHaveCount(1);
   await personalChief.click();
   await expect(personalChief).toHaveAttribute("aria-current", "page");
   await expect(page.getByPlaceholder("Message Chief")).toBeVisible();
