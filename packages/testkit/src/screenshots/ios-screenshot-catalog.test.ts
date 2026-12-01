@@ -19,6 +19,8 @@ const UNCOVERED: Record<string, string> = {
   "model-settings": "opens only for a model the catalog cannot describe; the fixtures connect none",
   share: "Android only: iOS has no share extension yet",
   specialist: "the catalog fixtures start no specialists",
+  "specialist-profile": "the catalog fixtures save no specialist profiles",
+  "specialist-profiles": "the catalog fixtures save no specialist profiles",
   specialists: "the catalog fixtures start no specialists",
 };
 
