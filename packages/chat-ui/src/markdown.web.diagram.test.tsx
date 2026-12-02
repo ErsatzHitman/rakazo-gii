@@ -6,6 +6,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatMarkdown } from "./markdown.web";
+import { steppedZoom } from "./markdown-diagram.web";
 
 // jsdom cannot lay out SVG, so Mermaid itself is replaced. The browser spec draws real diagrams.
 const mermaid = vi.hoisted(() => ({
@@ -105,6 +106,14 @@ ${source}
 
     await press("Copy diagram source");
     expect(writeText).toHaveBeenCalledWith(source);
+  });
+
+  it("never steps against its direction when fit lies beyond the steps", () => {
+    expect(steppedZoom(3.4, 1)).toBe(3.4);
+    expect(steppedZoom(3.4, -1)).toBe(3);
+    expect(steppedZoom(0.41, -1)).toBe(0.41);
+    expect(steppedZoom(0.41, 1)).toBe(0.5);
+    expect(steppedZoom(1, 1)).toBe(1.5);
   });
 
   it("draws a diagram repeated in one message once", async () => {

@@ -1,6 +1,6 @@
 import { Dialog, DialogClose, DialogContent, DialogTitle } from "@rakazo/ui-web";
 import type { CSSProperties } from "react";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { CloseIcon, ExpandIcon, FitIcon, ZoomInIcon, ZoomOutIcon } from "./icons";
 import { useMarkdownCopy } from "./markdown-copy";
 import type { mermaidSvgImage } from "./mermaid";
@@ -10,13 +10,23 @@ const ZOOM_STEPS = [0.5, 0.75, 1, 1.5, 2, 3] as const;
 const FIRST_ZOOM = ZOOM_STEPS[0];
 const LAST_ZOOM = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? FIRST_ZOOM;
 
-/** The step after `current` in `direction`, held at the ends. Fit sits between steps. */
+/** What the window fits the image to, from the size its box lays out at. */
+function fitScaleOf(box: HTMLImageElement, natural: { width: number; height: number }) {
+  if (!box.clientWidth || !box.clientHeight) return 1;
+  return Math.min(box.clientWidth / natural.width, box.clientHeight / natural.height);
+}
+
+const MARGIN = 0.001;
+
+/**
+ * The step after `current` in `direction`. Fit can sit outside the steps, so with no step that way
+ * the scale stays where it is rather than jumping the other way.
+ */
 export function steppedZoom(current: number, direction: 1 | -1): number {
-  const margin = 0.001;
   if (direction > 0) {
-    return ZOOM_STEPS.find((step) => step > current + margin) ?? LAST_ZOOM;
+    return ZOOM_STEPS.find((step) => step > current + MARGIN) ?? current;
   }
-  return [...ZOOM_STEPS].reverse().find((step) => step < current - margin) ?? FIRST_ZOOM;
+  return [...ZOOM_STEPS].reverse().find((step) => step < current - MARGIN) ?? current;
 }
 
 /**
@@ -34,7 +44,12 @@ export function DiagramExpand({
   const [zoom, setZoom] = useState<number | null>(null);
   const expandButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const imageRef = useRef<HTMLImageElement>(null);
+  // The image mounts with the dialog, so its node is state for the fit measure below to follow.
+  const [imageNode, setImageNode] = useState<HTMLImageElement | null>(null);
+  const [fitScale, setFitScale] = useState(1);
+  useLayoutEffect(() => {
+    if (imageNode && zoom === null) setFitScale(fitScaleOf(imageNode, image));
+  }, [imageNode, zoom, image]);
 
   const open = (next: boolean) => {
     setExpanded(next);
@@ -42,14 +57,13 @@ export function DiagramExpand({
   };
   const shownScale = () => {
     if (zoom !== null) return zoom;
-    const box = imageRef.current?.getBoundingClientRect();
-    if (!box?.width || !box.height) return 1;
-    return Math.min(box.width / image.width, box.height / image.height);
+    return imageNode ? fitScaleOf(imageNode, image) : fitScale;
   };
   const step = (direction: 1 | -1) => setZoom(steppedZoom(shownScale(), direction));
 
-  const atFirst = zoom === FIRST_ZOOM;
-  const atLast = zoom === LAST_ZOOM;
+  const shown = zoom ?? fitScale;
+  const atFirst = shown <= FIRST_ZOOM + MARGIN;
+  const atLast = shown >= LAST_ZOOM - MARGIN;
   const imageStyle: CSSProperties | undefined =
     zoom === null ? undefined : { width: `${image.width * zoom}px` };
 
@@ -114,7 +128,7 @@ export function DiagramExpand({
             be keyboard-focusable (WCAG 2.1.1 / axe scrollable-region-focusable). */}
         <section className="rk-diagram-scroll" aria-label={copy.diagram} tabIndex={0}>
           <img
-            ref={imageRef}
+            ref={setImageNode}
             src={image.src}
             width={image.width}
             height={image.height}
