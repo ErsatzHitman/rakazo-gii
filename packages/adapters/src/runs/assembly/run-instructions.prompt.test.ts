@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  chatDrawsDiagrams,
   connectedPluginsInstruction,
   taughtSkillsInstruction,
   userTurnInstructions,
@@ -40,7 +41,7 @@ describe("taughtSkillsInstruction", () => {
 });
 
 describe("the diagram clause", () => {
-  const instructions = (chatDrawsDiagrams: boolean) =>
+  const instructions = (drawsDiagrams: boolean) =>
     userTurnInstructions({
       botInstructions: "",
       groupContext: undefined,
@@ -57,11 +58,18 @@ describe("the diagram clause", () => {
       agentSkillsLine: undefined,
       taughtSkillsLine: undefined,
       replyGuidance: "",
-      chatDrawsDiagrams,
+      chatDrawsDiagrams: drawsDiagrams,
     }).join("\n");
 
   it("tells the model mermaid fences are drawn only where the app chat draws them", () => {
     expect(instructions(true)).toContain("tagged mermaid is drawn as a diagram");
     expect(instructions(false)).not.toContain("mermaid");
+  });
+
+  it("is withheld from messaging and team chat runs and from non-owner chats", () => {
+    expect(chatDrawsDiagrams("user", false)).toBe(true);
+    expect(chatDrawsDiagrams("follow_up", false)).toBe(true);
+    expect(chatDrawsDiagrams("messaging", false)).toBe(false);
+    expect(chatDrawsDiagrams("user", true)).toBe(false);
   });
 });

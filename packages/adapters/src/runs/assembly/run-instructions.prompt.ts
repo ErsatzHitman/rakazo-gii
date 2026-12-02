@@ -418,6 +418,11 @@ export function currentTurnDataPrompt(durableMemory?: string, openScratchpad?: s
 const MERMAID_DIAGRAM_INSTRUCTION =
   "In this chat, a fenced block tagged mermaid is drawn as a diagram. Use one when a flow, a sequence of calls, a state machine, a class or data model, or a timeline is clearer drawn than described: keep it small, and still answer in words.";
 
+/** Only a reply read in the app chat is drawn: messaging and team chat replies land in another app as text. */
+export function chatDrawsDiagrams(trigger: string, nonOwnerChatRun: boolean): boolean {
+  return trigger !== "messaging" && !nonOwnerChatRun;
+}
+
 // Ordering matters: stable blocks first, volatile ones last, so the prefix stays cacheable.
 export function userTurnInstructions(parts: {
   botInstructions: string;
