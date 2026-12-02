@@ -104,7 +104,7 @@ function modelTurnRequest(
   const { deps, run, runId, workerId, fence, secrets: runSecrets } = hold;
   const { takeoverResume } = hold.takeover;
   const { checkpointModelResolver } = turn.saved;
-  const { agentEnvironmentInstruction, bot, optchat, thread } = turn.records;
+  const { agentEnvironmentInstruction, bot, nonOwnerChatRun, optchat, thread } = turn.records;
   const { context } = turn.connected;
   const { people, speakers } = turn.thread;
   const {
@@ -263,6 +263,7 @@ function modelTurnRequest(
       }),
       userComputer,
       ...(optchat ? { optchat: true } : {}),
+      chatDrawsDiagrams: !nonOwnerChatRun,
     })
       .filter((instruction): instruction is string => Boolean(instruction))
       .join("\n\n"),
