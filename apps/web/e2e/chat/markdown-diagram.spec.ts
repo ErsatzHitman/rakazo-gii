@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { captureScreenshot } from "../helpers/helpers";
 
@@ -21,6 +21,15 @@ async function streamUpdate(page: Page, markdown: string, streaming: boolean) {
 async function diagramMarkup(page: Page) {
   const src = await page.getByTestId("chat-diagram").locator("img").getAttribute("src");
   return decodeURIComponent(src?.slice(src.indexOf(",") + 1) ?? "");
+}
+
+// The text Mermaid drew, read by parsing the percent-encoded SVG data URI as XML.
+async function drawnText(image: Locator) {
+  return image.evaluate((node) => {
+    const src = node.getAttribute("src") ?? "";
+    const svg = decodeURIComponent(src.slice(src.indexOf(",") + 1));
+    return new DOMParser().parseFromString(svg, "image/svg+xml").documentElement.textContent ?? "";
+  });
 }
 
 async function expectDrawn(page: Page) {
@@ -47,9 +56,9 @@ test("a mermaid fence is drawn as a themed, copyable diagram in place of its cod
   expect(text.indexOf("Here is the contribution flow:")).toBeLessThan(
     text.indexOf("Each step runs in CI."),
   );
-  const drawnText = (await diagramMarkup(page)).replace(/<[^>]+>/g, "");
+  const drawnLabels = await drawnText(image);
   for (const label of ["Clone repo", "Branch", "Tests", "Pull request"]) {
-    expect(drawnText).toContain(label);
+    expect(drawnLabels).toContain(label);
   }
   const frame = await message.boundingBox();
   const drawn = await image.boundingBox();
@@ -92,9 +101,7 @@ test("sequence, state, class and ER diagrams are drawn as images in both themes"
       await expect
         .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth))
         .toBeGreaterThan(0);
-      const src = await image.getAttribute("src");
-      const markup = decodeURIComponent(src?.slice(src.indexOf(",") + 1) ?? "");
-      expect(markup.replace(/<[^>]+>/g, "")).toContain(label);
+      expect(await drawnText(image)).toContain(label);
     }
     await captureScreenshot(page, testInfo, `markdown-diagram-types-${theme}`);
   }
