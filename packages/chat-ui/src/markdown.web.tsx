@@ -35,6 +35,7 @@ import {
   CopyTextFallback,
   useCopyText,
 } from "@rakazo/ui-web";
+import { useHighlightedCode } from "./code-highlight.web";
 import { CheckIcon, CopyIcon, GlobeIcon, ImageIcon } from "./icons";
 import type { ChatMarkdownProps } from "./markdown";
 import {
@@ -112,16 +113,26 @@ function CopyButton({ read, label }: { read: () => string; label: string }) {
 function CodeBlock({
   copyable,
   prose,
+  highlight,
+  children,
   ...props
-}: React.ComponentPropsWithoutRef<"pre"> & { copyable: boolean; prose: boolean }) {
+}: React.ComponentPropsWithoutRef<"pre"> & {
+  copyable: boolean;
+  prose: boolean;
+  /** The code and language of a finished fence, which gets syntax colours once they load. */
+  highlight: { code: string; language: string } | undefined;
+}) {
   const copy = useMarkdownCopy();
+  const highlighted = useHighlightedCode(highlight);
   const preRef = useRef<HTMLPreElement>(null);
   // The parser ends a fence's code with a newline the author didn't write.
   const readCode = useCallback(() => (preRef.current?.textContent ?? "").replace(/\n$/, ""), []);
 
   return (
     <div className="rk-chat-markdown-pre-wrap">
-      <pre {...props} className={prose ? "rk-chat-markdown-pre-prose" : undefined} ref={preRef} />
+      <pre {...props} className={prose ? "rk-chat-markdown-pre-prose" : undefined} ref={preRef}>
+        {highlighted ?? children}
+      </pre>
       {copyable ? <CopyButton read={readCode} label={copy.copyCode} /> : null}
     </div>
   );
@@ -188,8 +199,18 @@ function MarkdownPre({
   const streamingSource = useContext(StreamingSourceContext);
   const diagram = mermaidFenceSource(node);
   const prose = diagram === undefined && isProseFence(fenceLanguage(node));
+  const code = codeText(codeElement(node));
   const codeBlock = (
-    <CodeBlock {...props} copyable={/\S/.test(codeText(codeElement(node)))} prose={prose} />
+    <CodeBlock
+      {...props}
+      copyable={/\S/.test(code)}
+      prose={prose}
+      highlight={
+        streamingSource === undefined && !prose && diagram === undefined
+          ? { code, language: fenceLanguage(node) }
+          : undefined
+      }
+    />
   );
   if (diagram === undefined) return codeBlock;
   // Parser offsets identify the fence inside quotes and lists too. Inspect the original source,
