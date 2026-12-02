@@ -24,12 +24,13 @@
   padding: 0;
 }
 
-.rk-table-tool:disabled {
+.rk-table-tool:disabled,
+.rk-table-tool[aria-disabled="true"] {
   opacity: 0.4;
   cursor: default;
 }
 
-.rk-table-tool:hover:not(:disabled) {
+.rk-table-tool:hover:not(:disabled, [aria-disabled="true"]) {
   background: var(--accent);
   color: var(--foreground);
 }

@@ -32,6 +32,43 @@ const sequence = [
   "```",
 ].join("\n");
 
+const states = [
+  "```mermaid",
+  "stateDiagram-v2",
+  "  [*] --> Idle",
+  "  Idle --> Running : start",
+  "  Running --> Idle : done",
+  "  Running --> Failed : error",
+  "  Failed --> [*]",
+  "```",
+].join("\n");
+
+const classes = [
+  "```mermaid",
+  "classDiagram",
+  "  class Bot {",
+  "    +String name",
+  "    +run()",
+  "  }",
+  "  class ChiefBot",
+  "  Bot <|-- ChiefBot",
+  "  Bot --> Task : owns",
+  "```",
+].join("\n");
+
+const entities = [
+  "```mermaid",
+  "erDiagram",
+  "  SPACE ||--o{ BOT : has",
+  "  BOT ||--o{ RUN : starts",
+  "  BOT {",
+  "    string name",
+  "  }",
+  "```",
+].join("\n");
+
+const types = [sequence, states, classes, entities].join("\n\n");
+
 const invalid = [
   "```mermaid",
   "graph LR",
@@ -71,7 +108,7 @@ const prose = [
   "```",
 ].join("\n");
 
-const cases: Record<string, string> = { flowchart, sequence, invalid, plain, wide, prose };
+const cases: Record<string, string> = { flowchart, sequence, types, invalid, plain, wide, prose };
 const initialMarkdown = cases[params.get("case") ?? "flowchart"] ?? flowchart;
 
 function Fixture() {

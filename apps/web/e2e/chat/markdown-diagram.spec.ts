@@ -76,6 +76,59 @@ test("a mermaid fence is drawn as a themed, copyable diagram in place of its cod
   await expect.poll(() => diagramMarkup(page)).toContain("fill:#F5F5F5");
 });
 
+test("sequence, state, class and ER diagrams are drawn as images in both themes", async ({
+  page,
+}, testInfo) => {
+  // One label from each diagram's own drawing proves Mermaid laid it out under the strict config.
+  const labels = ["Needs approval", "Running", "ChiefBot", "SPACE"];
+  for (const theme of ["dark", "light"]) {
+    await page.goto(`${fixture}?case=types${theme === "light" ? "&theme=light" : ""}`);
+    const message = page.getByTestId("diagram-fixture");
+    const images = page.getByTestId("chat-diagram").locator("img");
+    await expect(images).toHaveCount(labels.length);
+    await expect(message.locator("pre")).toHaveCount(0);
+    for (const [index, label] of labels.entries()) {
+      const image = images.nth(index);
+      await expect
+        .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth))
+        .toBeGreaterThan(0);
+      const src = await image.getAttribute("src");
+      const markup = decodeURIComponent(src?.slice(src.indexOf(",") + 1) ?? "");
+      expect(markup.replace(/<[^>]+>/g, "")).toContain(label);
+    }
+    await captureScreenshot(page, testInfo, `markdown-diagram-types-${theme}`);
+  }
+});
+
+test("an expanded diagram zooms, fits and gives focus back when closed", async ({ page }) => {
+  await page.goto(`${fixture}?case=wide`);
+  await expectDrawn(page);
+  const expand = page.getByRole("button", { name: "Expand diagram" });
+  await expand.click();
+  const dialog = page.getByRole("dialog");
+  const image = dialog.locator("img");
+  const pane = dialog.locator("section");
+  await expect(image).toBeVisible();
+
+  const overflows = () => pane.evaluate((node) => node.scrollWidth > node.clientWidth);
+  expect(await overflows()).toBe(false);
+  const fitted = (await image.boundingBox())!.width;
+
+  const zoomIn = dialog.getByRole("button", { name: "Zoom in" });
+  await zoomIn.click();
+  await zoomIn.click();
+  await zoomIn.click();
+  expect((await image.boundingBox())!.width).toBeGreaterThan(fitted);
+  expect(await overflows()).toBe(true);
+
+  await dialog.getByRole("button", { name: "Fit to window" }).click();
+  expect(await overflows()).toBe(false);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(expand).toBeFocused();
+});
+
 test("a wide diagram scrolls on a phone instead of shrinking its text away", async ({
   page,
 }, testInfo) => {

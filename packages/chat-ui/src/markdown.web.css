@@ -303,6 +303,58 @@
   border-radius: 0;
 }
 
+/* The button beside Copy that opens the diagram in a dialog. */
+.rk-chat-markdown-expand {
+  right: 2.5em;
+}
+
+@media (pointer: coarse) {
+  .rk-chat-markdown-expand {
+    opacity: 1;
+  }
+}
+
+/* The dialog's own size comes from DialogContent's xl size; its children scroll. */
+.rk-diagram-dialog {
+  font-size: 1rem;
+}
+
+.rk-diagram-head {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 0.15em;
+  padding: 0.45em 0.7em;
+  border-bottom: 1px solid var(--border);
+}
+
+.rk-diagram-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0.9em;
+  background: var(--card);
+}
+
+.rk-chat-markdown .rk-diagram-scroll img {
+  display: block;
+  max-width: none;
+  height: auto;
+  margin: 0 auto;
+  border-radius: 0;
+}
+
+/* Fit fills the pane, whole, however large or small the drawing is. */
+.rk-chat-markdown .rk-diagram-scroll img[data-fit] {
+  position: absolute;
+  inset: 0.9em;
+  width: calc(100% - 1.8em);
+  height: calc(100% - 1.8em);
+  margin: 0;
+  object-fit: contain;
+}
+
 .rk-chat-markdown input[type="checkbox"] {
   margin-right: 0.4em;
   accent-color: var(--primary);
