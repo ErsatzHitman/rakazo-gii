@@ -47,6 +47,16 @@ describe("diagram WebView document", () => {
     expect(html.match(/<script/g)).toHaveLength(1);
   });
 
+  it("lets the full-screen page zoom and scroll but keeps the same policy and script", () => {
+    const url = diagramScriptUrl("https://rakazo.example.test");
+    const zoomable = diagramDocument(url, { zoomable: true });
+    expect(zoomable).toContain("user-scalable=yes");
+    expect(zoomable).toContain("overflow:auto");
+    expect(diagramDocument(url)).not.toContain("user-scalable=yes");
+    expect(policyOf(zoomable)).toBe(policyOf(diagramDocument(url)));
+    expect(zoomable.match(/<script/g)).toHaveLength(1);
+  });
+
   it("escapes the script URL inside attributes", () => {
     const html = diagramDocument('https://x.test/a"b<c');
     expect(html).toContain('src="https://x.test/a&quot;b&lt;c"');

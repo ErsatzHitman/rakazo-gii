@@ -1,4 +1,5 @@
 import type { ChatMermaidConfig } from "@rakazo/chat-ui/mermaid";
+import type { WebViewProps } from "react-native-webview";
 
 /** Served by the API (`apps/api/src/http/script-assets.ts`), so the app does not bundle Mermaid. */
 export const DIAGRAM_SCRIPT_PATH = "/api/v1/assets/mermaid.js";
@@ -18,12 +19,36 @@ function escapeAttribute(value: string) {
   return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 }
 
+function isDiagramDocument(url: string): boolean {
+  return url === "about:blank" || url === "about:blank/";
+}
+
+/** What every diagram WebView, inline or full screen, is locked down to: no storage, windows or navigation. */
+export const diagramWebViewProps = {
+  javaScriptEnabled: true,
+  allowsLinkPreview: false,
+  // A list: Android's native view crashes on a plain string.
+  dataDetectorTypes: ["none"],
+  javaScriptCanOpenWindowsAutomatically: false,
+  domStorageEnabled: false,
+  allowFileAccess: false,
+  allowFileAccessFromFileURLs: false,
+  allowUniversalAccessFromFileURLs: false,
+  setSupportMultipleWindows: false,
+  thirdPartyCookiesEnabled: false,
+  sharedCookiesEnabled: false,
+  onShouldStartLoadWithRequest: ({ url }) => isDiagramDocument(url),
+} satisfies WebViewProps;
+
 /**
  * The page a diagram is drawn in. Its policy allows exactly one script, Mermaid from the
  * user's own server, and no requests, frames, forms, or fonts; it is loaded as `about:blank`
- * HTML, so it has none of the app's cookies or storage either.
+ * HTML, so it has none of the app's cookies or storage either. The zoomable page (the full-screen
+ * viewer) has the same policy and fits the diagram to the screen, which can then be pinched larger
+ * and scrolled both ways.
  */
-export function diagramDocument(scriptUrl: string): string {
+export function diagramDocument(scriptUrl: string, options: { zoomable?: boolean } = {}): string {
+  const zoomable = options.zoomable === true;
   const policy = [
     "default-src 'none'",
     `script-src ${scriptUrl}`,
@@ -36,11 +61,15 @@ export function diagramDocument(scriptUrl: string): string {
   return [
     "<!doctype html>",
     '<html><head><meta charset="utf-8">',
-    '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">',
+    zoomable
+      ? '<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=5, user-scalable=yes">'
+      : '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">',
     `<meta http-equiv="Content-Security-Policy" content="${escapeAttribute(policy)}">`,
-    // A wide diagram scrolls sideways; the WebView is as tall as the diagram, so never down.
-    "<style>html,body{margin:0;padding:0;background:transparent;overflow-x:auto;overflow-y:hidden}",
-    "#diagram svg{display:block;max-width:100%;height:auto;margin:0 auto}</style>",
+    zoomable
+      ? // The script's minimum width is for the inline card; here the whole diagram fits first.
+        "<style>html,body{margin:0;padding:0;background:transparent;overflow:auto}#diagram svg{display:block;max-width:100%;min-width:0!important;height:auto;margin:0 auto}</style>"
+      : // A wide diagram scrolls sideways; the WebView is as tall as the diagram, so never down.
+        "<style>html,body{margin:0;padding:0;background:transparent;overflow-x:auto;overflow-y:hidden}#diagram svg{display:block;max-width:100%;height:auto;margin:0 auto}</style>",
     `<script src="${escapeAttribute(scriptUrl)}"></script>`,
     '</head><body><div id="diagram"></div></body></html>',
   ].join("");

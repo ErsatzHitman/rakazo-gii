@@ -3,7 +3,7 @@ import { useTimeout } from "@rakazo/chat-ui/hooks";
 import { chatMermaidConfig } from "@rakazo/chat-ui/mermaid";
 import type { MermaidDiagramProps } from "@rakazo/chat-ui/native";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { WebView } from "react-native-webview";
 import { currentApiBase, subscribeApiBase } from "../../lib/api/api";
 import {
@@ -11,26 +11,27 @@ import {
   diagramBootScript,
   diagramDocument,
   diagramScriptUrl,
+  diagramWebViewProps,
   parseDiagramMessage,
 } from "../../lib/messages/mermaid-webview";
+import { NativeSymbol } from "../native/native-symbol";
+import { MermaidViewer } from "./mermaid-viewer";
 
 type DiagramState =
   | { status: "drawing" }
   | { status: "drawn"; height: number }
   | { status: "failed" };
 
-function isDiagramDocument(url: string): boolean {
-  return url === "about:blank" || url === "about:blank/";
-}
-
 /**
  * Draws a chat diagram in a WebView. The code block stays on screen until the diagram reports
- * its height, and comes back for good if Mermaid cannot load or parse the source.
+ * its height, and comes back for good if Mermaid cannot load or parse the source. A drawn diagram
+ * can be opened full screen to pinch zoom it.
  */
 export function MermaidDiagram({ source, palette, colorScheme, fallback }: MermaidDiagramProps) {
   const { t } = useLingui();
   const endpoint = useSyncExternalStore(subscribeApiBase, currentApiBase, currentApiBase);
-  const html = useMemo(() => diagramDocument(diagramScriptUrl(endpoint)), [endpoint]);
+  const scriptUrl = diagramScriptUrl(endpoint);
+  const html = useMemo(() => diagramDocument(scriptUrl), [scriptUrl]);
   const boot = useMemo(
     () =>
       diagramBootScript(
@@ -45,6 +46,7 @@ export function MermaidDiagram({ source, palette, colorScheme, fallback }: Merma
     diagram: { status: "drawing" },
   });
   const diagram = state.page === page ? state.diagram : { status: "drawing" as const };
+  const [expanded, setExpanded] = useState(false);
 
   useTimeout(
     () =>
@@ -77,6 +79,7 @@ export function MermaidDiagram({ source, palette, colorScheme, fallback }: Merma
       >
         <WebView
           key={page}
+          {...diagramWebViewProps}
           source={{ html, baseUrl: "about:blank" }}
           injectedJavaScript={boot}
           onMessage={(event) => {
@@ -96,27 +99,42 @@ export function MermaidDiagram({ source, palette, colorScheme, fallback }: Merma
           // exact size (Android) squeezes to nothing; the WebView fills it.
           containerStyle={[styles.webviewContainer, { height: drawn ? diagram.height : 1 }]}
           style={styles.webview}
-          javaScriptEnabled
-          allowsLinkPreview={false}
-          // A list: Android's native view crashes on a plain string.
-          dataDetectorTypes={["none"]}
-          javaScriptCanOpenWindowsAutomatically={false}
-          domStorageEnabled={false}
-          allowFileAccess={false}
-          allowFileAccessFromFileURLs={false}
-          allowUniversalAccessFromFileURLs={false}
-          setSupportMultipleWindows={false}
-          thirdPartyCookiesEnabled={false}
-          sharedCookiesEnabled={false}
           // Sideways only: the page is exactly as tall as the WebView.
           scrollEnabled
           nestedScrollEnabled
           bounces={false}
           showsVerticalScrollIndicator={false}
           overScrollMode="never"
-          onShouldStartLoadWithRequest={({ url }) => isDiagramDocument(url)}
         />
       </View>
+      {drawn ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t`Expand diagram`}
+          onPress={() => setExpanded(true)}
+          hitSlop={6}
+          style={({ pressed }) => [
+            styles.expand,
+            { backgroundColor: palette.background, borderColor: palette.border },
+            pressed && styles.pressed,
+          ]}
+        >
+          <NativeSymbol
+            ios="arrow.up.left.and.arrow.down.right"
+            android="expand-outline"
+            size={13}
+            color={palette.mutedForeground}
+          />
+        </Pressable>
+      ) : null}
+      {drawn && expanded ? (
+        <MermaidViewer
+          scriptUrl={scriptUrl}
+          boot={boot}
+          palette={palette}
+          onClose={() => setExpanded(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -138,6 +156,18 @@ const styles = StyleSheet.create({
     top: 0,
     opacity: 0,
   },
+  expand: {
+    position: "absolute",
+    top: 12,
+    end: 12,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pressed: { opacity: 0.6 },
   webviewContainer: { flex: 0 },
   webview: { backgroundColor: "transparent" },
 });
