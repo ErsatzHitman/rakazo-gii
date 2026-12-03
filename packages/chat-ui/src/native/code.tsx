@@ -44,16 +44,14 @@ export function CodeScrollView({ code, children }: { code: string; children?: Re
 }
 
 export const DiagramSurfaceContext = createContext<{
-  streaming: boolean;
   palette: ColorTokens;
   colorScheme: ResolvedAppearance;
-}>({ streaming: false, palette: darkTokens, colorScheme: "dark" });
+}>({ palette: darkTokens, colorScheme: "dark" });
 
 export function MermaidFence({ source, fallback }: { source: string; fallback: ReactNode }) {
   const Diagram = useContext(MermaidDiagramContext);
-  const { streaming, palette, colorScheme } = useContext(DiagramSurfaceContext);
-  // A streaming reply may still be writing the fence, so it reads as code until the reply ends.
-  if (!Diagram || streaming || !source.trim()) return fallback;
+  const { palette, colorScheme } = useContext(DiagramSurfaceContext);
+  if (!Diagram || !source.trim()) return fallback;
   return (
     <Diagram source={source} palette={palette} colorScheme={colorScheme} fallback={fallback} />
   );

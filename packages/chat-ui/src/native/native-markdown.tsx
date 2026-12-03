@@ -210,12 +210,13 @@ export function NativeMarkdown({
   const renderers = useMemo(
     () => ({
       // Code stays native; only a diagram the app can draw and a plain-text fence, which wraps in
-      // the body font, are drawn by the app.
-      code: ({ code, language }: MarkdownCodeBlock): ReactElement | undefined => {
+      // the body font, are drawn by the app. A fence still being written stays native code, so
+      // the diagram draws once, when the fence closes, and later deltas leave it alone.
+      code: ({ code, language, isComplete }: MarkdownCodeBlock): ReactElement | undefined => {
         if (isProseFence(language)) {
           return <ProseFence code={code} language={language} styles={fenceStyles} />;
         }
-        if (!Diagram || streaming || !isMermaidFence(language) || !code.trim()) return undefined;
+        if (!Diagram || !isComplete || !isMermaidFence(language) || !code.trim()) return undefined;
         return (
           <MermaidFence
             source={code}
@@ -244,7 +245,7 @@ export function NativeMarkdown({
         );
       },
     }),
-    [Diagram, streaming, colorScheme, fenceStyles],
+    [Diagram, colorScheme, fenceStyles],
   );
   // Images inside text, lists, tables and links load only when the reader allowed remote
   // images; until then they keep their placeholder and the address is never requested.

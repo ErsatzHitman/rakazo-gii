@@ -8,6 +8,13 @@ export type MarkdownCopy = {
   copied: string;
   copyCode: string;
   copyDiagramSource: string;
+  /** The expanded diagram dialog: its title and its controls. */
+  diagram: string;
+  expandDiagram: string;
+  closeDiagram: string;
+  zoomInDiagram: string;
+  zoomOutDiagram: string;
+  fitDiagram: string;
   /** Scrollable regions and the expanded dialog's title. */
   table: string;
   markdownTable: string;
@@ -35,6 +42,12 @@ export const defaultMarkdownCopy: MarkdownCopy = {
   copied: "Copied",
   copyCode: "Copy code",
   copyDiagramSource: "Copy diagram source",
+  diagram: "Diagram",
+  expandDiagram: "Expand diagram",
+  closeDiagram: "Close diagram",
+  zoomInDiagram: "Zoom in",
+  zoomOutDiagram: "Zoom out",
+  fitDiagram: "Fit to window",
   table: "Table",
   markdownTable: "Markdown table",
   row: "Row",

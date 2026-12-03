@@ -40,10 +40,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
 }) {
   const openLink = useNativeLinkConfirm();
   const fenceStyles = useMemo(() => markdownStyles(palette), [palette]);
-  const diagramSurface = useMemo(
-    () => ({ streaming, palette, colorScheme }),
-    [streaming, palette, colorScheme],
-  );
+  const diagramSurface = useMemo(() => ({ palette, colorScheme }), [palette, colorScheme]);
   return (
     <View style={layout.wrap}>
       <LinkFaviconsPausedContext.Provider value={streaming}>
