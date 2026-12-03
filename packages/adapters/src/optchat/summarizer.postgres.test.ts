@@ -17,6 +17,7 @@ import {
   summarizeThreadLog,
 } from "./summary-requests.js";
 import { loadThreadLogView } from "./thread-log-view.js";
+import { renderTurnView } from "./turn-view.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
@@ -305,5 +306,44 @@ describePostgres("conversation log summarizer (PostgreSQL)", () => {
     });
     expect(job?.availableAt?.getTime()).toBeGreaterThan(Date.now());
     expect(jobs.cancel).toHaveBeenCalledWith(`optchat.summarize:${threadId}`);
+  });
+
+  it("reads a turn's view after one leaf call, with no merge and none for the turn's own message", async () => {
+    const nodeAt = (level: number, index: number) =>
+      runAsSystem("read a node", () =>
+        db.chatLogNode.findFirst({ where: { threadId, level, index } }),
+      );
+    await runAsSystem("a long reply and the next turn", async () => {
+      await db.message.createMany({
+        data: [
+          { threadId, seq: 6, role: "user", blocks: [{ kind: "text", text: "short" }] },
+          { threadId, seq: 7, role: "bot", botId, blocks: [{ kind: "text", text: longText }] },
+          { threadId, seq: 8, role: "user", blocks: [{ kind: "text", text: longText }] },
+        ],
+      });
+      await db.thread.update({ where: { id: threadId }, data: { nextMessageSeq: 9 } });
+    });
+    const before = summarized.length;
+
+    const turn = await asOwner(() =>
+      renderTurnView(deps, threadId, { beforeMessageSeq: 8, requesterId: userId }),
+    );
+
+    expect(turn.complete).toBe(true);
+    expect(summarized).toHaveLength(before + 1);
+    expect(await nodeAt(0, 7)).not.toBeNull();
+    expect(await nodeAt(0, 8)).toBeNull();
+    expect(await nodeAt(1, 3)).toBeNull();
+
+    await asOwner(() => summarizeThreadLog(deps, threadId));
+
+    expect(await nodeAt(1, 3)).not.toBeNull();
+    expect(
+      (
+        await asOwner(() =>
+          renderTurnView(deps, threadId, { beforeMessageSeq: 8, requesterId: userId }),
+        )
+      ).text,
+    ).toBe(turn.text);
   });
 });
