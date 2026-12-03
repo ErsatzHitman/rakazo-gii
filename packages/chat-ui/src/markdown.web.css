@@ -170,6 +170,27 @@
   white-space: pre;
 }
 
+/* Syntax tokens stay monochrome: quiet text recedes, keywords carry weight, nothing gets a hue. */
+.rk-chat-markdown pre code .token.comment,
+.rk-chat-markdown pre code .token.prolog,
+.rk-chat-markdown pre code .token.doctype,
+.rk-chat-markdown pre code .token.cdata {
+  color: var(--muted-foreground);
+  font-style: italic;
+}
+
+.rk-chat-markdown pre code .token.punctuation,
+.rk-chat-markdown pre code .token.operator {
+  color: var(--muted-foreground);
+}
+
+.rk-chat-markdown pre code .token.keyword,
+.rk-chat-markdown pre code .token.tag,
+.rk-chat-markdown pre code .token.atrule,
+.rk-chat-markdown pre code .token.important {
+  font-weight: 600;
+}
+
 .rk-chat-math-display {
   display: block;
   margin-block: 0.65em;

@@ -805,6 +805,36 @@ describe("web markdown prose fences", () => {
   });
 });
 
+describe("web markdown code highlighting", () => {
+  it("colours a finished fence once the highlighter loads and leaves other blocks plain", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const code = "// total\nconst a = 1;\n\n  return a;";
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <ChatMarkdown>{`\`\`\`ts\n${code}\n\`\`\`\n\n\`\`\`nolang\nconst b = 2;\n\`\`\``}</ChatMarkdown>,
+      );
+    });
+    await vi.waitFor(() => {
+      expect(container.querySelector("pre .token.keyword")?.textContent).toBe("const");
+    });
+    const [highlighted, unknown] = [...container.querySelectorAll("pre")];
+    expect(highlighted?.textContent).toBe(`${code}\n`);
+    expect(unknown?.querySelector(".token")).toBeNull();
+
+    await act(async () => {
+      root.render(<ChatMarkdown streaming>{"```ts\nconst a = 1;\n```"}</ChatMarkdown>);
+    });
+    expect(container.querySelector(".token")).toBeNull();
+    await act(async () => {
+      root.unmount();
+    });
+    container.remove();
+  });
+});
+
 describe("web markdown mentions", () => {
   it("draws a mention the app renders and keeps an unknown one as its name", () => {
     const html = renderToStaticMarkup(
@@ -870,11 +900,14 @@ describe("web markdown streaming", () => {
       "",
       "Really.",
     ].join("\n");
+    // Highlighting waits for a finished block, so a streamed code block is compared by its text.
     const shape = (node: Node): string =>
       [...node.childNodes]
-        .map((child) =>
-          child instanceof Element ? `<${child.tagName}>${shape(child)}</>` : child.textContent,
-        )
+        .map((child) => {
+          if (!(child instanceof Element)) return child.textContent;
+          const inner = child.tagName === "CODE" ? child.textContent : shape(child);
+          return `<${child.tagName}>${inner}</>`;
+        })
         .join("");
     const streamed = document.createElement("div");
     const whole = document.createElement("div");
