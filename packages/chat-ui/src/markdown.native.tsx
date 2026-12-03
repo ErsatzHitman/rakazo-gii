@@ -40,10 +40,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
 }) {
   const openLink = useNativeLinkConfirm();
   const fenceStyles = useMemo(() => markdownStyles(palette), [palette]);
-  const diagramSurface = useMemo(
-    () => ({ streaming, palette, colorScheme }),
-    [streaming, palette, colorScheme],
-  );
+  const diagramSurface = useMemo(() => ({ palette, colorScheme }), [palette, colorScheme]);
   return (
     <View style={layout.wrap}>
       <LinkFaviconsPausedContext.Provider value={streaming}>
@@ -74,8 +71,8 @@ export {
 } from "./markdown";
 export { MarkdownLinkPromptProvider } from "./markdown-link-prompt";
 export { PageIcon } from "./native/chips";
-export type { MermaidDiagramProps } from "./native/code";
-export { CodeCopyButtonContext, MermaidDiagramContext } from "./native/code";
+export type { ChatChartProps, MermaidDiagramProps } from "./native/code";
+export { ChatChartContext, CodeCopyButtonContext, MermaidDiagramContext } from "./native/code";
 export { LinkifiedText } from "./native/linkified-text";
 export { useNativeLinkConfirm } from "./native/links";
 export type { MentionLink } from "./native/native-markdown";

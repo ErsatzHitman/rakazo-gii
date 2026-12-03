@@ -1,4 +1,4 @@
-import { linkLabel } from "@rakazo/contracts";
+import { isChartFence, linkLabel, parseChatChart } from "@rakazo/contracts";
 import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
 import { fontWeight, MAX_FONT_SCALE, typeScale } from "@rakazo/ui-tokens";
 import type { ReactElement } from "react";
@@ -26,7 +26,14 @@ import {
   useLinkFavicons,
 } from "../markdown";
 import { isMermaidFence } from "../mermaid";
-import { CodeFence, MermaidDiagramContext, MermaidFence, ProseFence } from "./code";
+import {
+  ChartFence,
+  ChatChartContext,
+  CodeFence,
+  MermaidDiagramContext,
+  MermaidFence,
+  ProseFence,
+} from "./code";
 import { RemoteMarkdownImage } from "./images";
 import type { FenceStyles } from "./styles";
 
@@ -207,15 +214,21 @@ export function NativeMarkdown({
 
   const loadRemote = useContext(RemoteImagesContext);
   const Diagram = useContext(MermaidDiagramContext);
+  const Chart = useContext(ChatChartContext);
   const renderers = useMemo(
     () => ({
       // Code stays native; only a diagram the app can draw and a plain-text fence, which wraps in
-      // the body font, are drawn by the app.
-      code: ({ code, language }: MarkdownCodeBlock): ReactElement | undefined => {
+      // the body font, are drawn by the app. A fence still being written stays native code, so
+      // the diagram draws once, when the fence closes, and later deltas leave it alone.
+      code: ({ code, language, isComplete }: MarkdownCodeBlock): ReactElement | undefined => {
         if (isProseFence(language)) {
           return <ProseFence code={code} language={language} styles={fenceStyles} />;
         }
-        if (!Diagram || streaming || !isMermaidFence(language) || !code.trim()) return undefined;
+        if (isComplete && Chart && isChartFence(language)) {
+          const chart = parseChatChart(code.trimEnd());
+          return chart ? <ChartFence chart={chart} /> : undefined;
+        }
+        if (!Diagram || !isComplete || !isMermaidFence(language) || !code.trim()) return undefined;
         return (
           <MermaidFence
             source={code}
@@ -244,7 +257,7 @@ export function NativeMarkdown({
         );
       },
     }),
-    [Diagram, streaming, colorScheme, fenceStyles],
+    [Diagram, Chart, colorScheme, fenceStyles],
   );
   // Images inside text, lists, tables and links load only when the reader allowed remote
   // images; until then they keep their placeholder and the address is never requested.

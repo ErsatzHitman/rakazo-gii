@@ -6,6 +6,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatMarkdown } from "./markdown.web";
+import { steppedZoom } from "./markdown-diagram.web";
 
 // jsdom cannot lay out SVG, so Mermaid itself is replaced. The browser spec draws real diagrams.
 const mermaid = vi.hoisted(() => ({
@@ -66,6 +67,53 @@ describe("web markdown diagrams", () => {
     expect(container.querySelector("pre")).toBeNull();
     expect(container.textContent).toMatch(/Before[\s\S]*After/);
     expect(mermaid.render).toHaveBeenCalledWith(expect.stringMatching(/^rk-mermaid-/), source);
+  });
+
+  it("opens a diagram in a dialog that zooms, fits and closes, beside its copy button", async () => {
+    const source = freshDiagram();
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    await render(`\`\`\`mermaid
+${source}
+\`\`\``);
+    const press = async (label: string) => {
+      await act(async () => {
+        document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.click();
+        await flush();
+      });
+    };
+    const dialogImage = () => document.querySelector<HTMLImageElement>('[role="dialog"] img');
+    expect(dialogImage()).toBeNull();
+
+    await press("Expand diagram");
+    const open = dialogImage();
+    expect(open?.getAttribute("src")).toBe(
+      container.querySelector('[data-testid="chat-diagram"] img')?.getAttribute("src"),
+    );
+    expect(open?.hasAttribute("data-fit")).toBe(true);
+
+    // Fit has no size of its own in jsdom, so a step starts from the natural width.
+    await press("Zoom in");
+    expect(dialogImage()?.style.width).toBe("180px");
+    expect(dialogImage()?.hasAttribute("data-fit")).toBe(false);
+    await press("Zoom out");
+    expect(dialogImage()?.style.width).toBe("120px");
+    await press("Fit to window");
+    expect(dialogImage()?.hasAttribute("data-fit")).toBe(true);
+
+    await press("Close diagram");
+    await vi.waitFor(() => expect(dialogImage()).toBeNull());
+
+    await press("Copy diagram source");
+    expect(writeText).toHaveBeenCalledWith(source);
+  });
+
+  it("never steps against its direction when fit lies beyond the steps", () => {
+    expect(steppedZoom(3.4, 1)).toBe(3.4);
+    expect(steppedZoom(3.4, -1)).toBe(3);
+    expect(steppedZoom(0.41, -1)).toBe(0.41);
+    expect(steppedZoom(0.41, 1)).toBe(0.5);
+    expect(steppedZoom(1, 1)).toBe(1.5);
   });
 
   it("draws a diagram repeated in one message once", async () => {

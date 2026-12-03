@@ -1,3 +1,4 @@
+import type { ChatChart } from "@rakazo/contracts";
 import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
 import { darkTokens } from "@rakazo/ui-tokens";
 import { Highlight, themes } from "prism-react-renderer";
@@ -24,6 +25,17 @@ export type MermaidDiagramProps = {
  */
 export const MermaidDiagramContext = createContext<ComponentType<MermaidDiagramProps> | null>(null);
 
+export type ChatChartProps = {
+  chart: ChatChart;
+  palette: ColorTokens;
+};
+
+/**
+ * Draws a ```chart fence whose spec already parsed. The app supplies the drawing, since only it
+ * has an SVG renderer; without one, a fence stays a code block.
+ */
+export const ChatChartContext = createContext<ComponentType<ChatChartProps> | null>(null);
+
 /**
  * The app's control for copying a code block, given the code exactly as written. Without one,
  * code blocks have no copy control.
@@ -44,19 +56,23 @@ export function CodeScrollView({ code, children }: { code: string; children?: Re
 }
 
 export const DiagramSurfaceContext = createContext<{
-  streaming: boolean;
   palette: ColorTokens;
   colorScheme: ResolvedAppearance;
-}>({ streaming: false, palette: darkTokens, colorScheme: "dark" });
+}>({ palette: darkTokens, colorScheme: "dark" });
 
 export function MermaidFence({ source, fallback }: { source: string; fallback: ReactNode }) {
   const Diagram = useContext(MermaidDiagramContext);
-  const { streaming, palette, colorScheme } = useContext(DiagramSurfaceContext);
-  // A streaming reply may still be writing the fence, so it reads as code until the reply ends.
-  if (!Diagram || streaming || !source.trim()) return fallback;
+  const { palette, colorScheme } = useContext(DiagramSurfaceContext);
+  if (!Diagram || !source.trim()) return fallback;
   return (
     <Diagram source={source} palette={palette} colorScheme={colorScheme} fallback={fallback} />
   );
+}
+
+export function ChartFence({ chart }: { chart: ChatChart }) {
+  const Chart = useContext(ChatChartContext);
+  const { palette } = useContext(DiagramSurfaceContext);
+  return Chart ? <Chart chart={chart} palette={palette} /> : null;
 }
 
 /**

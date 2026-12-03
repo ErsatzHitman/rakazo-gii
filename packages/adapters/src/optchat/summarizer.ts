@@ -57,6 +57,11 @@ export type PassOptions = {
   /** No node is started after this time (epoch milliseconds). */
   deadline: number;
   signal?: AbortSignal;
+  /**
+   * Build only the leaves of messages with a `seq` below this, and no merge: what a turn waits
+   * for. The merges and later leaves are left to a pass without it.
+   */
+  leavesBeforeSeq?: number;
 };
 
 export type PassResult = {
@@ -66,7 +71,8 @@ export type PassResult = {
   failed: number;
   /**
    * Whether every node that could be built is: false when the deadline or the lease stopped the
-   * pass with work left, or a node failed, and a later pass has to finish.
+   * pass with work left, or a node failed, and a later pass has to finish. Always false under
+   * `leavesBeforeSeq`, which leaves the merges to a later pass.
    */
   complete: boolean;
 };
@@ -269,6 +275,11 @@ class ThreadPass {
 
   /** Builds leaves and merges, in turn, until none is ready or the deadline passes. */
   private async buildReadyNodes(): Promise<void> {
+    if (this.options.leavesBeforeSeq !== undefined) {
+      await this.drain();
+      if (this.fatal !== undefined) throw this.fatal;
+      return;
+    }
     let leftOver = false;
     for (;;) {
       for (const key of await this.readyMerges(MERGE_SEED)) this.merges.enqueue(key);
@@ -341,6 +352,7 @@ class ThreadPass {
         !this.skipped.has(leafId(candidate.index)),
     );
     if (leaf) return { id: leafId(leaf.index), work: () => this.buildLeaf(leaf) };
+    if (this.options.leavesBeforeSeq !== undefined) return undefined;
     for (let key = this.merges.dequeue(); key; key = this.merges.dequeue()) {
       if (
         this.nodes.isBuilt(key) ||
@@ -364,7 +376,13 @@ class ThreadPass {
     this.nextLeaf = last + 1;
     const leaves = await store.leaves(indexes);
     const people = await store.people(leaves.map((leaf) => leaf.message));
+    const { leavesBeforeSeq } = this.options;
     for (const { index, message } of leaves) {
+      // Leaves follow `seq`, so the first one at or past the bound ends the search.
+      if (leavesBeforeSeq !== undefined && message.seq >= leavesBeforeSeq) {
+        this.leavesExhausted = true;
+        break;
+      }
       const source = this.leafOf(message, people);
       if (source?.deferred) {
         this.deferred.add(index);
@@ -476,6 +494,7 @@ class ThreadPass {
   }
 
   private async queueUnlockedMerge(built: NodeKey): Promise<void> {
+    if (this.options.leavesBeforeSeq !== undefined) return;
     await this.nodes.load([siblingOf(built), parentOf(built)]);
     const parent = mergeUnlockedBy(built, (key) => this.nodes.isBuilt(key));
     if (parent) this.merges.enqueue(parent);

@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { captureScreenshot } from "../helpers/helpers";
 
@@ -21,6 +21,15 @@ async function streamUpdate(page: Page, markdown: string, streaming: boolean) {
 async function diagramMarkup(page: Page) {
   const src = await page.getByTestId("chat-diagram").locator("img").getAttribute("src");
   return decodeURIComponent(src?.slice(src.indexOf(",") + 1) ?? "");
+}
+
+// The text Mermaid drew, read by parsing the percent-encoded SVG data URI as XML.
+async function drawnText(image: Locator) {
+  return image.evaluate((node) => {
+    const src = node.getAttribute("src") ?? "";
+    const svg = decodeURIComponent(src.slice(src.indexOf(",") + 1));
+    return new DOMParser().parseFromString(svg, "image/svg+xml").documentElement.textContent ?? "";
+  });
 }
 
 async function expectDrawn(page: Page) {
@@ -47,9 +56,9 @@ test("a mermaid fence is drawn as a themed, copyable diagram in place of its cod
   expect(text.indexOf("Here is the contribution flow:")).toBeLessThan(
     text.indexOf("Each step runs in CI."),
   );
-  const drawnText = (await diagramMarkup(page)).replace(/<[^>]+>/g, "");
+  const drawnLabels = await drawnText(image);
   for (const label of ["Clone repo", "Branch", "Tests", "Pull request"]) {
-    expect(drawnText).toContain(label);
+    expect(drawnLabels).toContain(label);
   }
   const frame = await message.boundingBox();
   const drawn = await image.boundingBox();
@@ -74,6 +83,57 @@ test("a mermaid fence is drawn as a themed, copyable diagram in place of its cod
     document.documentElement.dataset.theme = "dark";
   });
   await expect.poll(() => diagramMarkup(page)).toContain("fill:#F5F5F5");
+});
+
+test("sequence, state, class and ER diagrams are drawn as images in both themes", async ({
+  page,
+}, testInfo) => {
+  // One label from each diagram's own drawing proves Mermaid laid it out under the strict config.
+  const labels = ["Needs approval", "Running", "ChiefBot", "SPACE"];
+  for (const theme of ["dark", "light"]) {
+    await page.goto(`${fixture}?case=types${theme === "light" ? "&theme=light" : ""}`);
+    const message = page.getByTestId("diagram-fixture");
+    const images = page.getByTestId("chat-diagram").locator("img");
+    await expect(images).toHaveCount(labels.length);
+    await expect(message.locator("pre")).toHaveCount(0);
+    for (const [index, label] of labels.entries()) {
+      const image = images.nth(index);
+      await expect
+        .poll(() => image.evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth))
+        .toBeGreaterThan(0);
+      expect(await drawnText(image)).toContain(label);
+    }
+    await captureScreenshot(page, testInfo, `markdown-diagram-types-${theme}`);
+  }
+});
+
+test("an expanded diagram zooms, fits and gives focus back when closed", async ({ page }) => {
+  await page.goto(`${fixture}?case=wide`);
+  await expectDrawn(page);
+  const expand = page.getByRole("button", { name: "Expand diagram" });
+  await expand.click();
+  const dialog = page.getByRole("dialog");
+  const image = dialog.locator("img");
+  const pane = dialog.locator("section");
+  await expect(image).toBeVisible();
+
+  const overflows = () => pane.evaluate((node) => node.scrollWidth > node.clientWidth);
+  expect(await overflows()).toBe(false);
+  const fitted = (await image.boundingBox())!.width;
+
+  const zoomIn = dialog.getByRole("button", { name: "Zoom in" });
+  await zoomIn.click();
+  await zoomIn.click();
+  await zoomIn.click();
+  expect((await image.boundingBox())!.width).toBeGreaterThan(fitted);
+  expect(await overflows()).toBe(true);
+
+  await dialog.getByRole("button", { name: "Fit to window" }).click();
+  expect(await overflows()).toBe(false);
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(expand).toBeFocused();
 });
 
 test("a wide diagram scrolls on a phone instead of shrinking its text away", async ({

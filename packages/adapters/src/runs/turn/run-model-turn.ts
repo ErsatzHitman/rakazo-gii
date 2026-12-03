@@ -12,6 +12,7 @@ import { promptVersion } from "../assembly/prompt-version.js";
 import type { AssembledTurn } from "../assembly/run-assembly.js";
 import {
   botEmailInstruction,
+  chatDrawsDiagrams,
   currentTurnDataPrompt,
   runIdentityInstruction,
   userTurnInstructions,
@@ -104,7 +105,8 @@ function modelTurnRequest(
   const { deps, run, runId, workerId, fence, secrets: runSecrets } = hold;
   const { takeoverResume } = hold.takeover;
   const { checkpointModelResolver } = turn.saved;
-  const { agentEnvironmentInstruction, bot, optchat, thread } = turn.records;
+  const { agentEnvironmentInstruction, bot, conversationRun, nonOwnerChatRun, optchat, thread } =
+    turn.records;
   const { context } = turn.connected;
   const { people, speakers } = turn.thread;
   const {
@@ -263,6 +265,7 @@ function modelTurnRequest(
       }),
       userComputer,
       ...(optchat ? { optchat: true } : {}),
+      chatDrawsDiagrams: chatDrawsDiagrams(conversationRun.trigger, nonOwnerChatRun),
     })
       .filter((instruction): instruction is string => Boolean(instruction))
       .join("\n\n"),

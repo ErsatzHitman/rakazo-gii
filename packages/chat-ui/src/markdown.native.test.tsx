@@ -189,6 +189,7 @@ vi.mock("react-native-enriched-markdown", async () => {
   const { createElement, Fragment, useEffect } = await import("react");
   const { createMarkdownIt } = await import("@ronradtke/react-native-markdown-display");
   const parser = createMarkdownIt();
+  const { closeUnterminatedFence } = await import("./markdown");
   type Token = {
     type: string;
     info: string;
@@ -197,8 +198,16 @@ vi.mock("react-native-enriched-markdown", async () => {
     attrGet(name: string): string | null;
   };
 
-  function blocks(markdown: string): (MarkdownCodeBlock | MarkdownImageBlock)[] {
+  // Like the library, a streamed fence is incomplete until its closing fence arrives.
+  function blocks(
+    markdown: string,
+    streaming: boolean,
+  ): (MarkdownCodeBlock | MarkdownImageBlock)[] {
     const tokens: Token[] = parser.parse(markdown, {});
+    const endsInOpenFence = streaming && closeUnterminatedFence(markdown) !== markdown;
+    const lastFence = tokens.findLastIndex(
+      (token) => token.type === "fence" || token.type === "code_block",
+    );
     return tokens.flatMap((token, index): (MarkdownCodeBlock | MarkdownImageBlock)[] => {
       const id = `block-${index}`;
       if (token.type === "fence" || token.type === "code_block") {
@@ -209,7 +218,7 @@ vi.mock("react-native-enriched-markdown", async () => {
             placement: "root",
             language: token.info.trim().split(/\s+/)[0] ?? "",
             code: token.content.replace(/\n+$/, ""),
-            isComplete: true,
+            isComplete: !(endsInOpenFence && index === lastFence),
           },
         ];
       }
@@ -240,7 +249,7 @@ vi.mock("react-native-enriched-markdown", async () => {
     return createElement(
       "enriched-markdown",
       null,
-      blocks(props.markdown).map((block) =>
+      blocks(props.markdown, props.streamingAnimation === true).map((block) =>
         createElement(
           Fragment,
           { key: block.id },
@@ -262,8 +271,14 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { TextProps } from "react-native";
 import { Pressable } from "react-native";
-import type { LinkFavicons, MentionLink, MermaidDiagramProps } from "./markdown.native";
+import type {
+  ChatChartProps,
+  LinkFavicons,
+  MentionLink,
+  MermaidDiagramProps,
+} from "./markdown.native";
 import {
+  ChatChartContext,
   ChatMarkdown,
   CodeCopyButtonContext,
   LinkFaviconsContext,
@@ -585,6 +600,17 @@ describe("native markdown diagrams", () => {
     expect(document.querySelector("native-block")).toBeNull();
   });
 
+  it("draws a closed fence while the rest of the reply still streams", () => {
+    const html = renderWithDiagrams(
+      `Here is the flow.\n\n${FLOW}\n\nThe next paragraph is still being wri`,
+      {
+        streaming: true,
+      },
+    );
+    const probe = new DOMParser().parseFromString(html, "text/html").querySelector("diagram-probe");
+    expect(probe?.getAttribute("data-source")).toBe(SOURCE);
+  });
+
   it("gives the fallback code a copy button for its exact code, beside its scroll view", () => {
     const document = new DOMParser().parseFromString(renderWithDiagrams(FLOW), "text/html");
     const probe = document.querySelector("diagram-probe copy-probe");
@@ -639,12 +665,62 @@ describe("native markdown diagrams", () => {
       "without a diagram from the app",
       () => renderToStaticMarkup(<ChatMarkdown>{FLOW}</ChatMarkdown>),
     ],
-    ["while the reply streams", () => renderWithDiagrams(FLOW, { streaming: true })],
+    [
+      "while its closing fence has not arrived",
+      () => renderWithDiagrams("```mermaid\ngraph LR\n  A[Clone] --> B", { streaming: true }),
+    ],
     ["for an empty mermaid fence", () => renderWithDiagrams("```mermaid\n\n```")],
     ["for other fences", () => renderWithDiagrams("```ts\nconst a = 1;\n```")],
   ])("leaves the code to the native view %s", (_case, render) => {
     const html = render();
     expect(html).not.toContain("<diagram-probe");
+    expect(html).toContain('<native-block data-kind="code">');
+  });
+});
+
+describe("native markdown charts", () => {
+  const SPEC = JSON.stringify({
+    type: "bar",
+    labels: ["a", "b"],
+    series: [{ label: "s", values: [1, 2] }],
+  });
+  const fence = (source: string, closed = true) => `\`\`\`chart\n${source}${closed ? "\n```" : ""}`;
+
+  function ProbeChart({ chart, palette }: ChatChartProps) {
+    return createElement("chart-probe", {
+      "data-type": chart.type,
+      "data-foreground": palette.foreground,
+    });
+  }
+
+  const renderWithChart = (markdown: string, streaming = false) =>
+    renderToStaticMarkup(
+      <ChatChartContext.Provider value={ProbeChart}>
+        <ChatMarkdown streaming={streaming} palette={lightTokens} colorScheme="light">
+          {markdown}
+        </ChatMarkdown>
+      </ChatChartContext.Provider>,
+    );
+
+  it("hands a closed chart fence's parsed spec and the palette to the app", () => {
+    const html = renderWithChart(fence(SPEC));
+    const probe = new DOMParser().parseFromString(html, "text/html").querySelector("chart-probe");
+    expect(probe?.getAttribute("data-type")).toBe("bar");
+    expect(probe?.getAttribute("data-foreground")).toBe(lightTokens.foreground);
+    expect(html).not.toContain("<native-block");
+  });
+
+  it.each([
+    ["is not a chart", fence("{ nope }"), false],
+    ["has not closed yet", fence(SPEC, false), true],
+  ])("leaves a fence that %s to the native code view", (_case, markdown, streaming) => {
+    const html = renderWithChart(markdown, streaming);
+    expect(html).not.toContain("<chart-probe");
+    expect(html).toContain('<native-block data-kind="code">');
+  });
+
+  it("leaves a chart fence to the native code view when the app draws none", () => {
+    const html = renderToStaticMarkup(<ChatMarkdown>{fence(SPEC)}</ChatMarkdown>);
     expect(html).toContain('<native-block data-kind="code">');
   });
 });

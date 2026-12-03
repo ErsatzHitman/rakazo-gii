@@ -32,14 +32,13 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  CopyTextFallback,
-  useCopyText,
 } from "@rakazo/ui-web";
 import { useHighlightedCode } from "./code-highlight.web";
-import { CheckIcon, CopyIcon, GlobeIcon, ImageIcon } from "./icons";
+import { GlobeIcon, ImageIcon } from "./icons";
 import type { ChatMarkdownProps } from "./markdown";
 import {
   closeUnterminatedFence,
+  fenceIsClosed,
   inlineMarkdownImageSrc,
   isProseFence,
   LinkFaviconsPausedContext,
@@ -59,7 +58,10 @@ import {
   sanitizeMarkdownUrl,
   useLinkFavicon,
 } from "./markdown";
+import { ChartBlock, chartFence } from "./markdown-chart-block.web";
 import { useMarkdownCopy } from "./markdown-copy";
+import { CopyButton } from "./markdown-copy-button.web";
+import { DiagramExpand } from "./markdown-diagram.web";
 import { useMarkdownLinkCopy, useMarkdownLinkTrust } from "./markdown-link-prompt";
 import { chatMathSyntax, rehypeDisplayMath } from "./markdown-math";
 import { MarkdownMath } from "./markdown-math.web";
@@ -84,30 +86,6 @@ function preserveSkippedTableText() {
     };
     walk(tree);
   };
-}
-
-function CopyButton({ read, label }: { read: () => string; label: string }) {
-  const copy = useMarkdownCopy();
-  const [copied, copyText, copyFailed, resetCopy, failedText] = useCopyText();
-
-  return (
-    <>
-      <button
-        type="button"
-        className="rk-chat-markdown-copy"
-        onClick={() => copyText(read())}
-        aria-label={copied ? copy.copied : label}
-      >
-        {copied ? <CheckIcon /> : <CopyIcon />}
-      </button>
-      <CopyTextFallback
-        open={copyFailed}
-        onOpenChange={resetCopy}
-        text={failedText}
-        label={label}
-      />
-    </>
-  );
 }
 
 function CodeBlock({
@@ -187,6 +165,7 @@ function MermaidDiagram({ source, fallback }: { source: string; fallback: ReactN
           style={{ "--rk-diagram-width": `${image.width}px` } as CSSProperties}
         />
       </figure>
+      <DiagramExpand image={image} />
       <CopyButton read={readSource} label={copy.copyDiagramSource} />
     </div>
   );
@@ -198,6 +177,7 @@ function MarkdownPre({
 }: React.ComponentPropsWithoutRef<"pre"> & { node?: MarkdownHast }) {
   const streamingSource = useContext(StreamingSourceContext);
   const diagram = mermaidFenceSource(node);
+  const chart = chartFence(fenceLanguage(node), codeText(codeElement(node)));
   const prose = diagram === undefined && isProseFence(fenceLanguage(node));
   const code = codeText(codeElement(node));
   const codeBlock = (
@@ -212,27 +192,17 @@ function MarkdownPre({
       }
     />
   );
-  if (diagram === undefined) return codeBlock;
-  // Parser offsets identify the fence inside quotes and lists too. Inspect the original source,
-  // since a display-only closing fence must never trigger a diagram render.
-  if (streamingSource !== undefined) {
-    const start = node?.position?.start?.offset;
-    const end = node?.position?.end?.offset;
-    const fence = start === undefined ? "" : streamingSource.slice(start, end);
-    const opening = fence.match(/^(`{3,}|~{3,})/);
-    const lastLine = fence.slice(fence.lastIndexOf("\n") + 1);
-    const closing = lastLine.match(/^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})[ \t]*$/);
-    if (
-      !fence.includes("\n") ||
-      !opening?.[1] ||
-      !closing?.[1] ||
-      opening[1][0] !== closing[1][0] ||
-      closing[1].length < opening[1].length
-    ) {
-      return codeBlock;
-    }
-  }
-  return <MermaidDiagram source={diagram} fallback={codeBlock} />;
+  const closed = fenceIsClosed(
+    streamingSource,
+    node?.position?.start?.offset,
+    node?.position?.end?.offset,
+  );
+  if (!closed || (diagram === undefined && !chart)) return codeBlock;
+  return chart ? (
+    <ChartBlock chart={chart.chart} source={chart.source} fallback={codeBlock} />
+  ) : (
+    <MermaidDiagram source={diagram!} fallback={codeBlock} />
+  );
 }
 
 type EnclosingLink = false | "open" | "rejected";

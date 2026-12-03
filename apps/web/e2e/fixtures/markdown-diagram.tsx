@@ -32,6 +32,43 @@ const sequence = [
   "```",
 ].join("\n");
 
+const states = [
+  "```mermaid",
+  "stateDiagram-v2",
+  "  [*] --> Idle",
+  "  Idle --> Running : start",
+  "  Running --> Idle : done",
+  "  Running --> Failed : error",
+  "  Failed --> [*]",
+  "```",
+].join("\n");
+
+const classes = [
+  "```mermaid",
+  "classDiagram",
+  "  class Bot {",
+  "    +String name",
+  "    +run()",
+  "  }",
+  "  class ChiefBot",
+  "  Bot <|-- ChiefBot",
+  "  Bot --> Task : owns",
+  "```",
+].join("\n");
+
+const entities = [
+  "```mermaid",
+  "erDiagram",
+  "  SPACE ||--o{ BOT : has",
+  "  BOT ||--o{ RUN : starts",
+  "  BOT {",
+  "    string name",
+  "  }",
+  "```",
+].join("\n");
+
+const types = [sequence, states, classes, entities].join("\n\n");
+
 const invalid = [
   "```mermaid",
   "graph LR",
@@ -71,7 +108,42 @@ const prose = [
   "```",
 ].join("\n");
 
-const cases: Record<string, string> = { flowchart, sequence, invalid, plain, wide, prose };
+const chart = [
+  "Revenue by month:",
+  "",
+  "```chart",
+  JSON.stringify({
+    type: "line",
+    title: "Revenue",
+    unit: "$",
+    labels: ["Jan", "Feb", "Mar", "Apr"],
+    series: [
+      { label: "2025", values: [1200, 1500, null, 2100] },
+      { label: "2024", values: [1000, 1100, 1250, 1400] },
+    ],
+  }),
+  "```",
+  "",
+  "```chart",
+  JSON.stringify({
+    type: "bar",
+    title: "Signups",
+    labels: ["Mon", "Tue", "Wed"],
+    series: [{ label: "Signups", values: [3, 5, 2] }],
+  }),
+  "```",
+].join("\n");
+
+const cases: Record<string, string> = {
+  flowchart,
+  sequence,
+  types,
+  invalid,
+  plain,
+  wide,
+  prose,
+  chart,
+};
 const initialMarkdown = cases[params.get("case") ?? "flowchart"] ?? flowchart;
 
 function Fixture() {
