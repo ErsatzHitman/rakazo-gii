@@ -79,14 +79,14 @@ auditConfig:
     # config, never user input. Review by 2026-12-18 and drop this once a fixed picomatch ships.
     - GHSA-fc5q-39xc-vjpf
     # node-tar 7 advisories (extraction and parsing: symlink escapes, PAX header injection, zstd
-    # crash, path-reservation DoS). Every fix is first released in tar 8, a new API (promise-only,
-    # no Node streams, Node 22+) that breaks node-gyp and eas-cli (both pipe a download into
-    # tar.extract) and @daytona/sdk (pipes tar.create), and all consumers declare tar ^7. At runtime
-    # the sandbox SDKs (@daytona/sdk, e2b, novita-sandbox) only create archives from local
-    # directories and never extract; only build and release tooling extracts, and only tarballs from
-    # pinned sources (node-gyp Node headers, app-builder-lib checksum-verified toolsets, the eas-cli
-    # template). Review by 2026-12-18 and drop these once electron-builder, node-gyp and eas-cli
-    # ship tar 8.
+    # crash, path-reservation and decompression memory DoS). Every fix is first released in tar 8, a
+    # new API (promise-only, no Node streams, Node 22+) that breaks node-gyp and eas-cli (both pipe
+    # a download into tar.extract) and @daytona/sdk (pipes tar.create), and all consumers declare
+    # tar ^7. At runtime the sandbox SDKs (@daytona/sdk, e2b, novita-sandbox) only create archives
+    # from local directories and never extract; only build and release tooling extracts, and only
+    # tarballs from pinned sources (node-gyp Node headers, app-builder-lib checksum-verified
+    # toolsets, the eas-cli template) or the developer's own EAS build artifacts. Review by
+    # 2026-12-18 and drop these once electron-builder, node-gyp and eas-cli ship tar 8.
     - GHSA-25mm-r35j-6hgm
     - GHSA-3wwj-8j6r-q339
     - GHSA-4pf9-5fpx-xmr6
@@ -94,6 +94,7 @@ auditConfig:
     - GHSA-72fp-85cc-g945
     - GHSA-7c32-79xj-j3jp
     - GHSA-98v3-7xjr-fg83
+    - GHSA-9hmx-4f52-v64x
     - GHSA-ffhw-4r4q-5cwv
     - GHSA-gvrf-jx37-rjv5
     - GHSA-hqgx-p3r3-2cfg
@@ -103,6 +104,7 @@ auditConfig:
     - GHSA-qv2w-fc3h-pm27
     - GHSA-rgjp-p5j7-w36x
     - GHSA-wpwg-r92p-fjjh
+    - GHSA-xm6h-2993-3ch9
 
 patchedDependencies:
   "@expo/ui@58.0.29": patches/@expo__ui@58.0.29.patch
