@@ -147,6 +147,32 @@ describe("runSummaryPass", () => {
     expect(most).toBe(8);
   });
 
+  it("builds only the leaves before leavesBeforeSeq and no merge, and a later pass builds the rest once", async () => {
+    const log = fakeLogStore();
+    for (const label of ["a", "b", "c"]) log.addText(longText(label));
+    const labels: string[] = [];
+    const compact = async (request: CompactRequest): Promise<CompactResult> => {
+      labels.push(request.label);
+      return { content: `${"w".repeat(300)} ${request.label}`, attempts: 1 };
+    };
+
+    const bounded = await runSummaryPass({ store: log.store, compact }, FAKE_THREAD, {
+      deadline: FAR,
+      leavesBeforeSeq: 2,
+    });
+
+    expect(labels.sort()).toEqual(["0+1", "1+1"]);
+    expect(bounded).toEqual({ built: 2, failed: 0, complete: false });
+    expect(log.content(1, 0)).toBeUndefined();
+    expect(log.content(0, 2)).toBeUndefined();
+    expect(log.state.view?.leavesBuiltThrough).toBe(0);
+    expect(log.state.view?.view.leafCount).toBe(3);
+
+    labels.length = 0;
+    expect(await summarize(log, compact)).toEqual({ built: 2, failed: 0, complete: true });
+    expect(labels.sort()).toEqual(["0+2", "2+1"]);
+  });
+
   it("appends one line per new message and changes no other line", async () => {
     const log = fakeLogStore();
     for (let at = 0; at < 3; at += 1) log.addText(`m${at}`);

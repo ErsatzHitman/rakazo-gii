@@ -31,6 +31,8 @@ export type SummaryOptions = {
   deadline?: number;
   /** The member whose turn asked, who pays for the calls; the thread's owner when absent. */
   requesterId?: string;
+  /** Build only the leaves of messages before this `seq`, and no merge: see `PassOptions`. */
+  leavesBeforeSeq?: number;
 };
 
 /** How long one pass may run before its backup job is due to run it again. */
@@ -139,7 +141,13 @@ async function passOver(
       { ttlMs: LEASE_TTL_MS },
       async (lease) => ({
         status: "ran" as const,
-        ...(await runSummaryPass(ports, thread, { deadline, signal: lease.signal })),
+        ...(await runSummaryPass(ports, thread, {
+          deadline,
+          signal: lease.signal,
+          ...(options.leavesBeforeSeq === undefined
+            ? {}
+            : { leavesBeforeSeq: options.leavesBeforeSeq }),
+        })),
       }),
     );
   } catch (error) {
@@ -174,7 +182,11 @@ export async function ensureThreadLogSummarized(
   while (!(await done())) {
     const remaining = options.deadline - Date.now();
     if (remaining <= 0) return { complete: false };
-    const outcome = await summarizePass(deps, threadId, options);
+    // The turn reads only leaves before its own messages: merges wait for the post-run pass.
+    const outcome = await summarizePass(deps, threadId, {
+      ...options,
+      leavesBeforeSeq: options.beforeMessageSeq,
+    });
     if (outcome.status !== "held") return { complete: await done() };
     const found = await pollUntil(
       async () => ((await done()) ? ("complete" as const) : undefined),
