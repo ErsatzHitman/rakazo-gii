@@ -271,8 +271,14 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import type { TextProps } from "react-native";
 import { Pressable } from "react-native";
-import type { LinkFavicons, MentionLink, MermaidDiagramProps } from "./markdown.native";
+import type {
+  ChatChartProps,
+  LinkFavicons,
+  MentionLink,
+  MermaidDiagramProps,
+} from "./markdown.native";
 import {
+  ChatChartContext,
   ChatMarkdown,
   CodeCopyButtonContext,
   LinkFaviconsContext,
@@ -668,6 +674,53 @@ describe("native markdown diagrams", () => {
   ])("leaves the code to the native view %s", (_case, render) => {
     const html = render();
     expect(html).not.toContain("<diagram-probe");
+    expect(html).toContain('<native-block data-kind="code">');
+  });
+});
+
+describe("native markdown charts", () => {
+  const SPEC = JSON.stringify({
+    type: "bar",
+    labels: ["a", "b"],
+    series: [{ label: "s", values: [1, 2] }],
+  });
+  const fence = (source: string, closed = true) => `\`\`\`chart\n${source}${closed ? "\n```" : ""}`;
+
+  function ProbeChart({ chart, palette }: ChatChartProps) {
+    return createElement("chart-probe", {
+      "data-type": chart.type,
+      "data-foreground": palette.foreground,
+    });
+  }
+
+  const renderWithChart = (markdown: string, streaming = false) =>
+    renderToStaticMarkup(
+      <ChatChartContext.Provider value={ProbeChart}>
+        <ChatMarkdown streaming={streaming} palette={lightTokens} colorScheme="light">
+          {markdown}
+        </ChatMarkdown>
+      </ChatChartContext.Provider>,
+    );
+
+  it("hands a closed chart fence's parsed spec and the palette to the app", () => {
+    const html = renderWithChart(fence(SPEC));
+    const probe = new DOMParser().parseFromString(html, "text/html").querySelector("chart-probe");
+    expect(probe?.getAttribute("data-type")).toBe("bar");
+    expect(probe?.getAttribute("data-foreground")).toBe(lightTokens.foreground);
+    expect(html).not.toContain("<native-block");
+  });
+
+  it.each([
+    ["is not a chart", fence("{ nope }"), false],
+    ["has not closed yet", fence(SPEC, false), true],
+  ])("leaves a fence that %s to the native code view", (_case, markdown, streaming) => {
+    const html = renderWithChart(markdown, streaming);
+    expect(html).not.toContain("<chart-probe");
+    expect(html).toContain('<native-block data-kind="code">');
+  });
+
+  it("leaves a chart fence to the native code view when the app draws none", () => {
+    const html = renderToStaticMarkup(<ChatMarkdown>{fence(SPEC)}</ChatMarkdown>);
     expect(html).toContain('<native-block data-kind="code">');
   });
 });

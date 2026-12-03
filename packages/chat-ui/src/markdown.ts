@@ -616,6 +616,31 @@ export function useLinkFavicons(hrefs: readonly string[]): ReadonlyMap<string, s
   }, [icons, originList, hrefs]);
 }
 
+/**
+ * Whether the fence at `start` to `end` of the original source has its closing line. Parser
+ * offsets identify a fence inside quotes and lists too. While streaming the original source is
+ * inspected, since a display-only closing fence must never trigger a drawing. Without a
+ * streaming source the message is finished and every fence counts as closed.
+ */
+export function fenceIsClosed(
+  streamingSource: string | undefined,
+  start: number | undefined,
+  end: number | undefined,
+): boolean {
+  if (streamingSource === undefined) return true;
+  const fence = start === undefined ? "" : streamingSource.slice(start, end);
+  const opening = fence.match(/^(`{3,}|~{3,})/);
+  const lastLine = fence.slice(fence.lastIndexOf("\n") + 1);
+  const closing = lastLine.match(/^(?:[ \t]*>)*[ \t]*(`{3,}|~{3,})[ \t]*$/);
+  return (
+    fence.includes("\n") &&
+    !!opening?.[1] &&
+    !!closing?.[1] &&
+    opening[1][0] === closing[1][0] &&
+    closing[1].length >= opening[1].length
+  );
+}
+
 export function closeUnterminatedFence(markdown: string): string {
   let openFence: { marker: "`" | "~"; length: number } | undefined;
 

@@ -488,3 +488,150 @@ a.rk-chat-link:hover .rk-chat-link-label {
   outline-offset: 2px;
   border-radius: 2px;
 }
+
+/* A chart sits on the same card a diagram uses. Series colors come from the chart's own paint;
+   text, gridlines and the tooltip follow the theme through the app tokens. */
+.rk-chat-markdown-chart {
+  position: relative;
+  margin: 0;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 0.75em;
+  background: var(--card);
+  padding: 0.8em 0.9em;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-size: 0.8125rem;
+}
+
+/* The copy button sits over the first line of the figure. */
+.rk-chat-chart-title,
+.rk-chat-chart-key:first-child {
+  padding-inline-end: 2.25em;
+}
+
+.rk-chat-chart-title {
+  margin-bottom: 0.4em;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.rk-chat-chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 1em;
+  margin: 0 0 0.4em;
+  padding: 0;
+  list-style: none;
+  color: var(--muted-foreground);
+}
+
+.rk-chat-chart-key-item {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.rk-chat-chart-swatch {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.rk-chat-chart-plot {
+  position: relative;
+}
+
+.rk-chat-chart-svg {
+  display: block;
+  max-width: 100%;
+  touch-action: pan-y;
+}
+
+.rk-chat-chart-svg:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.rk-chat-chart-grid {
+  stroke: var(--border);
+  shape-rendering: crispEdges;
+}
+
+.rk-chat-chart-tick {
+  fill: var(--muted-foreground);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.rk-chat-chart-crosshair {
+  stroke: var(--muted-foreground);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.rk-chat-chart-dot {
+  stroke: var(--card);
+  stroke-width: 2;
+}
+
+.rk-chat-chart-tip {
+  position: absolute;
+  z-index: 3;
+  width: max-content;
+  min-width: min(7rem, 100%);
+  max-width: min(16rem, 100%);
+  padding: 0.5em 0.65em;
+  border: 1px solid var(--border);
+  border-radius: 0.6em;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+}
+
+.rk-chat-chart-tip[data-below] {
+  transform: translate(-50%, 0);
+}
+
+.rk-chat-chart-tip-title,
+.rk-chat-chart-tip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rk-chat-chart-tip-title {
+  margin-bottom: 0.2em;
+  color: var(--muted-foreground);
+}
+
+.rk-chat-chart-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.rk-chat-chart-tip-row b {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: 0.75em;
+  font-weight: 500;
+}
+
+.rk-chat-chart-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

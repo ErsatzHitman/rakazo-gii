@@ -41,8 +41,8 @@ is the source of truth for values and this file should be fixed.
 
 1. **Calm.** Fewest elements that do the job. Progressive disclosure over persistent
    explanation. Read first, edit second.
-2. **Monochrome.** Primary is ink. Colour means status (destructive, success, warning) or
-   identity (a bot). Nothing else gets a hue.
+2. **Monochrome.** Primary is ink. Colour means status (destructive, success, warning), the
+   series of a chart a bot draws, or identity (a bot). Nothing else gets a hue.
 3. **One product, three surfaces.** Web and Electron share `packages/ui-web`. Mobile is
    native-first and may diverge when the native pattern is better.
 4. **Tokens, not values.** Every colour is a semantic token. No hex values, no `[var(--…)]`
@@ -59,7 +59,7 @@ One TypeScript file, `packages/ui-tokens/src/index.ts`, defines every palette:
 | `darkTokens`, `lightTokens`             | Mobile (iOS system values)                                                   |
 | `webDarkOverrides`, `webLightOverrides` | Merged over the mobile palettes to make `webDarkTokens` and `webLightTokens` |
 | `botColors`, `botEyeColor`              | Bot identity, every surface                                                  |
-| `pageKitPalette`                        | Bot-built pages only, never app chrome                                       |
+| `pageKitPalette`                        | Bot-built pages and charts in bot replies, never app chrome                  |
 
 `pnpm --filter @rakazo/ui-tokens generate` renders `tokens.css`. `packages/ui-web/src/styles.css`
 exposes each token as a Tailwind colour (`bg-card`, `text-muted-foreground`, `border-input`).

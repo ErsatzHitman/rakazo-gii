@@ -1,3 +1,4 @@
+import type { ChatChart } from "@rakazo/contracts";
 import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
 import { darkTokens } from "@rakazo/ui-tokens";
 import { Highlight, themes } from "prism-react-renderer";
@@ -23,6 +24,17 @@ export type MermaidDiagramProps = {
  * (a WebView); without one, a fence stays a code block.
  */
 export const MermaidDiagramContext = createContext<ComponentType<MermaidDiagramProps> | null>(null);
+
+export type ChatChartProps = {
+  chart: ChatChart;
+  palette: ColorTokens;
+};
+
+/**
+ * Draws a ```chart fence whose spec already parsed. The app supplies the drawing, since only it
+ * has an SVG renderer; without one, a fence stays a code block.
+ */
+export const ChatChartContext = createContext<ComponentType<ChatChartProps> | null>(null);
 
 /**
  * The app's control for copying a code block, given the code exactly as written. Without one,
@@ -55,6 +67,12 @@ export function MermaidFence({ source, fallback }: { source: string; fallback: R
   return (
     <Diagram source={source} palette={palette} colorScheme={colorScheme} fallback={fallback} />
   );
+}
+
+export function ChartFence({ chart }: { chart: ChatChart }) {
+  const Chart = useContext(ChatChartContext);
+  const { palette } = useContext(DiagramSurfaceContext);
+  return Chart ? <Chart chart={chart} palette={palette} /> : null;
 }
 
 /**

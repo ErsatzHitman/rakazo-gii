@@ -108,7 +108,42 @@ const prose = [
   "```",
 ].join("\n");
 
-const cases: Record<string, string> = { flowchart, sequence, types, invalid, plain, wide, prose };
+const chart = [
+  "Revenue by month:",
+  "",
+  "```chart",
+  JSON.stringify({
+    type: "line",
+    title: "Revenue",
+    unit: "$",
+    labels: ["Jan", "Feb", "Mar", "Apr"],
+    series: [
+      { label: "2025", values: [1200, 1500, null, 2100] },
+      { label: "2024", values: [1000, 1100, 1250, 1400] },
+    ],
+  }),
+  "```",
+  "",
+  "```chart",
+  JSON.stringify({
+    type: "bar",
+    title: "Signups",
+    labels: ["Mon", "Tue", "Wed"],
+    series: [{ label: "Signups", values: [3, 5, 2] }],
+  }),
+  "```",
+].join("\n");
+
+const cases: Record<string, string> = {
+  flowchart,
+  sequence,
+  types,
+  invalid,
+  plain,
+  wide,
+  prose,
+  chart,
+};
 const initialMarkdown = cases[params.get("case") ?? "flowchart"] ?? flowchart;
 
 function Fixture() {

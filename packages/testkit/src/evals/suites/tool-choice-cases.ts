@@ -541,8 +541,9 @@ export const TOOL_CHOICE_DEFINITIONS: ToolChoiceCase[] = [
     id: "lazy-plot",
     area: "lazy-tools",
     kind: "guard",
-    purpose: "Find the plot tool, then run it.",
-    prompt: "Draw a bar chart of these sales: Mon 3, Tue 5, Wed 2.",
+    purpose: "Find the plot tool, then run it, for a chart type the chat cannot draw itself.",
+    prompt:
+      "Make a histogram of these response times in ms: 120, 135, 180, 95, 210, 150, 160, 140.",
     expect: { order: ["find_tool", "render_plot"] },
   },
   {

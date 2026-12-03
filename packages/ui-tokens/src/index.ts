@@ -309,8 +309,10 @@ export const pageIconBars = ["#489D61", "#E7712E", "#BC3B3D", "#3E82F3"] as cons
 export const pageTileBars = ["#5AC078", "#E9993A", "#E87031", "#3E82F4"] as const;
 
 /**
- * Bot-built pages: data series and status tones, a step deeper on white. Kept out of tokens.css
- * because only the sandboxed page document uses them, never the app's own chrome.
+ * Bot-built pages and charts in bot replies: data series and status tones, a step deeper on
+ * white. Kept out of tokens.css because only the sandboxed page document and the chart drawing
+ * use them, never the app's own chrome. The series colors (c1 to c3, other) are the same in both
+ * themes.
  */
 export const pageKitPalette = {
   dark: {
