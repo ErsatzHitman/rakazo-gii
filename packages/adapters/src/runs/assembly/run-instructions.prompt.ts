@@ -415,6 +415,14 @@ export function currentTurnDataPrompt(durableMemory?: string, openScratchpad?: s
   })}`;
 }
 
+const MERMAID_DIAGRAM_INSTRUCTION =
+  "In this chat, a fenced block tagged mermaid is drawn as a diagram. Use one when a flow, a sequence of calls, a state machine, a class or data model, or a timeline is clearer drawn than described: keep it small, and still answer in words.";
+
+/** Only a reply read in the app chat is drawn: messaging and team chat replies land in another app as text. */
+export function chatDrawsDiagrams(trigger: string, nonOwnerChatRun: boolean): boolean {
+  return trigger !== "messaging" && !nonOwnerChatRun;
+}
+
 // Ordering matters: stable blocks first, volatile ones last, so the prefix stays cacheable.
 export function userTurnInstructions(parts: {
   botInstructions: string;
@@ -451,6 +459,8 @@ export function userTurnInstructions(parts: {
    * is told how to read the view, and gets no guidance on history search, teammates or fleets.
    */
   optchat?: boolean;
+  /** The reply is read in the app's own chat, which draws mermaid fences. */
+  chatDrawsDiagrams?: boolean;
 }): (string | undefined)[] {
   const otherBots = !parts.optchat;
   return [
@@ -525,6 +535,7 @@ export function userTurnInstructions(parts: {
       "save_page",
       'For a dashboard, report, tracker or comparison, build a page with save_page (call it with {"help": true} first for the kit guide). To change a page, pass its pageId with edits or new source instead of making a new page. {"list": true} lists your pages with their pageIds. In your reply, mention the page by its title; never paste its source.',
     ),
+    parts.chatDrawsDiagrams ? MERMAID_DIAGRAM_INSTRUCTION : undefined,
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "add_mcp_server",

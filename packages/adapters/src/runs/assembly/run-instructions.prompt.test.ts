@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { connectedPluginsInstruction, taughtSkillsInstruction } from "./run-instructions.prompt.js";
+import {
+  chatDrawsDiagrams,
+  connectedPluginsInstruction,
+  taughtSkillsInstruction,
+  userTurnInstructions,
+} from "./run-instructions.prompt.js";
 
 describe("connectedPluginsInstruction", () => {
   it("names each connected plugin and points at its own tools", () => {
@@ -32,5 +37,39 @@ describe("taughtSkillsInstruction", () => {
 
   it("adds nothing when no skill was taught", () => {
     expect(taughtSkillsInstruction([])).toBeUndefined();
+  });
+});
+
+describe("the diagram clause", () => {
+  const instructions = (drawsDiagrams: boolean) =>
+    userTurnInstructions({
+      botInstructions: "",
+      groupContext: undefined,
+      messagingContext: undefined,
+      redactedMemoryContext: undefined,
+      redactedScratchpadContext: undefined,
+      hasHistoricalContext: false,
+      computerInstruction: "",
+      pageBrowserAllowed: true,
+      workspaceInstruction: "",
+      agentEnvironmentInstruction: undefined,
+      botDirectory: undefined,
+      pluginLine: undefined,
+      agentSkillsLine: undefined,
+      taughtSkillsLine: undefined,
+      replyGuidance: "",
+      chatDrawsDiagrams: drawsDiagrams,
+    }).join("\n");
+
+  it("tells the model mermaid fences are drawn only where the app chat draws them", () => {
+    expect(instructions(true)).toContain("tagged mermaid is drawn as a diagram");
+    expect(instructions(false)).not.toContain("mermaid");
+  });
+
+  it("is withheld from messaging and team chat runs and from non-owner chats", () => {
+    expect(chatDrawsDiagrams("user", false)).toBe(true);
+    expect(chatDrawsDiagrams("follow_up", false)).toBe(true);
+    expect(chatDrawsDiagrams("messaging", false)).toBe(false);
+    expect(chatDrawsDiagrams("user", true)).toBe(false);
   });
 });
