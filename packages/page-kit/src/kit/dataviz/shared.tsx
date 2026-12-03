@@ -1,3 +1,4 @@
+import { finite, numberFormatOptions, unitText } from "@rakazo/contracts";
 import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 import { useCallback, useEffect, useState } from "react";
 import type { Words } from "../labels.js";
@@ -105,8 +106,7 @@ export function useActive(count: number, indexAt: (x: number, y: number) => numb
   };
 }
 
-export const finite = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value);
+export { axisGutter, finite, niceStep, textWidth, thinLabels, valueScale } from "@rakazo/contracts";
 
 export const numbers = (values: unknown): number[] =>
   Array.isArray(values) ? values.filter(finite) : [];
@@ -114,35 +114,6 @@ export const numbers = (values: unknown): number[] =>
 /** Three named hues, then everything else in one neutral grey. */
 export function seriesColor(index: number): string {
   return index < 3 ? `var(--rk-c${index + 1})` : "var(--rk-other)";
-}
-
-/** Round tick steps (1, 2, 2.5 or 5 times a power of ten) covering the domain. */
-export function niceStep(low: number, high: number, count = 4): number {
-  const raw = (high - low) / count;
-  if (!(raw > 0)) return 1;
-  const power = 10 ** Math.floor(Math.log10(raw));
-  return ([1, 2, 2.5, 5, 10].find((factor) => factor * power >= raw) ?? 10) * power;
-}
-
-const ROUND_TOPS = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10];
-
-/** The next round value at or above the data, so the top gridline reads cleanly. */
-function niceCeiling(value: number): number {
-  if (!(value > 0)) return 1;
-  const power = 10 ** Math.floor(Math.log10(value));
-  return (ROUND_TOPS.find((factor) => factor * power >= value - 1e-9 * power) ?? 10) * power;
-}
-
-/** Floor, middle and top: enough to read the scale without a ruler. */
-export function valueScale(values: number[], floor?: number, ceiling?: number) {
-  const low = finite(floor) ? floor : Math.min(0, ...values);
-  let high = finite(ceiling) ? ceiling : Math.max(low, ...values);
-  if (!finite(ceiling)) high = low + niceCeiling(high - low);
-  if (!(high > low)) high = low + 1;
-  // On a wide scale the middle is a whole number, so it reads 206 rather than 205.5; a
-  // round top such as 25 keeps its exact middle, 12.5.
-  const middle = (low + high) / 2;
-  return { low, high, ticks: [low, high - low >= 100 ? Math.round(middle) : middle, high] };
 }
 
 export type Formatter = (value: number) => ReactNode;
@@ -162,57 +133,11 @@ export function formatValue(
       // A broken formatter falls back to the plain figure rather than losing the chart.
     }
   }
-  const magnitude = Math.abs(value);
-  let options: Intl.NumberFormatOptions = { maximumFractionDigits: 2 };
-  if (magnitude >= 100_000) {
-    options = { notation: "compact", maximumFractionDigits: 1 };
-  } else if (magnitude > 0 && magnitude < 0.01) {
-    // Keep tiny values distinct from zero without letting their leading zeros fill the axis.
-    options = {
-      notation: magnitude < 0.000001 ? "scientific" : "standard",
-      maximumSignificantDigits: 3,
-    };
-  }
-  const text = words.number(value, options);
-  return unit ? withUnit(text, unit) : text;
+  const text = words.number(value, numberFormatOptions(value));
+  return unit ? unitText(text, unit) : text;
 }
 
-// Currency symbols lead the figure, short scale and percent marks follow it closely, and words
-// ("ms", "users") follow after a space: $12, 40%, 80K, 120 ms. A currency goes after any sign
-// the locale puts first, including bidi marks and a true minus: -$12, \u200E-$12 (he), \u2212$12 (sv).
-function withUnit(text: string, unit: string): string {
-  if (/^\p{Sc}$/u.test(unit)) {
-    const sign = /^[\u200E\u200F\u061C]*[-\u2212]/.exec(text)?.[0];
-    return sign ? `${sign}${unit}${text.slice(sign.length)}` : `${unit}${text}`;
-  }
-  if (/^(?:%|‰|[kKMBT]|bn)$/.test(unit)) return `${text}${unit}`;
-  return `${text} ${unit}`;
-}
-
-/** About how wide 12px tick text is, so the axis gutter fits its longest label. */
-export const textWidth = (text: string, size = 12) => text.length * size * 0.55;
-
-const TICK = { size: 12, gap: 8, minLabel: 36 };
-
-export function axisGutter(labels: string[]) {
-  const widest = Math.max(TICK.minLabel - 2, ...labels.map((label) => textWidth(label) + 2));
-  return Math.ceil(widest + 8 + TICK.gap);
-}
-
-/** Which x labels to print: every nth, always the last, never two crowded together. */
-export function thinLabels(count: number, room: number, labelWidth: number, most = 6): number[] {
-  if (count <= 0) return [];
-  const fits = Math.max(2, Math.min(most, Math.floor(room / Math.max(labelWidth, 1))));
-  const step = Math.max(1, Math.ceil(count / fits));
-  const shown: number[] = [];
-  for (let index = 0; index < count; index += step) shown.push(index);
-  const last = count - 1;
-  if (shown[shown.length - 1] !== last) {
-    if (shown.length > 1 && last - shown[shown.length - 1]! < step * 0.75) shown.pop();
-    shown.push(last);
-  }
-  return shown;
-}
+const TICK_GAP = 8;
 
 export type LegendItem = { name: ReactNode; color: string; mark?: "dot" | "line" | "dash" };
 
@@ -269,7 +194,7 @@ export function ValueGrid({
       {ticks.map((tick, index) => (
         <g key={index}>
           <line className="rk-grid-line" x1={left} x2={right} y1={y(tick)} y2={y(tick)} />
-          <text className="rk-tick" x={left - TICK.gap} y={y(tick)} dy="0.35em" textAnchor="end">
+          <text className="rk-tick" x={left - TICK_GAP} y={y(tick)} dy="0.35em" textAnchor="end">
             {label(tick)}
           </text>
         </g>

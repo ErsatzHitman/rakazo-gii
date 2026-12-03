@@ -1,3 +1,4 @@
+import { isolated, lineLabels, linePath } from "@rakazo/contracts";
 import type { CSSProperties, ReactNode } from "react";
 import { Fragment } from "react";
 import type { Formatter, LegendItem } from "./dataviz.js";
@@ -21,36 +22,6 @@ import { useWords } from "./labels.js";
 
 const PLOT = { top: 10, bottom: 22, right: 4 };
 
-/**
- * Up to five evenly spaced x labels that do not touch, first and last always. Points without a
- * label are skipped, so a page labelling every other point still gets its labels spread out.
- * The chart's two end points draw inward, so every label is checked at the extent it is drawn at.
- */
-function lineLabels(labels: string[], x: (index: number) => number): number[] {
-  const labelled = labels.flatMap((label, index) => (label ? [index] : []));
-  const count = labelled.length;
-  if (count < 3) return labelled;
-  const extent = (index: number) => {
-    const width = textWidth(labels[index] ?? "");
-    const at = x(index);
-    if (index === 0) return [at, at + width] as const;
-    return index === labels.length - 1
-      ? ([at - width, at] as const)
-      : ([at - width / 2, at + width / 2] as const);
-  };
-  const last = count - 1;
-  for (let step = Math.ceil(last / 4); step < last; step++) {
-    const shown: number[] = [];
-    for (let at = 0; at < last; at += step) shown.push(labelled[at]!);
-    if (last - labelled.indexOf(shown[shown.length - 1]!) < step / 2) shown.pop();
-    shown.push(labelled[last]!);
-    if (shown.every((index, at) => at === 0 || extent(shown[at - 1]!)[1] + 8 <= extent(index)[0])) {
-      return shown;
-    }
-  }
-  return [labelled[0]!, labelled[last]!];
-}
-
 type LinePoint = { label?: ReactNode; value: number };
 type LineSeries = { label?: ReactNode; values: number[] };
 type Annotation = {
@@ -62,29 +33,6 @@ type Annotation = {
 
 const text = (node: unknown) =>
   typeof node === "string" || typeof node === "number" ? String(node) : "";
-
-/** Path through the finite values; a missing value breaks the line instead of bridging it. */
-function linePath(
-  values: (number | undefined)[],
-  x: (i: number) => number,
-  y: (v: number) => number,
-) {
-  let path = "";
-  let pen = false;
-  values.forEach((value, index) => {
-    if (!finite(value)) {
-      pen = false;
-      return;
-    }
-    path += `${pen ? "L" : "M"}${x(index).toFixed(1)} ${y(value).toFixed(1)}`;
-    pen = true;
-  });
-  return path;
-}
-
-/** A value with no finite neighbour draws no line segment, so it needs a dot to show. */
-const isolated = (values: (number | undefined)[], index: number) =>
-  !finite(values[index - 1]) && !finite(values[index + 1]);
 
 /**
  * A trend over labelled points. One series gets an area fill; extra `lines` add series with

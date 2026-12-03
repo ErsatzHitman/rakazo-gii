@@ -8,6 +8,8 @@ export type MarkdownCopy = {
   copied: string;
   copyCode: string;
   copyDiagramSource: string;
+  /** The accessible name of a chart that has no title. */
+  chart: string;
   /** The expanded diagram dialog: its title and its controls. */
   diagram: string;
   expandDiagram: string;
@@ -42,6 +44,7 @@ export const defaultMarkdownCopy: MarkdownCopy = {
   copied: "Copied",
   copyCode: "Copy code",
   copyDiagramSource: "Copy diagram source",
+  chart: "Chart",
   diagram: "Diagram",
   expandDiagram: "Expand diagram",
   closeDiagram: "Close diagram",

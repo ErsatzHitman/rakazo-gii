@@ -418,6 +418,19 @@ export function currentTurnDataPrompt(durableMemory?: string, openScratchpad?: s
 const MERMAID_DIAGRAM_INSTRUCTION =
   "In this chat, a fenced block tagged mermaid is drawn as a diagram. Use one when a flow, a sequence of calls, a state machine, a class or data model, or a timeline is clearer drawn than described: keep it small, and still answer in words.";
 
+const CHART_INSTRUCTION =
+  'A fenced block tagged chart is drawn as an interactive chart: JSON {"type":"line"|"bar","title","unit","labels":[...],"series":[{"label","values":[...]}]}, at most 4 series and 60 labels (a bar chart: 60 bars in all), null for a gap. Still give the key figures in words.';
+
+const RENDER_PLOT_HELP =
+  'Call render_plot with {"help": true} before your first chart to read the full guide.';
+
+/** Where the chat draws chart fences, render_plot is for the charts a fence cannot draw. */
+function renderPlotClause(chatDrawsDiagrams: boolean | undefined): string {
+  return chatDrawsDiagrams
+    ? `For a chart a chart fence cannot draw (more than 60 points, or another type such as scatter, histogram, heatmap or faceted), use the render_plot tool: it renders from a JSON spec and attaches the PNG to the chat. ${RENDER_PLOT_HELP}`
+    : `For charts and data visualization, use the render_plot tool: it renders bar, line, scatter, histogram, heatmap, faceted and many more chart types from a JSON spec and attaches the PNG to the chat. ${RENDER_PLOT_HELP}`;
+}
+
 /** Only a reply read in the app chat is drawn: messaging and team chat replies land in another app as text. */
 export function chatDrawsDiagrams(trigger: string, nonOwnerChatRun: boolean): boolean {
   return trigger !== "messaging" && !nonOwnerChatRun;
@@ -459,7 +472,7 @@ export function userTurnInstructions(parts: {
    * is told how to read the view, and gets no guidance on history search, teammates or fleets.
    */
   optchat?: boolean;
-  /** The reply is read in the app's own chat, which draws mermaid fences. */
+  /** The reply is read in the app's own chat, which draws mermaid and chart fences. */
   chatDrawsDiagrams?: boolean;
 }): (string | undefined)[] {
   const otherBots = !parts.optchat;
@@ -525,10 +538,11 @@ export function userTurnInstructions(parts: {
         "For anything about Rakazo itself (what it is, how it or you work, setup, its source code), read the Rakazo skill first.",
       ),
     parts.taughtSkillsLine,
+    parts.chatDrawsDiagrams ? CHART_INSTRUCTION : undefined,
     offeredBuiltinClause(
       parts.disabledBuiltinTools,
       "render_plot",
-      'For charts and data visualization, use the render_plot tool: it renders bar, line, scatter, histogram, heatmap, faceted and many more chart types from a JSON spec and attaches the PNG to the chat. Call render_plot with {"help": true} before your first chart to read the full guide.',
+      renderPlotClause(parts.chatDrawsDiagrams),
     ),
     offeredBuiltinClause(
       parts.disabledBuiltinTools,

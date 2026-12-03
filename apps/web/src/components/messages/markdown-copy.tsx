@@ -13,6 +13,7 @@ export function MarkdownChrome({ children }: { children: ReactNode }) {
       copied: t`Copied`,
       copyCode: t`Copy code`,
       copyDiagramSource: t`Copy diagram source`,
+      chart: t`Chart`,
       diagram: t`Diagram`,
       expandDiagram: t`Expand diagram`,
       closeDiagram: t`Close diagram`,
