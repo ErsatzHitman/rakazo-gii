@@ -42,6 +42,7 @@ import {
 } from "../integrations/connection-ownership.js";
 import { recordToolConnected } from "../integrations/tool-connect-analytics.js";
 import type { RouterDeps } from "../router.js";
+import { setAppWatch, withAppWatches } from "../routines/app-watch.js";
 import type { RouterContext } from "./context.js";
 
 async function reconcileConnections(
@@ -237,9 +238,10 @@ export function connectionsRoutes(ctx: RouterContext) {
         const chatApps = deps.messaging?.enabled
           ? availableChatApps(deps.messaging.providers, Boolean(deps.messagingInstallations))
           : [];
-        return catalogs
+        const items = catalogs
           .flat()
           .map((item) => (isAvailableChatApp(item, chatApps) ? { ...item, chatApp: true } : item));
+        return withAppWatches(deps, context.actor, items);
       }),
       list: authed.connections.list.handler(async ({ context }) => {
         const rows = await deps.prisma.connection.findMany({
@@ -315,6 +317,9 @@ export function connectionsRoutes(ctx: RouterContext) {
       }),
       revoke: authed.connections.revoke.handler(({ context, input }) =>
         revokeConnection(deps, context, input),
+      ),
+      watch: authed.connections.watch.handler(({ context, input }) =>
+        setAppWatch(ctx, context.actor, input),
       ),
       tools: authed.connections.tools.handler(async ({ context, input }) => {
         const connector = deps.connectors.managed(input.connectorId);

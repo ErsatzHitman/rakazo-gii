@@ -24,6 +24,11 @@ export const ConnectionCatalogItemSchema = z.object({
   noAuth: z.boolean(),
   /** Also a chat app people can message their bots from on this deployment. */
   chatApp: z.boolean().optional(),
+  /**
+   * Present only when the viewer can have this app watched for new items. `enabled` follows the
+   * Chief of Staff's watch routine, so it also reads off after that routine is deleted or paused.
+   */
+  watch: z.object({ enabled: z.boolean() }).optional(),
 });
 export type ConnectionCatalogItem = z.infer<typeof ConnectionCatalogItemSchema>;
 
@@ -55,6 +60,9 @@ export const IntegrationCatalogResultSchema = z.object({
   surfaces: z.array(IntegrationCatalogSurfaceSchema),
 });
 export type IntegrationCatalogResult = z.infer<typeof IntegrationCatalogResultSchema>;
+
+/** The code of the refusal when an app cannot be watched, so a client re-reads which apps can. */
+export const WATCH_UNAVAILABLE = "watch_unavailable";
 
 export const CONNECTION_LABEL_MAX_LENGTH = 80;
 

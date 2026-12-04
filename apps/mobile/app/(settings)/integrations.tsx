@@ -45,7 +45,7 @@ import { useCustomSourceForm } from "../../components/integrations/use-custom-so
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeMenuPicker } from "../../components/native/native-menu-picker";
 import { selectedSpaceId } from "../../lib/api/api";
-import { useLiveStream } from "../../lib/api/roster-signals";
+import { useLiveStream, useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
 import { loadChiefId } from "../../lib/chief/chief-id";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
@@ -70,7 +70,8 @@ export default function Integrations() {
   const { app: appToOpen } = useLocalSearchParams<{ app?: string }>();
   const styles = useThemedStyles(createIntegrationsStyles);
   const { t } = useLingui();
-  useLiveStream(useIsFocused());
+  const focused = useIsFocused();
+  useLiveStream(focused);
   const { width } = useWindowDimensions();
   const catalogColumns = width >= 480 ? 2 : 1;
   const [query, setQuery] = useState("");
@@ -306,6 +307,13 @@ export default function Integrations() {
       ) ?? null
     );
   }, [catalog, detailKey]);
+
+  // A watch routine paused, deleted or made on another device turns the open app's switch.
+  useSpaceChanges(
+    "routines",
+    () => catalogQuery.refetch({ cancelRefetch: false }),
+    focused && Boolean(detailItem?.watch),
+  );
 
   useEffect(() => {
     if (!appToOpen || !catalogReady) return;

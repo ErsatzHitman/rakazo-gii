@@ -205,7 +205,7 @@ export async function checkRoutineWatch(
       : watch.kind === "tool"
         ? await readTool(deps, routine, watch, now)
         : await readComputer(deps, routine, watch);
-  return compareReading(previous, reading, now);
+  return compareReading(previous, reading, now, { quietGone: watch.quietGone });
 }
 
 /** A structured public GET, never a shell command or an authenticated server session. */

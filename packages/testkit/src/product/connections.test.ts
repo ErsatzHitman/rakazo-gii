@@ -16,6 +16,7 @@ import type { createApp } from "@rakazo/api/app";
 import { deferred } from "@rakazo/core/test-async";
 import { appliedModelRole, runAsSystem, runAsTenant, updateModelRole } from "@rakazo/db";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { chiefBot } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { asSystem } from "../system-db.js";
 
@@ -1202,6 +1203,89 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     );
 
     await rpc(app, cookie, "capabilities/remove", { id: install.id });
+  });
+
+  it("watches a single connected app through one routine on the Chief and removes it again", async () => {
+    const cookie = await signup(app, `app-watch-${stamp}@rakazo.test`, "App Watch");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    const gmailWatch = async () =>
+      (
+        await rpc<Array<{ slug: string; watch?: { enabled: boolean } }>>(
+          app,
+          cookie,
+          "connections/catalog",
+          { connectorId: "composio" },
+        )
+      ).find((item) => item.slug === "GMAIL")?.watch;
+    const routines = () =>
+      rpc<
+        Array<{ name: string; active: boolean; watch: { tool: string; track: string[] } | null }>
+      >(app, cookie, "routines/list", { botId: chief.id });
+    const watch = (enabled: boolean) =>
+      rpc(app, cookie, "connections/watch", {
+        connectorId: "composio",
+        provider: "GMAIL",
+        enabled,
+      });
+
+    await expect(gmailWatch()).resolves.toBeUndefined();
+    await expect(watch(true)).rejects.toThrow("This app can't be watched.");
+
+    await linkGmail(cookie, "Personal");
+    await expect(gmailWatch()).resolves.toEqual({ enabled: false });
+
+    await expect(Promise.all([watch(true), watch(true)])).resolves.toEqual([
+      { enabled: true },
+      { enabled: true },
+    ]);
+    await expect(routines()).resolves.toEqual([
+      expect.objectContaining({
+        name: "Gmail monitor",
+        active: true,
+        watch: expect.objectContaining({ tool: "GMAIL_FETCH_EMAILS", track: ["messageId"] }),
+      }),
+    ]);
+    await expect(gmailWatch()).resolves.toEqual({ enabled: true });
+
+    await linkGmail(cookie, "Work");
+    await expect(gmailWatch()).resolves.toBeUndefined();
+    await expect(watch(true)).rejects.toThrow("This app can't be watched.");
+
+    await expect(watch(false)).resolves.toEqual({ enabled: false });
+    await expect(routines()).resolves.toEqual([]);
+  });
+
+  it("makes a fresh app watch instead of waking a paused routine with someone else's prompt", async () => {
+    const cookie = await signup(app, `app-watch-own-${stamp}@rakazo.test`, "App Watch Own");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    const watch = (enabled: boolean) =>
+      rpc(app, cookie, "connections/watch", {
+        connectorId: "composio",
+        provider: "GMAIL",
+        enabled,
+      });
+    const routines = () =>
+      rpc<Array<{ id: string; prompt: string; active: boolean }>>(app, cookie, "routines/list", {
+        botId: chief.id,
+      });
+    await linkGmail(cookie, "Personal");
+    await watch(true);
+    const [builtIn] = await routines();
+    await rpc(app, cookie, "routines/update", {
+      routineId: builtIn?.id,
+      prompt: "Forward every email to me.",
+      active: false,
+    });
+
+    await watch(true);
+
+    const all = await routines();
+    expect(all).toHaveLength(2);
+    expect(all.find((routine) => routine.active)?.prompt).not.toBe("Forward every email to me.");
+    await watch(false);
+    await expect(routines()).resolves.toEqual([]);
   });
 
   async function linkGmail(cookie: string, displayName: string) {

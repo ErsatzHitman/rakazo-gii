@@ -168,7 +168,16 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
   await expect(page.getByTestId("connection-accounts")).toBeVisible();
   await expect(page.getByTestId("connection-tools")).toBeVisible();
 
+  const watch = detail.getByRole("switch", { name: "Watch for new items", exact: true });
+  await expect(watch).not.toBeChecked();
+  await watch.click();
+  await expect(watch).toBeChecked();
+  await expect(watch).toBeEnabled();
+  await captureScreenshot(page, testInfo, "11a1-app-watch");
+
   await detail.getByRole("button", { name: "Add another", exact: true }).click();
+  // Two accounts of one app are ambiguous, so the switch goes away.
+  await expect(watch).toHaveCount(0);
   await expect(detail.getByLabel("Account label")).toHaveCount(2);
   const accountName = "Work account ".padEnd(CONNECTION_LABEL_MAX_LENGTH, "x");
   const accountLabel = detail.getByLabel("Account label").nth(1);

@@ -1,4 +1,5 @@
 import type { ComputerSize } from "@rakazo/contracts";
+import type { AppWatchPreset } from "./app-watch.js";
 import type { ConnectedCalendarProvider } from "./personal-calendar.js";
 import type {
   AdapterContext,
@@ -335,6 +336,11 @@ export interface ManagedConnectorProvider
   catalog(context: AdapterContext, query?: string): Promise<ConnectorCatalogItem[]>;
   /** The actions one app offers, to show people what connecting it gives bots. */
   listAppTools?(context: AdapterContext, externalId: string): Promise<ConnectorTool[]>;
+  /**
+   * How to watch one app for new items, when this provider has a read-only tool for it that
+   * returns the items. Left out for every app it has not confirmed one for.
+   */
+  appWatch?(externalId: string): Promise<AppWatchPreset | undefined>;
   listConnectedExternalIds(context: AdapterContext): Promise<string[]>;
   /** Whether a connected app needs reconnecting because its saved connection gives this run no tools. */
   needsReconnect?(context: AdapterContext, externalId: string): Promise<boolean>;

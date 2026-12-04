@@ -57,11 +57,25 @@ const READS: Record<ReadChangeKind, readonly Procedure[]> = {
   ],
 };
 
+const listeners = new Set<(kind: ReadChangeKind) => void>();
+
+/** Calls `listener` on each signal of one kind, for a screen that re-reads something no shared read covers. */
+export function onSpaceChange(kind: ReadChangeKind, listener: () => void): () => void {
+  const entry = (changed: ReadChangeKind) => {
+    if (changed === kind) listener();
+  };
+  listeners.add(entry);
+  return () => {
+    listeners.delete(entry);
+  };
+}
+
 export const isReadChangeKind = (kind: string): kind is ReadChangeKind =>
   Object.hasOwn(READS, kind);
 
 /** Reads again what the server says may have changed; only screens showing it refetch. */
 export function spaceChanged(kind: ReadChangeKind, client = queryClient): Promise<void> {
+  for (const listener of listeners) listener(kind);
   const procedures = READS[kind].map((procedure) => procedure.join("."));
   const filters: QueryFilters = {
     predicate: ({ queryKey: [path] }) => {

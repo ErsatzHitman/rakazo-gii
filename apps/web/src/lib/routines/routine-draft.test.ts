@@ -44,6 +44,46 @@ describe("watchFromDraft", () => {
     expect(watchFromDraft(files)).not.toHaveProperty("watch.track");
   });
 
+  it("keeps quietGone through an edit of a stored tool watch", () => {
+    const routine: Routine = {
+      id: "routine-1",
+      botId: "bot-1",
+      name: "Gmail monitor",
+      prompt: "Watch.",
+      crons: [],
+      timezone: "UTC",
+      active: true,
+      notify: true,
+      inChat: true,
+      webhookEnabled: false,
+      githubEnabled: false,
+      messageProvider: null,
+      emailSenders: null,
+      modelProvider: null,
+      modelId: null,
+      thinkingLevel: null,
+      watch: {
+        kind: "tool",
+        tool: "list_mail",
+        args: { query: "in:inbox" },
+        track: ["id"],
+        everyMinutes: 5,
+        loud: false,
+        quietGone: true,
+      },
+      watchState: null,
+      lastRunAt: null,
+      nextRunAt: null,
+      endsAt: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+    };
+    const draft = draftStateFromRoutine(routine).watch;
+    expect(draft && watchFromDraft(draft)).toMatchObject({ watch: { quietGone: true } });
+    expect(watchFromDraft({ ...emptyWatchDraft(), kind: "tool", tool: "x" })).not.toHaveProperty(
+      "watch.quietGone",
+    );
+  });
+
   it("refuses an empty watch", () => {
     expect(watchFromDraft(emptyWatchDraft())).toHaveProperty("error");
     expect(watchFromDraft({ ...emptyWatchDraft(), kind: "command" })).toHaveProperty("error");

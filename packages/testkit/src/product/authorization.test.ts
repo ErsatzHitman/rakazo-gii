@@ -563,6 +563,7 @@ describeWithDatabase("API authorization and resource isolation", () => {
       ["connections/complete", { connectionId: "missing-connection" }],
       ["connections/revoke", { connectionId: "missing-connection" }],
       ["connections/rename"],
+      ["connections/watch"],
       ["connections/tools"],
       ["approvalRules/list"],
       ["approvalRules/effective"],

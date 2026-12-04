@@ -20,6 +20,7 @@ import { isLazyCatalogControlRoute } from "../../../tools/lazy-tool-catalog.js";
 import { connectedCalendarProvider } from "./calendar.js";
 import { composioAccountIdentity } from "./composio-account-identity.js";
 import { composioAccountTools, composioOwner, scopedAccounts } from "./composio-account-tools.js";
+import { composioAppWatch, resolveComposioWatchCall } from "./composio-app-watch.js";
 import { COMPOSIO_MULTI_EXECUTE_TOOL } from "./composio-batch.js";
 import type { ToolkitDirectoryEntry } from "./composio-catalog-cache.js";
 import {
@@ -620,8 +621,15 @@ export class ComposioConnector implements ComposioProvider {
     },
   );
 
-  resolveCall(call: ConnectorCall, context: AdapterContext) {
-    return this.accountTools.resolveCall(call, context);
+  async appWatch(externalId: string) {
+    return composioAppWatch(externalId);
+  }
+
+  async resolveCall(call: ConnectorCall, context: AdapterContext) {
+    return (
+      (await this.accountTools.resolveCall(call, context)) ??
+      resolveComposioWatchCall(call, context)
+    );
   }
 
   async discoverTools(context: AdapterContext): Promise<ConnectorTool[]> {

@@ -266,6 +266,9 @@ class ConfiguredIntegrationProvider implements ManagedConnectorProvider {
       ? provider.listAppTools(context, externalId)
       : provider.discoverTools(context);
   }
+  async appWatch(externalId: string) {
+    return (await this.resolve())?.appWatch?.(externalId);
+  }
   async discoverTools(context: AdapterContext) {
     return (await this.resolve())?.discoverTools(context) ?? [];
   }

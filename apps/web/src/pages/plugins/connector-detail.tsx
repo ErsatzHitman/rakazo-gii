@@ -7,6 +7,7 @@ import { Button, FieldGroup, Input, Spinner } from "@rakazo/ui-web";
 import { ChevronLeft, Plus } from "lucide-react";
 import { useState } from "react";
 import { ConnectionOwnerPicker } from "../../components/integrations/connection-owner-picker";
+import { ConnectorWatch } from "./connector-watch";
 import { ChatAppLink } from "./parts";
 import { ToolPermissions } from "./tool-permissions";
 import type { PluginConnections } from "./use-plugin-connections";
@@ -183,6 +184,8 @@ export function ConnectorDetail({
           )}
         </Button>
       </section>
+
+      {item.watch ? <ConnectorWatch item={item} enabled={item.watch.enabled} /> : null}
 
       {toolsFailed ? (
         <p role="alert" className="px-2 text-body-sm text-destructive">

@@ -1,5 +1,6 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
 import { humanizeToolName } from "@rakazo/core";
+import { isWatchReadTool } from "./composio-app-watch.js";
 import { composioOutgoingDraft, composioSessionToolBatch } from "./composio-batch.js";
 
 export function asConnectorTools(input: unknown): ConnectorTool[] {
@@ -28,6 +29,7 @@ function mapOneTool(item: unknown): ConnectorTool | undefined {
       description: String(fn.description ?? name),
       inputSchema: asObject(fn.parameters) ?? { type: "object", properties: {} },
       batch: composioSessionToolBatch(name),
+      ...(isWatchReadTool(name) ? { readOnly: true } : {}),
       outgoingDraft: composioOutgoingDraft(name),
       ...composioToolLabel(name),
       route: { connectorId: "composio", toolName: name },
@@ -42,6 +44,7 @@ function mapOneTool(item: unknown): ConnectorTool | undefined {
       asObject(raw.inputSchema) ??
       asObject(raw.parameters) ?? { type: "object", properties: {} },
     batch: composioSessionToolBatch(name),
+    ...(isWatchReadTool(name) ? { readOnly: true } : {}),
     outgoingDraft: composioOutgoingDraft(name),
     ...composioToolLabel(name),
     route: { connectorId: "composio", toolName: name },
