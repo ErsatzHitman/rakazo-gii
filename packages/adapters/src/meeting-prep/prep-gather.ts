@@ -11,6 +11,7 @@ import type { ActionApprovalRule } from "@rakazo/core";
 import { deadlineSignal, watchToolRefusal, withAbort } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { JsonColumnMismatchError, listApprovalRules, reportJsonColumnOnce } from "@rakazo/db";
+import { isPrivateSpace } from "../office-notes/office-notes-access.js";
 import { CALENDAR_WATCH_HOURS, CALENDAR_WATCH_TOOL } from "../personal-calendar/calendar-watch.js";
 import { toolContext } from "../routines/routine-watch.js";
 import type { PrepNoteFacts } from "./meeting-prep.prompt.js";
@@ -107,26 +108,6 @@ async function readEvent(
   } catch {
     return { status: "unreadable" };
   }
-}
-
-/**
- * The briefing lands in the Chief's chat, which every member of a shared Space can read. Only in
- * a private Space does the run read the invite's people, notes and link, or any mail.
- */
-async function isPrivateSpace(
-  prisma: Pick<PrismaClient, "space">,
-  routine: PrepRoutine,
-): Promise<boolean> {
-  const { userId } = routine;
-  return (
-    (await prisma.space.count({
-      where: {
-        id: routine.spaceId,
-        memberships: { some: { userId }, every: { userId } },
-        organization: { members: { every: { userId } } },
-      },
-    })) > 0
-  );
 }
 
 async function readMail(
@@ -240,6 +221,8 @@ export async function gatherPrepFacts(
     userId: routine.userId,
     spaceId: routine.spaceId,
   })) as ActionApprovalRule[];
+  // The briefing lands in the Chief's chat, which every member of a shared Space can read. Only in
+  // a private Space does the run read the invite's people, notes and link, or any mail.
   const privateSpace = await isPrivateSpace(deps.prisma, routine);
   const read = await readEvent(provider, connection, source, ctx, rules, now, privateSpace);
   if (read.status === "unreadable") return unreadable;

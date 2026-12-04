@@ -182,3 +182,36 @@ describe("the conversation log tools", () => {
     );
   });
 });
+
+describe("the office note tools", () => {
+  const offered = (extra: Partial<Parameters<typeof selectBuiltinToolsForRun>[0]> = {}) =>
+    selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "user",
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+      ...extra,
+    }).map((tool) => tool.name);
+  const notes = ["look_up_notes", "update_notes"];
+
+  it("are offered together only when the run may keep notes", () => {
+    expect(offered()).not.toEqual(expect.arrayContaining(notes));
+    expect(offered({ officeNotes: true })).toEqual(expect.arrayContaining(notes));
+  });
+
+  it("go away together when either is turned off, and never reach a chat-app member", () => {
+    for (const disabledBuiltinTools of [["update_notes"], ["look_up_notes"]])
+      for (const name of notes)
+        expect(offered({ officeNotes: true, disabledBuiltinTools })).not.toContain(name);
+    expect(offered({ officeNotes: true, messagingChannelRun: true })).not.toContain("update_notes");
+  });
+
+  it("blames the switch for the other notes tool too, not the Space", () => {
+    const reasons = unavailableBuiltinToolReasons(
+      { groupId: null, trigger: "user", disabledBuiltinTools: ["update_notes"] },
+      none,
+    );
+    expect(reasons.look_up_notes).toBe("look_up_notes is turned off for this bot.");
+  });
+});

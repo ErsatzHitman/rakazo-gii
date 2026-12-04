@@ -34,9 +34,14 @@ export class MarkdownMemoryStore implements MemoryStore {
         spaceId: context.spaceId,
         scope: request.scope,
         ...(request.botId ? { botId: request.botId } : {}),
-        ...(request.path ? { path: request.path } : {}),
+        ...(request.path
+          ? { path: request.path }
+          : request.pathPrefix
+            ? { path: { startsWith: request.pathPrefix } }
+            : {}),
       },
       orderBy: [{ updatedAt: "desc" }, { path: "asc" }],
+      ...(request.limit ? { take: request.limit } : {}),
     });
     return {
       documents: documents.map((doc) => ({
@@ -127,6 +132,7 @@ export class MarkdownMemoryStore implements MemoryStore {
     const { count } = await this.prisma.memoryDocument.deleteMany({
       where: {
         ...(request.id ? { id: request.id } : {}),
+        ...(request.expectedRevision === undefined ? {} : { revision: request.expectedRevision }),
         spaceId: context.spaceId,
         scope: request.scope,
         botId: request.botId ?? null,

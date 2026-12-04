@@ -6,6 +6,7 @@ import { computerTools } from "./builtin-computer.tool-definition.js";
 import { conversationTools } from "./builtin-conversation.tool-definition.js";
 import { fleetTools } from "./builtin-fleet.tool-definition.js";
 import { memoryTools } from "./builtin-memory.tool-definition.js";
+import { officeTools } from "./builtin-office.tool-definition.js";
 import { optchatTools } from "./builtin-optchat.tool-definition.js";
 import { serviceTools } from "./builtin-services.tool-definition.js";
 import { SPECIALIST_TOOL_NAMES, specialistTools } from "./builtin-specialists.tool-definition.js";
@@ -28,6 +29,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   meetingTranscriptTool,
   ...serviceTools,
   ...memoryTools,
+  ...officeTools,
   ...optchatTools,
   ...workTools,
   ...wakeTools,

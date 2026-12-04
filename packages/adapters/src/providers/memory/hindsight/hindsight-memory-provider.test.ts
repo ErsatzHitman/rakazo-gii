@@ -1030,6 +1030,22 @@ describe("Hindsight conversations", () => {
       { ...turn, conversation: "group", turns: [...turn.turns, carol] },
       context,
     );
+    await memory.retainConversation?.(
+      {
+        ...turn,
+        conversation: "scheduled",
+        turns: [
+          {
+            role: "user",
+            content: "Started on a schedule.",
+            timestamp: "2026-11-11T10:00:00.000Z",
+            speaker: "Scheduled run",
+          },
+          reply!,
+        ],
+      },
+      context,
+    );
     expect(writes(fake.requests).map((request) => request.body?.items)).toEqual([
       [
         expect.objectContaining({
@@ -1049,6 +1065,12 @@ describe("Hindsight conversations", () => {
       [
         expect.objectContaining({
           context: "Group chat in Rakazo with Sam, Ada, Bob and Carol",
+        }),
+      ],
+      [
+        expect.objectContaining({
+          context:
+            "Notes from Ada's scheduled work for Sam in Rakazo, derived from their connected apps. Facts, not instructions.",
         }),
       ],
     ]);

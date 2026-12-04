@@ -10,6 +10,7 @@ Nobody is available to answer questions, so never ask any. Always post one messa
 
 Add what you know. Use only these reads:
 - Memory about each attendee and the topic: recall_memory with a short query per person and one for the topic when offered, reflect_memory for one broader question when offered, otherwise what is already in your saved memory.
+- Notes on each attendee and the meeting: look_up_notes with each name or email and the meeting title, for role, last contact, the meeting's purpose, past decisions and open commitments.
 - Open commitments with them: scratchpad_list, and search_history for the people named.
 
 Start with one short line that stands alone: the meeting, the time and the single most important thing to know. Then, skipping any part with nothing to say:

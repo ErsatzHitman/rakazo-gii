@@ -27,6 +27,7 @@ import {
 } from "../../bots/update-bot-patch.js";
 import { validCloudAgentArgs } from "../../cloud-agents/cloud-agent-tools.js";
 import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
+import { prepareOfficeRecord } from "../../office-notes/office-notes-access.js";
 import { paidRequestEffect, restorePaidRequest } from "../../payments/paid-request.js";
 import type { PurchaseApproval, UncheckedPress } from "../../payments/purchase-gate.js";
 import {
@@ -581,6 +582,13 @@ export async function prepareToolRequest(
     }
   }
   if (name === "update_preferences") request.settingsChange = true;
+  if (name === "update_notes") {
+    const prepared = prepareOfficeRecord(args, nextApprovedTool === name);
+    if ("refusal" in prepared) return refusal(prepared.refusal.code, prepared.refusal.message);
+    request.heldForApproval = prepared.held;
+    request.ignoresAllowRules = prepared.held;
+    request.effectRequest = prepared.effect;
+  }
   if (name === "save_page") {
     const refused = await holdSharedPageSave(ctx, request);
     if (refused) return refused;

@@ -9,7 +9,7 @@ import {
   memoryProviderDescriptors,
   readAgentMemory,
 } from "@rakazo/adapters";
-import { isDeletableMemoryDocument } from "@rakazo/contracts";
+import { isDeletableMemoryDocument, OWNER_MEMORY_SCOPES } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 import { findSpaceMemoryConfig, IsolationError } from "@rakazo/db";
 import {
@@ -30,7 +30,7 @@ export function memoryRoutes(ctx: RouterContext) {
           where: {
             spaceId: context.actor.spaceId,
             ...(input.botId ? { botId: input.botId } : {}),
-            ...(input.scope ? { scope: input.scope } : {}),
+            scope: input.scope ?? { in: OWNER_MEMORY_SCOPES },
           },
         });
         return docs.map((doc) => ({
@@ -66,6 +66,7 @@ export function memoryRoutes(ctx: RouterContext) {
           where: {
             id: input.documentId,
             spaceId: context.actor.spaceId,
+            scope: { in: OWNER_MEMORY_SCOPES },
           },
         });
         if (!doc) throw new IsolationError();
@@ -107,6 +108,7 @@ export function memoryRoutes(ctx: RouterContext) {
           where: {
             id: input.documentId,
             spaceId: context.actor.spaceId,
+            scope: { in: OWNER_MEMORY_SCOPES },
           },
         });
         if (!doc) throw new IsolationError();
@@ -136,6 +138,7 @@ export function memoryRoutes(ctx: RouterContext) {
         const docs = await deps.prisma.memoryDocument.findMany({
           where: {
             spaceId: context.actor.spaceId,
+            scope: { in: OWNER_MEMORY_SCOPES },
             ...(input.botId ? { botId: input.botId } : {}),
           },
         });

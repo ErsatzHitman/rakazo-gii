@@ -9,6 +9,7 @@ import type {
   JobPublisher,
   JobQueueOrder,
   MediaGenerationProvider,
+  MemoryStore,
   PaymentWalletProvider,
   SandboxProvider,
   SecretStore,
@@ -16,13 +17,14 @@ import type {
 import {
   memoryRetainTurnJob,
   memoryRetainTurnRecoveryJobKey,
+  officeNotesTidyJob,
   RetryJobLaterError,
   SandboxRateLimitError,
   SandboxUnavailableError,
   SandboxUnresponsiveError,
 } from "@rakazo/adapter-kit";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { runAsSystem, runAsTenant } from "@rakazo/db";
+import { CHIEF_KIND, runAsSystem, runAsTenant } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { expireApprovalCard } from "../../approvals/approval-expiry.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
@@ -52,11 +54,13 @@ import {
   settleRetainedConversation,
 } from "../../memory/conversation-memory.js";
 import { retryConversationMemoryPurge } from "../../memory/conversation-memory-cleanup.js";
+import { userMemoryDate } from "../../memory/memory-expiry.js";
 import type { MemoryProviderResolver } from "../../memory/memory-provider-factory.js";
 import { settleInboundMessage } from "../../messaging/intake/settle-inbound.js";
 import type { MessagingDelivery } from "../../messaging/messaging-delivery.js";
 import type { TeamChat } from "../../messaging/team-chat/team-chat.js";
 import type { ExpoPushProvider } from "../../notifications/expo-push.js";
+import { tidyOfficeNotes } from "../../office-notes/office-notes-tidy.js";
 import { CHIEF_THREAD_SELECT, isChiefThread } from "../../optchat/chief-thread.js";
 import { summarizeThreadLog } from "../../optchat/summary-requests.js";
 import { pollPurchase } from "../../payments/purchase-poll.js";
@@ -130,6 +134,10 @@ export function createBackgroundJobHandlers(deps: {
   lifecycleEmail?: (job: BackgroundJobPayloads["email.lifecycle"]) => Promise<void>;
   /** Derives each task callback's signing secret; see `taskCallbackRootKey`. Absent sends none. */
   taskCallbackRootKey?: string;
+  /** The Chief's notes live here; absent (with no key) leaves the tidy with nothing to do. */
+  memory?: MemoryStore;
+  /** Derives the ids of the Chief's notes; see `officeNotesKey`. */
+  officeNotesKey?: string;
 }): BackgroundJobHandlers {
   const delivery = deps.messagingDelivery;
   const cleanupDeps = { prisma: deps.prisma, secrets: deps.secretStore };
@@ -410,6 +418,45 @@ export function createBackgroundJobHandlers(deps: {
       async (payload: BackgroundJobPayloads["memory.purge-history"]) => payload,
       async (payload) => retryConversationMemoryPurge(deps, payload),
     ),
+    "office-notes.tidy": asOwner(
+      ({ botId }: { botId: string }) =>
+        deps.prisma.bot.findUnique({ where: { id: botId }, select: OWNER }),
+      async ({ botId }, _execution, { spaceId, userId }) => {
+        const bot = await deps.prisma.bot.findUnique({
+          where: { id: botId },
+          select: { kind: true, archivedAt: true },
+        });
+        if (!deps.memory || !deps.officeNotesKey || bot?.archivedAt || bot?.kind !== CHIEF_KIND)
+          return;
+        const operationId = `office-notes.tidy:${botId}`;
+        const { rearmOn } = await tidyOfficeNotes(
+          {
+            memory: deps.memory,
+            prisma: deps.prisma,
+            context: {
+              operationId,
+              traceId: operationId,
+              spaceId,
+              userId,
+              botId,
+              signal: new AbortController().signal,
+            },
+            botId,
+            notesKey: deps.officeNotesKey,
+          },
+          await userMemoryDate(deps.prisma, userId, new Date()),
+        );
+        // The retirement date has its own key, so it never keeps out the job a later write arms.
+        if (rearmOn)
+          await deps.jobs.enqueue(
+            officeNotesTidyJob(
+              botId,
+              new Date(Math.max(Date.parse(rearmOn) + 12 * 3_600_000, Date.now() + 3_600_000)),
+              { rearm: true },
+            ),
+          );
+      },
+    ),
     "memory.retain-turn": asOwner(
       async (payload: BackgroundJobPayloads["memory.retain-turn"]) =>
         // Source was captured from the run before submission; group deletion may remove that row.
@@ -426,6 +473,7 @@ export function createBackgroundJobHandlers(deps: {
             memory,
             payload.runId,
             payload.messageIds,
+            { scheduled: payload.scheduled },
           );
           if (!pending) return;
           next = { ...pending, checks: 0 };

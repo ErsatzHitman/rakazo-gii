@@ -1,6 +1,6 @@
 import { planLimitsReader, readMemberPlanLimits, resolveBotWorkspacePath } from "@rakazo/adapters";
 import type { ExportManifest, UsageRecord } from "@rakazo/contracts";
-import { attachmentMaxBytes, resolveBotAvatarSet } from "@rakazo/contracts";
+import { attachmentMaxBytes, OWNER_MEMORY_SCOPES, resolveBotAvatarSet } from "@rakazo/contracts";
 import { AttachmentValidationError, ClientError } from "@rakazo/core";
 import { IsolationError, LISTED_ARTIFACT, parseComputerMode, USER_ROUTINES } from "@rakazo/db";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
@@ -245,7 +245,11 @@ export function contentRoutes(ctx: RouterContext) {
         };
         const [memory, routines, files, history] = await Promise.all([
           deps.prisma.memoryDocument.findMany({
-            where: { botId: input.botId, spaceId: context.actor.spaceId },
+            where: {
+              botId: input.botId,
+              spaceId: context.actor.spaceId,
+              scope: { in: OWNER_MEMORY_SCOPES },
+            },
           }),
           deps.prisma.routine.findMany({
             where: { ...USER_ROUTINES, botId: input.botId, spaceId: context.actor.spaceId },

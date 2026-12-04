@@ -17,8 +17,10 @@ import { endPrepRun, isPrepRun } from "../../meeting-prep/prep-delivery.js";
 import {
   answeredSteeringMessageIds,
   retainsConversationTurn,
+  retainsScheduledRun,
 } from "../../memory/conversation-memory.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
+import { isPrivateSpace } from "../../office-notes/office-notes-access.js";
 import { CHIEF_THREAD_SELECT, isChiefThread } from "../../optchat/chief-thread.js";
 import { requestThreadLogSummary } from "../../optchat/summary-requests.js";
 import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
@@ -85,13 +87,22 @@ async function groupSilenceStillAllowed(ctx: RunContext) {
   return !earlier;
 }
 
-/** Finalization deletes steering claims, so collect them before either completion path. */
+/** What a finished run teaches the memory provider: a conversation turn, or scheduled work. */
+export type ConversationRetention = {
+  messageIds: string[];
+  scheduled?: { generation: number };
+};
+
+/**
+ * Finalization deletes steering claims, so collect them before either completion path. A scheduled
+ * run is decided here too: once it is spent its routine is gone and no longer says what it was.
+ */
 export async function conversationRetentionMessages(
   ctx: RunContext,
-): Promise<string[] | undefined> {
-  const { run, thread } = ctx;
+): Promise<ConversationRetention | undefined> {
+  const { run, thread, bot } = ctx;
   if (
-    !retainsConversationTurn({
+    retainsConversationTurn({
       trigger: run.trigger,
       sourceMessageId: run.sourceMessageId,
       runBotId: run.botId,
@@ -101,17 +112,37 @@ export async function conversationRetentionMessages(
       provider: ctx.memory.semantic,
     })
   )
-    return undefined;
-  return answeredSteeringMessageIds(ctx.deps, ctx.runId);
+    return { messageIds: await answeredSteeringMessageIds(ctx.deps, ctx.runId) };
+  const scheduled = {
+    trigger: run.trigger,
+    runBotId: run.botId,
+    runUserId: run.userId,
+    botKind: bot.kind,
+    botUserId: bot.userId,
+    threadBotId: thread.botId,
+    threadGroupId: thread.groupId,
+    threadExternalConversationId: thread.externalConversationId,
+    strategic: isStrategicInitiativeRun(run),
+    prep: isPrepRun(run),
+    ownerComputerRoutine: ctx.source.ownerComputerRoutine,
+    provider: ctx.memory.semantic,
+  };
+  return retainsScheduledRun(scheduled) && (await isPrivateSpace(ctx.deps.prisma, run))
+    ? { messageIds: [], scheduled: { generation: thread.historyCompactionGeneration } }
+    : undefined;
 }
 
 export async function enqueueConversationRetention(
   ctx: RunContext,
-  messageIds: string[] | undefined,
+  retention: ConversationRetention | undefined,
 ) {
-  if (!messageIds) return;
+  if (!retention) return;
   await ctx.deps.jobs
-    .enqueue(memoryRetainTurnJob(ctx.runId, messageIds))
+    .enqueue(
+      memoryRetainTurnJob(ctx.runId, retention.messageIds, {
+        ...(retention.scheduled ? { scheduled: retention.scheduled } : {}),
+      }),
+    )
     .catch((error) => getLogger().error("memory.retain-turn enqueue failed", error));
 }
 
@@ -141,7 +172,7 @@ export async function completeRun(ctx: RunContext) {
     (!ctx.allowSilentEmptyRun || blocks.length > 0 || reply.publishedMidTurnUserMessage) &&
     completionMarksUnread(run.trigger, text, ctx.source.peerMessage?.repliesToRequest === true);
   await ctx.settleRunningHelpers();
-  const answeredMessageIds = await conversationRetentionMessages(ctx);
+  const retention = await conversationRetentionMessages(ctx);
   const completed = await deps.events.finalizeRun({
     spaceId: run.spaceId,
     threadId: thread.id,
@@ -215,7 +246,7 @@ export async function completeRun(ctx: RunContext) {
       { ownerOnly: isPrepRun(run) },
     );
   }
-  await enqueueConversationRetention(ctx, answeredMessageIds);
+  await enqueueConversationRetention(ctx, retention);
   await keepConversationMemory(ctx);
 }
 

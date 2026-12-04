@@ -21,7 +21,7 @@ import { prepFallbackNonce, prepFallbackText } from "./prep-fallback.js";
 import { isPrepKey } from "./prep-source.js";
 
 /**
- * The tools a preparation run may use: reads of memory, past chats and the scratchpad. It cannot
+ * The tools a preparation run may use: reads of memory, notes, past chats and the scratchpad. It cannot
  * send, schedule, browse or change anything, and nobody is there to answer a question.
  */
 export const PREP_TOOL_SCOPE: readonly string[] = [
@@ -30,6 +30,7 @@ export const PREP_TOOL_SCOPE: readonly string[] = [
   "search_history",
   "read_history",
   "scratchpad_list",
+  "look_up_notes",
 ];
 
 /** The first look at a claimed preparation: later, so a healthy slow run is left alone. */

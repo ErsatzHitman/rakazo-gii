@@ -117,6 +117,8 @@ export interface ExecutorDeps {
   stoppingSignal?: AbortSignal;
   /** Tells running attempts their run or computer lease changed; without it they poll as before. */
   realtime?: RealtimeFanout;
+  /** Derives the ids of the Chief's notes (see `officeNotesKey`). Absent turns the notes off. */
+  officeNotesKey?: string;
   /** Set by withRunLease for one attempt; that run's history writes carry its lease. */
   runLease?: RunLease & { runId: string };
 }

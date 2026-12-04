@@ -79,6 +79,8 @@ export const BUILTIN_TOOL_NAMES = [
   "send_email",
   "save_memory",
   "recall_memory",
+  "look_up_notes",
+  "update_notes",
   "forget_memory",
   "reflect_memory",
   "task_catalog",

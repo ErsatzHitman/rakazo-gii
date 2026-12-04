@@ -12,6 +12,7 @@ import {
   abandonRetainedConversation,
   retainRunConversation,
   retainsConversationTurn,
+  retainsScheduledRun,
   settleRetainedConversation,
 } from "./conversation-memory.js";
 
@@ -71,6 +72,44 @@ describe("retainsConversationTurn", () => {
     ],
   ])("skips %s", (_case, change) => {
     expect(retainsConversationTurn({ ...turn, ...change })).toBe(false);
+  });
+});
+
+describe("retainsScheduledRun", () => {
+  const scheduled = {
+    trigger: "routine",
+    runBotId: "bot-1",
+    runUserId: "user-1",
+    botKind: "chief",
+    botUserId: "user-1",
+    threadBotId: "bot-1",
+    threadGroupId: null,
+    threadExternalConversationId: null,
+    strategic: false,
+    prep: false,
+    ownerComputerRoutine: false,
+    provider: memoryProvider(),
+  };
+
+  it("keeps the Chief's own scheduled work for its owner in a private Space", () => {
+    expect(retainsScheduledRun(scheduled)).toBe(true);
+  });
+
+  it.each([
+    ["a chat turn", { trigger: "user" }],
+    ["a bot that is not the Chief", { botKind: "specialist" }],
+    ["a run for someone else", { runUserId: "user-2" }],
+    ["a group thread", { threadBotId: null, threadGroupId: "group-1" }],
+    ["a chat-app conversation", { threadExternalConversationId: "chat-1" }],
+    ["a strategic sweep", { strategic: true }],
+    ["a meeting briefing", { prep: true }],
+    ["a run on the owner's computer", { ownerComputerRoutine: true }],
+    [
+      "a provider that does not learn from conversations",
+      { provider: { ...scheduled.provider, retainConversation: undefined } },
+    ],
+  ])("skips %s", (_case, change) => {
+    expect(retainsScheduledRun({ ...scheduled, ...change })).toBe(false);
   });
 });
 
@@ -320,6 +359,109 @@ const fromBea = () =>
       message({ id: "r-2", seq: 2, role: "bot", botId: "bot-1", runId: "run-1" }, "It's on track."),
     ],
   });
+
+describe("retainRunConversation for scheduled work", () => {
+  const scheduledRun = {
+    id: "run-1",
+    spaceId: "space-1",
+    botId: "bot-1",
+    threadId: "thread-1",
+    userId: "user-1",
+    trigger: "routine",
+    clientNonce: null,
+    specialistToolScope: null,
+    startedAt: at(0),
+    createdAt: at(0),
+    sourceMessageId: null,
+  };
+
+  function scheduledHarness(replies: FakeMessage[], change: Partial<typeof scheduledRun> = {}) {
+    const made = harness({ messages: replies });
+    Object.assign(made.prisma.run, {
+      findUnique: vi.fn(async () => ({ ...scheduledRun, ...change })),
+    });
+    Object.assign(made.prisma.thread, {
+      findUnique: vi.fn(async () => ({
+        botId: "bot-1",
+        spaceId: "space-1",
+        groupId: null,
+        externalConversationId: null,
+        historyCompactionGeneration: 3,
+      })),
+    });
+    Object.assign(made.prisma.bot, {
+      findUnique: vi.fn(async () => ({
+        name: "Ada",
+        memoryScope: null,
+        userId: "user-1",
+        kind: "chief",
+      })),
+    });
+    Object.assign(made.prisma, {
+      space: { count: vi.fn(async () => 1) },
+      memoryDocument: { findMany: vi.fn(async () => []) },
+    });
+    return made;
+  }
+
+  const said = [
+    message(
+      { id: "r-1", seq: 1, role: "bot", botId: "bot-1", runId: "run-1" },
+      "Two invites need an answer.",
+    ),
+    message(
+      {
+        id: "r-2",
+        seq: 2,
+        role: "bot",
+        botId: "bot-1",
+        runId: "run-1",
+        clientNonce: "user-progress:run-1:1",
+      },
+      "Checking your inbox...",
+    ),
+  ];
+
+  it("sends a fixed label and what the run said, never the routine's instructions", async () => {
+    const { deps, provider } = scheduledHarness(said);
+    await retainRunConversation(deps, "run-1", [], { scheduled: { generation: 3 } });
+    expect(provider.retainConversation).toHaveBeenCalledOnce();
+    expect(
+      (provider.retainConversation.mock.calls as unknown as unknown[][])[0]?.[0],
+    ).toMatchObject({
+      conversation: "scheduled",
+      turns: [
+        turn("user", "Started on a schedule.", 0, "Scheduled run"),
+        turn("assistant", "Two invites need an answer.", 1),
+      ],
+    });
+  });
+
+  it("does nothing when the run no longer qualifies or said nothing", async () => {
+    for (const made of [
+      scheduledHarness(said, { specialistToolScope: ["look_up_notes"] as never }),
+      scheduledHarness(said, { trigger: "user" }),
+      scheduledHarness([]),
+    ]) {
+      await expect(
+        retainRunConversation(made.deps, "run-1", [], { scheduled: { generation: 3 } }),
+      ).resolves.toEqual({});
+      expect(made.provider.retainConversation).not.toHaveBeenCalled();
+    }
+    const shared = scheduledHarness(said);
+    Object.assign(shared.prisma, { space: { count: vi.fn(async () => 0) } });
+    await retainRunConversation(shared.deps, "run-1", [], { scheduled: { generation: 3 } });
+    expect(shared.provider.retainConversation).not.toHaveBeenCalled();
+  });
+
+  it("drops a turn whose chat was cleared after the run started", async () => {
+    const { deps, provider } = scheduledHarness(said);
+    await expect(
+      retainRunConversation(deps, "run-1", [], { scheduled: { generation: 2 } }),
+    ).resolves.toEqual({});
+    expect(provider.retainConversation).not.toHaveBeenCalled();
+  });
+});
 
 describe("retainRunConversation", () => {
   it.each([

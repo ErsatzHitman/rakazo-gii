@@ -51,6 +51,7 @@ import {
   resolveDeploymentModel,
 } from "../../models/deployment-model.js";
 import { ExpoPushProvider } from "../../notifications/expo-push.js";
+import { officeNotesKey } from "../../office-notes/office-notes.js";
 import { createPageRevisions } from "../../pages/page-revision.js";
 import { reconcilePurchases } from "../../payments/purchase-poll.js";
 import { pruneExpiredNativeCalendarRequests } from "../../personal-calendar/native-calendar.js";
@@ -340,6 +341,7 @@ export function createRunRuntime(
         }),
       })
     : undefined;
+  const notesKey = officeNotesKey(env.encryptionKey);
   const executor = createRunExecutor({
     ...executorDeps,
     runtime,
@@ -378,6 +380,7 @@ export function createRunRuntime(
       : undefined,
     messagingDelivery,
     web: executorDeps.web ?? createWebProvider(),
+    officeNotesKey: notesKey,
   });
   const pageRevisions = createPageRevisions({
     prisma: deps.prisma,
@@ -415,6 +418,8 @@ export function createRunRuntime(
     meetingWork,
     meetingCalendarSync,
     taskCallbackRootKey: taskCallbackRootKey(env.encryptionKey),
+    memory: deps.memory,
+    officeNotesKey: notesKey,
   });
   return { runtime, executor, jobHandlers, messagingDelivery, teamChat, pageRevisions };
 }

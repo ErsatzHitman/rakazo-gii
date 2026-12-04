@@ -18,6 +18,7 @@ import {
   messagingInboundSettleJobKey,
   messagingSendJob,
   OPTCHAT_SUMMARIZE_MAX_ATTEMPTS,
+  officeNotesTidyJob,
   optchatSummarizeJob,
   optchatSummarizeJobKey,
   parseBackgroundJob,
@@ -46,6 +47,7 @@ function handlers(): BackgroundJobHandlers {
     "optchat.summarize": vi.fn(async () => undefined),
     "history.compact": vi.fn(async () => undefined),
     "memory.retain-turn": vi.fn(async () => undefined),
+    "office-notes.tidy": vi.fn(async () => undefined),
     "memory.purge-history": vi.fn(async () => undefined),
     "messaging.send": vi.fn(async () => undefined),
     "messaging.inbound_settle": vi.fn(async () => undefined),
@@ -326,6 +328,23 @@ describe("background job contracts", () => {
   });
 });
 
+describe("officeNotesTidyJob", () => {
+  it("is one job per Chief that a write leaves alone while it waits, and its re-arm replaces its own key", () => {
+    const availableAt = new Date("2026-12-05T08:00:00.000Z");
+    expect(officeNotesTidyJob("bot-1", availableAt)).toEqual({
+      name: "office-notes.tidy",
+      payload: { botId: "bot-1" },
+      replaceKey: "office-notes.tidy:bot-1",
+      keepExisting: true,
+      availableAt,
+      maxAttempts: 4,
+    });
+    const rearm = officeNotesTidyJob("bot-1", availableAt, { rearm: true });
+    expect(rearm).not.toHaveProperty("keepExisting");
+    expect(rearm.replaceKey).toBe("office-notes.tidy:bot-1:retire");
+  });
+});
+
 describe("memoryRetainTurnJob", () => {
   it("retains the whole completed turn under a stable job key", () => {
     expect(memoryRetainTurnJob("run-1", ["m-1"])).toEqual({
@@ -334,6 +353,22 @@ describe("memoryRetainTurnJob", () => {
       replaceKey: "memory.retain-turn:run-1",
       maxAttempts: 4,
     });
+  });
+
+  it("marks a scheduled run's turn without changing the job key", () => {
+    expect(memoryRetainTurnJob("run-1", [], { scheduled: { generation: 3 } })).toEqual({
+      name: "memory.retain-turn",
+      payload: { runId: "run-1", scheduled: { generation: 3 } },
+      replaceKey: "memory.retain-turn:run-1",
+      maxAttempts: 4,
+    });
+    expect(
+      parseBackgroundJob("memory.retain-turn", { runId: "run-1", scheduled: { generation: 3 } })
+        .payload,
+    ).toEqual({ runId: "run-1", scheduled: { generation: 3 } });
+    expect(() =>
+      parseBackgroundJob("memory.retain-turn", { runId: "run-1", scheduled: true }),
+    ).toThrow();
   });
 
   it("schedules checks under a separate stable cleanup key", () => {

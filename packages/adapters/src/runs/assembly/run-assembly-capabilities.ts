@@ -42,6 +42,7 @@ import {
   pinnedModelCredentialError,
 } from "../../models/model-selection.js";
 import { modelAcceptsImageInput } from "../../models/model-vision.js";
+import { officeNotesAccess } from "../../office-notes/office-notes-access.js";
 import { paymentWalletConnected } from "../../payments/payment-wallets.js";
 import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.js";
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
@@ -738,8 +739,17 @@ export async function selectRunTools(
         select: { id: true },
         take: 1,
       });
+  const officeNotes = await officeNotesAccess(deps, {
+    run,
+    bot,
+    thread: conversationThread,
+    botId: bot.id,
+    ownerComputerRoutine,
+    messagingChannelRun: nonOwnerChatRun,
+  });
   const builtins = [
     ...selectBuiltinToolsForRun({
+      officeNotes: officeNotes.allowed,
       ticketBoardEnabled,
       // A call rings the bot's own person in its own app chat, and only once they set up a voice
       // provider; other members of a shared Space reach it by message for now.
@@ -896,6 +906,7 @@ export async function selectRunTools(
     searchResultUrls,
     initiallyTainted,
     initialOutsideText,
+    officeNotes,
     tools,
     unavailableToolReasons,
     taskCatalogInstruction,
