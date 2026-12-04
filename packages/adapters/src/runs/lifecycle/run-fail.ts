@@ -18,6 +18,7 @@ import {
 import { isDatabaseUnavailable, retryWhileDatabaseUnavailable } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { sanitizedError } from "@rakazo/logging/monitoring";
+import { endPrepRun, isPrepRun } from "../../meeting-prep/prep-delivery.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
 import {
   backOffRoutineAfterAccountError,
@@ -245,6 +246,9 @@ export async function failRun(
     );
   }
   const retrying = !failed.continuationRunId && (await scheduleRoutineRetry(deps, run, error));
+  // A preparation that fails is covered by a short reminder instead of the generic failure notice.
+  const prepRun = isPrepRun(run);
+  if (prepRun) await endPrepRun(deps, run);
   if (run.trigger === "routine" && !failed.continuationRunId && !retrying) {
     await deleteEndedRoutine(deps, run);
   }
@@ -272,7 +276,8 @@ export async function failRun(
     runSendsFinishNotification(run.trigger) &&
     !isStrategicInitiativeRun(run) &&
     !failed.continuationRunId &&
-    !retrying
+    !retrying &&
+    !prepRun
   ) {
     await notifyRun(deps, run, {
       kind: "failure",

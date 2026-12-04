@@ -45,7 +45,7 @@ import { modelAcceptsImageInput } from "../../models/model-vision.js";
 import { paymentWalletConnected } from "../../payments/payment-wallets.js";
 import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.js";
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
-import { ROUTINE_WATCH_NOTE_START } from "../../routines/routine-watch.prompt.js";
+import { hasOutsideRoutineNote } from "../../routines/routine-watch.prompt.js";
 import { filterStrategicInitiativeTools } from "../../routines/strategic-initiative.js";
 import { narrowRunTools, runToolScope } from "../../specialists/specialist-run-tools.js";
 import {
@@ -808,12 +808,15 @@ export async function selectRunTools(
   ];
   // A specialist's saved tool scope only takes tools away from what this helper run would get.
   const toolScope = runToolScope(run);
+  // A scoped routine runs with nobody to answer, so it never gets the question tool a scope keeps.
+  const unattended = run.trigger === "routine" && toolScope !== null;
   const strategicBuiltins = narrowRunTools(
     filterStrategicInitiativeTools(builtins, {
       trigger: run.trigger,
       clientNonce: run.clientNonce,
     }),
     toolScope,
+    { unattended },
   );
   // Connector and MCP results are other services' text, which a routine with its owner's computer
   // never reads (see selectBuiltinToolsForRun's ownPromptOnly).
@@ -842,9 +845,10 @@ export async function selectRunTools(
   // Outbound destinations this run may reach without asking. See outboundSiteGate and
   // connectorReadRequiresApproval; approvals from earlier attempts are read back from effects.
   const searchResultUrls = new Set<string>();
-  // The task keeps the change note from when the run fired, even if the routine changes later.
-  // What a watch read (an event, a subject, a title, command output) is not the owner's words.
-  const hasWatchNote = run.trigger === "routine" && task.prompt.includes(ROUTINE_WATCH_NOTE_START);
+  // The task keeps the note from when the run fired, even if the routine changes later.
+  // What a watch or a meeting preparation read (an event, a subject, command output) is not the
+  // owner's words.
+  const hasWatchNote = run.trigger === "routine" && hasOutsideRoutineNote(task.prompt);
   const initiallyTainted =
     run.trigger === BACKGROUND_HELPER_TRIGGER ||
     run.trigger === HELPER_RESULT_TRIGGER ||

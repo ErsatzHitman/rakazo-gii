@@ -1,7 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { connectionCleanupJob, connectionCleanupJobKey } from "@rakazo/adapter-kit";
+import {
+  connectionCleanupJob,
+  connectionCleanupJobKey,
+  routineJobKey,
+  routineWakeupJob,
+} from "@rakazo/adapter-kit";
 import type { InMemoryJobQueue } from "@rakazo/adapters";
 import {
   ComposioConnector,
@@ -1336,6 +1341,54 @@ describeWithDatabase("Composio catalog reconciliation", () => {
 
     await expect(watch(false)).resolves.toEqual({ enabled: false });
     await expect(routines()).resolves.toEqual([]);
+  });
+
+  it("cancels the meeting preparations read from an app when its watch is switched off", async () => {
+    const cookie = await signup(app, `prep-switch-off-${stamp}@rakazo.test`, "Prep Switch Off");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    const owner = await rpc<Actor>(app, cookie, "me");
+    const prisma = asSystem(handles.prisma);
+    const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: chief.id } });
+    const queue = handles.jobs as unknown as InMemoryJobQueue;
+    const wake = new Date(Date.now() + 3_600_000);
+    const prep = await prisma.routine.create({
+      data: {
+        spaceId: owner.spaceId,
+        userId: owner.userId,
+        botId: chief.id,
+        threadId: thread.id,
+        name: "Prepare for the Fri 11:00 AM meeting",
+        prompt: "Get the owner ready.",
+        crons: ["@once"],
+        active: true,
+        nextRunAt: wake,
+        endsAt: wake,
+        taskKey: "prep:own",
+        watchState: {
+          prep: {
+            connectorId: "composio",
+            app: "googlecalendar",
+            calendarId: "primary",
+            eventId: "event-own",
+          },
+        },
+      },
+    });
+    await handles.jobs.enqueue(routineWakeupJob(prep.id, wake));
+    const watch = (enabled: boolean) =>
+      rpc(app, cookie, "connections/watch", {
+        connectorId: "composio",
+        provider: "GOOGLECALENDAR",
+        enabled,
+      });
+
+    await linkApp(cookie, "GOOGLECALENDAR", "Work");
+    await watch(true);
+    await expect(watch(false)).resolves.toEqual({ enabled: false });
+
+    expect(queue.keyedJob(routineJobKey(prep.id))).toBeUndefined();
+    await expect(rpc(app, cookie, "upcoming/list", { botId: chief.id })).resolves.toEqual([]);
   });
 
   async function linkGmail(cookie: string, displayName: string) {

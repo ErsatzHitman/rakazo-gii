@@ -101,6 +101,7 @@ describe("connected calendar contract", () => {
             allDay: true,
             timeZone: "America/New_York",
             endTimeZone: "America/New_York",
+            others: 0,
             recurrence: { seriesId: "series", originalStart: "2026-10-15" },
           },
         ],
@@ -154,11 +155,183 @@ describe("connected calendar contract", () => {
         parameters: expect.arrayContaining([
           expect.objectContaining({
             name: "fields",
-            value: expect.stringContaining("attendees/email"),
+            value: expect.stringContaining("attendees(email"),
           }),
         ]),
       }),
     );
+  });
+
+  it("tells the owner's answer and how many others are invited, never zero while guests are hidden", async () => {
+    const self = { self: true, email: "me@example.test" };
+    const items = [
+      { id: "mine", organizer: { self: true }, attendees: [self, { email: "bo@example.test" }] },
+      { id: "solo", organizer: { self: true } },
+      {
+        id: "invited",
+        organizer: { self: false },
+        attendees: [{ ...self, responseStatus: "needsAction" }],
+      },
+      {
+        id: "declined",
+        attendees: [{ ...self, responseStatus: "declined" }, { email: "ana@example.test" }],
+      },
+      {
+        id: "room",
+        organizer: { self: true },
+        attendees: [self, { email: "r@example.test", resource: true }],
+      },
+      { id: "hidden", organizer: { self: true }, attendees: [self], attendeesOmitted: true },
+    ].map((item) => ({
+      ...item,
+      start: { dateTime: "2026-10-16T08:00:00Z" },
+      end: { dateTime: "2026-10-16T09:00:00Z" },
+    }));
+    const result = (await executeConnectedCalendar(
+      vi.fn(async () => ({ status: 200, data: { items } })),
+      connection,
+      {
+        action: "list_calendar_events",
+        input: { calendar, window: { from: "2026-10-01T00:00:00Z", to: "2026-11-01T00:00:00Z" } },
+      },
+      "read",
+    )) as { data: { events: Array<{ id: string; response?: string; others: number }> } };
+    expect(result.data.events.map(({ id, response, others }) => [id, response, others])).toEqual([
+      ["mine", "organizer", 1],
+      ["solo", "organizer", 0],
+      ["invited", "none", 1],
+      ["declined", "declined", 1],
+      ["room", "organizer", 0],
+      ["hidden", "organizer", 1],
+    ]);
+  });
+
+  it("adds who is invited, the place, an https join link and an invite excerpt only when code asks for detail", async () => {
+    const item = {
+      id: "e",
+      summary: "Review",
+      start: { dateTime: "2026-10-16T08:00:00Z" },
+      end: { dateTime: "2026-10-16T09:00:00Z" },
+      organizer: { self: true },
+      attendees: [
+        { email: "me@example.test", self: true },
+        { email: "ana@example.test", displayName: "Ana" },
+        { email: "room@example.test", resource: true },
+      ],
+      location: "HQ 4",
+      hangoutLink: "http://insecure.example.test/x",
+      conferenceData: {
+        entryPoints: [{ entryPointType: "video", uri: "https://meet.example.test/x" }],
+      },
+      description: "<b>Agenda</b>\n budget",
+    };
+    const read = async (options?: { detail?: boolean }) => {
+      const proxy = vi.fn(async () => ({ status: 200, data: { items: [item] } }));
+      const result = (await executeConnectedCalendar(
+        proxy,
+        connection,
+        {
+          action: "list_calendar_events",
+          input: { calendar, window: { from: "2026-10-01T00:00:00Z", to: "2026-11-01T00:00:00Z" } },
+        },
+        "read",
+        options,
+      )) as { data: { events: Array<{ details?: unknown }> } };
+      return { proxy, event: result.data.events[0]! };
+    };
+    const detailed = await read({ detail: true });
+    expect(detailed.event.details).toEqual({
+      people: [{ name: "Ana", email: "ana@example.test" }],
+      location: "HQ 4",
+      joinUrl: "https://meet.example.test/x",
+      notes: "Agenda budget",
+    });
+    const plain = await read();
+    expect(plain.event.details).toBeUndefined();
+    expect(plain.proxy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parameters: expect.arrayContaining([
+          expect.objectContaining({
+            name: "fields",
+            value: expect.not.stringContaining("description"),
+          }),
+        ]),
+      }),
+    );
+  });
+
+  it("reads Outlook's answer and invitees, and asks for the body excerpt and the owner's address only with detail", async () => {
+    const event = (id: string, extra: object) => ({
+      id,
+      subject: id,
+      isAllDay: false,
+      start: { dateTime: "2026-10-16T08:00:00.0000000", timeZone: "UTC" },
+      end: { dateTime: "2026-10-16T09:00:00.0000000", timeZone: "UTC" },
+      ...extra,
+    });
+    const organizer = { emailAddress: { name: "Cy", address: "cy@example.test" } };
+    const value = [
+      event("invite", {
+        isOrganizer: false,
+        organizer,
+        responseStatus: { response: "tentativelyAccepted" },
+        attendees: [{ type: "required", emailAddress: { name: "Me", address: "ME@example.test" } }],
+        location: { displayName: "HQ" },
+        onlineMeeting: { joinUrl: "https://teams.example.test/j" },
+        bodyPreview: "Budget",
+      }),
+      event("mine", {
+        isOrganizer: true,
+        responseStatus: { response: "organizer" },
+        attendees: [],
+      }),
+      event("room", {
+        isOrganizer: true,
+        attendees: [{ type: "resource", emailAddress: { address: "room@example.test" } }],
+      }),
+    ];
+    const proxy = vi.fn(async ({ endpoint }: { endpoint: string }) => ({
+      status: 200,
+      data: endpoint.endsWith("/me") ? { mail: "me@example.test" } : { value },
+    }));
+    const read = async (options?: { detail?: boolean }) =>
+      (
+        (await executeConnectedCalendar(
+          proxy as never,
+          { ...connection, externalId: "outlook" },
+          {
+            action: "list_calendar_events",
+            input: {
+              calendar,
+              window: { from: "2026-10-01T00:00:00Z", to: "2026-11-01T00:00:00Z" },
+            },
+          },
+          "read",
+          options,
+        )) as {
+          data: {
+            events: Array<{ id: string; response?: string; others: number; details?: unknown }>;
+          };
+        }
+      ).data.events;
+    const events = await read({ detail: true });
+    expect(events.map(({ id, response, others }) => [id, response, others])).toEqual([
+      ["invite", "tentative", 1],
+      ["mine", "organizer", 0],
+      ["room", "organizer", 0],
+    ]);
+    expect(events[0]?.details).toEqual({
+      people: [{ name: "Cy", email: "cy@example.test" }],
+      location: "HQ",
+      joinUrl: "https://teams.example.test/j",
+      notes: "Budget",
+    });
+    const plainCalls = proxy.mock.calls.length;
+    await read();
+    const asked = proxy.mock.calls.slice(plainCalls).map(([request]) => request);
+    expect(asked).toHaveLength(1);
+    expect(JSON.stringify(asked[0])).not.toContain("bodyPreview");
+    expect(JSON.stringify(asked[0])).toContain('outlook.timezone=\\"UTC\\"');
   });
 
   it("posts only to the explicitly writable calendar and reconciles the same event after a retry", async () => {

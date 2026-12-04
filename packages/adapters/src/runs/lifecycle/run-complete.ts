@@ -13,6 +13,7 @@ import {
 } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
+import { endPrepRun, isPrepRun } from "../../meeting-prep/prep-delivery.js";
 import {
   answeredSteeringMessageIds,
   retainsConversationTurn,
@@ -168,6 +169,7 @@ export async function completeRun(ctx: RunContext) {
       routineId: run.routineId,
       userId: run.userId,
     });
+    await endPrepRun(deps, run);
   }
   const { screenRelease } = ctx.state.computerUse;
   if (screenRelease) screenRelease.keepWarm = true;
@@ -198,14 +200,20 @@ export async function completeRun(ctx: RunContext) {
     notifyBody &&
     !completed.continuationRunId
   ) {
-    await notifyRun(deps, run, {
-      kind: "completion",
-      title: `${displayName(bot.name, "Bot")} finished`,
-      body: notifyBody,
-      botId: bot.id,
-      threadId: thread.id,
-      runId: run.id,
-    });
+    await notifyRun(
+      deps,
+      run,
+      {
+        kind: "completion",
+        title: `${displayName(bot.name, "Bot")} finished`,
+        body: notifyBody,
+        botId: bot.id,
+        threadId: thread.id,
+        runId: run.id,
+      },
+      // A briefing carries facts about people and mail, so only the owner's devices hear of it.
+      { ownerOnly: isPrepRun(run) },
+    );
   }
   await enqueueConversationRetention(ctx, answeredMessageIds);
   await keepConversationMemory(ctx);

@@ -21,6 +21,7 @@ import {
   optchatSummarizeJob,
   optchatSummarizeJobKey,
   parseBackgroundJob,
+  prepCheckJob,
   RetryJobLaterError,
   routineRetryJob,
   teamChatAmbientJob,
@@ -33,6 +34,7 @@ function handlers(): BackgroundJobHandlers {
     "run.continue": vi.fn(async () => undefined),
     "routine.wakeup": vi.fn(async () => undefined),
     "routine.retry": vi.fn(async () => undefined),
+    "routine.prep-check": vi.fn(async () => undefined),
     "computer.update": vi.fn(async () => undefined),
     "computer.sleep": vi.fn(async () => undefined),
     "task.callback": vi.fn(async () => undefined),
@@ -289,6 +291,20 @@ describe("background job contracts", () => {
       payload: { runId: "run-1" },
       availableAt,
       replaceKey: "routine.retry:run-1",
+    });
+  });
+
+  it("keys a prep check to its routine so each enqueue replaces the last", async () => {
+    const target = handlers();
+    await dispatchBackgroundJob(target, "routine.prep-check", { routineId: "routine-1" });
+    expect(target["routine.prep-check"]).toHaveBeenCalledWith({ routineId: "routine-1" });
+    expect(() => parseBackgroundJob("routine.prep-check", { routineId: "" })).toThrow();
+    const availableAt = new Date("2026-08-15T12:06:00.000Z");
+    expect(prepCheckJob("routine-1", availableAt)).toEqual({
+      name: "routine.prep-check",
+      payload: { routineId: "routine-1" },
+      availableAt,
+      replaceKey: "routine.prep-check:routine-1",
     });
   });
 

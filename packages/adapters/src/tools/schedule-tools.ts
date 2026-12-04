@@ -52,12 +52,13 @@ import {
   validateRoutineWatch,
   watchWithInterval,
 } from "../routines/routine-watch.js";
+import { userTimeZone } from "../routines/user-time-zone.js";
 import { localDateTime } from "../runs/assembly/current-time.prompt.js";
 import type { ScheduleUnit } from "./schedule-intervals.js";
 import { intervalRangeError } from "./schedule-intervals.js";
 import { describeRoutineTiming, routineChanges } from "./schedule-update-view.js";
 
-export { isOneShotRoutineCron, ONCE_ROUTINE_CRON };
+export { isOneShotRoutineCron, ONCE_ROUTINE_CRON, userTimeZone };
 
 export const SCHEDULE_TOOL_NAMES = new Set([
   "schedule_create",
@@ -400,13 +401,6 @@ function hasScheduleTiming(schedule: Record<string, unknown>): boolean {
   return [...SCHEDULE_TIMING_FIELDS, "watch"].some((field) =>
     isScheduleValueProvided(schedule[field]),
   );
-}
-
-/** The user's saved timezone, so "every morning at 9" means their 9, not UTC's. */
-export async function userTimeZone(prisma: PrismaClient, userId: string): Promise<string> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
-  const timezone = user?.timezone;
-  return timezone && TimeZoneSchema.safeParse(timezone).success ? timezone : "UTC";
 }
 
 /**

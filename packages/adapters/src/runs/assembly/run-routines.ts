@@ -1,5 +1,6 @@
 import type { JobPublisher } from "@rakazo/adapter-kit";
 import {
+  prepCheckJob,
   routineJobKey,
   routineRetryJob,
   routineWakeupJob,
@@ -21,9 +22,17 @@ import {
   spaceTakesWork,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { PREP_TOOL_SCOPE, prepFirstLook } from "../../meeting-prep/prep-delivery.js";
+import { gatherPrepFacts } from "../../meeting-prep/prep-gather.js";
+import { isPrepKey } from "../../meeting-prep/prep-source.js";
 import { routineRunModelPin } from "../../models/model-selection.js";
 import { protectedComputerLifecycleRefusal } from "../../providers/computer/desktop/desktop-command-guard.js";
-import { dropExpiredTask, publishUpcoming } from "../../routines/chief-tasks.js";
+import {
+  deletePrepRow,
+  dropExpiredTask,
+  publishUpcoming,
+  rearmPrepRow,
+} from "../../routines/chief-tasks.js";
 import { findPendingRoutineTick, routineTimerNonce } from "../../routines/routine-coalescing.js";
 import {
   deleteEndedRoutine,
@@ -37,6 +46,7 @@ import {
   parseRoutineWatch,
   tickRoutineWatch,
 } from "../../routines/routine-watch.js";
+import { userTimeZone } from "../../routines/user-time-zone.js";
 import { listAgentSkillRecords } from "../../tools/skill-tools.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { notifyRun } from "../lifecycle/run-notifications.js";
@@ -91,14 +101,15 @@ export async function scheduleRoutineRetry(
     const [routine, toolCalls, botMessages] = await Promise.all([
       deps.prisma.routine.findUnique({
         where: { id: run.routineId },
-        select: { nextRunAt: true },
+        select: { nextRunAt: true, taskKey: true },
       }),
       deps.prisma.event.count({ where: { runId: run.id, type: "agent.tool.called" } }),
       deps.prisma.message.count({
         where: { threadId: run.threadId, runId: run.id, role: "bot" },
       }),
     ]);
-    if (!routine || toolCalls > 0 || botMessages > 0) return false;
+    // A meeting preparation is not tried again 12 minutes on: the delivery check covers it now.
+    if (!routine || isPrepKey(routine.taskKey) || toolCalls > 0 || botMessages > 0) return false;
     if (routineNextRunIsNear(routine.nextRunAt, retryAt)) return false;
     await deps.jobs.enqueue(routineRetryJob(run.id, new Date(retryAt)));
     return true;
@@ -197,6 +208,26 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
   if (!bot?.thread) return;
   const targetThreadId = await routineGroupThreadId(deps.prisma, routine, bot.id);
   const thread = targetThreadId ? { id: targetThreadId } : bot.thread;
+  // A meeting preparation reads the meeting again first; only a meeting still on runs.
+  const prep =
+    isPrepKey(routine.taskKey) && routine.endsAt
+      ? await gatherPrepFacts(deps, { ...routine, endsAt: routine.endsAt }, new Date())
+      : null;
+  if (prep && prep.kind !== "run") {
+    const row = { ...routine, taskKey: routine.taskKey ?? "" };
+    const changed =
+      prep.kind === "delete"
+        ? await deletePrepRow(deps, row)
+        : await rearmPrepRow(
+            deps,
+            row,
+            prep.start,
+            await userTimeZone(deps.prisma, routine.userId),
+            new Date(),
+          );
+    if (changed) await publishUpcoming(deps, routine.spaceId);
+    return;
+  }
   const mcpEvent = parseRoutineWatch(routine.watch)?.mcpEvent;
   // A change trigger checks first, without a model; only news becomes a run.
   const watchTick =
@@ -268,7 +299,8 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     if (!current) return null;
     const routinePrompt =
       expandSkillReferencesInPrompt(current.prompt, skillRecords) +
-      (watchTick?.run ? watchTick.note : "");
+      (watchTick?.run ? watchTick.note : "") +
+      (prep?.note ?? "");
     const timerTick = routine.watch == null && !isOneShotRoutineCrons(routine.crons);
     const timerNonce = timerTick ? routineTimerNonce(routine.id, scheduledFor) : undefined;
     if (timerNonce) {
@@ -324,8 +356,15 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
         routineId: routine.id,
         clientNonce: timerNonce,
         ...routineRunModelPin(current),
+        ...(prep ? { specialistToolScope: [...PREP_TOOL_SCOPE] } : {}),
       },
     });
+    // The backup that makes sure a reminder reaches the owner if the run does not deliver one.
+    if (prep && routine.endsAt)
+      await deps.jobs.enqueueIn(
+        tx,
+        prepCheckJob(routine.id, prepFirstLook(new Date(), routine.endsAt)),
+      );
     return { ...run, coalesced: false };
   });
   if (!claimed) return;

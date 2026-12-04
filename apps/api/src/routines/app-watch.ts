@@ -7,8 +7,10 @@ import {
   calendarMonitorPrompt,
   calendarWatchArgs,
   connectedContext,
+  deleteAppPreparations,
   firstWatchCheck,
   parseRoutineWatch,
+  publishUpcoming,
   stableStringify,
 } from "@rakazo/adapters";
 import type { Actor, ConnectionCatalogItem, RoutineWatch } from "@rakazo/contracts";
@@ -287,7 +289,7 @@ export async function setAppWatch(
   const bot = await repos.getBot(actor, chiefId);
   const label = appLabel(input.provider);
   const lockKey = `${actor.spaceId}:${actor.userId}:${appKey(input)}`;
-  const { woken, created, removed } = await deps.prisma.$transaction(async (tx) => {
+  const { woken, created, removed, preparations } = await deps.prisma.$transaction(async (tx) => {
     await advisoryLock(tx, "app_watch", lockKey);
     const matching = (
       await tx.routine.findMany({
@@ -301,10 +303,17 @@ export async function setAppWatch(
     ).filter((routine) => own(routine.watch));
     if (!input.enabled) {
       await tx.routine.deleteMany({ where: { id: { in: matching.map(({ id }) => id) } } });
-      return { removed: matching, woken: null, created: null };
+      // Preparations read from this app go with its watch, so none fires for a switch that is off.
+      const preparations = await deleteAppPreparations(tx, {
+        userId: actor.userId,
+        botId: chiefId,
+        connectorId: input.connectorId,
+        app: input.provider,
+      });
+      return { removed: matching, woken: null, created: null, preparations };
     }
     if (!plan || matching.some((routine) => routine.active))
-      return { removed: [], woken: null, created: null };
+      return { removed: [], woken: null, created: null, preparations: [] };
     const prompt = plan.prompt(label);
     // Only the built-in watch is woken. A routine with another prompt or a pinned model (one handed
     // over when its writer left the Space, say) stays paused for its owner to read, and a fresh
@@ -318,7 +327,7 @@ export async function setAppWatch(
         where: { id: paused.id },
         data: { active: true, resumeOnRestore: false, nextRunAt: firstWatchCheck() },
       });
-      return { removed: [], woken, created: null };
+      return { removed: [], woken, created: null, preparations: [] };
     }
     const routine = CreateRoutineInput.parse({
       botId: chiefId,
@@ -331,9 +340,11 @@ export async function setAppWatch(
     const row = await tx.routine.create({
       data: routineRowData(actor, routine, routineNextRunAt(routine)),
     });
-    return { removed: [], woken: null, created: row };
+    return { removed: [], woken: null, created: row, preparations: [] };
   });
   for (const routine of removed) await deps.jobs.cancel(routineJobKey(routine.id));
+  for (const id of preparations) await deps.jobs.cancel(routineJobKey(id));
+  if (preparations.length) await publishUpcoming(deps, actor.spaceId);
   if (created) await announceRoutine(actor, bot, created);
   if (woken?.nextRunAt) {
     await deps.jobs.enqueue(routineWakeupJob(woken.id, woken.nextRunAt));

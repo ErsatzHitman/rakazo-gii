@@ -18,10 +18,16 @@ export function runToolScope(run: { id: string; specialistToolScope: unknown }):
   );
 }
 
-/** Keeps the tools a run's scope allows. It only removes tools, so a scope never adds one. */
+/**
+ * Keeps the tools a run's scope allows. It only removes tools, so a scope never adds one. A scope
+ * always keeps the question tool, so a run nobody is there to answer (`unattended`) drops it.
+ */
 export function narrowRunTools<T extends { name: string }>(
   tools: readonly T[],
   scope: readonly string[] | null,
+  options: { unattended?: boolean } = {},
 ): T[] {
-  return narrowToolsToScope(tools, scope, SPECIALIST_TOOL_AREAS);
+  return narrowToolsToScope(tools, scope, SPECIALIST_TOOL_AREAS).filter(
+    (tool) => !(options.unattended && tool.name === "ask_user"),
+  );
 }

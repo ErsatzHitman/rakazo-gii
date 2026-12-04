@@ -4,13 +4,12 @@ export const wakeTools: ConnectorTool[] = [
   {
     name: "wake",
     description:
-      'Your own scheduled preparation: it runs once at its time with no one watching, and the owner can see it listed. To get ready for a calendar event you read with list_calendar_events, use action "set" with its eventId and minutesBefore (default 15); setting the same event again moves it. Use "cancel" with eventId when the event is gone, and "list" to see what is scheduled. Reminders and recurring work are schedule_create.',
+      'Your scheduled meeting preparations. They are made for you for meetings with other attendees; do not create them. Use "list" to see them and "cancel" with eventId to skip one. Reminders and recurring work are schedule_create.',
     inputSchema: {
       type: "object",
       properties: {
-        action: { type: "string", enum: ["set", "cancel", "list"] },
-        eventId: { type: "string", maxLength: 200 },
-        minutesBefore: { type: "integer", minimum: 1, maximum: 1440, default: 15 },
+        action: { type: "string", enum: ["list", "cancel"] },
+        eventId: { type: "string", maxLength: 512 },
       },
       required: ["action"],
     },

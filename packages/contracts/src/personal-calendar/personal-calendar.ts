@@ -63,6 +63,30 @@ export const EventDraft = z.strictObject({
     .optional(),
 });
 
+export const CalendarInviteResponse = z.enum([
+  "organizer",
+  "accepted",
+  "tentative",
+  "declined",
+  "none",
+]);
+
+/** Facts for preparing one meeting, read only when the caller asks for detail. */
+export const CalendarEventDetails = z.object({
+  /** Everyone invited except the owner and rooms. */
+  people: z
+    .array(z.object({ name: z.string().max(120).optional(), email: z.string().max(254) }))
+    .max(12),
+  location: z.string().max(200).optional(),
+  joinUrl: z
+    .url()
+    .max(500)
+    .refine((value) => value.startsWith("https://"), "Use an https link.")
+    .optional(),
+  /** A plain-text excerpt of the invite body. */
+  notes: z.string().max(400).optional(),
+});
+
 const Occurrence = z.object({
   id: key,
   calendar: CalendarRef,
@@ -76,6 +100,11 @@ const Occurrence = z.object({
   attendees: z
     .object({ count: z.number().int().min(0).max(500), digest: z.string().max(64) })
     .optional(),
+  /** The owner's own answer to the invite. */
+  response: CalendarInviteResponse.optional(),
+  /** How many other people are invited, never fewer than one when guests are hidden. */
+  others: z.number().int().min(0).max(500).optional(),
+  details: CalendarEventDetails.optional(),
   recurrence: z
     .object({
       seriesId: key,
@@ -160,6 +189,8 @@ export type CalendarResult<Action extends keyof typeof CalendarActions> = z.infe
 export type CalendarRef = z.infer<typeof CalendarRef>;
 export type CalendarInfo = z.infer<typeof CalendarInfo>;
 export type CalendarEvent = z.infer<typeof Occurrence>;
+export type CalendarEventDetails = z.infer<typeof CalendarEventDetails>;
+export type CalendarInviteResponse = z.infer<typeof CalendarInviteResponse>;
 
 export const CalendarFailure = z.object({
   status: z.enum(["denied", "cancelled", "unavailable", "unsupported", "expired", "uncertain"]),

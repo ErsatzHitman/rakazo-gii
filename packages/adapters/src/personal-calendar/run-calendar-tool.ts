@@ -86,30 +86,21 @@ async function connectedCalendar(
 
 const unavailable: CalendarResponse = { status: "unavailable" };
 
-const MAX_REMEMBERED_EVENTS = 500;
-
 /**
- * Notes the connected events this run read, so a later wake-up can only name one it saw, and
- * leaves the attendee digest (kept for change checks) out of what the model reads.
+ * Leaves out of what the model reads the attendee digest (kept for change checks) and the
+ * detail only code asks for.
  */
-function readEvents(ctx: RunContext, response: CalendarResponse): CalendarResponse {
+function readEvents(response: CalendarResponse): CalendarResponse {
   if (response.status !== "ok") return response;
   const parsed = CalendarResults.list_calendar_events.safeParse(response.data);
   if (!parsed.success) return response;
-  for (const event of parsed.data.events) {
-    if (event.calendar.source !== "connected") continue;
-    if (ctx.state.calendarEvents.size >= MAX_REMEMBERED_EVENTS) break;
-    ctx.state.calendarEvents.set(event.id, {
-      start: event.start,
-      end: event.end,
-      allDay: event.allDay,
-    });
-  }
   return {
     ...response,
     data: {
       ...parsed.data,
-      events: parsed.data.events.map(({ attendees: _attendees, ...event }) => event),
+      events: parsed.data.events.map(
+        ({ attendees: _attendees, details: _details, ...event }) => event,
+      ),
     },
   };
 }
@@ -149,7 +140,7 @@ export const calendarTool: ToolHandler = async (ctx, call) => {
     );
   }
   if (operation.action === "list_calendar_events")
-    return call.finish(outcome(readEvents(ctx, await connectedCalendar(ctx, operation))));
+    return call.finish(outcome(readEvents(await connectedCalendar(ctx, operation))));
   if (operation.action === "list_calendars" || operation.action === "create_calendar_event")
     return call.finish(outcome(await connectedCalendar(ctx, operation)));
   return call.finish(outcome(unavailable));

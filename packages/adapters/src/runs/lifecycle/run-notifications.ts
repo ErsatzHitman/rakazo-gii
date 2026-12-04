@@ -71,7 +71,7 @@ export async function notifyRun(
     sourceMessageId?: string | null;
   },
   message: NotificationMessage,
-  options: { retryOnFailure?: boolean } = {},
+  options: { retryOnFailure?: boolean; ownerOnly?: boolean } = {},
 ) {
   if (
     (!deps.notifications && !deps.events.publishChatAlert) ||
@@ -97,7 +97,7 @@ export async function notifyRun(
   // A reply is news to everyone in the Space. Only the person whose run it is can answer its
   // questions, take its screen, or fix what made it fail, and a reply to another bot is theirs.
   const recipients =
-    message.kind === "completion" && run.trigger !== "bot_message"
+    message.kind === "completion" && run.trigger !== "bot_message" && !options.ownerOnly
       ? await spaceMemberIds(deps.prisma, run.spaceId).catch((error) => {
           if (options.retryOnFailure) throw error;
           getLogger().error("notification recipients", error);

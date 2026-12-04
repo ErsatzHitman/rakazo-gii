@@ -8,6 +8,7 @@ import {
 } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import { isPrepKey } from "../meeting-prep/prep-source.js";
 import { postRoutineNotice } from "./routine-notice.js";
 
 type RoutineTiming = { crons: string[]; watch: unknown };
@@ -115,6 +116,8 @@ async function deleteIfSpent(
 ): Promise<boolean> {
   const routine = await deps.prisma.routine.findUnique({ where: { id: input.routineId } });
   if (!routine || routine.userId !== input.userId || routine.nextRunAt) return false;
+  // A spent preparation stays as a tombstone, so the next calendar check does not make it again.
+  if (isPrepKey(routine.taskKey) && !routine.active && routine.lastRunAt !== null) return false;
   const oneShot =
     oneShots &&
     !routine.active &&

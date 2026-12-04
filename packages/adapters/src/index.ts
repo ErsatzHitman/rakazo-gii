@@ -110,6 +110,7 @@ export * from "./media/media-generation-provider.js";
 export * from "./media/media-model-choices.js";
 export * from "./media/media-usage.js";
 export * from "./media/media-video-poll.js";
+export { deleteAppPreparations } from "./meeting-prep/prep-switch-off.js";
 export * from "./meetings/calendar/calendar-notifications.js";
 export * from "./meetings/calendar/calendar-service.js";
 export * from "./meetings/meeting-provider.js";
@@ -225,6 +226,7 @@ export { appMonitorPrompt } from "./routines/app-monitor.prompt.js";
 export {
   cancelUpcoming,
   listUpcoming,
+  publishUpcoming,
 } from "./routines/chief-tasks.js";
 export * from "./routines/release-watch.js";
 export { releaseRoutineBackoffs } from "./routines/routine-backoff.js";

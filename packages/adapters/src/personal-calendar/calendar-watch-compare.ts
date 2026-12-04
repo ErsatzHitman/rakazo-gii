@@ -1,6 +1,5 @@
 import type { CalendarEvent, StoredRoutineWatchState } from "@rakazo/contracts";
 import { zonedDateTime } from "@rakazo/core";
-import type { PrepUpkeep } from "../routines/chief-tasks.js";
 import {
   describeEntryChanges,
   entriesFingerprint,
@@ -54,17 +53,13 @@ export function calendarEntries(events: readonly CalendarEvent[]): Record<string
   return Object.fromEntries(events.map((event) => [event.id, signature(event)]));
 }
 
-export type CalendarComparison = {
-  changed: boolean;
-  state: StoredRoutineWatchState;
-  upkeep: PrepUpkeep;
-};
+export type CalendarComparison = { changed: boolean; state: StoredRoutineWatchState };
 
 /**
  * Pure: decides whether the owner's calendar changed since the last good read. Events that ended
  * since then are not cancelled ones. With no earlier read (the first after the switch, or after
  * failures that began before any good read) every upcoming event is new, so one run can decide
- * which meetings already on the calendar need preparing. When the watched calendars themselves
+ * which meetings already on the calendar need the owner. When the watched calendars themselves
  * changed, only events both reads could see are compared: one that moved between calendar sets
  * is not news, and a dropped calendar's events are not cancelled.
  */
@@ -77,7 +72,6 @@ export function compareCalendar(
   const entries = calendarEntries(events);
   const fingerprint = entriesFingerprint(entries);
   const base = { checkedAt: now.toISOString(), fingerprint, entries };
-  const noUpkeep: PrepUpkeep = { moved: [], gone: [] };
   if (!previous?.entries) {
     const any = events.length > 0;
     return {
@@ -87,7 +81,6 @@ export function compareCalendar(
         outcome: any ? "changed" : "baseline",
         detail: any ? describeEntryChanges({}, entries) : null,
       },
-      upkeep: noUpkeep,
     };
   }
   const previousEntries = previous.entries;
@@ -105,20 +98,10 @@ export function compareCalendar(
     return {
       changed: false,
       state: { ...base, outcome: "unchanged", detail: null },
-      upkeep: noUpkeep,
     };
   }
-  const moved: PrepUpkeep["moved"] = [];
-  for (const [id, value] of Object.entries(current)) {
-    const before = spanOfSignature(known[id]);
-    const after = spanOfSignature(value);
-    if (before && after && before[0] !== after[0])
-      moved.push({ eventId: id, start: new Date(after[0]).toISOString() });
-  }
-  const gone = Object.keys(known).filter((id) => !(id in current));
   return {
     changed: true,
     state: { ...base, outcome: "changed", detail: describeEntryChanges(known, current) },
-    upkeep: { moved, gone },
   };
 }

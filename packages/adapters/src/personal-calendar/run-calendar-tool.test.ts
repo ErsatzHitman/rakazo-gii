@@ -21,7 +21,6 @@ const event = {
 };
 
 function run() {
-  const state = { calendarEvents: new Map() };
   const ctx = {
     run: { id: "run-1", userId: "user-1", spaceId: "space-1", trigger: "chat" },
     bot: { userId: "user-1" },
@@ -29,7 +28,6 @@ function run() {
     source: { ownerStartedRun: true },
     trust: { receivedOutsideMessage: async () => false },
     context: { connectedConnections: [account] },
-    state,
     deps: {
       prisma: {
         connection: {
@@ -50,18 +48,24 @@ function run() {
         managed: () => ({
           calendarProvider: {
             supportsCalendar: () => true,
-            calendar: async () => ({ status: "ok", data: { events: [event], truncated: false } }),
+            calendar: async () => ({
+              status: "ok",
+              data: {
+                events: [{ ...event, details: { people: [{ email: "ana@example.test" }] } }],
+                truncated: false,
+              },
+            }),
           },
         }),
       },
     },
   } as unknown as RunContext;
-  return { ctx, state };
+  return ctx;
 }
 
 describe("reading calendar events in a run", () => {
-  it("remembers the event for a later wake-up and keeps the attendee digest from the model", async () => {
-    const { ctx, state } = run();
+  it("keeps the attendee digest and the detail only code asks for from the model", async () => {
+    const ctx = run();
     let result: unknown;
     await calendarTool(ctx, {
       name: "list_calendar_events",
@@ -74,12 +78,8 @@ describe("reading calendar events in a run", () => {
         return value;
       },
     } as never);
-    expect(state.calendarEvents.get("event-1")).toEqual({
-      start: event.start,
-      end: event.end,
-      allDay: false,
-    });
     expect(JSON.stringify(result)).toContain("Board");
+    expect(JSON.stringify(result)).not.toContain("ana@example.test");
     expect(JSON.stringify(result)).not.toContain("attendees");
     expect(JSON.stringify(result)).not.toContain("0123456789abcdef");
   });

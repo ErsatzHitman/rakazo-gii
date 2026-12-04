@@ -272,6 +272,9 @@ export function createBackgroundJobHandlers(deps: {
         await deps.events.publishSpaceChange?.(spaceId, "runs");
       }
     }),
+    "routine.prep-check": asOwner(routine, async (payload) => {
+      await deps.executor.checkPrepDelivery(payload.routineId);
+    }),
     "computer.update": asOwner(updatedComputer, async ({ updateId }) => {
       await performComputerUpdate(deps, updateId);
     }),

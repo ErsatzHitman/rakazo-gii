@@ -16,7 +16,7 @@ import { watchToolRefusal } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { listApprovalRules, readJsonColumn } from "@rakazo/db";
 import * as z from "zod";
-import type { PrepUpkeep } from "../routines/chief-tasks.js";
+import type { PrepPlan } from "../meeting-prep/prep-reconcile.js";
 import { RoutineWatchError, RoutineWatchRetry } from "../routines/routine-watch-errors.js";
 import { compareCalendar, MAX_CALENDAR_EVENTS } from "./calendar-watch-compare.js";
 
@@ -185,7 +185,8 @@ async function listEvents(
 export type CalendarWatchOutcome = {
   changed: boolean;
   state: StoredRoutineWatchState;
-  upkeep: PrepUpkeep;
+  /** What each calendar read holds, for the meeting preparations to be put in step with. */
+  prep: PrepPlan;
 };
 
 /**
@@ -259,6 +260,7 @@ export async function checkCalendarWatch(
   };
   if (!ids) await refresh();
   const events = new Map<string, CalendarEvent>();
+  const calendars: PrepPlan["calendars"] = [];
   const readIds: string[] = [];
   const pending = [...(ids ?? [])];
   for (let calendarId = pending.shift(); calendarId !== undefined; calendarId = pending.shift()) {
@@ -278,6 +280,10 @@ export async function checkCalendarWatch(
     }
     if (!read.ok) throw read.error;
     readIds.push(calendarId);
+    calendars.push({
+      calendar: { connectorId: args.data.connectorId, app: args.data.app, calendarId },
+      events: read.data,
+    });
     for (const event of read.data) events.set(event.id, event);
     if (events.size > MAX_CALENDAR_EVENTS)
       throw new RoutineWatchError(
@@ -292,6 +298,7 @@ export async function checkCalendarWatch(
   const outcome = compareCalendar(stored, [...events.values()], now, calendarsChanged);
   return {
     ...outcome,
+    prep: { calendars, until: new Date(window.to) },
     state: {
       ...outcome.state,
       calendar: { listedAt: listedAt ?? now.toISOString(), calendars: readIds },

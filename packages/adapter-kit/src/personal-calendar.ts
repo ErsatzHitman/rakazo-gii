@@ -16,5 +16,7 @@ export interface ConnectedCalendarProvider {
     operation: ConnectedCalendarOperation,
     idempotencyKey: string,
     context: AdapterContext,
+    /** Set by code, never by the model: `detail` adds the people, link and invite excerpt. */
+    options?: { detail?: boolean },
   ): Promise<CalendarResponse>;
 }

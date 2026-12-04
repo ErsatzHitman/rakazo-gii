@@ -7,11 +7,16 @@ import type {
   ConnectedConnector,
 } from "@rakazo/adapter-kit";
 import type {
+  CalendarEventDetails,
+  CalendarInviteResponse,
   CalendarRef,
   CalendarResponse,
   EventDraft as EventDraftSchema,
 } from "@rakazo/contracts";
-import { CalendarResults } from "@rakazo/contracts";
+import {
+  CalendarEventDetails as CalendarEventDetailsSchema,
+  CalendarResults,
+} from "@rakazo/contracts";
 import { getLogger } from "@rakazo/logging";
 import * as z from "zod";
 import { isComposioOutage } from "./composio-errors.js";
@@ -43,7 +48,27 @@ const googleEvent = z.object({
   end: googleTime,
   recurringEventId: optionalText,
   originalStartTime: googleTime.optional(),
-  attendees: z.array(z.object({ email: optionalText })).optional(),
+  attendees: z
+    .array(
+      z.object({
+        email: optionalText,
+        displayName: optionalText,
+        self: boolean.nullish(),
+        resource: boolean.nullish(),
+        responseStatus: optionalText,
+      }),
+    )
+    .optional(),
+  attendeesOmitted: boolean.nullish(),
+  organizer: z.object({ self: boolean.nullish() }).nullish(),
+  location: optionalText,
+  hangoutLink: optionalText,
+  conferenceData: z
+    .object({
+      entryPoints: z.array(z.object({ entryPointType: optionalText, uri: optionalText })).nullish(),
+    })
+    .nullish(),
+  description: optionalText,
 });
 const graphCalendar = z.object({
   id,
@@ -65,10 +90,127 @@ const graphEvent = z.object({
   originalStart: optionalText,
   originalStartTimeZone: optionalText,
   originalEndTimeZone: optionalText,
+  isOrganizer: boolean.nullish(),
+  organizer: z
+    .object({ emailAddress: z.object({ name: optionalText, address: optionalText }).optional() })
+    .nullish(),
+  responseStatus: z.object({ response: optionalText }).nullish(),
+  location: z.object({ displayName: optionalText }).nullish(),
+  onlineMeeting: z.object({ joinUrl: optionalText }).nullish(),
+  bodyPreview: optionalText,
   attendees: z
-    .array(z.object({ emailAddress: z.object({ address: optionalText }).optional() }))
+    .array(
+      z.object({
+        type: optionalText,
+        emailAddress: z.object({ name: optionalText, address: optionalText }).optional(),
+      }),
+    )
     .optional(),
 });
+const graphSelf = z.object({ mail: optionalText, userPrincipalName: optionalText });
+
+type DetailOptions = { detail?: boolean };
+
+const MAX_PEOPLE = 12;
+const MAX_NOTES = 400;
+
+/** Plain text of an invite body or description: markup removed, whitespace collapsed, clipped. */
+function excerpt(value: string | null | undefined): string | undefined {
+  const plain = (value ?? "")
+    .replace(/<[^>]*>/gu, " ")
+    .replace(/[\p{Cc}\s]+/gu, " ")
+    .trim();
+  return plain ? plain.slice(0, MAX_NOTES) : undefined;
+}
+
+function clipped(value: string | null | undefined, max: number): string | undefined {
+  const trimmed = (value ?? "").trim();
+  return trimmed ? trimmed.slice(0, max) : undefined;
+}
+
+/** A join link only when it is a valid https URL; anything else is left out, not repaired. */
+function httpsLink(value: string | null | undefined): string | undefined {
+  const parsed = CalendarEventDetailsSchema.shape.joinUrl.safeParse(value ?? undefined);
+  return parsed.success ? parsed.data : undefined;
+}
+
+function detailsOf(input: {
+  people: Array<{ name?: string | null; email?: string | null }>;
+  location?: string | null;
+  joinUrl?: string | null;
+  notes?: string | null;
+}): CalendarEventDetails {
+  const seen = new Set<string>();
+  const people = input.people.flatMap(({ name, email }) => {
+    const address = clipped(email, 254);
+    if (!address || seen.has(address.toLowerCase())) return [];
+    seen.add(address.toLowerCase());
+    return [{ ...(clipped(name, 120) && { name: clipped(name, 120) }), email: address }];
+  });
+  const location = clipped(input.location, 200);
+  const joinUrl = httpsLink(input.joinUrl);
+  const notes = excerpt(input.notes);
+  return {
+    people: people.slice(0, MAX_PEOPLE),
+    ...(location && { location }),
+    ...(joinUrl && { joinUrl }),
+    ...(notes && { notes }),
+  };
+}
+
+const googleResponses: Record<string, CalendarInviteResponse> = {
+  accepted: "accepted",
+  tentative: "tentative",
+  declined: "declined",
+  needsAction: "none",
+};
+
+/** The owner's answer, and how many others are invited (never zero while guests are hidden). */
+function googleInvite(item: z.infer<typeof googleEvent>): {
+  response?: CalendarInviteResponse;
+  others: number;
+} {
+  const attendees = item.attendees ?? [];
+  const mine = attendees.find((attendee) => attendee.self);
+  const answer = googleResponses[mine?.responseStatus ?? ""];
+  const response =
+    answer === "declined" ? answer : item.organizer?.self ? ("organizer" as const) : answer;
+  const people = attendees.filter((attendee) => !attendee.self && !attendee.resource);
+  const hidden = item.organizer?.self === false || item.attendeesOmitted === true;
+  return {
+    ...(response && { response }),
+    others: Math.min(Math.max(people.length, hidden ? 1 : 0), 500),
+  };
+}
+
+const graphResponses: Record<string, CalendarInviteResponse> = {
+  organizer: "organizer",
+  accepted: "accepted",
+  tentativelyAccepted: "tentative",
+  declined: "declined",
+  none: "none",
+  notResponded: "none",
+};
+
+function graphInvite(item: z.infer<typeof graphEvent>): {
+  response?: CalendarInviteResponse;
+  others: number;
+} {
+  const organizer = item.organizer?.emailAddress?.address?.toLowerCase();
+  const answer = graphResponses[item.responseStatus?.response ?? ""];
+  const response = answer ?? (item.isOrganizer ? ("organizer" as const) : undefined);
+  const people = (item.attendees ?? []).filter(
+    (attendee) =>
+      attendee.type !== "resource" &&
+      attendee.emailAddress?.address &&
+      attendee.emailAddress.address.toLowerCase() !== organizer,
+  );
+  // An invitation from someone else always has at least that someone else.
+  return {
+    ...(response && { response }),
+    others: Math.min(Math.max(people.length, item.isOrganizer === false ? 1 : 0), 500),
+  };
+}
 
 /** How many are invited and a short digest of who, so a change shows without keeping addresses. */
 function attendeeSummary(emails: ReadonlyArray<string | null | undefined> | undefined) {
@@ -139,7 +281,7 @@ export function connectedCalendarProvider(
 ): ConnectedCalendarProvider {
   return {
     supportsCalendar: supportsConnectedCalendar,
-    calendar: async (connection, operation, writeKey, context) => {
+    calendar: async (connection, operation, writeKey, context, options) => {
       const connectedAccountId = connection.providerRef?.trim();
       if (!connectedAccountId || !supportsConnectedCalendar(connection))
         return { status: "unavailable" };
@@ -152,7 +294,7 @@ export function connectedCalendarProvider(
           if (request.method === "POST") sentWrite = true;
           return tools.proxyExecute({ ...request, connectedAccountId }, { signal: context.signal });
         };
-        return await executeConnectedCalendar(proxy, connection, operation, writeKey);
+        return await executeConnectedCalendar(proxy, connection, operation, writeKey, options);
       } catch (error) {
         context.signal.throwIfAborted();
         if (!isComposioOutage(error)) throw error;
@@ -171,6 +313,7 @@ export async function executeConnectedCalendar(
   connection: ConnectedConnector,
   operation: ConnectedCalendarOperation,
   writeKey: string,
+  options: DetailOptions = {},
 ): Promise<CalendarResponse> {
   const target = "calendar" in operation.input ? operation.input.calendar : undefined;
   if (
@@ -179,7 +322,13 @@ export async function executeConnectedCalendar(
   )
     return { status: "unavailable" };
   const handler = connection.externalId.toLowerCase() === "googlecalendar" ? google : outlook;
-  return handler(proxy, connection, operation, createHash("sha256").update(writeKey).digest("hex"));
+  return handler(
+    proxy,
+    connection,
+    operation,
+    createHash("sha256").update(writeKey).digest("hex"),
+    options,
+  );
 }
 
 async function google(
@@ -187,6 +336,7 @@ async function google(
   connection: ConnectedConnector,
   operation: ConnectedCalendarOperation,
   eventId: string,
+  options: DetailOptions,
 ): Promise<CalendarResponse> {
   const ref = (calendarId: string): CalendarRef => ({
     source: "connected",
@@ -237,8 +387,7 @@ async function google(
         showDeleted: "false",
         orderBy: "startTime",
         maxResults: pageSize,
-        fields:
-          "items(id,summary,start,end,recurringEventId,originalStartTime,attendees/email),nextPageToken,timeZone",
+        fields: googleEventFields(Boolean(options.detail)),
       }),
     });
     if (!okay(response)) return failure(response.status);
@@ -254,6 +403,8 @@ async function google(
         timeZone: item.start.timeZone ?? (item.start.date ? page.timeZone : undefined),
         endTimeZone: item.end.timeZone ?? (item.end.date ? page.timeZone : undefined),
         attendees: attendeeSummary(item.attendees?.map((attendee) => attendee.email)),
+        ...googleInvite(item),
+        ...(options.detail && { details: googleDetails(item) }),
         ...(item.recurringEventId && {
           recurrence: {
             seriesId: item.recurringEventId,
@@ -314,6 +465,21 @@ async function google(
   )
     return { status: "uncertain" };
   return okayResult(operation.action, { id: eventId, calendar });
+}
+
+const googleEventFields = (detail: boolean) =>
+  `items(id,summary,start,end,recurringEventId,originalStartTime,attendees(email,self,resource,responseStatus${detail ? ",displayName" : ""}),attendeesOmitted,organizer/self${detail ? ",location,hangoutLink,conferenceData/entryPoints(entryPointType,uri),description" : ""}),nextPageToken,timeZone`;
+
+function googleDetails(item: z.infer<typeof googleEvent>): CalendarEventDetails {
+  const video = item.conferenceData?.entryPoints?.find((entry) => entry.entryPointType === "video");
+  return detailsOf({
+    people: (item.attendees ?? [])
+      .filter((attendee) => !attendee.self && !attendee.resource)
+      .map((attendee) => ({ name: attendee.displayName, email: attendee.email })),
+    location: item.location,
+    joinUrl: [item.hangoutLink, video?.uri].find((link) => httpsLink(link)),
+    notes: item.description,
+  });
 }
 
 function graphLocal(value: string, zone: string) {
@@ -387,11 +553,52 @@ function graphRecurrence(event: EventDraft, firstDay: string) {
   };
 }
 
+/** The owner's own addresses, so an invite's people leave them out. Unknown when the read fails. */
+async function graphSelfAddresses(proxy: Proxy): Promise<Set<string>> {
+  const response = await proxy({
+    method: "GET",
+    endpoint: `${graphUrl}/me`,
+    parameters: query({ $select: "mail,userPrincipalName" }),
+  });
+  if (!okay(response)) return new Set();
+  const me = graphSelf.safeParse(response.data);
+  return new Set(
+    me.success
+      ? [me.data.mail, me.data.userPrincipalName].flatMap((address) =>
+          address ? [address.toLowerCase()] : [],
+        )
+      : [],
+  );
+}
+
+function graphDetails(item: z.infer<typeof graphEvent>, self: Set<string>): CalendarEventDetails {
+  const organizer = item.organizer?.emailAddress;
+  const invited = (item.attendees ?? []).filter((attendee) => attendee.type !== "resource");
+  return detailsOf({
+    people: [
+      ...(item.isOrganizer === false && organizer ? [organizer] : []),
+      ...invited.flatMap((attendee) => (attendee.emailAddress ? [attendee.emailAddress] : [])),
+    ]
+      .filter((person) => !person.address || !self.has(person.address.toLowerCase()))
+      .map((person) => ({
+        name: person.name,
+        email: person.address,
+      })),
+    location: item.location?.displayName,
+    joinUrl: item.onlineMeeting?.joinUrl,
+    notes: item.bodyPreview,
+  });
+}
+
+const graphEventFields = (detail: boolean) =>
+  `id,subject,start,end,isAllDay,isCancelled,seriesMasterId,type,originalStart,originalStartTimeZone,originalEndTimeZone,attendees,isOrganizer,organizer,responseStatus${detail ? ",location,onlineMeeting,bodyPreview" : ""}`;
+
 async function outlook(
   proxy: Proxy,
   connection: ConnectedConnector,
   operation: ConnectedCalendarOperation,
   writeKey: string,
+  options: DetailOptions,
 ): Promise<CalendarResponse> {
   const endpoint = `${graphUrl}/me/calendars`;
   if (operation.action === "list_calendars") {
@@ -434,14 +641,14 @@ async function outlook(
           endDateTime: to,
           $orderby: "start/dateTime",
           $top: pageSize,
-          $select:
-            "id,subject,start,end,isAllDay,isCancelled,seriesMasterId,type,originalStart,originalStartTimeZone,originalEndTimeZone,attendees",
+          $select: graphEventFields(Boolean(options.detail)),
         }) ?? []),
         { in: "header", name: "Prefer", value: 'outlook.timezone="UTC"' },
       ],
     });
     if (!okay(response)) return failure(response.status);
     const page = graphPage(graphEvent).parse(response.data);
+    const self = options.detail ? await graphSelfAddresses(proxy) : new Set<string>();
     const events = page.value
       .filter((item) => !item.isCancelled)
       .map((item) => {
@@ -461,6 +668,8 @@ async function outlook(
           attendees: attendeeSummary(
             item.attendees?.map((attendee) => attendee.emailAddress?.address),
           ),
+          ...graphInvite(item),
+          ...(options.detail && { details: graphDetails(item, self) }),
           ...(item.seriesMasterId && {
             recurrence: {
               seriesId: item.seriesMasterId,

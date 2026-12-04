@@ -120,6 +120,19 @@ describe("createBackgroundJobHandlers", () => {
     );
   });
 
+  it("checks that a meeting preparation reached the owner as the routine's tenant, and does nothing for a routine that is gone", async () => {
+    const checkPrepDelivery = vi.fn(async () => undefined);
+    const make = (row: typeof owner | null) =>
+      createBackgroundJobHandlers({
+        executor: { checkPrepDelivery },
+        prisma: { routine: { findUnique: vi.fn(async () => row) } },
+      } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+    await make(null)["routine.prep-check"]({ routineId: "gone" });
+    expect(checkPrepDelivery).not.toHaveBeenCalled();
+    await make(owner)["routine.prep-check"]({ routineId: "routine-1" });
+    expect(checkPrepDelivery).toHaveBeenCalledExactlyOnceWith("routine-1");
+  });
+
   it("signals the run's Space even when its turn throws", async () => {
     const { handlers, continueRun, publishSpaceChange } = chatHandlers();
     continueRun.mockRejectedValueOnce(new Error("setup failed"));

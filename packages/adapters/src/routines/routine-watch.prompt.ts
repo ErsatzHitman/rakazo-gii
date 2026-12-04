@@ -1,8 +1,13 @@
+import { PREP_NOTE_START } from "../meeting-prep/meeting-prep.prompt.js";
 import type { RoutineMcpEventBatch } from "./routine-mcp-watch.js";
 
 /** Starts the note a change trigger appends to a routine's prompt; what follows is not the owner's. */
 export const ROUTINE_WATCH_NOTE_START =
   "\n\nThis run was started because something you watch changed (";
+
+/** Whether a routine run's task holds a note of outside text: a watch's reading or a meeting's facts. */
+export const hasOutsideRoutineNote = (prompt: string) =>
+  prompt.includes(ROUTINE_WATCH_NOTE_START) || prompt.includes(PREP_NOTE_START);
 
 export const ROUTINE_MCP_EVENT_NOTE_START = `${ROUTINE_WATCH_NOTE_START}MCP event).\n`;
 

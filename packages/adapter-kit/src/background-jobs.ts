@@ -25,6 +25,7 @@ const payloadSchemas = {
     scheduledFor: z.string().datetime({ offset: true }),
   }),
   "routine.retry": z.object({ runId: z.string().min(1) }),
+  "routine.prep-check": z.object({ routineId: z.string().min(1) }),
   "computer.update": z.object({ updateId: z.string().min(1) }),
   "computer.sleep": z.object({ computerId: z.string().min(1) }),
   "task.callback": z.object({ taskId: z.string().min(1) }),
@@ -294,6 +295,16 @@ export function routineRetryJob(runId: string, availableAt: Date): BackgroundJob
     payload: { runId },
     availableAt,
     replaceKey: `routine.retry:${runId}`,
+  };
+}
+
+/** One check per prep routine: each enqueue replaces the pending one. */
+export function prepCheckJob(routineId: string, availableAt: Date): BackgroundJob {
+  return {
+    name: "routine.prep-check",
+    payload: { routineId },
+    availableAt,
+    replaceKey: `routine.prep-check:${routineId}`,
   };
 }
 

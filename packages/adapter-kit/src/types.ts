@@ -1092,6 +1092,8 @@ export interface BackgroundJobPayloads {
   "routine.wakeup": { routineId: string; scheduledFor: string };
   /** Run a failed routine run once more; the payload names the failed run. */
   "routine.retry": { runId: string };
+  /** Post the reminder for a meeting prep whose run did not deliver one. */
+  "routine.prep-check": { routineId: string };
   "computer.sleep": { computerId: string };
   /** Tell an API caller's callback address that its task settled; rechecks until it does. */
   "task.callback": { taskId: string };

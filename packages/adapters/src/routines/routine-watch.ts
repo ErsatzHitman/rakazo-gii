@@ -45,6 +45,9 @@ import {
   teamBotWorkspaceDirectory,
 } from "../computers/screens/computer-support.js";
 import { connectedContext, selectRunConnections } from "../integrations/connection-context.js";
+import { PREP_NOTE_START } from "../meeting-prep/meeting-prep.prompt.js";
+import type { PrepPlan } from "../meeting-prep/prep-reconcile.js";
+import { reconcilePrepTasks } from "../meeting-prep/prep-reconcile.js";
 import { isEgressRefused } from "../network/network-address.js";
 import { loadPurchaseRedactions } from "../payments/purchase-service.js";
 import {
@@ -61,8 +64,6 @@ import {
 import { recordVaultItemUse } from "../secrets/vault/vault-activity.js";
 import type { SafeWebFetchOptions } from "../web/web-ssrf.js";
 import { fetchSafeHttpRequest } from "../web/web-ssrf.js";
-import type { PrepUpkeep } from "./chief-tasks.js";
-import { applyPrepUpkeep } from "./chief-tasks.js";
 import { endWatchPastItsEnd } from "./routine-end.js";
 import type { RoutineMcpEventBatch, RoutineMcpEvents } from "./routine-mcp-watch.js";
 import { checkRoutineMcpWatch, storedMcpWatchState } from "./routine-mcp-watch.js";
@@ -87,6 +88,7 @@ import {
   stableStringify,
   toolResultText,
 } from "./routine-watch-reading.js";
+import { userTimeZone } from "./user-time-zone.js";
 
 export {
   RoutineWatchError,
@@ -152,8 +154,8 @@ export type RoutineWatchOutcome = {
   changed: boolean;
   batch?: RoutineMcpEventBatch;
   delayMs?: number;
-  /** What a calendar check saw happen to events the assistant may be preparing for. */
-  upkeep?: PrepUpkeep;
+  /** What a calendar check read, so the assistant's preparations can be put in step with it. */
+  prep?: PrepPlan;
 };
 
 export function parseRoutineWatch(value: unknown): RoutineWatch | null {
@@ -343,7 +345,7 @@ function context(routine: RoutineWatchTarget): AdapterContext {
   };
 }
 
-async function toolContext(
+export async function toolContext(
   prisma: PrismaClient,
   routine: RoutineWatchTarget,
 ): Promise<AdapterContext> {
@@ -661,15 +663,22 @@ const CALENDAR_STILL_FAILING_AT = 12;
 /** And pauses at this many (about two hours), so a dead grant does not retry forever. */
 const CALENDAR_PAUSE_AT_FAILURES = 24;
 
-/** Applies a calendar check's upkeep; a failure retries the whole check, which repeats it. */
+/** Puts the preparations in step with a calendar check; a failure retries the whole check, which repeats it. */
 async function keepPreparationsInStep(
   deps: RoutineWatchTickDeps,
   routine: RoutineWatchTarget,
-  upkeep: PrepUpkeep,
+  threadId: string,
+  prep: PrepPlan,
   now: Date,
 ): Promise<void> {
   try {
-    await applyPrepUpkeep(deps, routine, upkeep, now);
+    const timeZone = await userTimeZone(deps.prisma, routine.userId);
+    await reconcilePrepTasks(
+      deps,
+      { ...routine, watchId: routine.id, threadId, timeZone },
+      prep,
+      now,
+    );
   } catch (error) {
     getLogger().warn("routine.calendar_upkeep_failed", { "routine.id": routine.id, error });
     throw new RoutineWatchRetry("Could not update the assistant's preparations.");
@@ -695,8 +704,10 @@ export type RoutineWatchTick =
  * instructions without the change note, whose detail comes from what the watch read.
  */
 export function routineTaskInstructions(taskPrompt: string): string {
-  const note = taskPrompt.indexOf(ROUTINE_WATCH_NOTE_START);
-  return note === -1 ? taskPrompt : taskPrompt.slice(0, note);
+  const notes = [ROUTINE_WATCH_NOTE_START, PREP_NOTE_START]
+    .map((start) => taskPrompt.indexOf(start))
+    .filter((index) => index !== -1);
+  return notes.length ? taskPrompt.slice(0, Math.min(...notes)) : taskPrompt;
 }
 
 /**
@@ -717,7 +728,8 @@ export async function tickRoutineWatch(
   try {
     if (!watch) throw new RoutineWatchError("The change trigger's settings are not valid.");
     outcome = await checkRoutineWatch(deps, routine, now);
-    if (outcome.upkeep) await keepPreparationsInStep(deps, routine, outcome.upkeep, now);
+    if (outcome.prep)
+      await keepPreparationsInStep(deps, routine, target.threadId, outcome.prep, now);
   } catch (error) {
     const corruptState = watch?.kind === "mcp" && error instanceof JsonColumnMismatchError;
     if (

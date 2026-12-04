@@ -152,6 +152,12 @@ describe("notifications in a shared Space", () => {
     expect(recipients(send).sort()).toEqual([...many].sort());
   });
 
+  it("tells only the owner about a reply when asked to", async () => {
+    const { value, send } = deps({ members: shared });
+    await notifyRun(value, run, message, { ownerOnly: true });
+    expect(recipients(send)).toEqual(["user-1"]);
+  });
+
   it("keeps a reply to another bot with the person whose run it is", async () => {
     const { value, send } = deps({ members: shared });
     await notifyRun(value, { ...run, trigger: "bot_message" }, message);

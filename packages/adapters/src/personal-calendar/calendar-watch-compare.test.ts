@@ -23,7 +23,6 @@ describe("compareCalendar", () => {
     });
     const first = compareCalendar(null, [event("a", at(11), at(12))], now);
     expect(first.changed).toBe(true);
-    expect(first.upkeep).toEqual({ moved: [], gone: [] });
   });
 
   it("stays quiet while nothing changed, and when an event simply ended", () => {
@@ -34,10 +33,9 @@ describe("compareCalendar", () => {
     );
     const later = compareCalendar(state, [events[1]!], new Date("2026-12-04T10:30:00.000Z"));
     expect(later.changed).toBe(false);
-    expect(later.upkeep.gone).toEqual([]);
   });
 
-  it("reports a moved event with its new start, and a vanished upcoming event as gone", () => {
+  it("reports a moved event and a vanished upcoming event as a change", () => {
     const before = compareCalendar(
       null,
       [event("a", at(14), at(15)), event("b", at(16), at(17))],
@@ -45,10 +43,10 @@ describe("compareCalendar", () => {
     );
     const after = compareCalendar(before.state, [event("a", at(15), at(16))], now);
     expect(after.changed).toBe(true);
-    expect(after.upkeep).toEqual({ moved: [{ eventId: "a", start: at(15) }], gone: ["b"] });
+    expect(after.state.detail).toContain("Meeting b");
   });
 
-  it("notices a new invitee or a retitled event without moving anything", () => {
+  it("notices a new invitee or a retitled event", () => {
     const before = compareCalendar(
       null,
       [event("a", at(14), at(15), { attendees: { count: 2, digest: "x" } })],
@@ -59,7 +57,7 @@ describe("compareCalendar", () => {
       [event("a", at(14), at(15), { attendees: { count: 3, digest: "y" } })],
       now,
     );
-    expect(invited).toMatchObject({ changed: true, upkeep: { moved: [], gone: [] } });
+    expect(invited.changed).toBe(true);
   });
 
   it("does not call events of a dropped or added calendar cancelled or new", () => {
@@ -74,10 +72,8 @@ describe("compareCalendar", () => {
       now,
       true,
     );
-    expect(rebaselined).toMatchObject({ changed: false, upkeep: { moved: [], gone: [] } });
+    expect(rebaselined.changed).toBe(false);
     expect(Object.keys(rebaselined.state.entries ?? {}).sort()).toEqual(["home", "new"]);
-    const moved = compareCalendar(before.state, [event("home", at(20), at(21))], now, true);
-    expect(moved.upkeep).toEqual({ moved: [{ eventId: "home", start: at(20) }], gone: [] });
   });
 
   it("keeps long titles out of the stored signature", () => {

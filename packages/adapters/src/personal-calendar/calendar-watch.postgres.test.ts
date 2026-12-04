@@ -140,6 +140,12 @@ describePostgres("the calendar watch check (PostgreSQL)", () => {
     expect(reads).toEqual(["cal-a", "cal-b"]);
     expect(first.changed).toBe(true);
     expect(first.state.calendar?.calendars).toEqual(["cal-a", "cal-b"]);
+    // What each calendar held is handed on for the meeting preparations, with the span read.
+    expect(first.prep.calendars.map(({ calendar, events }) => [calendar, events.length])).toEqual([
+      [{ connectorId: "composio", app: "outlook", calendarId: "cal-a" }, 1],
+      [{ connectorId: "composio", app: "outlook", calendarId: "cal-b" }, 1],
+    ]);
+    expect(first.prep.until.getTime()).toBe(now.getTime() + 36 * 3_600_000);
 
     calls.length = 0;
     const soon = new Date(now.getTime() + 5 * 60_000);

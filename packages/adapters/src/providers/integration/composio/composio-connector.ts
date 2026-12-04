@@ -42,6 +42,7 @@ import {
   withSharedAccessHint,
 } from "./composio-errors.js";
 import { asConnectorTools } from "./composio-tool-mapping.js";
+import { connectedMailProvider } from "./mail.js";
 
 export type { PluginConnectionRow } from "./composio-connection-state.js";
 export {
@@ -289,7 +290,11 @@ export class ComposioConnector implements ComposioProvider {
     this.directoryCache =
       options.client || options.apiKey ? createToolkitDirectoryCache() : composioToolkitDirectory;
   }
-  readonly calendarProvider = connectedCalendarProvider(async (connection, accountId, context) => {
+  private readonly activeAccountTools = async (
+    connection: ConnectedConnector,
+    accountId: string,
+    context: AdapterContext,
+  ) => {
     const active = await this.accountIds(
       composioOwner({ ...context, organizationId: connection.organizationId }),
       [connection.externalId],
@@ -299,7 +304,9 @@ export class ComposioConnector implements ComposioProvider {
       },
     );
     return active.includes(accountId) ? (await this.sdk()).tools : undefined;
-  });
+  };
+  readonly calendarProvider = connectedCalendarProvider(this.activeAccountTools);
+  readonly mailProvider = connectedMailProvider(this.activeAccountTools);
   private readonly catalogSessions = new Map<string, string>();
   private readonly executeSessions = new Map<string, { sessionId: string; key: string }>();
 
