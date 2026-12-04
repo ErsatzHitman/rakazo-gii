@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 
 vi.mock("./query", () => ({ queryClient: new QueryClient() }));
 
-import { isReadChangeKind, spaceChanged } from "./space-changes";
+import { isReadChangeKind, onSpaceChange, spaceChanged } from "./space-changes";
 
 const key = (...procedure: string[]) => [
   ["user:user-1", "space:space-1", ...procedure],
@@ -31,6 +31,20 @@ it("marks only the reads a change kind covers as stale", async () => {
   expect(invalidated()).toEqual(["runs", "history", "usage", "specialists"]);
   await spaceChanged("routines", client);
   expect(invalidated()).toEqual(["runs", "history", "usage", "routines", "specialists"]);
+});
+
+it("tells a listener only about its own kind, until it stops", async () => {
+  const client = new QueryClient();
+  const heard = vi.fn();
+  const stop = onSpaceChange("routines", heard);
+
+  await spaceChanged("runs", client);
+  expect(heard).not.toHaveBeenCalled();
+  await spaceChanged("routines", client);
+  expect(heard).toHaveBeenCalledTimes(1);
+  stop();
+  await spaceChanged("routines", client);
+  expect(heard).toHaveBeenCalledTimes(1);
 });
 
 it("marks the nested MCP server list stale after a capabilities signal", async () => {

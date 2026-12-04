@@ -61,6 +61,16 @@ describe("integration provider settings", () => {
       expect(f.adapter.discoverTools).toHaveBeenCalledWith(context);
     }
   });
+  it("forwards an app's watch preset, or none before setup", async () => {
+    const f = fixture();
+    const preset = { tool: "READ_ITEMS", args: {}, track: ["id"], everyMinutes: 5 };
+    f.adapter.appWatch = vi.fn(async () => preset);
+    const provider = f.settings.providers().find((entry) => entry.describe().id === "composio")!;
+    expect(await provider.appWatch!("example")).toBeUndefined();
+    await f.settings.save({ provider: "composio", apiKey: "fake-key" }, context);
+    expect(await provider.appWatch!("example")).toEqual(preset);
+    expect(f.adapter.appWatch).toHaveBeenCalledWith("example");
+  });
   it("encrypts credentials and shares updates with a separately created worker resolver", async () => {
     const f = fixture();
     const worker = new IntegrationProviderSettings(

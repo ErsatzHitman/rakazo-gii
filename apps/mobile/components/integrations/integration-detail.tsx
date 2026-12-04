@@ -9,6 +9,7 @@ import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
+import { AppWatch } from "./app-watch";
 import { ConnectionOwnerPicker } from "./connection-owner-picker";
 import { ConnectorIcon } from "./connector-icon";
 import { createIntegrationsStyles, LOGO_SIZE } from "./integrations-styles";
@@ -153,6 +154,8 @@ export function IntegrationDetail({
           prominence="secondary"
         />
       </View>
+
+      {item.watch ? <AppWatch item={item} /> : null}
 
       {toolsFailed ? (
         <Text accessibilityRole="alert" style={styles.error}>

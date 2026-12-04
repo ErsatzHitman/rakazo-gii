@@ -101,6 +101,8 @@ export const RoutineWatchSchema = z
       .default(ROUTINE_WATCH_DEFAULT_MINUTES),
     /** Post "No changes" in chat on every quiet check, not only in history. */
     loud: z.boolean().default(false),
+    /** Tracked items only: items that leave the result are recorded without starting a run. */
+    quietGone: z.boolean().optional(),
   })
   .superRefine((value, ctx) => {
     if (value.kind === "mcp" && !value.mcpEvent) {

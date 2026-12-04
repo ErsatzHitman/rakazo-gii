@@ -251,6 +251,14 @@ export const integrationsRpc = {
       )
       .output(ConnectionSchema),
     revoke: oc.input(z.object({ connectionId: Id })).output(z.object({ ok: z.literal(true) })),
+    /**
+     * Turns watching an app for new items on or off by making or removing a routine on the
+     * Space's Chief of Staff. Idempotent. Refused with `WATCH_UNAVAILABLE` when the app cannot be
+     * watched, and the catalog item's `watch` says which can.
+     */
+    watch: oc
+      .input(z.object({ connectorId: z.string(), provider: z.string(), enabled: z.boolean() }))
+      .output(z.object({ enabled: z.boolean() })),
     /** Tools the connected provider exposes. Read-only; no per-tool allowlist yet. */
     tools: oc.input(z.object({ connectorId: z.string(), provider: z.string() })).output(
       z.array(

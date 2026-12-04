@@ -759,14 +759,17 @@ function matchesQuery(message: MailMessage, query: string): boolean {
     .toLowerCase()
     .split(/\s+/)
     .every((token) => {
-      const labeled = token.match(/^(from|to|subject|label):(.*)$/);
+      const age = token.match(/^newer_than:(\d+)d$/);
+      if (age) return Date.now() - Number(message.internalDate) < Number(age[1]) * 86_400_000;
+      const labeled = token.match(/^(from|to|subject|label|in):(.*)$/);
       if (!labeled) return haystack.includes(token);
       const [, field, value] = labeled;
       if (!value) return true;
       if (field === "from") return message.sender.toLowerCase().includes(value);
       if (field === "to") return message.to.toLowerCase().includes(value);
       if (field === "subject") return message.subject.toLowerCase().includes(value);
-      if (field === "label") return message.labelIds.some((id) => id.toLowerCase() === value);
+      if (field === "label" || field === "in")
+        return message.labelIds.some((id) => id.toLowerCase() === value);
       return haystack.includes(token);
     });
 }

@@ -21,6 +21,7 @@ export function compareReading(
   previous: RoutineWatchState | null,
   reading: Reading,
   now: Date,
+  options: { quietGone?: boolean } = {},
 ): { changed: boolean; state: RoutineWatchState } {
   const base = {
     checkedAt: now.toISOString(),
@@ -34,6 +35,12 @@ export function compareReading(
   if (previous.fingerprint === reading.fingerprint) {
     return { changed: false, state: { ...base, outcome: "unchanged", detail: null } };
   }
+  if (options.quietGone && reading.entries && previous.entries) {
+    const { added, edited } = diffEntries(previous.entries, reading.entries);
+    if (!added.length && !edited.length) {
+      return { changed: false, state: { ...base, outcome: "unchanged", detail: null } };
+    }
+  }
   const detail =
     reading.entries && previous.entries
       ? redactSecrets(
@@ -42,6 +49,18 @@ export function compareReading(
         )
       : reading.detail;
   return { changed: true, state: { ...base, outcome: "changed", detail } };
+}
+
+function diffEntries(before: Record<string, string>, after: Record<string, string>) {
+  const added: string[] = [];
+  const edited: string[] = [];
+  const removed: string[] = [];
+  for (const [key, signature] of Object.entries(after)) {
+    if (!(key in before)) added.push(key);
+    else if (itemFields(before[key]) !== itemFields(signature)) edited.push(key);
+  }
+  for (const key of Object.keys(before)) if (!(key in after)) removed.push(key);
+  return { added, edited, removed };
 }
 
 export function describeEntryChanges(
@@ -54,14 +73,10 @@ export function describeEntryChanges(
   // Files are named by path; tracked items by the title saved in their signature.
   const name = (key: string, signature: string | undefined) =>
     items ? (itemTitle(signature) ?? key) : key;
-  const added: string[] = [];
-  const edited: string[] = [];
-  const removed: string[] = [];
-  for (const [key, signature] of Object.entries(after)) {
-    if (!(key in before)) added.push(name(key, signature));
-    else if (itemFields(before[key]) !== itemFields(signature)) edited.push(name(key, signature));
-  }
-  for (const key of Object.keys(before)) if (!(key in after)) removed.push(name(key, before[key]));
+  const diff = diffEntries(before, after);
+  const added = diff.added.map((key) => name(key, after[key]));
+  const edited = diff.edited.map((key) => name(key, after[key]));
+  const removed = diff.removed.map((key) => name(key, before[key]));
   const lines: string[] = [];
   const list = (label: string, names: string[]) => {
     if (!names.length) return;

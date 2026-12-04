@@ -71,6 +71,8 @@ export type RoutineWatchDraft = {
   track: string;
   everyMinutes: number;
   loud: boolean;
+  /** Kept as stored; see RoutineWatch.quietGone. Not editable here. */
+  quietGone?: boolean;
 };
 
 export function emptyWatchDraft(): RoutineWatchDraft {
@@ -103,6 +105,7 @@ function watchDraftFromRoutine(watch: RoutineWatch | null): RoutineWatchDraft | 
     track: (watch.track ?? []).join(", "),
     everyMinutes: watch.everyMinutes,
     loud: watch.loud,
+    ...(watch.quietGone ? { quietGone: true } : {}),
   };
 }
 
@@ -160,7 +163,13 @@ export function watchFromDraft(
     return { watch: { ...base, loud: false, mcpEvent: parsed.data } };
   }
   return {
-    watch: { ...base, tool: draft.tool.trim(), args: args as Record<string, unknown>, ...track },
+    watch: {
+      ...base,
+      tool: draft.tool.trim(),
+      args: args as Record<string, unknown>,
+      ...track,
+      ...(draft.quietGone ? { quietGone: true } : {}),
+    },
   };
 }
 

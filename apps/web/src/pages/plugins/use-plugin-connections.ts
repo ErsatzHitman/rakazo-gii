@@ -21,6 +21,7 @@ import { queryOptions, skipToken, useQuery, useQueryClient } from "@tanstack/rea
 import { useEffect, useMemo, useRef, useState } from "react";
 import { optionalCatalogFeedProbe } from "../../lib/integrations/optional-catalog-feed";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
+import { onSpaceChange } from "../../lib/query/space-changes";
 import { useSpaceRpc } from "../../lib/query/space-rpc";
 import { errorText } from "../../lib/query/user-error";
 
@@ -98,6 +99,20 @@ export function usePluginConnections({
   });
   const integrations = useQuery(integrationsOptions);
   const catalogLoaded = integrations.data !== undefined;
+  const watching = Boolean(
+    detailKey &&
+      integrations.data?.catalog.some(
+        (item) =>
+          item.connectorId === detailKey.connectorId && item.slug === detailKey.slug && item.watch,
+      ),
+  );
+  const refetchIntegrations = integrations.refetch;
+  // A watch routine paused, deleted or made on another device turns the open app's switch. Only
+  // this page reads the catalog for it, so a routine signal elsewhere does not.
+  useEffect(() => {
+    if (!watching) return;
+    return onSpaceChange("routines", () => void refetchIntegrations({ cancelRefetch: false }));
+  }, [watching, refetchIntegrations]);
   const loading = !catalogLoaded && integrations.isFetching;
   const catalog = integrations.data?.catalog ?? NO_CATALOG;
   const connections = integrations.data?.connections ?? NO_CONNECTIONS;

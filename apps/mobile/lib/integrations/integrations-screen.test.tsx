@@ -29,7 +29,7 @@ const state = vi.hoisted(() => ({
 }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
-vi.mock("../api/roster-signals", () => ({ useLiveStream: () => {} }));
+vi.mock("../api/roster-signals", () => ({ useLiveStream: () => {}, useSpaceChanges: () => {} }));
 vi.mock("expo-router", () => ({
   useIsFocused: () => state.focused,
   useRouter: () => ({ push: state.push, setParams: vi.fn() }),
@@ -121,6 +121,28 @@ vi.mock("../../components/ui/menu-picker", () => ({
         </button>
       ))}
     </div>
+  ),
+}));
+vi.mock("../../components/settings/settings-group", () => ({
+  SettingsGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  SettingsSwitch: ({
+    accessibilityLabel,
+    value,
+    disabled,
+    onChange,
+  }: {
+    accessibilityLabel: string;
+    value: boolean;
+    disabled?: boolean;
+    onChange: (value: boolean) => void;
+  }) => (
+    <input
+      type="checkbox"
+      aria-label={accessibilityLabel}
+      checked={value}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.checked)}
+    />
   ),
 }));
 vi.mock("../../components/native/native-action-button", () => ({
@@ -603,6 +625,73 @@ it("shows when the connected app's tool permissions cannot load", async () => {
   await settle();
 
   expect(container.textContent).toContain("Could not load permissions");
+});
+
+it("turns app watching on from the app page and hides the switch when the app has none", async () => {
+  let enabled = false;
+  state.rpc.mockImplementation((proc: string) => {
+    if (proc === "connections/watch") {
+      enabled = true;
+      return Promise.resolve({ enabled });
+    }
+    if (proc === "connections/catalog") return Promise.resolve([{ ...item, watch: { enabled } }]);
+    return Promise.resolve(proc === "connections/list" ? [account] : []);
+  });
+  cached([{ ...item, watch: { enabled } }], [account]);
+  await render();
+  await act(async () => appRow()?.click());
+  await settle();
+  const watch = () =>
+    container.querySelector<HTMLInputElement>(
+      'input[aria-label="Watch Example app for new items"]',
+    );
+  expect(watch()?.checked).toBe(false);
+  await act(async () => watch()?.click());
+  await settle();
+
+  expect(state.rpc.mock.calls.find(([proc]) => proc === "connections/watch")?.[1]).toEqual({
+    connectorId: "test",
+    provider: "example",
+    enabled: true,
+  });
+  expect(watch()?.checked).toBe(true);
+  expect(watch()?.disabled).toBe(false);
+
+  cached([item], [account]);
+  state.rpc.mockImplementation((proc: string) =>
+    Promise.resolve(
+      proc === "connections/catalog" ? [item] : proc === "connections/list" ? [account] : [],
+    ),
+  );
+  await act(async () => queryClient.invalidateQueries());
+  await settle();
+  expect(watch()).toBeNull();
+});
+
+it("shows when app watching cannot be changed and reads the catalog again", async () => {
+  cached([{ ...item, watch: { enabled: false } }], [account]);
+  const reads = () => state.rpc.mock.calls.filter(([proc]) => proc === "connections/catalog");
+  state.rpc.mockImplementation((proc: string) => {
+    if (proc === "connections/watch")
+      return Promise.reject(
+        Object.assign(new Error("This app can't be watched."), { code: "watch_unavailable" }),
+      );
+    if (proc === "connections/catalog")
+      return Promise.resolve([{ ...item, watch: { enabled: false } }]);
+    return Promise.resolve(proc === "connections/list" ? [account] : []);
+  });
+  await render();
+  await act(async () => appRow()?.click());
+  await settle();
+  const before = reads().length;
+  await act(async () =>
+    container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.click(),
+  );
+  await settle();
+
+  expect(container.textContent).toContain("This app can't be watched.");
+  expect(container.querySelector<HTMLInputElement>('input[type="checkbox"]')?.checked).toBe(false);
+  expect(reads().length).toBeGreaterThan(before);
 });
 
 it.each(["Remove", "Uninstall"])(
