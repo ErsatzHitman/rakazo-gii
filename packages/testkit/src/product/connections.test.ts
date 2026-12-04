@@ -1288,10 +1288,64 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     await expect(routines()).resolves.toEqual([]);
   });
 
+  it("watches the owner's calendar through the same switch", async () => {
+    const cookie = await signup(app, `calendar-watch-${stamp}@rakazo.test`, "Calendar Watch");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    const catalogWatch = async () =>
+      (
+        await rpc<Array<{ slug: string; watch?: { enabled: boolean } }>>(
+          app,
+          cookie,
+          "connections/catalog",
+          { connectorId: "composio" },
+        )
+      ).find((item) => item.slug === "GOOGLECALENDAR")?.watch;
+    const routines = () =>
+      rpc<
+        Array<{
+          name: string;
+          active: boolean;
+          watch: { tool: string; everyMinutes?: number } | null;
+          watchState: Record<string, unknown> | null;
+        }>
+      >(app, cookie, "routines/list", { botId: chief.id });
+    const watch = (enabled: boolean) =>
+      rpc(app, cookie, "connections/watch", {
+        connectorId: "composio",
+        provider: "GOOGLECALENDAR",
+        enabled,
+      });
+
+    await expect(catalogWatch()).resolves.toBeUndefined();
+    await linkApp(cookie, "GOOGLECALENDAR", "Work");
+    await expect(catalogWatch()).resolves.toEqual({ enabled: false });
+    await expect(Promise.all([watch(true), watch(true)])).resolves.toEqual([
+      { enabled: true },
+      { enabled: true },
+    ]);
+    const [monitor, ...rest] = await routines();
+    expect(rest).toEqual([]);
+    expect(monitor).toMatchObject({
+      active: true,
+      watch: expect.objectContaining({ tool: "list_calendar_events" }),
+    });
+    expect(monitor?.watchState ?? {}).not.toHaveProperty("entries");
+    await expect(catalogWatch()).resolves.toEqual({ enabled: true });
+    await expect(rpc(app, cookie, "upcoming/list", { botId: chief.id })).resolves.toEqual([]);
+
+    await expect(watch(false)).resolves.toEqual({ enabled: false });
+    await expect(routines()).resolves.toEqual([]);
+  });
+
   async function linkGmail(cookie: string, displayName: string) {
+    return linkApp(cookie, "GMAIL", displayName);
+  }
+
+  async function linkApp(cookie: string, provider: string, displayName: string) {
     const connection = await rpc<{ connectionId: string }>(app, cookie, "connections/begin", {
       connectorId: "composio",
-      provider: "GMAIL",
+      provider,
       displayName,
     });
     await expect(rpc(app, cookie, "connections/complete", connection)).resolves.toMatchObject({

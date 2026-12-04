@@ -27,6 +27,10 @@ export const CalendarInfo = CalendarRef.extend({
   name: label,
   accountName: label,
   writable: z.boolean(),
+  /** The account's default calendar. */
+  primary: z.boolean().optional(),
+  /** Created by the account, as opposed to one another person shared with it. */
+  owned: z.boolean().optional(),
   timeZone: label.optional(),
 });
 
@@ -68,6 +72,10 @@ const Occurrence = z.object({
   allDay: z.boolean(),
   timeZone: label.optional(),
   endTimeZone: label.optional(),
+  /** Who is invited, as a count and a digest so a change shows without keeping addresses. */
+  attendees: z
+    .object({ count: z.number().int().min(0).max(500), digest: z.string().max(64) })
+    .optional(),
   recurrence: z
     .object({
       seriesId: key,

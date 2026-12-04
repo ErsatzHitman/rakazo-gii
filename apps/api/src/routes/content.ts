@@ -2,7 +2,7 @@ import { planLimitsReader, readMemberPlanLimits, resolveBotWorkspacePath } from 
 import type { ExportManifest, UsageRecord } from "@rakazo/contracts";
 import { attachmentMaxBytes, resolveBotAvatarSet } from "@rakazo/contracts";
 import { AttachmentValidationError, ClientError } from "@rakazo/core";
-import { IsolationError, LISTED_ARTIFACT, parseComputerMode } from "@rakazo/db";
+import { IsolationError, LISTED_ARTIFACT, parseComputerMode, USER_ROUTINES } from "@rakazo/db";
 import { requireIdentityConfirmation } from "../auth/identity-confirmation.js";
 import { MEDIA_OPERATION_KINDS, readUsageBreakdown } from "../billing/usage-breakdown.js";
 import {
@@ -248,7 +248,7 @@ export function contentRoutes(ctx: RouterContext) {
             where: { botId: input.botId, spaceId: context.actor.spaceId },
           }),
           deps.prisma.routine.findMany({
-            where: { botId: input.botId, spaceId: context.actor.spaceId },
+            where: { ...USER_ROUTINES, botId: input.botId, spaceId: context.actor.spaceId },
           }),
           (async () => {
             const exported: ExportManifest["files"] = [];

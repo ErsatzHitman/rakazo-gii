@@ -43,4 +43,50 @@ describe("routine dispatch DTO", () => {
     ).toBe(false);
     expect(row.nextRunAt.toISOString()).toBe("2026-10-26T08:00:00.000Z");
   });
+
+  it("keeps the stored watch snapshot and the checker's own keys out of what clients read", () => {
+    const row = {
+      id: "routine-2",
+      botId: "bot-1",
+      name: "Calendar monitor",
+      prompt: "Review the calendar.",
+      crons: [],
+      timezone: "UTC",
+      active: true,
+      notify: true,
+      webhookEnabled: false,
+      inChat: false,
+      githubEnabled: false,
+      messageProvider: null,
+      emailSenders: null,
+      modelProvider: null,
+      modelId: null,
+      thinkingLevel: null,
+      watch: null,
+      watchState: {
+        checkedAt: "2026-10-26T09:00:00.000Z",
+        fingerprint: "abc",
+        detail: "New: Acquisition of X: final terms",
+        outcome: "changed",
+        entries: { event: "sig" },
+        calendar: { listedAt: "2026-10-26T09:00:00.000Z", calendars: ["primary"] },
+        failedChecks: 3,
+      },
+      lastRunAt: null,
+      nextRunAt: null,
+      endsAt: null,
+      createdAt: new Date("2026-10-25T00:00:00Z"),
+    };
+    const state = mapRoutine(row).watchState;
+    expect(state).toMatchObject({ outcome: "changed", detail: null });
+    expect(
+      mapRoutine({
+        ...row,
+        watchState: { ...row.watchState, outcome: "failed", detail: "Could not read." },
+      }).watchState,
+    ).toMatchObject({ detail: "Could not read." });
+    expect(state).not.toHaveProperty("entries");
+    expect(state).not.toHaveProperty("calendar");
+    expect(state).not.toHaveProperty("failedChecks");
+  });
 });

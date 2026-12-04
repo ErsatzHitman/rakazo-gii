@@ -1984,10 +1984,13 @@ model Routine {
   /// When failing runs last paused it; only runs after this count toward the next pause.
   failurePausedAt DateTime?
   resumeOnRestore Boolean  @default(false)
+  /// Set on work the assistant scheduled for itself; such a row is listed only under Coming up, never as a routine.
+  taskKey        String?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   runs           Run[]
 
+  @@unique([userId, botId, taskKey])
   @@index([active, nextRunAt])
   @@index([spaceId, botId])
   // routines_ends_at_idx (routines with an end) is raw SQL: Prisma cannot express partial indexes.

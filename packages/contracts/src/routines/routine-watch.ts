@@ -170,6 +170,12 @@ export const StoredRoutineWatchStateSchema = RoutineWatchStateBase.extend({
       seen: z.array(z.string()).max(256),
     })
     .optional(),
+  /** The calendar ids a calendar watch reads, kept so a check does not list them every time. */
+  calendar: z
+    .object({ listedAt: z.string().max(40), calendars: z.array(z.string().max(300)).max(5) })
+    .optional(),
+  /** Calendar checks that failed in a row since the last good read. */
+  failedChecks: z.number().int().min(0).optional(),
 });
 export type RoutineWatchState = z.infer<typeof RoutineWatchStateSchema>;
 export type StoredRoutineWatchState = z.infer<typeof StoredRoutineWatchStateSchema>;

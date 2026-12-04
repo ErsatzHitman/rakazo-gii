@@ -7,7 +7,7 @@ import { useId } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorCode, errorText } from "../../lib/query/user-error";
 
-/** One switch that has the Chief of Staff watch an app for new items. Shown only when the app can be watched. */
+/** One switch that has the Chief of Staff watch an app for changes. Shown only when the app can be watched. */
 export function ConnectorWatch({
   item,
   enabled,
@@ -34,7 +34,7 @@ export function ConnectorWatch({
     <section data-testid="connection-watch" className="space-y-2">
       <div className="flex items-center justify-between gap-3 px-2">
         <Label htmlFor={id} className="text-body font-normal text-foreground">
-          <Trans>Watch for new items</Trans>
+          <Trans>Watch for changes</Trans>
         </Label>
         <Switch
           id={id}

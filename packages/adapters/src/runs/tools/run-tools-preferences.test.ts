@@ -17,7 +17,7 @@ function fakeAccount(ownerStartedRun = true, tainted = false, nextApprovedTool?:
     Object.entries(where).every(([key, value]) =>
       value && typeof value === "object" && "in" in value
         ? (value.in as unknown[]).includes(row[key])
-        : row[key] === value,
+        : (row[key] ?? null) === value,
     );
   const userUpdate = vi.fn(async ({ where, data }: { where: { id: Id }; data: object }) => {
     const defined = Object.entries(data).filter(([, value]) => value !== undefined);

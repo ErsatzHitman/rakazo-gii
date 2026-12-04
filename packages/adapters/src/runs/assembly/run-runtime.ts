@@ -72,6 +72,7 @@ import {
   PipedreamConnector,
   pipedreamConfigFromEnv,
 } from "../../providers/integration/pipedream/pipedream-connector.js";
+import { deleteStaleTasks } from "../../routines/chief-tasks.js";
 import { deleteStrandedEndedRoutines } from "../../routines/routine-end.js";
 import { createStrategicInitiativeReconciler } from "../../routines/strategic-initiative.js";
 import { localModelsApiKey } from "../../runtime/pi/models/pi-local-provider-id.js";
@@ -487,6 +488,9 @@ export function createRunReconciler(
       { intervalMs: 60_000 },
     ),
     reconcileIdleComputers: createIdleComputerSweeper({ prisma, jobs }),
-    reconcileEndedRoutines: () => deleteStrandedEndedRoutines({ prisma, events: deps.events }),
+    reconcileEndedRoutines: async () => {
+      await deleteStrandedEndedRoutines({ prisma, events: deps.events });
+      await deleteStaleTasks({ prisma });
+    },
   });
 }

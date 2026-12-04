@@ -2,6 +2,7 @@ import type { AccountExportManifest, AccountExportRecord } from "@rakazo/contrac
 import { PageIconColorSchema } from "@rakazo/contracts";
 import type { Prisma, PrismaClient } from "../database/client.js";
 import { runAsTenant } from "../database/row-security.js";
+import { USER_ROUTINES } from "../routines/user-routines.js";
 import { listSpecialistProfiles } from "../specialists/specialist-profiles.js";
 
 const PAGE = 200;
@@ -393,8 +394,10 @@ async function* spaceRecords(
     cursor = documents.at(-1)!.id;
   }
 
+  // The assistant's own scheduled preparation (taskKey set) holds only what the calendar provider
+  // already keeps, so it is not part of the owner's data.
   const routines = await prisma.routine.findMany({
-    where: { ...tenant, botId: { in: [...botIds] } },
+    where: { ...tenant, ...USER_ROUTINES, botId: { in: [...botIds] } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   });
   for (const routine of routines)

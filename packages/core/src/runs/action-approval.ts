@@ -31,6 +31,7 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "schedule_list",
   "schedule_update",
   "schedule_cancel",
+  "wake",
   "list_fleet",
   "organize_bot",
   // The wallet owner approves every purchase in the wallet itself; a card here would ask twice.
@@ -325,6 +326,7 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "schedule_create",
   "schedule_list",
   "schedule_update",
+  "wake",
   "scratchpad_add",
   "scratchpad_complete",
   "scratchpad_list",

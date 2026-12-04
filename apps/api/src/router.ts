@@ -78,6 +78,7 @@ import { specialistProfilesRoutes } from "./routes/specialist-profiles.js";
 import { specialistsRoutes } from "./routes/specialists.js";
 import { spendingLimitRoutes } from "./routes/spending-limit.js";
 import { threadsRoutes } from "./routes/threads.js";
+import { upcomingRoutes } from "./routes/upcoming.js";
 
 export { botIntroPrompt } from "./bots/hidden-turns.prompt.js";
 export { nextConnectionLabel } from "./models/model-credentials.js";
@@ -221,6 +222,7 @@ export function createRouter(deps: RouterDeps) {
     ...computerProviderRoutes(ctx),
     ...memoryRoutes(ctx),
     ...routinesRoutes(ctx),
+    ...upcomingRoutes(ctx),
     ...boardsRoutes(ctx),
     ...capabilitiesRoutes(ctx),
     ...mcpRoutes(ctx),

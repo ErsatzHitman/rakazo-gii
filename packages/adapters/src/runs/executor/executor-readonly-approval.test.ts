@@ -24,6 +24,7 @@ import { routineComputerFingerprint } from "../../routines/routine-owner-compute
 import {
   ROUTINE_WATCH_NOTE_START,
   routineMcpEventNote,
+  routineWatchNote,
 } from "../../routines/routine-watch.prompt.js";
 import {
   CATALOG_EXECUTE,
@@ -3891,6 +3892,59 @@ describe("Auto Review of new sites", () => {
       f.setCalls([schedule("Every day summarize the news")]);
       await f.run();
       expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    });
+
+    it("asks before writing a routine on the first call of a calendar watch run", async () => {
+      const note = routineWatchNote("calendar", "Meeting moved: Board review");
+      const f = fixture({
+        builtin: true,
+        trigger: "routine",
+        prompt: `Review the calendar.${note}`,
+      });
+      f.setCalls([schedule("Every day summarize the news")]);
+      await f.run();
+      expect(isApprovalPausedResult(f.results[0])).toBe(true);
+    });
+
+    describe("a watch run's change note", () => {
+      const watchRun = {
+        trigger: "routine",
+        prompt: `Review the calendar.${routineWatchNote("calendar", "Moved: Board review")}`,
+      };
+
+      it("sends a first memory save to the approval model in Auto", async () => {
+        reviewMock.mockResolvedValue({ decision: "pass", reason: "Fits", model: "mock" });
+        const f = fixture({ name: "remember", builtin: true, autoReview: true, ...watchRun });
+        f.setCalls([
+          {
+            args: { operations: [{ action: "add", content: "Skip the daily stand-up." }] },
+            executionId: "call-1",
+          },
+        ]);
+        await f.run();
+        expect(reviewMock).toHaveBeenCalledOnce();
+        expect(f.pauseRunForInput).not.toHaveBeenCalled();
+      });
+
+      it("still lets an unattended Auto watch run read its connector, with or without a checker", async () => {
+        for (const checkerConnected of [true, false]) {
+          reviewMock.mockReset();
+          reviewMock.mockResolvedValue({ decision: "pass", reason: "Fits", model: "mock" });
+          const f = fixture({ autoReview: true, checkerConnected, ...watchRun });
+          f.setCalls([{ args: { id: "item-1" }, executionId: "call-1" }]);
+          await f.run();
+          expect(isApprovalPausedResult(f.results[0])).toBe(false);
+          expect(f.pauseRunForInput).not.toHaveBeenCalled();
+        }
+      });
+
+      it("lets the assistant schedule its own preparation with no approval card in Ask", async () => {
+        const f = fixture({ name: "wake", builtin: true, ...watchRun });
+        f.setCalls([{ args: { action: "set", eventId: "event-1" }, executionId: "call-1" }]);
+        await f.run(true);
+        expect(f.pauseRunForInput).not.toHaveBeenCalled();
+        expect(isApprovalPausedResult(f.results[0])).toBe(false);
+      });
     });
 
     it("saves it in Never ask, where the bot can already fetch any site", async () => {

@@ -32,6 +32,7 @@ describe("routine history", () => {
     });
     expect(routine).toHaveBeenCalledWith({
       where: {
+        taskKey: null,
         id: "routine-1",
         spaceId: actor.spaceId,
         bot: { archivedAt: null },

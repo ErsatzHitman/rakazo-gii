@@ -170,6 +170,12 @@ export * from "./payments/payment-wallet-factory.js";
 export * from "./payments/payment-wallets.js";
 export * from "./payments/purchase-poll.js";
 export * from "./payments/purchase-service.js";
+export { calendarMonitorPrompt } from "./personal-calendar/calendar-monitor.prompt.js";
+export {
+  CALENDAR_WATCH_TOOL,
+  calendarWatchArgs,
+  isCalendarWatch,
+} from "./personal-calendar/calendar-watch.js";
 export * from "./personal-calendar/native-calendar.js";
 export * from "./providers/billing/stripe/stripe-billing.js";
 export * from "./providers/cloud-agent/cursor/cursor-cloud-agent.js";
@@ -216,6 +222,10 @@ export * from "./providers/web/keenable/keenable-web.js";
 export * from "./providers/web/keyless-http/keyless-http-web.js";
 export * from "./providers/web/parallel/parallel-web.js";
 export { appMonitorPrompt } from "./routines/app-monitor.prompt.js";
+export {
+  cancelUpcoming,
+  listUpcoming,
+} from "./routines/chief-tasks.js";
 export * from "./routines/release-watch.js";
 export { releaseRoutineBackoffs } from "./routines/routine-backoff.js";
 export {

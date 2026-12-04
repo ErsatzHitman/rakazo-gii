@@ -16,6 +16,7 @@ import {
   Prisma,
   storedMessageBlocks,
   UNINDEXED_MESSAGE,
+  USER_ROUTINES,
 } from "@rakazo/db";
 
 const SEARCH_LIMIT = 25;
@@ -349,6 +350,7 @@ export async function querySpaceSearch(
   signal?.throwIfAborted();
   const routines = await prisma.routine.findMany({
     where: {
+      ...USER_ROUTINES,
       spaceId: actor.spaceId,
       OR: [
         { name: { contains: likeQuery, mode: "insensitive" } },

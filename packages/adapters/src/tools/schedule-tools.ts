@@ -20,7 +20,7 @@ import {
   zonedDateTime,
 } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { Prisma, runAsSystemInTransaction } from "@rakazo/db";
+import { Prisma, runAsSystemInTransaction, USER_ROUTINES } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import {
   newRoutineEnd,
@@ -47,8 +47,8 @@ import {
 } from "../routines/routine-triggers.prompt.js";
 import {
   firstWatchCheck,
+  lastCheckView,
   parseRoutineWatch,
-  parseRoutineWatchState,
   validateRoutineWatch,
   watchWithInterval,
 } from "../routines/routine-watch.js";
@@ -466,7 +466,12 @@ export async function changeUserTimezone(
         Array<{ id: string }>
       >`SELECT id FROM "routines" WHERE "userId" = ${userId} AND timezone = ${user.timezone} FOR UPDATE`;
       const routines = await tx.routine.findMany({
-        where: { id: { in: locked.map((row) => row.id) }, userId, timezone: user.timezone },
+        where: {
+          ...USER_ROUTINES,
+          id: { in: locked.map((row) => row.id) },
+          userId,
+          timezone: user.timezone,
+        },
         select: {
           id: true,
           spaceId: true,
@@ -595,7 +600,7 @@ async function activeRoutineConflict(
   input: { spaceId: string; botId: string; threadId: string; name: string },
 ): Promise<string | undefined> {
   const active = await prisma.routine.findMany({
-    where: { spaceId: input.spaceId, botId: input.botId, active: true },
+    where: { ...USER_ROUTINES, spaceId: input.spaceId, botId: input.botId, active: true },
     select: { id: true, name: true, threadId: true },
   });
   // Match per thread: schedule_update in a group only reaches this thread's routines.
@@ -1011,7 +1016,7 @@ export async function listSchedulesFromTool(
   input: { spaceId: string; botId: string; groupThreadId?: string },
 ) {
   const rows = await deps.prisma.routine.findMany({
-    where: { spaceId: input.spaceId, botId: input.botId },
+    where: { ...USER_ROUTINES, spaceId: input.spaceId, botId: input.botId },
     orderBy: { createdAt: "desc" },
   });
   const lastRunErrors = await failurePausedRunErrors(deps.prisma, rows);
@@ -1031,7 +1036,7 @@ export async function listSchedulesFromTool(
         ? { model: { provider: row.modelProvider, id: row.modelId } }
         : {}),
       ...describeRoutineTiming(row),
-      ...(row.watch ? { watch: row.watch, lastCheck: parseRoutineWatchState(row.watchState) } : {}),
+      ...(row.watch ? { watch: row.watch, lastCheck: lastCheckView(row.watchState) } : {}),
       ...(hasRoutineEvents(row) ? { on: routineEventsView(row) } : {}),
       ...(input.groupThreadId ? { inThisChat: row.threadId === input.groupThreadId } : {}),
     })),
@@ -1049,7 +1054,10 @@ async function groupNotFoundError(
   prisma: ScheduleToolDeps["prisma"],
   where: Prisma.RoutineWhereInput,
 ) {
-  const elsewhere = await prisma.routine.findFirst({ where, select: { id: true } });
+  const elsewhere = await prisma.routine.findFirst({
+    where: { ...USER_ROUTINES, ...where },
+    select: { id: true },
+  });
   return {
     error: elsewhere
       ? "That routine is not this group chat's. Change it from the bot's own chat."
@@ -1135,7 +1143,7 @@ export async function updateScheduleFromTool(
     ...(input.scopeThreadId ? { threadId: input.scopeThreadId } : {}),
   };
   const existing = await deps.prisma.routine.findFirst({
-    where: { ...scope, id: routineId, bot: { archivedAt: null } },
+    where: { ...USER_ROUTINES, ...scope, id: routineId, bot: { archivedAt: null } },
   });
   if (!existing) {
     return input.scopeThreadId
@@ -1463,11 +1471,14 @@ export async function cancelScheduleFromTool(
     botId: input.botId,
     ...(input.threadId ? { threadId: input.threadId } : {}),
   };
-  if (!routineId && (await deps.prisma.routine.count({ where: { ...scope, name: name! } })) > 1) {
+  if (
+    !routineId &&
+    (await deps.prisma.routine.count({ where: { ...USER_ROUTINES, ...scope, name: name! } })) > 1
+  ) {
     return { error: `More than one schedule is named "${name}". Pass routineId instead.` };
   }
   const existing = await deps.prisma.routine.findFirst({
-    where: { ...scope, ...(routineId ? { id: routineId } : { name: name! }) },
+    where: { ...USER_ROUTINES, ...scope, ...(routineId ? { id: routineId } : { name: name! }) },
   });
   if (!existing) {
     return input.threadId

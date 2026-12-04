@@ -212,6 +212,8 @@ export interface RunState {
   toolStarted?: true;
   /** Result fingerprints of finished calls, read when the next call is tracked. */
   toolResults: Map<string, string>;
+  /** Events of connected calendars this run read, by id, so a wake-up can only name an event it saw. */
+  calendarEvents: Map<string, { start: string; end: string; allDay: boolean }>;
   /** Calls refused before their tool ran, by execution id, for the log of a loop one causes. */
   toolRefusals?: Map<string, ToolRefusal>;
   /** Consecutive `computer_act`/`browser_act` batches over the action limit, this one included. */

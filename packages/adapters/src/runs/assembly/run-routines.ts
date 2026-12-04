@@ -23,6 +23,7 @@ import {
 import { getLogger } from "@rakazo/logging";
 import { routineRunModelPin } from "../../models/model-selection.js";
 import { protectedComputerLifecycleRefusal } from "../../providers/computer/desktop/desktop-command-guard.js";
+import { dropExpiredTask, publishUpcoming } from "../../routines/chief-tasks.js";
 import { findPendingRoutineTick, routineTimerNonce } from "../../routines/routine-coalescing.js";
 import {
   deleteEndedRoutine,
@@ -155,6 +156,8 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
   )
     return;
   if (await deferFutureRoutine(deps.jobs, routineId, scheduledAt)) return;
+  // A task's end is the start of the event it prepares for; a wake that late is dropped.
+  if (await dropExpiredTask(deps, routine, scheduledAt)) return;
   if (routine.endsAt && scheduledAt.getTime() > routine.endsAt.getTime()) {
     await endRoutinePastItsEnd(deps, routine, scheduledAt);
     return;
@@ -326,6 +329,8 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     return { ...run, coalesced: false };
   });
   if (!claimed) return;
+  // A claimed task leaves Coming up now, not when its run finishes.
+  if (routine.taskKey) await publishUpcoming(deps, routine.spaceId);
   if (claimed === "skipped") {
     if (nextRunAt) await deps.jobs.enqueue(routineWakeupJob(routine.id, nextRunAt));
     else if (routine.endsAt) {

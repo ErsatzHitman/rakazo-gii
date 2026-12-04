@@ -47,6 +47,10 @@ const ScratchpadSection = lazyComponent(() =>
   import("../../space/ScratchpadSection").then((module) => module.ScratchpadSection),
 );
 
+const UpcomingSection = lazyComponent(() =>
+  import("../../space/UpcomingSection").then((module) => module.UpcomingSection),
+);
+
 const KnowledgeSection = lazyComponent(() =>
   import("../../space/KnowledgeSection").then((module) => module.KnowledgeSection),
 );
@@ -597,6 +601,7 @@ export function BotSettings({
         <ErrorBoundary fallback={<SectionLoadFailed />}>
           <Suspense fallback={null}>
             <ScratchpadSection botId={bot.id} />
+            <UpcomingSection botId={bot.id} />
           </Suspense>
         </ErrorBoundary>
         <div className="mt-6" data-testid="bot-settings-advanced">

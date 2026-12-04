@@ -10,7 +10,7 @@ import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { SettingsGroup, SettingsSwitch } from "../settings/settings-group";
 import { createIntegrationsStyles } from "./integrations-styles";
 
-/** One switch that has the Chief of Staff watch a connected app for new items. */
+/** One switch that has the Chief of Staff watch a connected app for changes. */
 export function AppWatch({ item }: { item: ConnectionCatalogItem }) {
   const { t } = useLingui();
   const styles = useThemedStyles(createIntegrationsStyles);
@@ -29,8 +29,8 @@ export function AppWatch({ item }: { item: ConnectionCatalogItem }) {
     <>
       <SettingsGroup>
         <SettingsSwitch
-          label={t`Watch for new items`}
-          accessibilityLabel={t`Watch ${ph({ name: item.name })} for new items`}
+          label={t`Watch for changes`}
+          accessibilityLabel={t`Watch ${ph({ name: item.name })} for changes`}
           value={item.watch?.enabled ?? false}
           disabled={save.pending}
           onChange={save.run}

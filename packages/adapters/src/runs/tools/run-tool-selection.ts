@@ -24,8 +24,8 @@ import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
   ROUTINE_RUN_HIDDEN_TOOLS,
-  SCHEDULE_TOOL_NAMES,
 } from "../../tools/schedule-tools.js";
+import { SCHEDULING_TOOL_NAMES } from "../../tools/scheduling-tool-names.js";
 import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
 import {
   backgroundRunToolUnavailableReason,
@@ -284,7 +284,7 @@ export function selectBuiltinToolsForRun(options: {
       (!options.ownPromptOnly || OWN_PROMPT_ONLY_TOOLS.has(tool.name)) &&
       (options.meetingTranscriptsAvailable || tool.name !== READ_MEETING_TRANSCRIPT) &&
       (!options.messagingChannelRun ||
-        (!SCHEDULE_TOOL_NAMES.has(tool.name) &&
+        (!SCHEDULING_TOOL_NAMES.has(tool.name) &&
           !SKILL_TOOL_NAMES.has(tool.name) &&
           ![
             "remember",

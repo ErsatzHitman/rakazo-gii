@@ -642,9 +642,7 @@ it("turns app watching on from the app page and hides the switch when the app ha
   await act(async () => appRow()?.click());
   await settle();
   const watch = () =>
-    container.querySelector<HTMLInputElement>(
-      'input[aria-label="Watch Example app for new items"]',
-    );
+    container.querySelector<HTMLInputElement>('input[aria-label="Watch Example app for changes"]');
   expect(watch()?.checked).toBe(false);
   await act(async () => watch()?.click());
   await settle();

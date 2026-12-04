@@ -5,6 +5,7 @@ import type {
   ConnectorProvider,
   ConnectorTool,
   JobPublisher,
+  ManagedConnectorProvider,
   PaymentWalletProvider,
   SandboxProvider,
   SecretStore,
@@ -47,6 +48,12 @@ import { connectedContext, selectRunConnections } from "../integrations/connecti
 import { isEgressRefused } from "../network/network-address.js";
 import { loadPurchaseRedactions } from "../payments/purchase-service.js";
 import {
+  calendarFailureState,
+  checkCalendarWatch,
+  isCalendarWatch,
+  storedCalendarState,
+} from "../personal-calendar/calendar-watch.js";
+import {
   loadLoginPasswordRedactions,
   shellCommandEnvironment,
   VaultKeyUnavailableError,
@@ -54,6 +61,8 @@ import {
 import { recordVaultItemUse } from "../secrets/vault/vault-activity.js";
 import type { SafeWebFetchOptions } from "../web/web-ssrf.js";
 import { fetchSafeHttpRequest } from "../web/web-ssrf.js";
+import type { PrepUpkeep } from "./chief-tasks.js";
+import { applyPrepUpkeep } from "./chief-tasks.js";
 import { endWatchPastItsEnd } from "./routine-end.js";
 import type { RoutineMcpEventBatch, RoutineMcpEvents } from "./routine-mcp-watch.js";
 import { checkRoutineMcpWatch, storedMcpWatchState } from "./routine-mcp-watch.js";
@@ -115,6 +124,8 @@ export type RoutineWatchDeps = {
   events: ThreadEvents;
   dataDir?: string;
   connector?: ConnectorProvider;
+  /** Where a calendar watch finds its app's calendar provider. */
+  connectors?: { managed(id: string): ManagedConnectorProvider | undefined };
   mcpEvents?: RoutineMcpEvents;
   /** The shell tool's desktop-protection guard: why a command is refused on a graphical computer. */
   commandRefusal?: (command: string) => string | undefined;
@@ -141,6 +152,8 @@ export type RoutineWatchOutcome = {
   changed: boolean;
   batch?: RoutineMcpEventBatch;
   delayMs?: number;
+  /** What a calendar check saw happen to events the assistant may be preparing for. */
+  upkeep?: PrepUpkeep;
 };
 
 export function parseRoutineWatch(value: unknown): RoutineWatch | null {
@@ -153,6 +166,18 @@ export function parseRoutineWatchState(value: unknown): RoutineWatchState | null
   if (value == null) return null;
   const parsed = RoutineWatchStateSchema.safeParse(value);
   return parsed.success ? parsed.data : null;
+}
+
+/**
+ * A check's state as clients and the model see it. The tracked signatures and a success's detail
+ * (event titles, command output) are outside content, so they stay with the checker; only the
+ * reason a check failed is shown.
+ */
+export function lastCheckView(value: unknown): Omit<RoutineWatchState, "entries"> | null {
+  const state = parseRoutineWatchState(value);
+  if (!state) return null;
+  const { entries: _entries, ...view } = state;
+  return state.outcome === "failed" ? view : { ...view, detail: null };
 }
 
 /** A new or re-armed watch takes its first reading a moment from now. */
@@ -186,6 +211,7 @@ export function describeRoutineWatch(watch: RoutineWatch): string {
   if (watch.kind === "command") return `\`${watch.command ?? ""}\``;
   // A status URL can contain an access token, so do not copy it into messages.
   if (watch.kind === "http") return "HTTPS endpoint";
+  if (isCalendarWatch(watch)) return "calendar";
   return watch.tool ?? "";
 }
 
@@ -198,6 +224,8 @@ export async function checkRoutineWatch(
   if (!watch) throw new RoutineWatchError("The change trigger's settings are not valid.");
   if (watch.kind === "mcp")
     return checkRoutineMcpWatch(deps.mcpEvents, routine, watch.mcpEvent, now);
+  if (isCalendarWatch(watch))
+    return checkCalendarWatch(deps, routine, watch, await toolContext(deps.prisma, routine), now);
   const previous = parseRoutineWatchState(routine.watchState);
   const reading =
     watch.kind === "http"
@@ -628,6 +656,26 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** A calendar check that fails this many times in a row posts a second line (about an hour). */
+const CALENDAR_STILL_FAILING_AT = 12;
+/** And pauses at this many (about two hours), so a dead grant does not retry forever. */
+const CALENDAR_PAUSE_AT_FAILURES = 24;
+
+/** Applies a calendar check's upkeep; a failure retries the whole check, which repeats it. */
+async function keepPreparationsInStep(
+  deps: RoutineWatchTickDeps,
+  routine: RoutineWatchTarget,
+  upkeep: PrepUpkeep,
+  now: Date,
+): Promise<void> {
+  try {
+    await applyPrepUpkeep(deps, routine, upkeep, now);
+  } catch (error) {
+    getLogger().warn("routine.calendar_upkeep_failed", { "routine.id": routine.id, error });
+    throw new RoutineWatchRetry("Could not update the assistant's preparations.");
+  }
+}
+
 export type RoutineWatchTickDeps = RoutineWatchDeps & {
   jobs: JobPublisher;
 };
@@ -669,6 +717,7 @@ export async function tickRoutineWatch(
   try {
     if (!watch) throw new RoutineWatchError("The change trigger's settings are not valid.");
     outcome = await checkRoutineWatch(deps, routine, now);
+    if (outcome.upkeep) await keepPreparationsInStep(deps, routine, outcome.upkeep, now);
   } catch (error) {
     const corruptState = watch?.kind === "mcp" && error instanceof JsonColumnMismatchError;
     if (
@@ -682,16 +731,22 @@ export async function tickRoutineWatch(
     const mcp =
       watch?.kind === "mcp" && !corruptState ? storedMcpWatchState(routine)?.mcp : undefined;
     const oneMoreCheck = error instanceof RoutineWatchToolFailure && previous?.retrying !== true;
+    const calendar = watch !== null && isCalendarWatch(watch);
+    const calendarFailures = calendar ? (storedCalendarState(routine)?.failedChecks ?? 0) + 1 : 0;
+    // A calendar that stays unreadable is most likely a revoked grant, so it stops retrying.
+    const calendarGivenUp =
+      error instanceof RoutineWatchRetry && calendarFailures >= CALENDAR_PAUSE_AT_FAILURES;
     // Defer a key outage instead of pausing the routine.
     if (
-      oneMoreCheck ||
-      error instanceof RoutineWatchRetry ||
-      error instanceof VaultKeyUnavailableError
+      !calendarGivenUp &&
+      (oneMoreCheck ||
+        error instanceof RoutineWatchRetry ||
+        error instanceof VaultKeyUnavailableError)
     ) {
       if (error instanceof VaultKeyUnavailableError)
         getLogger().warn("routine.watch_deferred", { "routine.id": routine.id, error });
       // These wait a full interval and record the failure, so the next check can tell.
-      const remoteCheck = watch?.kind === "http" || watch?.kind === "mcp";
+      const remoteCheck = watch?.kind === "http" || watch?.kind === "mcp" || calendar;
       const recorded = watch && (remoteCheck || oneMoreCheck);
       const retryAt = recorded
         ? nextRoutineWatchAt(watch, now)
@@ -702,28 +757,36 @@ export async function tickRoutineWatch(
           nextRunAt: retryAt,
           ...(recorded
             ? {
-                watchState: {
-                  checkedAt: now.toISOString(),
-                  outcome: "failed",
-                  retrying: true,
-                  fingerprint: previous?.fingerprint ?? null,
-                  ...(mcp ? { mcp } : {}),
-                  ...(oneMoreCheck && previous?.entries ? { entries: previous.entries } : {}),
-                  detail: error.message,
-                } satisfies StoredRoutineWatchState,
+                watchState: calendar
+                  ? calendarFailureState(storedCalendarState(routine), now, error.message)
+                  : ({
+                      checkedAt: now.toISOString(),
+                      outcome: "failed",
+                      retrying: true,
+                      fingerprint: previous?.fingerprint ?? null,
+                      ...(mcp ? { mcp } : {}),
+                      ...(oneMoreCheck && previous?.entries ? { entries: previous.entries } : {}),
+                      detail: error.message,
+                    } satisfies StoredRoutineWatchState),
               }
             : {}),
         },
       });
       if (deferred.count === 1) {
         await deps.jobs.enqueue(routineWakeupJob(routine.id, retryAt));
-        if (remoteCheck && previous?.retrying !== true) {
-          const label = watch.kind === "http" ? "HTTPS" : "MCP event";
+        const stillFailing = calendar && calendarFailures === CALENDAR_STILL_FAILING_AT;
+        if (
+          remoteCheck &&
+          (calendar ? calendarFailures === 1 || stillFailing : previous?.retrying !== true)
+        ) {
+          const label = calendar ? "calendar" : watch.kind === "http" ? "HTTPS" : "MCP event";
           await postRoutineWatchMessage(deps, {
             spaceId: routine.spaceId,
             ...target,
             role: "system",
-            text: `The **${routine.name}** routine's ${label} check failed: ${error.message} I'll keep checking.`,
+            text: stillFailing
+              ? `The **${routine.name}** routine's calendar check is still failing: ${error.message} If it keeps failing, reconnect the app.`
+              : `The **${routine.name}** routine's ${label} check failed: ${error.message} I'll keep checking.`,
           });
         }
       }
@@ -731,9 +794,11 @@ export async function tickRoutineWatch(
     }
     const reason = corruptState
       ? "The saved MCP event cursor is invalid."
-      : error instanceof Error
-        ? error.message
-        : String(error);
+      : calendarGivenUp
+        ? "the calendar could not be read for about two hours. Reconnect the app, then turn the watch back on."
+        : error instanceof Error
+          ? error.message
+          : String(error);
     const paused = await deps.prisma.routine.updateMany({
       where: { id: routine.id, userId: routine.userId, active: true, nextRunAt: scheduledAt },
       data: {

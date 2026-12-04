@@ -54,6 +54,7 @@ import {
   userComputerObserve,
   userComputerShell,
 } from "./run-tools-user-computer.js";
+import { wakeTools } from "./run-tools-wake.js";
 
 /** The owner's own computer: its shell, screen and computer list. */
 const ownComputerResult = (tool: string) =>
@@ -81,6 +82,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ],
   ...Object.entries(integrationTools),
   ...Object.entries(taskTools),
+  ...Object.entries(wakeTools),
   ...Object.entries(messagingTools),
   ...Object.entries(secretTools),
   ...Object.entries(specialistTools),

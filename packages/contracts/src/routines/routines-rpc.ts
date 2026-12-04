@@ -17,7 +17,14 @@ import {
 } from "./routine.js";
 import { McpRoutineEventTypeSchema, RoutineWatchSchema } from "./routine-watch.js";
 
+/** Work the assistant scheduled for itself, shown under "Coming up" and never as a routine. */
+export const UpcomingItem = z.object({ id: Id, name: z.string().max(80), runAt: IsoDate });
+
 export const routinesRpc = {
+  upcoming: {
+    list: oc.input(botId).output(z.array(UpcomingItem)),
+    cancel: oc.input(z.object({ botId: Id, id: Id })).output(z.object({ ok: z.literal(true) })),
+  },
   routines: {
     mcpEventServers: oc.input(botId).output(z.array(z.object({ id: Id, name: z.string() }))),
     mcpEventTypes: oc

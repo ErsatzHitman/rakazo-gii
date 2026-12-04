@@ -56,7 +56,7 @@ import {
   resolveBot,
 } from "../../tools/fleet-tools.js";
 import { assertConnectorToolArgs, CATALOG_EXECUTE } from "../../tools/lazy-tool-catalog.js";
-import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
+import { SCHEDULING_TOOL_NAMES } from "../../tools/scheduling-tool-names.js";
 import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
@@ -429,7 +429,7 @@ export async function prepareToolRequest(
       "This Space has one assistant, so this tool does not apply.",
     );
   if (
-    (SCHEDULE_TOOL_NAMES.has(name) ||
+    (SCHEDULING_TOOL_NAMES.has(name) ||
       SKILL_TOOL_NAMES.has(name) ||
       SPECIALIST_WRITE_TOOL_NAMES.has(name) ||
       (name === "run_subagent" && String(args.specialist ?? "").trim() !== "") ||

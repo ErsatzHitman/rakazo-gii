@@ -32,6 +32,8 @@ const googleCalendar = z.object({
   summaryOverride: optionalText,
   accessRole: text,
   timeZone: optionalText,
+  primary: boolean.optional(),
+  dataOwner: optionalText,
 });
 const googleTime = z.object({ date: optionalText, dateTime: optionalText, timeZone: optionalText });
 const googleEvent = z.object({
@@ -41,8 +43,15 @@ const googleEvent = z.object({
   end: googleTime,
   recurringEventId: optionalText,
   originalStartTime: googleTime.optional(),
+  attendees: z.array(z.object({ email: optionalText })).optional(),
 });
-const graphCalendar = z.object({ id, name: text, canEdit: boolean });
+const graphCalendar = z.object({
+  id,
+  name: text,
+  canEdit: boolean,
+  isDefaultCalendar: boolean.optional(),
+  owner: z.object({ address: optionalText }).nullish(),
+});
 const graphTime = z.object({ dateTime: text, timeZone: text });
 const graphEvent = z.object({
   id,
@@ -56,7 +65,20 @@ const graphEvent = z.object({
   originalStart: optionalText,
   originalStartTimeZone: optionalText,
   originalEndTimeZone: optionalText,
+  attendees: z
+    .array(z.object({ emailAddress: z.object({ address: optionalText }).optional() }))
+    .optional(),
 });
+
+/** How many are invited and a short digest of who, so a change shows without keeping addresses. */
+function attendeeSummary(emails: ReadonlyArray<string | null | undefined> | undefined) {
+  if (!emails) return undefined;
+  const sorted = emails.flatMap((email) => (email ? [email.trim().toLowerCase()] : [])).sort();
+  return {
+    count: Math.min(sorted.length, 500),
+    digest: createHash("sha256").update(sorted.join(",")).digest("hex").slice(0, 16),
+  };
+}
 
 const googlePage = <T extends z.ZodType>(item: T) =>
   z.object({
@@ -179,12 +201,21 @@ async function google(
     });
     if (!okay(response)) return failure(response.status);
     const page = googlePage(googleCalendar).parse(response.data);
+    // The owner role also goes to calendars others share with manage rights. The account's own
+    // are its primary calendar (id is its address) and secondary ones it is the data owner of.
+    const accountAddress = page.items.find((item) => item.primary)?.id.toLowerCase();
+    const created = (item: z.infer<typeof googleCalendar>) =>
+      item.accessRole === "owner" &&
+      (item.primary ||
+        (accountAddress !== undefined && item.dataOwner?.toLowerCase() === accountAddress));
     return okayResult(operation.action, {
       calendars: page.items.map((item) => ({
         ...ref(item.id),
         name: item.summaryOverride ?? item.summary ?? "",
         timeZone: item.timeZone ?? undefined,
         writable: googleWritable(item.accessRole),
+        ...(created(item) ? { owned: true } : {}),
+        ...(item.primary ? { primary: true } : {}),
         accountName: connection.displayName,
       })),
       truncated: Boolean(page.nextPageToken),
@@ -206,6 +237,8 @@ async function google(
         showDeleted: "false",
         orderBy: "startTime",
         maxResults: pageSize,
+        fields:
+          "items(id,summary,start,end,recurringEventId,originalStartTime,attendees/email),nextPageToken,timeZone",
       }),
     });
     if (!okay(response)) return failure(response.status);
@@ -220,6 +253,7 @@ async function google(
         allDay: Boolean(item.start.date),
         timeZone: item.start.timeZone ?? (item.start.date ? page.timeZone : undefined),
         endTimeZone: item.end.timeZone ?? (item.end.date ? page.timeZone : undefined),
+        attendees: attendeeSummary(item.attendees?.map((attendee) => attendee.email)),
         ...(item.recurringEventId && {
           recurrence: {
             seriesId: item.recurringEventId,
@@ -364,6 +398,10 @@ async function outlook(
     const response = await proxy({ method: "GET", endpoint, parameters: query({ $top: 200 }) });
     if (!okay(response)) return failure(response.status);
     const page = graphPage(graphCalendar).parse(response.data);
+    // The account's own calendars share the default calendar's owner; shared ones name another.
+    const accountAddress = page.value
+      .find((item) => item.isDefaultCalendar)
+      ?.owner?.address?.toLowerCase();
     return okayResult(operation.action, {
       calendars: page.value.map((item) => ({
         source: "connected",
@@ -372,6 +410,11 @@ async function outlook(
         name: item.name,
         accountName: connection.displayName,
         writable: item.canEdit,
+        ...(item.isDefaultCalendar ||
+        (accountAddress && item.owner?.address?.toLowerCase() === accountAddress)
+          ? { owned: true }
+          : {}),
+        ...(item.isDefaultCalendar ? { primary: true } : {}),
       })),
       truncated: Boolean(page["@odata.nextLink"]),
     });
@@ -391,6 +434,8 @@ async function outlook(
           endDateTime: to,
           $orderby: "start/dateTime",
           $top: pageSize,
+          $select:
+            "id,subject,start,end,isAllDay,isCancelled,seriesMasterId,type,originalStart,originalStartTimeZone,originalEndTimeZone,attendees",
         }) ?? []),
         { in: "header", name: "Prefer", value: 'outlook.timezone="UTC"' },
       ],
@@ -413,6 +458,9 @@ async function outlook(
           end: item.isAllDay ? graphDate(end, endTimeZone) : end,
           timeZone,
           endTimeZone,
+          attendees: attendeeSummary(
+            item.attendees?.map((attendee) => attendee.emailAddress?.address),
+          ),
           ...(item.seriesMasterId && {
             recurrence: {
               seriesId: item.seriesMasterId,

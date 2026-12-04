@@ -109,6 +109,58 @@ describe("connected calendar contract", () => {
     });
   });
 
+  it("summarizes who is invited as a count and an order-free digest, never the addresses", async () => {
+    const read = async (emails: string[]) => {
+      const proxy = vi.fn(async () => ({
+        status: 200,
+        data: {
+          items: [
+            {
+              id: "e",
+              summary: "Review",
+              start: { dateTime: "2026-10-16T08:00:00Z" },
+              end: { dateTime: "2026-10-16T09:00:00Z" },
+              attendees: emails.map((email) => ({ email })),
+            },
+          ],
+        },
+      }));
+      const result = await executeConnectedCalendar(
+        proxy,
+        connection,
+        {
+          action: "list_calendar_events",
+          input: { calendar, window: { from: "2026-10-01T00:00:00Z", to: "2026-11-01T00:00:00Z" } },
+        },
+        "read",
+      );
+      return { proxy, result };
+    };
+    const first = await read(["Ana@example.test", "bo@example.test"]);
+    const reordered = await read(["bo@example.test", "ana@example.test"]);
+    const widened = await read(["ana@example.test", "bo@example.test", "cy@example.test"]);
+    const attendees = (value: Awaited<ReturnType<typeof read>>) =>
+      (
+        value.result as {
+          data: { events: Array<{ attendees: { count: number; digest: string } }> };
+        }
+      ).data.events[0]!.attendees;
+    expect(attendees(first)).toEqual(attendees(reordered));
+    expect(attendees(widened).digest).not.toBe(attendees(first).digest);
+    expect(attendees(widened).count).toBe(3);
+    expect(JSON.stringify(first.result)).not.toContain("example.test");
+    expect(first.proxy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        parameters: expect.arrayContaining([
+          expect.objectContaining({
+            name: "fields",
+            value: expect.stringContaining("attendees/email"),
+          }),
+        ]),
+      }),
+    );
+  });
+
   it("posts only to the explicitly writable calendar and reconciles the same event after a retry", async () => {
     const posted: Array<{ id: string }> = [];
     const proxy: Parameters<typeof executeConnectedCalendar>[0] = async ({
@@ -237,6 +289,57 @@ describe("connected calendar contract", () => {
         ],
       },
     });
+  });
+
+  it("marks only the calendars the account created as owned", async () => {
+    const read = { action: "list_calendars", input: { source: "connected" } } as const;
+    const owned = async (proxy: Parameters<typeof executeConnectedCalendar>[0], app: string) =>
+      (
+        (await executeConnectedCalendar(
+          proxy,
+          { ...connection, externalId: app },
+          read,
+          "read",
+        )) as { data: { calendars: Array<{ calendarId: string; owned?: boolean }> } }
+      ).data.calendars.map((item) => [item.calendarId, item.owned === true]);
+    const google = vi.fn(async () => ({
+      status: 200,
+      data: {
+        items: [
+          { id: "Me@Example.test", accessRole: "owner", primary: true },
+          { id: "side", accessRole: "owner", dataOwner: "me@example.test" },
+          { id: "all-hands", accessRole: "owner", dataOwner: "team@example.test" },
+          { id: "team", accessRole: "writer" },
+        ],
+      },
+    }));
+    expect(await owned(google, "googlecalendar")).toEqual([
+      ["Me@Example.test", true],
+      ["side", true],
+      ["all-hands", false],
+      ["team", false],
+    ]);
+    const outlook = vi.fn(async () => ({
+      status: 200,
+      data: {
+        value: [
+          {
+            id: "default",
+            name: "Calendar",
+            canEdit: true,
+            isDefaultCalendar: true,
+            owner: { address: "Me@Example.test" },
+          },
+          { id: "side", name: "Side", canEdit: true, owner: { address: "me@example.test" } },
+          { id: "team", name: "Team", canEdit: true, owner: { address: "team@example.test" } },
+        ],
+      },
+    }));
+    expect(await owned(outlook, "outlook")).toEqual([
+      ["default", true],
+      ["side", true],
+      ["team", false],
+    ]);
   });
 
   it("never posts for a read-only calendar or an account-relative calendar alias", async () => {
