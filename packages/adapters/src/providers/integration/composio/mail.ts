@@ -3,6 +3,9 @@ import type {
   AdapterContext,
   ConnectedConnector,
   ConnectedMailProvider,
+  InboxLookup,
+  InboxMessage,
+  InboxResponse,
   MailLookup,
   MailMessage,
   MailResponse,
@@ -16,6 +19,7 @@ type Proxy = (request: ProxyRequest) => Promise<{ status: number; data?: unknown
 
 const graphUrl = "https://graph.microsoft.com/v1.0";
 const SUBJECT_MAX = 200;
+const PREVIEW_MAX = 200;
 /** Plain addresses only: the value goes inside a quoted search clause, so nothing else may enter it. */
 const SMTP_ADDRESS = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/u;
 
@@ -27,6 +31,23 @@ const graphMessages = z.object({
       subject: text,
       from: z.object({ emailAddress: z.object({ address: text }).optional() }).nullish(),
       receivedDateTime: z.string().min(1),
+    }),
+  ),
+});
+
+const graphInbox = z.object({
+  value: z.array(
+    z.object({
+      id: z.string().min(1),
+      subject: text,
+      from: z
+        .object({ emailAddress: z.object({ name: text, address: text }).optional() })
+        .nullish(),
+      receivedDateTime: z.string().min(1),
+      isRead: z.boolean().nullish(),
+      importance: text,
+      bodyPreview: text,
+      inferenceClassification: text,
     }),
   ),
 });
@@ -100,6 +121,70 @@ export async function executeConnectedMail(
   };
 }
 
+/** Plain text of a preview: markup and control characters removed, whitespace collapsed, cut short. */
+const plainPreview = (value: string | null | undefined) =>
+  (value ?? "")
+    .replace(/<[^>]*>/gu, " ")
+    .replace(/[\p{Cc}\s]+/gu, " ")
+    .trim()
+    .slice(0, PREVIEW_MAX);
+
+/**
+ * The newest inbox messages since a time, read from Graph: sender, subject, a short preview and
+ * the mailbox's own importance and focused signals. Never a body or attachment.
+ */
+export async function executeConnectedInbox(
+  proxy: Proxy,
+  connection: ConnectedConnector,
+  lookup: InboxLookup,
+  now = new Date(),
+): Promise<InboxResponse> {
+  if (!supportsConnectedMail(connection)) return { status: "unavailable" };
+  const since = new Date(now.getTime() - lookup.sinceMs).toISOString();
+  const response = await proxy({
+    method: "GET",
+    endpoint: `${graphUrl}/me/mailFolders/inbox/messages`,
+    parameters: [
+      { in: "query", name: "$filter", value: `receivedDateTime ge ${since}` },
+      { in: "query", name: "$orderby", value: "receivedDateTime desc" },
+      { in: "query", name: "$top", value: lookup.total + 1 },
+      {
+        in: "query",
+        name: "$select",
+        value:
+          "id,subject,from,receivedDateTime,isRead,importance,bodyPreview,inferenceClassification",
+      },
+    ],
+  });
+  if (response.status === 401 || response.status === 403) return { status: "denied" };
+  if (response.status < 200 || response.status >= 300) return { status: "unavailable" };
+  const page = graphInbox.safeParse(response.data);
+  if (!page.success) return { status: "unavailable" };
+  const messages = page.data.value.flatMap((message): InboxMessage[] => {
+    const at = Date.parse(message.receivedDateTime);
+    const sender = message.from?.emailAddress;
+    if (!Number.isFinite(at) || !sender?.address) return [];
+    return [
+      {
+        id: message.id,
+        ...(sender.name ? { fromName: sender.name } : {}),
+        fromAddress: sender.address,
+        subject: (message.subject ?? "").slice(0, SUBJECT_MAX),
+        preview: plainPreview(message.bodyPreview),
+        receivedAt: new Date(at).toISOString(),
+        unread: message.isRead === false,
+        important: message.importance?.toLowerCase() === "high",
+        focused: message.inferenceClassification?.toLowerCase() === "focused",
+      },
+    ];
+  });
+  return {
+    status: "ok",
+    messages: messages.slice(0, lookup.total),
+    more: page.data.value.length > lookup.total,
+  };
+}
+
 /** Outlook through the owner-checked Composio account; the names rules may match it by live here. */
 export function connectedMailProvider(
   toolsForAccount: (
@@ -108,29 +193,36 @@ export function connectedMailProvider(
     context: AdapterContext,
   ) => Promise<Pick<Composio["tools"], "proxyExecute"> | undefined>,
 ): ConnectedMailProvider {
+  const withProxy = async <Result extends { status: string }>(
+    connection: ConnectedConnector,
+    context: AdapterContext,
+    read: (proxy: Proxy) => Promise<Result>,
+  ): Promise<Result | { status: "unavailable" }> => {
+    const connectedAccountId = connection.providerRef?.trim();
+    if (!connectedAccountId || !supportsConnectedMail(connection)) return { status: "unavailable" };
+    try {
+      const tools = await toolsForAccount(connection, connectedAccountId, context);
+      if (!tools) return { status: "unavailable" };
+      const proxy: Proxy = (request) => {
+        context.signal.throwIfAborted();
+        return tools.proxyExecute({ ...request, connectedAccountId }, { signal: context.signal });
+      };
+      return await read(proxy);
+    } catch (error) {
+      context.signal.throwIfAborted();
+      if (!isComposioOutage(error)) throw error;
+      getLogger().warn("Connected mail read failed", {
+        errorType: error instanceof Error ? error.name : "unknown",
+      });
+      return { status: "unavailable" };
+    }
+  };
   return {
     supportsMail: supportsConnectedMail,
     policy: () => ({ aliases: ["OUTLOOK_LIST_MESSAGES"], connectorKind: "outlook" }),
-    recentWithPeople: async (connection, lookup, context) => {
-      const connectedAccountId = connection.providerRef?.trim();
-      if (!connectedAccountId || !supportsConnectedMail(connection))
-        return { status: "unavailable" };
-      try {
-        const tools = await toolsForAccount(connection, connectedAccountId, context);
-        if (!tools) return { status: "unavailable" };
-        const proxy: Proxy = (request) => {
-          context.signal.throwIfAborted();
-          return tools.proxyExecute({ ...request, connectedAccountId }, { signal: context.signal });
-        };
-        return await executeConnectedMail(proxy, connection, lookup);
-      } catch (error) {
-        context.signal.throwIfAborted();
-        if (!isComposioOutage(error)) throw error;
-        getLogger().warn("Connected mail read failed", {
-          errorType: error instanceof Error ? error.name : "unknown",
-        });
-        return { status: "unavailable" };
-      }
-    },
+    recentWithPeople: (connection, lookup, context) =>
+      withProxy(connection, context, (proxy) => executeConnectedMail(proxy, connection, lookup)),
+    recentInbox: (connection, lookup, context) =>
+      withProxy(connection, context, (proxy) => executeConnectedInbox(proxy, connection, lookup)),
   };
 }

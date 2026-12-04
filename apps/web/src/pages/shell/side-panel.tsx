@@ -2,11 +2,11 @@ import type { Bot } from "@rakazo/contracts";
 import type { ComponentProps, Dispatch, ReactNode, SetStateAction } from "react";
 import type { createSpaceRpc } from "../../lib/query/rpc";
 import { RoutineEditor } from "../routines/RoutineEditor";
-import type { RoutineList } from "../routines/RoutineList";
 import { BotSettings } from "./bots/bot-panel";
 import { ResizableSidePanel } from "./resizable-side-panel";
 import type { Panel } from "./right-panel-state";
 import { SpecialistInspector } from "./specialists/specialist-inspector";
+import type { BotRoutineList } from "./use-routine-list";
 
 /** The panel beside the chat: the Chief of Staff's settings, a routine, or a specialist. */
 export function ShellSidePanel({
@@ -35,7 +35,7 @@ export function ShellSidePanel({
   refreshBots: () => Promise<void>;
   computerOpen: boolean;
   computerPanel: ReactNode;
-  routineList: Omit<ComponentProps<typeof RoutineList>, "preview">;
+  routineList: BotRoutineList;
   routineEditorProps: ComponentProps<typeof RoutineEditor> | null;
   modelFocusRequest: number;
   onCoversChat: (covers: boolean) => void;

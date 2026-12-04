@@ -184,7 +184,10 @@ async function watchablePlans(deps: WatchDeps, actor: Actor, apps: WatchApp[]) {
   return plans;
 }
 
-async function actorOwnsChief(deps: Pick<WatchDeps, "prisma">, actor: Actor): Promise<boolean> {
+export async function actorOwnsChief(
+  deps: Pick<WatchDeps, "prisma">,
+  actor: Actor,
+): Promise<boolean> {
   const chiefId = await findChiefId(deps.prisma, actor.spaceId);
   if (!chiefId) return false;
   const chief = await deps.prisma.bot.findUnique({
@@ -359,4 +362,27 @@ export async function setAppWatch(
     }
   }
   return { enabled: input.enabled };
+}
+
+/**
+ * Watches the viewer's calendar for them when it is plain which one that is: exactly one of their
+ * connected apps offers a calendar they may have watched. Two apps, none, a shared account or a
+ * refusing approval rule would each be a guess, so nothing is made and the watch stays the
+ * owner's switch on the app's page. The watch itself is `setAppWatch`, unchanged.
+ */
+export async function ensureCalendarWatch(
+  ctx: Pick<RouterContext, "deps" | "repos" | "announceRoutine">,
+  actor: Actor,
+): Promise<void> {
+  const rows = await ctx.deps.prisma.connection.findMany({
+    where: { ...connectionIn(actor), status: "connected" },
+    select: { connectorId: true, provider: true },
+  });
+  const apps = [...new Map(rows.map((row) => [appKey(row), row])).values()].filter((app) =>
+    offersCalendar(ctx.deps, app),
+  );
+  const plans = await watchablePlans(ctx.deps, actor, apps);
+  const watchable = apps.filter((app) => plans.get(appKey(app))?.readTool === CALENDAR_WATCH_TOOL);
+  const [only, ...others] = watchable;
+  if (only && others.length === 0) await setAppWatch(ctx, actor, { ...only, enabled: true });
 }

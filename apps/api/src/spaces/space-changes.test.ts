@@ -154,6 +154,10 @@ describe("space change procedures", () => {
     expect(spaceChangesFor(["upcoming", "cancel"])).toEqual(["routines"]);
   });
 
+  it("maps the morning briefing switch to the routines signal", () => {
+    expect(spaceChangesFor(["morningBriefing", "set"])).toEqual(["routines"]);
+  });
+
   it("maps a created artifact to the artifacts signal", () => {
     expect(spaceChangesFor(["artifacts", "create"])).toEqual(["artifacts"]);
   });

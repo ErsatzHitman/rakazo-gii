@@ -4,7 +4,6 @@ import type {
   ConnectedConnector,
   ManagedConnectorProvider,
 } from "@rakazo/adapter-kit";
-import { MAIL_READ_POLICY_TOOL } from "@rakazo/adapter-kit";
 import type { CalendarEvent } from "@rakazo/contracts";
 import { CalendarResults } from "@rakazo/contracts";
 import type { ActionApprovalRule } from "@rakazo/core";
@@ -13,6 +12,7 @@ import type { PrismaClient } from "@rakazo/db";
 import { JsonColumnMismatchError, listApprovalRules, reportJsonColumnOnce } from "@rakazo/db";
 import { isPrivateSpace } from "../office-notes/office-notes-access.js";
 import { CALENDAR_WATCH_HOURS, CALENDAR_WATCH_TOOL } from "../personal-calendar/calendar-watch.js";
+import { mailAccountFor, mailReadRefusal } from "../personal-mail/mail-account.js";
 import { toolContext } from "../routines/routine-watch.js";
 import type { PrepNoteFacts } from "./meeting-prep.prompt.js";
 import { prepNote } from "./meeting-prep.prompt.js";
@@ -119,27 +119,9 @@ async function readMail(
   privateSpace: boolean,
 ): Promise<PrepNoteFacts["mail"]> {
   if (!privateSpace) return mailStatus("skipped");
-  const accounts = (ctx.connectedConnections ?? []).flatMap((connection) => {
-    const provider = deps.connectors?.managed(connection.connectorId)?.mailProvider;
-    return !connection.organizationId && provider?.supportsMail(connection)
-      ? [{ connection, provider }]
-      : [];
-  });
-  const account =
-    accounts.find(({ connection }) => connection.id === calendarConnection.id) ??
-    (accounts.length === 1 ? accounts[0] : undefined);
+  const account = mailAccountFor(deps.connectors, ctx, calendarConnection.id);
   if (!account) return mailStatus("no_account");
-  const policy = account.provider.policy(account.connection);
-  if (
-    watchToolRefusal({
-      toolName: MAIL_READ_POLICY_TOOL,
-      toolAliases: policy.aliases,
-      connectorKind: policy.connectorKind,
-      readOnly: true,
-      rules,
-    })
-  )
-    return mailStatus("blocked");
+  if (mailReadRefusal(account, rules)) return mailStatus("blocked");
   const addresses = (event.details?.people ?? [])
     .map((person) => person.email)
     .slice(0, MAIL_PEOPLE);

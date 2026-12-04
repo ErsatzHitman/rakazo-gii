@@ -22,6 +22,7 @@ import {
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { Prisma, runAsSystemInTransaction, USER_ROUTINES } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { scrubRoutineRunNotes } from "../meeting-prep/routine-notes-scrub.js";
 import {
   newRoutineEnd,
   routineEndError,
@@ -404,16 +405,24 @@ function hasScheduleTiming(schedule: Record<string, unknown>): boolean {
 }
 
 /**
- * The account zone under a share lock, for an insert sharing this transaction: a
+ * The saved account zone under a share lock, for an insert sharing this transaction: a
  * concurrent zone change either committed first (the fresh row starts in the new zone) or
- * waits for this transaction's lock, and the change then moves the fresh row too.
+ * waits for this transaction's lock, and the change then moves the fresh row too. Null when
+ * the account has none, which `UTC` cannot tell from a saved UTC.
  */
-async function sharedAccountZone(tx: Prisma.TransactionClient, userId: string): Promise<string> {
+export async function savedAccountZone(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<string | null> {
   const [row] = await tx.$queryRaw<
     Array<{ timezone: string | null }>
   >`SELECT timezone FROM "user" WHERE id = ${userId} FOR SHARE`;
   const timezone = row?.timezone;
-  return timezone && TimeZoneSchema.safeParse(timezone).success ? timezone : "UTC";
+  return timezone && TimeZoneSchema.safeParse(timezone).success ? timezone : null;
+}
+
+async function sharedAccountZone(tx: Prisma.TransactionClient, userId: string): Promise<string> {
+  return (await savedAccountZone(tx, userId)) ?? "UTC";
 }
 
 /**
@@ -1484,6 +1493,7 @@ export async function cancelScheduleFromTool(
       : { error: "Schedule not found." };
   }
 
+  if (existing.builtin) await scrubRoutineRunNotes(deps.prisma, existing.id);
   // The scope is part of the delete, so the routine cannot change hands between the read and it.
   const { count } = await deps.prisma.routine.deleteMany({ where: { ...scope, id: existing.id } });
   if (count === 0) return { error: "Schedule not found." };

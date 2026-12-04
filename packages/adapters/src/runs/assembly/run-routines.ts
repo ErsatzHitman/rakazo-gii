@@ -18,14 +18,24 @@ import {
 import {
   accountDeactivated,
   isUniqueViolation,
+  JsonColumnMismatchError,
+  MORNING_BRIEFING,
   SpaceDeletionInProgressError,
   spaceTakesWork,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { SCRUB_RECHECK_MS } from "../../meeting-prep/note-scrub.js";
 import { PREP_TOOL_SCOPE, prepFirstLook } from "../../meeting-prep/prep-delivery.js";
 import { gatherPrepFacts } from "../../meeting-prep/prep-gather.js";
 import { isPrepKey } from "../../meeting-prep/prep-source.js";
 import { routineRunModelPin } from "../../models/model-selection.js";
+import { gatherBriefingFacts } from "../../morning-briefing/briefing-gather.js";
+import { BRIEFING_TOOL_SCOPE, isBriefingRun } from "../../morning-briefing/briefing-run.js";
+import { localDay } from "../../morning-briefing/briefing-window.js";
+import {
+  briefingTaskText,
+  withoutBriefingText,
+} from "../../morning-briefing/morning-briefing.prompt.js";
 import { protectedComputerLifecycleRefusal } from "../../providers/computer/desktop/desktop-command-guard.js";
 import {
   deletePrepRow,
@@ -47,6 +57,7 @@ import {
   tickRoutineWatch,
 } from "../../routines/routine-watch.js";
 import { userTimeZone } from "../../routines/user-time-zone.js";
+import { runToolScope } from "../../specialists/specialist-run-tools.js";
 import { listAgentSkillRecords } from "../../tools/skill-tools.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { notifyRun } from "../lifecycle/run-notifications.js";
@@ -75,7 +86,8 @@ function routineNextRunIsNear(nextRunAt: Date | null, retryAt: number): boolean 
 /**
  * Queue one later retry of a routine run that a transient model error stopped before it posted
  * a message or called a tool. Effects are keyed to their run, so a retry after either could
- * repeat them. Returns whether a retry was queued.
+ * repeat them. A morning briefing may have called tools: its scope holds only reads, which
+ * repeat harmlessly. Returns whether a retry was queued.
  */
 export async function scheduleRoutineRetry(
   deps: ExecutorDeps,
@@ -85,6 +97,7 @@ export async function scheduleRoutineRetry(
     trigger: string;
     routineId: string | null;
     retryOfRunId: string | null;
+    specialistToolScope?: unknown;
   },
   error: unknown,
 ): Promise<boolean> {
@@ -101,7 +114,7 @@ export async function scheduleRoutineRetry(
     const [routine, toolCalls, botMessages] = await Promise.all([
       deps.prisma.routine.findUnique({
         where: { id: run.routineId },
-        select: { nextRunAt: true, taskKey: true },
+        select: { nextRunAt: true, taskKey: true, builtin: true },
       }),
       deps.prisma.event.count({ where: { runId: run.id, type: "agent.tool.called" } }),
       deps.prisma.message.count({
@@ -109,7 +122,16 @@ export async function scheduleRoutineRetry(
       }),
     ]);
     // A meeting preparation is not tried again 12 minutes on: the delivery check covers it now.
-    if (!routine || isPrepKey(routine.taskKey) || toolCalls > 0 || botMessages > 0) return false;
+    const readOnlyBriefing =
+      routine?.builtin === MORNING_BRIEFING &&
+      isBriefingRun({ ...run, specialistToolScope: run.specialistToolScope ?? null });
+    if (
+      !routine ||
+      isPrepKey(routine.taskKey) ||
+      (toolCalls > 0 && !readOnlyBriefing) ||
+      botMessages > 0
+    )
+      return false;
     if (routineNextRunIsNear(routine.nextRunAt, retryAt)) return false;
     await deps.jobs.enqueue(routineRetryJob(run.id, new Date(retryAt)));
     return true;
@@ -152,6 +174,34 @@ function nextScheduledRunAt(
     : nextRoutineRunDateAcross(routine.crons, scheduledAt, new Date(Date.now()), routine.timezone);
 }
 
+/**
+ * Moves a routine past an occurrence that runs nothing. A watch that no longer parses keeps the
+ * default interval, so the normal path reports it once the routine runs again.
+ */
+async function skipOccurrence(
+  deps: ExecutorDeps,
+  routine: {
+    id: string;
+    crons: string[];
+    timezone: string;
+    watch: unknown;
+  },
+  scheduledAt: Date,
+): Promise<void> {
+  const nextRunAt =
+    routine.watch == null
+      ? nextScheduledRunAt(routine, scheduledAt)
+      : nextRoutineWatchAt(
+          parseRoutineWatch(routine.watch) ?? { everyMinutes: ROUTINE_WATCH_DEFAULT_MINUTES },
+          new Date(Math.max(Date.now(), scheduledAt.getTime())),
+        );
+  const skipped = await deps.prisma.routine.updateMany({
+    where: { id: routine.id, active: true, nextRunAt: scheduledAt },
+    data: { nextRunAt, ...(nextRunAt ? {} : { active: false }) },
+  });
+  if (skipped.count && nextRunAt) await deps.jobs.enqueue(routineWakeupJob(routine.id, nextRunAt));
+}
+
 export async function wakeRoutine(deps: ExecutorDeps, routineId: string, scheduledFor: string) {
   const scheduledAt = new Date(scheduledFor);
   if (!Number.isFinite(scheduledAt.getTime())) return;
@@ -176,21 +226,16 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
   if (await accountDeactivated(deps.prisma, routine.userId)) {
     // A deactivated owner's routine skips this occurrence without running. A recurring or
     // watching one keeps its schedule, so it runs again once the owner is back; a one-time
-    // one is spent. A watch that no longer parses keeps the default interval, so the normal
-    // path reports it once the owner is back.
-    const nextRunAt =
-      routine.watch == null
-        ? nextScheduledRunAt(routine, scheduledAt)
-        : nextRoutineWatchAt(
-            parseRoutineWatch(routine.watch) ?? { everyMinutes: ROUTINE_WATCH_DEFAULT_MINUTES },
-            new Date(Math.max(Date.now(), scheduledAt.getTime())),
-          );
-    const skipped = await deps.prisma.routine.updateMany({
-      where: { id: routine.id, active: true, nextRunAt: scheduledAt },
-      data: { nextRunAt, ...(nextRunAt ? {} : { active: false }) },
-    });
-    if (skipped.count && nextRunAt)
-      await deps.jobs.enqueue(routineWakeupJob(routine.id, nextRunAt));
+    // one is spent.
+    await skipOccurrence(deps, routine, scheduledAt);
+    return;
+  }
+  // A briefing for a day that has ended is worse than none: skip it, as for a deactivated owner.
+  if (
+    routine.builtin === MORNING_BRIEFING &&
+    new Date() >= localDay(scheduledAt, routine.timezone).to
+  ) {
+    await skipOccurrence(deps, routine, scheduledAt);
     return;
   }
   const bot = await deps.prisma.bot.findUnique({
@@ -228,6 +273,17 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     if (changed) await publishUpcoming(deps, routine.spaceId);
     return;
   }
+  // A morning briefing reads today's calendar and mail first, with no model; whatever cannot be
+  // read becomes a status in its note, so it always runs.
+  const briefing =
+    routine.builtin === MORNING_BRIEFING
+      ? await gatherBriefingFacts(deps, routine, {
+          threadId: thread.id,
+          ownerUserId: bot.userId,
+          scheduledAt,
+          now: new Date(),
+        })
+      : null;
   const mcpEvent = parseRoutineWatch(routine.watch)?.mcpEvent;
   // A change trigger checks first, without a model; only news becomes a run.
   const watchTick =
@@ -300,7 +356,8 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     const routinePrompt =
       expandSkillReferencesInPrompt(current.prompt, skillRecords) +
       (watchTick?.run ? watchTick.note : "") +
-      (prep?.note ?? "");
+      (prep?.note ?? "") +
+      (briefing ? briefingTaskText(briefing.note) : "");
     const timerTick = routine.watch == null && !isOneShotRoutineCrons(routine.crons);
     const timerNonce = timerTick ? routineTimerNonce(routine.id, scheduledFor) : undefined;
     if (timerNonce) {
@@ -356,7 +413,11 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
         routineId: routine.id,
         clientNonce: timerNonce,
         ...routineRunModelPin(current),
-        ...(prep ? { specialistToolScope: [...PREP_TOOL_SCOPE] } : {}),
+        ...(prep
+          ? { specialistToolScope: [...PREP_TOOL_SCOPE] }
+          : briefing
+            ? { specialistToolScope: [...BRIEFING_TOOL_SCOPE] }
+            : {}),
       },
     });
     // The backup that makes sure a reminder reaches the owner if the run does not deliver one.
@@ -364,6 +425,12 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
       await deps.jobs.enqueueIn(
         tx,
         prepCheckJob(routine.id, prepFirstLook(new Date(), routine.endsAt)),
+      );
+    // The backup that clears the briefing's outside text and answers a run that posted nothing.
+    if (briefing)
+      await deps.jobs.enqueueIn(
+        tx,
+        prepCheckJob(routine.id, new Date(Date.now() + SCRUB_RECHECK_MS)),
       );
     return { ...run, coalesced: false };
   });
@@ -459,7 +526,9 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
       crons: true,
       nextRunAt: true,
       userId: true,
-      bot: { select: { archivedAt: true } },
+      builtin: true,
+      timezone: true,
+      bot: { select: { archivedAt: true, userId: true } },
       space: { select: { deletingAt: true } },
     },
   });
@@ -496,6 +565,41 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
   if (!task) {
     await notifyAbandonedRetry();
     return;
+  }
+  // The scope is what keeps outside text harmless, so a retry never runs without the failed run's.
+  let scope: string[] | null;
+  try {
+    scope = runToolScope(failed);
+  } catch (error) {
+    if (!(error instanceof JsonColumnMismatchError)) throw error;
+    await notifyAbandonedRetry();
+    return;
+  }
+  // A briefing retry reads the day again, so mail that arrived since counts, unless its day is over.
+  let prompt = task.prompt;
+  const briefingRetry = routine.builtin === MORNING_BRIEFING && isBriefingRun(failed);
+  if (briefingRetry) {
+    if (new Date() >= localDay(failed.createdAt, routine.timezone).to) {
+      await notifyAbandonedRetry();
+      return;
+    }
+    const { note } = await gatherBriefingFacts(
+      deps,
+      {
+        id: failed.routineId,
+        spaceId: failed.spaceId,
+        userId: failed.userId,
+        botId: failed.botId,
+        timezone: routine.timezone,
+      },
+      {
+        threadId: failed.threadId,
+        ownerUserId: routine.bot.userId,
+        scheduledAt: failed.createdAt,
+        now: new Date(),
+      },
+    );
+    prompt = withoutBriefingText(task.prompt) + briefingTaskText(note);
   }
   let retry: { id: string; taskId: string } | null;
   try {
@@ -542,10 +646,16 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
           botId: failed.botId,
           threadId: failed.threadId,
           userId: failed.userId,
-          prompt: task.prompt,
+          prompt,
           status: "queued",
         },
       });
+      // The backup that clears the fresh note once the retry ends.
+      if (briefingRetry)
+        await deps.jobs.enqueueIn(
+          tx,
+          prepCheckJob(failed.routineId!, new Date(Date.now() + SCRUB_RECHECK_MS)),
+        );
       return tx.run.create({
         data: {
           spaceId: failed.spaceId,
@@ -557,6 +667,7 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
           trigger: "routine",
           routineId: failed.routineId,
           retryOfRunId: failed.id,
+          ...(scope ? { specialistToolScope: [...scope] } : {}),
           ...(failed.modelPinned
             ? {
                 modelProvider: failed.modelProvider,

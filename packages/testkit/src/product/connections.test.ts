@@ -1343,6 +1343,58 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     await expect(routines()).resolves.toEqual([]);
   });
 
+  it("watches the one calendar app when the morning briefing is first switched on, and only then", async () => {
+    const cookie = await signup(app, `briefing-calendar-${stamp}@rakazo.test`, "Briefing Calendar");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    const routines = () =>
+      rpc<Array<{ name: string; active: boolean; watch: { tool: string } | null }>>(
+        app,
+        cookie,
+        "routines/list",
+        { botId: chief.id },
+      );
+    const calendarWatches = async () =>
+      (await routines()).filter((routine) => routine.watch?.tool === "list_calendar_events");
+    const briefing = (enabled: boolean) =>
+      rpc(app, cookie, "morningBriefing/set", { enabled, timeZone: "UTC" });
+
+    await linkApp(cookie, "GOOGLECALENDAR", "Work");
+    await briefing(true);
+    await expect(calendarWatches()).resolves.toHaveLength(1);
+
+    // The owner switched it off on the app's page: a later switch on does not override that.
+    await rpc(app, cookie, "connections/watch", {
+      connectorId: "composio",
+      provider: "GOOGLECALENDAR",
+      enabled: false,
+    });
+    await briefing(false);
+    await briefing(true);
+    await expect(calendarWatches()).resolves.toEqual([]);
+  });
+
+  it("leaves the calendar alone when the briefing is switched on with two calendar apps", async () => {
+    const cookie = await signup(app, `briefing-two-${stamp}@rakazo.test`, "Briefing Two Calendars");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    await linkApp(cookie, "GOOGLECALENDAR", "Work");
+    // The emulated catalog has no Outlook app to begin, so its connected account is written directly.
+    const owner = await rpc<Actor>(app, cookie, "me");
+    const outlook = await createConnection(owner, "OUTLOOK");
+    await asSystem(handles.prisma).connection.update({
+      where: { id: outlook.id },
+      data: { status: "connected" },
+    });
+
+    await rpc(app, cookie, "morningBriefing/set", { enabled: true, timeZone: "UTC" });
+
+    const listed = await rpc<Array<{ watch: unknown }>>(app, cookie, "routines/list", {
+      botId: chief.id,
+    });
+    expect(listed.filter((routine) => routine.watch)).toEqual([]);
+  });
+
   it("cancels the meeting preparations read from an app when its watch is switched off", async () => {
     const cookie = await signup(app, `prep-switch-off-${stamp}@rakazo.test`, "Prep Switch Off");
     const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});

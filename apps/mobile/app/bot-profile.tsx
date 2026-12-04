@@ -6,6 +6,7 @@ import { useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { useBotEmail, useBotEmailRows } from "../components/bots/bot-email";
+import { MorningBriefingGroup } from "../components/bots/morning-briefing";
 import { glassHeaderOptions } from "../components/native/glass-title";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSymbol } from "../components/native/native-symbol";
@@ -162,6 +163,7 @@ function BotProfileScreen() {
           />
         ) : null}
       </SettingsGroup>
+      <MorningBriefingGroup botId={botId} />
       <BotEmailGroup botId={botId} botName={name} />
       {bot ? (
         <SettingsGroup footer={t`Get notified when this Bot finishes or needs input`}>

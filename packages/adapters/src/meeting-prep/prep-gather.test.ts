@@ -110,6 +110,7 @@ function setup(options: Setup = {}) {
           ? []
           : [
               {
+                id: "watch-1",
                 watch: {
                   kind: "tool",
                   tool: "list_calendar_events",

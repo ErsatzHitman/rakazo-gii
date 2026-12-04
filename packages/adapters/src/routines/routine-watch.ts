@@ -48,6 +48,7 @@ import { connectedContext, selectRunConnections } from "../integrations/connecti
 import { PREP_NOTE_START } from "../meeting-prep/meeting-prep.prompt.js";
 import type { PrepPlan } from "../meeting-prep/prep-reconcile.js";
 import { reconcilePrepTasks } from "../meeting-prep/prep-reconcile.js";
+import { BRIEFING_NOTE_START } from "../morning-briefing/morning-briefing.prompt.js";
 import { isEgressRefused } from "../network/network-address.js";
 import { loadPurchaseRedactions } from "../payments/purchase-service.js";
 import {
@@ -704,7 +705,7 @@ export type RoutineWatchTick =
  * instructions without the change note, whose detail comes from what the watch read.
  */
 export function routineTaskInstructions(taskPrompt: string): string {
-  const notes = [ROUTINE_WATCH_NOTE_START, PREP_NOTE_START]
+  const notes = [ROUTINE_WATCH_NOTE_START, PREP_NOTE_START, BRIEFING_NOTE_START]
     .map((start) => taskPrompt.indexOf(start))
     .filter((index) => index !== -1);
   return notes.length ? taskPrompt.slice(0, Math.min(...notes)) : taskPrompt;

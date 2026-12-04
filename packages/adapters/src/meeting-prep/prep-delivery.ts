@@ -1,22 +1,14 @@
 import { prepCheckJob } from "@rakazo/adapter-kit";
-import {
-  ACTIVE_RUN_STATUSES,
-  displayName,
-  stuckWorkStatusMessages,
-  waitExpireAfterMs,
-} from "@rakazo/core";
-import {
-  appendEventInTransaction,
-  createThreadMessageInTransaction,
-  isUniqueViolation,
-  JsonColumnMismatchError,
-  THREAD_LOCK_TRANSACTION_OPTIONS,
-} from "@rakazo/db";
+import { stuckWorkStatusMessages } from "@rakazo/core";
+import { JsonColumnMismatchError, MORNING_BRIEFING } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import { checkBriefingScrub, isBriefingRun } from "../morning-briefing/briefing-run.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
-import { notifyRun } from "../runs/lifecycle/run-notifications.js";
 import { runToolScope } from "../specialists/specialist-run-tools.js";
 import { PREP_NOTE_START, withoutPrepNote } from "./meeting-prep.prompt.js";
+import type { RunRef } from "./note-scrub.js";
+import { ACTIVE_STATUSES, SCRUB_RECHECK_MS, scrubHorizon, scrubTaskNotes } from "./note-scrub.js";
+import { postOwnerFallback } from "./owner-fallback.js";
 import { prepFallbackNonce, prepFallbackText } from "./prep-fallback.js";
 import { isPrepKey } from "./prep-source.js";
 
@@ -41,11 +33,6 @@ const RECHECK_MS = 60_000;
 /** The claim stamps the row and creates the run in one step; this covers clock difference. */
 const CLAIM_SKEW_MS = 30_000;
 const SOONEST_MS = 5_000;
-/** How often a run still going after the delivery check is looked at again, to clear its text. */
-const SCRUB_RECHECK_MS = 15 * 60_000;
-/** Past the longest a run can sit before it is cancelled as stuck, nothing is left to wait for. */
-const SCRUB_GRACE_MS = 60 * 60_000;
-const ACTIVE_STATUSES = new Set<string>(ACTIVE_RUN_STATUSES);
 
 /** When the backup check of a just-claimed preparation first looks. */
 export function prepFirstLook(claimedAt: Date, endsAt: Date): Date {
@@ -57,16 +44,9 @@ export function prepFirstLook(claimedAt: Date, endsAt: Date): Date {
   );
 }
 
-type RunRef = {
-  id: string;
-  trigger: string;
-  routineId: string | null;
-  specialistToolScope: unknown;
-};
-
-/** A preparation run carries exactly the preparation tool scope. */
+/** A preparation run carries exactly the preparation tool scope, also after its routine was deleted. */
 export function isPrepRun(run: RunRef): boolean {
-  if (run.trigger !== "routine" || !run.routineId) return false;
+  if (run.trigger !== "routine") return false;
   try {
     const scope = runToolScope(run);
     return (
@@ -79,23 +59,11 @@ export function isPrepRun(run: RunRef): boolean {
   }
 }
 
-/** Removes the outside text a preparation run was started with from the tasks that carried it. */
-async function scrubPrepNotes(
-  prisma: Pick<ExecutorDeps["prisma"], "task">,
-  taskIds: readonly string[],
-): Promise<void> {
-  if (!taskIds.length) return;
-  const tasks = await prisma.task.findMany({
-    where: { id: { in: [...taskIds] } },
-    select: { id: true, prompt: true },
-  });
-  for (const task of tasks)
-    if (task.prompt.includes(PREP_NOTE_START))
-      await prisma.task.updateMany({
-        where: { id: task.id },
-        data: { prompt: withoutPrepNote(task.prompt) },
-      });
-}
+/** A run whose message carries facts about people and mail, so only the owner's devices hear of it. */
+export const isOwnerOnlyRun = (run: RunRef) => isPrepRun(run) || isBriefingRun(run);
+
+const scrubPrepNotes = (prisma: Pick<ExecutorDeps["prisma"], "task">, taskIds: readonly string[]) =>
+  scrubTaskNotes(prisma, taskIds, { start: PREP_NOTE_START, without: withoutPrepNote });
 
 /**
  * A preparation run finished or failed. The outside text it was started with is not kept, and
@@ -106,13 +74,13 @@ export async function endPrepRun(
   deps: Pick<ExecutorDeps, "prisma" | "jobs">,
   run: RunRef & { taskId: string },
 ): Promise<void> {
-  if (!isPrepRun(run) || !run.routineId) return;
+  if (!isPrepRun(run)) return;
   const { routineId } = run;
   await bestEffort(
     "end a preparation run",
     (async () => {
       await scrubPrepNotes(deps.prisma, [run.taskId]);
-      await deps.jobs.enqueue(prepCheckJob(routineId, new Date()));
+      if (routineId) await deps.jobs.enqueue(prepCheckJob(routineId, new Date()));
     })(),
   );
 }
@@ -136,11 +104,13 @@ export async function checkPrepDelivery(
       botId: true,
       threadId: true,
       taskKey: true,
+      builtin: true,
       endsAt: true,
       lastRunAt: true,
       timezone: true,
     },
   });
+  if (routine?.builtin === MORNING_BRIEFING) return checkBriefingScrub(deps, routineId, now);
   if (!routine || !isPrepKey(routine.taskKey)) return;
   const all = await deps.prisma.run.findMany({
     where: { routineId },
@@ -151,7 +121,7 @@ export async function checkPrepDelivery(
     all.filter((run) => !ACTIVE_STATUSES.has(run.status)).map((run) => run.taskId),
   );
   const rechecked = await deliverPrepReminder(deps, routineId, routine, all, now);
-  const horizon = now.getTime() - waitExpireAfterMs() - SCRUB_GRACE_MS;
+  const horizon = scrubHorizon(now);
   if (
     !rechecked &&
     all.some((run) => ACTIVE_STATUSES.has(run.status) && run.createdAt.getTime() > horizon)
@@ -207,61 +177,13 @@ async function deliverPrepReminder(
     });
     if (delivered > 0) return false;
   }
-  const text = prepFallbackText(endsAt, routine.timezone);
-  const blocks = [{ kind: "text" as const, text }];
-  const clientNonce = `${prepFallbackNonce(routineId)}:${lastRunAt.getTime()}`;
-  let seq: number;
-  try {
-    const posted = await deps.prisma.$transaction(async (tx) => {
-      const existing = await tx.message.findUnique({
-        where: { threadId_clientNonce: { threadId, clientNonce } },
-        select: { id: true },
-      });
-      if (existing) return null;
-      const message = await createThreadMessageInTransaction(tx, {
-        threadId,
-        botId: routine.botId,
-        role: "bot",
-        blocks,
-        clientNonce,
-      });
-      return appendEventInTransaction(tx, {
-        spaceId: routine.spaceId,
-        threadId,
-        botId: routine.botId,
-        type: "thread.message.created",
-        payload: { messageId: message.id, role: "bot", blocks },
-      });
-    }, THREAD_LOCK_TRANSACTION_OPTIONS);
-    if (!posted) return false;
-    seq = posted.seq;
-  } catch (error) {
-    // A concurrent check posted it first.
-    if (isUniqueViolation(error)) return false;
-    throw error;
-  }
-  await deps.events.notify(threadId, seq);
-  const bot = await deps.prisma.bot.findUnique({
-    where: { id: routine.botId },
-    select: { name: true },
-  });
-  await notifyRun(
+  await postOwnerFallback(
     deps,
+    { ...routine, threadId },
     {
-      spaceId: routine.spaceId,
-      userId: routine.userId,
-      botId: routine.botId,
-      threadId,
-      trigger: "routine",
+      text: prepFallbackText(endsAt, routine.timezone),
+      nonce: `${prepFallbackNonce(routineId)}:${lastRunAt.getTime()}`,
     },
-    {
-      kind: "completion",
-      title: displayName(bot?.name ?? "", "Bot"),
-      body: text,
-      botId: routine.botId,
-      threadId,
-    },
-    { ownerOnly: true },
   );
   return false;
 }

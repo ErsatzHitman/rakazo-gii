@@ -134,9 +134,11 @@ export * from "./primitives/search.js";
 export * from "./primitives/text-hash.js";
 export {
   formatShortHistoryDate,
+  instantOfWallTime,
   isEndOfZonedDay,
   validTimezoneOrUtc,
   wallClock,
+  wallTime,
   zonedDateTime,
   zonedEndDateTime,
 } from "./primitives/time.js";

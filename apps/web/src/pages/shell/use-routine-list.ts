@@ -11,6 +11,11 @@ import { routineNeedsOneShotArm } from "../../lib/routines/routine-draft";
 import type { RoutineList } from "../routines/RoutineList";
 import type { ThreadState } from "./chat/use-thread-state";
 
+/** What a bot's panel needs to list its routines, and to reload them after the Morning briefing changes. */
+export type BotRoutineList = Omit<ComponentProps<typeof RoutineList>, "preview"> & {
+  onBriefingSaved: () => Promise<unknown>;
+};
+
 /** The open bot's routine list: what it shows while the bot's routines load, and its switches. */
 export function useRoutineList({
   rpc,
@@ -32,7 +37,7 @@ export function useRoutineList({
   startRoutine: (routine?: Routine) => void;
   stopRun: () => Promise<unknown>;
   setSendError: (error: string | null) => void;
-}): Omit<ComponentProps<typeof RoutineList>, "preview"> {
+}): BotRoutineList {
   // Until this visit's read lands, a bot shows the routines and skills it had last time.
   const cachedRoutines =
     !active || thread.routinesBotId === active.id
@@ -53,6 +58,10 @@ export function useRoutineList({
       snapshot?.run && isActive(snapshot.run.status)
         ? (snapshot.run.routineId ?? undefined)
         : undefined,
+    onBriefingSaved: () =>
+      active
+        ? bestEffort("refresh thread after morning briefing", refreshThread(active.id))
+        : Promise.resolve(),
     onCreate: () => startRoutine(),
     onEdit: startRoutine,
     onStop: () => void stopRun(),

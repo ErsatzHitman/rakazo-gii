@@ -8,6 +8,7 @@ import {
   RoutineHistorySchema,
   RoutineRunCursorSchema,
 } from "../runs/runs.js";
+import { MorningBriefingSchema, MorningBriefingSetInput } from "./morning-briefing.js";
 import {
   CreateRoutineInput,
   ROUTINE_MENTION_BATCH_MAX,
@@ -24,6 +25,10 @@ export const routinesRpc = {
   upcoming: {
     list: oc.input(botId).output(z.array(UpcomingItem)),
     cancel: oc.input(z.object({ botId: Id, id: Id })).output(z.object({ ok: z.literal(true) })),
+  },
+  morningBriefing: {
+    get: oc.input(botId).output(MorningBriefingSchema),
+    set: oc.input(MorningBriefingSetInput).output(MorningBriefingSchema),
   },
   routines: {
     mcpEventServers: oc.input(botId).output(z.array(z.object({ id: Id, name: z.string() }))),

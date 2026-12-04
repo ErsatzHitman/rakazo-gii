@@ -20,6 +20,7 @@ import { getLogger } from "@rakazo/logging";
 import { sanitizedError } from "@rakazo/logging/monitoring";
 import { endPrepRun, isPrepRun } from "../../meeting-prep/prep-delivery.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
+import { endBriefingRun } from "../../morning-briefing/briefing-run.js";
 import {
   backOffRoutineAfterAccountError,
   modelAccountRefusal,
@@ -249,6 +250,7 @@ export async function failRun(
   // A preparation that fails is covered by a short reminder instead of the generic failure notice.
   const prepRun = isPrepRun(run);
   if (prepRun) await endPrepRun(deps, run);
+  await endBriefingRun(deps, run);
   if (run.trigger === "routine" && !failed.continuationRunId && !retrying) {
     await deleteEndedRoutine(deps, run);
   }

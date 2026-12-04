@@ -1233,6 +1233,46 @@ describe("cancelScheduleFromTool", () => {
     });
     expect(cancel).not.toHaveBeenCalled();
   });
+
+  it("scrubs the notes of a switch-managed routine's runs before deleting it", async () => {
+    const order: string[] = [];
+    const runFindMany = vi.fn(async () => {
+      order.push("scrub");
+      return [];
+    });
+    const deleteMany = vi.fn(async () => {
+      order.push("delete");
+      return { count: 1 };
+    });
+    const deps = {
+      prisma: {
+        routine: {
+          count: vi.fn(async () => 1),
+          findFirst: vi.fn(async () => ({
+            id: "routine-1",
+            name: "Morning briefing",
+            builtin: "morning_briefing",
+          })),
+          deleteMany,
+        },
+        run: { findMany: runFindMany },
+        task: { findMany: vi.fn(async () => []), update: vi.fn() },
+      },
+      events: { append: vi.fn(async () => undefined) },
+      jobs: { enqueue: vi.fn(async () => undefined), cancel: vi.fn(async () => undefined) },
+    } as unknown as Parameters<typeof cancelScheduleFromTool>[0];
+
+    await cancelScheduleFromTool(deps, {
+      spaceId: "ws-1",
+      botId: "bot-1",
+      name: "Morning briefing",
+    });
+    expect(runFindMany).toHaveBeenCalledWith({
+      where: { routineId: "routine-1" },
+      select: { taskId: true },
+    });
+    expect(order).toEqual(["scrub", "delete"]);
+  });
 });
 
 describe("scheduleCreateError", () => {

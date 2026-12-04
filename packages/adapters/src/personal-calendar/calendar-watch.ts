@@ -88,8 +88,8 @@ export type CalendarWatchDeps = {
   connectors?: { managed(id: string): ManagedConnectorProvider | undefined };
 };
 
-type Calendar = { connection: ConnectedConnector; calendarId: string };
-type Read<T> = { ok: true; data: T } | { ok: false; error: Error };
+export type Calendar = { connection: ConnectedConnector; calendarId: string };
+export type Read<T> = { ok: true; data: T } | { ok: false; error: Error };
 
 function failed(response: Exclude<CalendarResponse, { status: "ok" }>): Read<never> {
   return {
@@ -101,7 +101,7 @@ function failed(response: Exclude<CalendarResponse, { status: "ok" }>): Read<nev
   };
 }
 
-type CalendarProvider = NonNullable<ManagedConnectorProvider["calendarProvider"]>;
+export type CalendarProvider = NonNullable<ManagedConnectorProvider["calendarProvider"]>;
 
 /** The provider's answer, or a retry for a call that threw (a timeout, a stale account, a bad body). */
 async function ask(
@@ -120,7 +120,7 @@ async function ask(
   }
 }
 
-async function listCalendars(
+export async function listCalendars(
   provider: CalendarProvider,
   connection: ConnectedConnector,
   ctx: AdapterContext,
@@ -150,7 +150,7 @@ async function listCalendars(
   };
 }
 
-async function listEvents(
+export async function listEvents(
   provider: CalendarProvider,
   { connection, calendarId }: Calendar,
   window: { from: string; to: string },

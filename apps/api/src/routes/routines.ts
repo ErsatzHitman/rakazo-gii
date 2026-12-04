@@ -19,6 +19,7 @@ import {
   routineEnded,
   routineEndInZone,
   runBeforeEnd,
+  scrubRoutineRunNotes,
   stableStringify,
   validateRoutineWatch,
   wakeRun,
@@ -296,6 +297,11 @@ export function routinesRoutes(ctx: RouterContext) {
           watch?.kind === "mcp" &&
           previousWatch?.kind === "mcp" &&
           stableStringify(watch.mcpEvent) === stableStringify(previousWatch.mcpEvent);
+        // The switch-managed routines run a fixed daily job; a change trigger would run them as one
+        // with their gathering and tool scope.
+        if (existing.builtin && watchChanged && watch) {
+          throw new ClientError("BAD_REQUEST", "This routine runs on a schedule, not on changes.");
+        }
         if (input.watch && !sameMcpEvent) await validateWatch(input.watch, context.actor, bot);
         if (
           crons.length === 0 &&
@@ -544,6 +550,7 @@ export function routinesRoutes(ctx: RouterContext) {
           where: { ...USER_ROUTINES, id: input.routineId, spaceId: context.actor.spaceId },
         });
         if (!existing) throw new IsolationError();
+        if (existing.builtin) await scrubRoutineRunNotes(deps.prisma, existing.id);
         await deps.prisma.routine.delete({ where: { id: existing.id } });
         await deps.jobs.cancel(routineJobKey(existing.id));
         await postRoutineNotice(deps, {

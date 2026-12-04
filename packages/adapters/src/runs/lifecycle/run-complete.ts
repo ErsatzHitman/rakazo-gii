@@ -13,13 +13,14 @@ import {
 } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import { resolveBotWorkspacePath } from "../../computers/screens/computer-support.js";
-import { endPrepRun, isPrepRun } from "../../meeting-prep/prep-delivery.js";
+import { endPrepRun, isOwnerOnlyRun } from "../../meeting-prep/prep-delivery.js";
 import {
   answeredSteeringMessageIds,
   retainsConversationTurn,
   retainsScheduledRun,
 } from "../../memory/conversation-memory.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
+import { endBriefingRun } from "../../morning-briefing/briefing-run.js";
 import { isPrivateSpace } from "../../office-notes/office-notes-access.js";
 import { CHIEF_THREAD_SELECT, isChiefThread } from "../../optchat/chief-thread.js";
 import { requestThreadLogSummary } from "../../optchat/summary-requests.js";
@@ -123,7 +124,7 @@ export async function conversationRetentionMessages(
     threadGroupId: thread.groupId,
     threadExternalConversationId: thread.externalConversationId,
     strategic: isStrategicInitiativeRun(run),
-    prep: isPrepRun(run),
+    prep: isOwnerOnlyRun(run),
     ownerComputerRoutine: ctx.source.ownerComputerRoutine,
     provider: ctx.memory.semantic,
   };
@@ -200,8 +201,10 @@ export async function completeRun(ctx: RunContext) {
       routineId: run.routineId,
       userId: run.userId,
     });
-    await endPrepRun(deps, run);
   }
+  // Also a run whose routine was deleted while it was queued, which has no routine id left.
+  await endPrepRun(deps, run);
+  await endBriefingRun(deps, run);
   const { screenRelease } = ctx.state.computerUse;
   if (screenRelease) screenRelease.keepWarm = true;
   await enqueueSteeringContinuation(deps, completed.continuationRunId);
@@ -243,7 +246,7 @@ export async function completeRun(ctx: RunContext) {
         runId: run.id,
       },
       // A briefing carries facts about people and mail, so only the owner's devices hear of it.
-      { ownerOnly: isPrepRun(run) },
+      { ownerOnly: isOwnerOnlyRun(run) },
     );
   }
   await enqueueConversationRetention(ctx, retention);

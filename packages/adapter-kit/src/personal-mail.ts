@@ -12,7 +12,7 @@ export type MailLookup = {
   sinceMs: number;
 };
 
-/** What the owner can recall about one message: never a body, preview or attachment. */
+/** What the owner can recall about one message: never a body or attachment. */
 export type MailMessage = {
   id: string;
   /** The address from the lookup that this message is with. */
@@ -27,6 +27,32 @@ export type MailResponse =
   | { status: "ok"; messages: MailMessage[] }
   | { status: "denied" | "unavailable" };
 
+export type InboxLookup = {
+  /** Messages received longer ago than this many milliseconds are left out. */
+  sinceMs: number;
+  total: number;
+};
+
+/** One inbox message as listed: sender and subject, a short preview, and the mailbox's own signals. */
+export type InboxMessage = {
+  id: string;
+  fromName?: string;
+  fromAddress: string;
+  subject: string;
+  /** The start of the body, plain text and cut short: the only message text an inbox listing carries. */
+  preview: string;
+  receivedAt: string;
+  unread: boolean;
+  /** The sender marked it important. */
+  important: boolean;
+  /** The mailbox sorted it to its main view rather than its other one. */
+  focused: boolean;
+};
+
+export type InboxResponse =
+  | { status: "ok"; messages: InboxMessage[]; more: boolean }
+  | { status: "denied" | "unavailable" };
+
 /** Read-only access to recent mail with named people, on one resolved connected account. */
 export interface ConnectedMailProvider {
   supportsMail(connection: ConnectedConnector): boolean;
@@ -37,4 +63,10 @@ export interface ConnectedMailProvider {
     lookup: MailLookup,
     context: AdapterContext,
   ): Promise<MailResponse>;
+  /** The newest inbox messages from the last `sinceMs`, newest first. */
+  recentInbox(
+    connection: ConnectedConnector,
+    lookup: InboxLookup,
+    context: AdapterContext,
+  ): Promise<InboxResponse>;
 }

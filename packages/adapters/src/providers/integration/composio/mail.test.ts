@@ -1,7 +1,7 @@
 import type { ConnectedConnector } from "@rakazo/adapter-kit";
 import { createAdapterContext } from "@rakazo/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
-import { connectedMailProvider, executeConnectedMail } from "./mail.js";
+import { connectedMailProvider, executeConnectedInbox, executeConnectedMail } from "./mail.js";
 
 const outlook: ConnectedConnector = {
   id: "account-1",
@@ -102,5 +102,77 @@ describe("recent mail with named people", () => {
     await expect(provider.recentWithPeople(outlook, lookup, context)).resolves.toEqual({
       status: "unavailable",
     });
+  });
+});
+
+describe("the last day of inbox mail", () => {
+  const inboxMessage = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    subject: `Subject ${id}`,
+    from: { emailAddress: { name: "Ana", address: "ana@example.test" } },
+    receivedDateTime: new Date(now.getTime() - 3_600_000).toISOString(),
+    isRead: false,
+    importance: "high",
+    bodyPreview: `<p>${"Hello ".repeat(60)}</p>`,
+    inferenceClassification: "focused",
+    ...extra,
+  });
+  const read = (value: unknown[], total = 2, status = 200) => {
+    const proxy = vi.fn(async (_request: Request) => ({ status, data: { value } }));
+    return { proxy, result: executeConnectedInbox(proxy, outlook, { sinceMs: day, total }, now) };
+  };
+
+  it("asks the inbox folder for the newest messages since then, with a preview and no body", async () => {
+    const { proxy, result } = read([inboxMessage("a")]);
+    await result;
+    const request = proxy.mock.calls[0]![0];
+    expect(request.endpoint).toBe("https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages");
+    const named = Object.fromEntries(
+      (request.parameters ?? []).map(({ name, value }) => [name, value]),
+    );
+    expect(named).toMatchObject({
+      $filter: `receivedDateTime ge ${new Date(now.getTime() - day).toISOString()}`,
+      $orderby: "receivedDateTime desc",
+      $top: 3,
+    });
+    expect(String(named.$select).split(",")).toEqual(
+      expect.arrayContaining(["bodyPreview", "importance", "inferenceClassification"]),
+    );
+    expect(String(named.$select)).not.toMatch(/(^|,)body(,|$)/u);
+  });
+
+  it("reads the mailbox's own signals, cuts the preview to plain text, and says when there is more", async () => {
+    const { result } = read([
+      inboxMessage("a"),
+      inboxMessage("b", { importance: "normal", isRead: true, inferenceClassification: "other" }),
+      inboxMessage("c"),
+    ]);
+    const answer = await result;
+    if (answer.status !== "ok") throw new Error("expected ok");
+    expect(answer.more).toBe(true);
+    expect(answer.messages).toHaveLength(2);
+    expect(answer.messages[0]).toMatchObject({
+      fromName: "Ana",
+      fromAddress: "ana@example.test",
+      unread: true,
+      important: true,
+      focused: true,
+    });
+    expect(answer.messages[0]?.preview).toHaveLength(200);
+    expect(answer.messages[0]?.preview).not.toContain("<");
+    expect(answer.messages[1]).toMatchObject({ unread: false, important: false, focused: false });
+  });
+
+  it("separates a refused account from an unusable answer", async () => {
+    await expect(read([], 2, 401).result).resolves.toEqual({ status: "denied" });
+    await expect(read([], 2, 500).result).resolves.toEqual({ status: "unavailable" });
+    await expect(
+      executeConnectedInbox(
+        vi.fn(async () => ({ status: 200, data: { value: "nope" } })),
+        outlook,
+        { sinceMs: day, total: 2 },
+        now,
+      ),
+    ).resolves.toEqual({ status: "unavailable" });
   });
 });

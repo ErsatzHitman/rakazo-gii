@@ -56,7 +56,7 @@ const MAX_PEOPLE = 12;
 const MAX_MESSAGES = 8;
 
 /** Plain, bounded text: control characters and markup removed, whitespace collapsed. */
-function plain(value: string | undefined, max: number): string | undefined {
+export function plain(value: string | undefined, max: number): string | undefined {
   const text = (value ?? "")
     .replace(/<[^>]*>/gu, " ")
     .replace(/[\p{Cc}\s]+/gu, " ")
