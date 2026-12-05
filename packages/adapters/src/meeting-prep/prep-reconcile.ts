@@ -47,24 +47,31 @@ export async function reconcilePrepTasks(
   let full = false;
   let unwatched = false;
   const skipped = new Map<PrepSkip, number>();
+  // One read for every calendar: each owns a fixed-length key prefix, so its rows are told apart
+  // by that prefix. The writes below stay in order: the open-task cap is counted before each create.
+  const prefixes = plan.calendars.map(({ calendar }) => calendarKeyPrefix(calendar));
+  const found = prefixes.length
+    ? await deps.prisma.routine.findMany({
+        where: {
+          userId: who.userId,
+          botId: who.botId,
+          OR: prefixes.map((prefix) => ({ taskKey: { startsWith: prefix } })),
+        },
+        select: {
+          id: true,
+          userId: true,
+          botId: true,
+          taskKey: true,
+          active: true,
+          nextRunAt: true,
+          endsAt: true,
+          lastRunAt: true,
+        },
+      })
+    : [];
   for (const { calendar, events } of plan.calendars) {
-    const rows = await deps.prisma.routine.findMany({
-      where: {
-        userId: who.userId,
-        botId: who.botId,
-        taskKey: { startsWith: calendarKeyPrefix(calendar) },
-      },
-      select: {
-        id: true,
-        userId: true,
-        botId: true,
-        taskKey: true,
-        active: true,
-        nextRunAt: true,
-        endsAt: true,
-        lastRunAt: true,
-      },
-    });
+    const prefix = calendarKeyPrefix(calendar);
+    const rows = found.filter((row) => row.taskKey?.startsWith(prefix));
     const byKey = new Map(rows.map((row) => [row.taskKey, row]));
     const wanted = new Set<string>();
     const upcoming = events

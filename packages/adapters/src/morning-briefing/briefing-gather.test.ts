@@ -4,6 +4,7 @@ import type {
   InboxResponse,
 } from "@rakazo/adapter-kit";
 import type { CalendarEvent } from "@rakazo/contracts";
+import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import { gatherBriefingFacts } from "./briefing-gather.js";
@@ -78,6 +79,8 @@ type Setup = {
   deadlineMs?: number;
   ownerUserId?: string;
   failConnections?: boolean;
+  /** The owner's watch lookup fails. */
+  failWatchLookup?: boolean;
 };
 
 function setup(options: Setup = {}) {
@@ -126,23 +129,25 @@ function setup(options: Setup = {}) {
       recentInbox: mail,
     },
   };
-  const prisma = {
-    routine: {
-      findMany: async () =>
-        options.watched === false
-          ? []
-          : [
-              {
-                id: "watch-1",
-                watch: {
-                  kind: "tool",
-                  tool: "list_calendar_events",
-                  args: { windowHours: 36, connectorId: "composio", app: "outlook" },
-                  everyMinutes: 5,
-                },
+  const watchLookup = vi.fn(async () =>
+    options.failWatchLookup
+      ? Promise.reject(new Error("db down"))
+      : options.watched === false
+        ? []
+        : [
+            {
+              id: "watch-1",
+              watch: {
+                kind: "tool",
+                tool: "list_calendar_events",
+                args: { windowHours: 36, connectorId: "composio", app: "outlook" },
+                everyMinutes: 5,
               },
-            ],
-    },
+            },
+          ],
+  );
+  const prisma = {
+    routine: { findMany: watchLookup },
     space: { count: async () => (options.sharedSpace ? 0 : 1) },
     user: { findUnique: async () => ({ timezone: "America/New_York" }) },
     connection: {
@@ -184,7 +189,7 @@ function setup(options: Setup = {}) {
       mail: { status: string; unread: number; messages: Array<{ from: string }>; more: boolean };
     };
   };
-  return { run, calendar, mail };
+  return { run, calendar, mail, watchLookup };
 }
 
 describe("what is read just before the morning briefing", () => {
@@ -212,6 +217,32 @@ describe("what is read just before the morning briefing", () => {
   it("says preparation is scheduled when the owner's watch covers the calendar that was read", async () => {
     const note = await setup({ events: () => [event({ others: 0 })] }).run();
     expect(note.prep).toBe("scheduled");
+  });
+
+  it("looks up the owner's watches while the calendar is still being read", async () => {
+    const held = deferred();
+    const { run, watchLookup, calendar } = setup({
+      calendar: async (operation) => {
+        await held.promise;
+        return operation.action === "list_calendars"
+          ? { status: "ok", data: { calendars: [] } }
+          : { status: "ok", data: { events: [], truncated: false } };
+      },
+    });
+    const gathered = run();
+    await vi.waitFor(() => {
+      expect(calendar).toHaveBeenCalled();
+      expect(watchLookup).toHaveBeenCalled();
+    });
+    held.resolve();
+    await gathered;
+  });
+
+  it("still gives the calendar and mail, and makes no claim about preparation, when the watch lookup fails", async () => {
+    const note = await setup({ failWatchLookup: true }).run();
+    expect(note.calendar).toMatchObject({ status: "ok", events: [{ title: "Budget review" }] });
+    expect(note.mail.status).toBe("ok");
+    expect(note.prep).toBeUndefined();
   });
 
   it("reads no mail in a Space other people belong to and keeps only meetings with others", async () => {

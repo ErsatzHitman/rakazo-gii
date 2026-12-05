@@ -1,5 +1,6 @@
 import type { ConnectedConnector } from "@rakazo/adapter-kit";
 import { createAdapterContext } from "@rakazo/adapter-kit";
+import { deferred } from "@rakazo/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { connectedMailProvider, executeConnectedInbox, executeConnectedMail } from "./mail.js";
 
@@ -84,6 +85,40 @@ describe("recent mail with named people", () => {
     await expect(answer(403)).resolves.toEqual({ status: "denied" });
     await expect(answer(500)).resolves.toEqual({ status: "unavailable" });
     await expect(answer(200, { value: "nope" })).resolves.toEqual({ status: "unavailable" });
+  });
+
+  it("keeps the other people's mail when one address hits an outage, and fails on anything else", async () => {
+    const outage = Object.assign(new Error("Timeout"), { status: 408, headers: {} });
+    const addresses = ["a@x.test", "b@x.test", "c@x.test"];
+    const proxy = vi.fn(async (request: Request) => {
+      if (JSON.stringify(request.parameters).includes("b@x.test")) throw outage;
+      return { status: 200, data: { value: [message("m", 1, "a@x.test")] } };
+    });
+    const result = await executeConnectedMail(proxy, outlook, { ...lookup, addresses }, now);
+    expect(result).toMatchObject({ status: "ok" });
+    expect((result as { messages: unknown[] }).messages).toHaveLength(2);
+    await expect(
+      executeConnectedMail(
+        vi.fn(async () => {
+          throw new Error("bug");
+        }),
+        outlook,
+        { ...lookup, addresses },
+        now,
+      ),
+    ).rejects.toThrow("bug");
+  });
+
+  it("asks Graph for at most four addresses at once", async () => {
+    const holds = Array.from({ length: 5 }, () => deferred<{ status: number; data: unknown }>());
+    const proxy = vi.fn((_request: Request) => holds[proxy.mock.calls.length - 1]!.promise);
+    const addresses = holds.map((_hold, index) => `p${index}@x.test`);
+    const result = executeConnectedMail(proxy, outlook, { ...lookup, addresses }, now);
+    await vi.waitFor(() => expect(proxy).toHaveBeenCalledTimes(4));
+    holds[0]!.resolve({ status: 200, data: { value: [] } });
+    await vi.waitFor(() => expect(proxy).toHaveBeenCalledTimes(5));
+    for (const hold of holds.slice(1)) hold.resolve({ status: 200, data: { value: [] } });
+    await expect(result).resolves.toMatchObject({ status: "ok" });
   });
 
   it("serves Outlook only, and names the tool and connector its owner's rules may match", () => {
