@@ -31,6 +31,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          S3_BUCKET: ${{ vars.S3_BUCKET }}
         shell: bash
         run: |
           result="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/attempts/${RUN_ATTEMPT}/jobs?per_page=100" | \
@@ -45,10 +46,12 @@ jobs:
           echo "job_result=$result" >> "$GITHUB_OUTPUT"
           if [[ "$result" == "timed_out" ]]; then result="failure"; fi
           echo "result=$result" >> "$GITHUB_OUTPUT"
+          if [[ "$result" != "skipped" && -z "$S3_BUCKET" ]]; then echo "::notice::S3_BUCKET is not set; skipping the Playwright screenshot gallery."; fi
 
   publish:
     needs: result
-    if: needs.result.outputs.result != 'skipped'
+    # The gallery needs S3-compatible storage; without it the job stays off.
+    if: needs.result.outputs.result != 'skipped' && vars.S3_BUCKET != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Everything here is per run, so it never queues; only the history job is serialized.
