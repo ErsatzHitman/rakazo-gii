@@ -329,7 +329,7 @@ describe("daily check-in dispatch restriction", () => {
     };
     expect(await applyTool(ctx as never, name, {}, "call-1")).toEqual({
       error:
-        "Daily check-ins can only ask the user or look into an item with a specialist. Put any reminder in your final reply.",
+        "Daily check-ins can only ask the user, read memory and notes, or start a read-only specialist. Put any reminder in your final reply.",
     });
     expect(audited).toEqual([]);
     // Kept for the log line of a loop this refusal goes on to cause.

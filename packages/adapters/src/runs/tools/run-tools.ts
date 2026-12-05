@@ -240,7 +240,7 @@ async function dispatchTool(
     return refuse(
       refusal(
         "daily_check_in_tool_not_allowed",
-        "Daily check-ins can only ask the user or look into an item with a specialist. Put any reminder in your final reply.",
+        "Daily check-ins can only ask the user, read memory and notes, or start a read-only specialist. Put any reminder in your final reply.",
       ),
     );
   }

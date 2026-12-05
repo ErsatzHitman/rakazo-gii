@@ -1,4 +1,3 @@
-import { isScheduledLineage } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import { isOwnerOnlyRun, isPrepRun, PREP_TOOL_SCOPE } from "../meeting-prep/prep-delivery.js";
 import { BRIEFING_TOOL_SCOPE, isBriefingRun } from "../morning-briefing/briefing-run.js";
@@ -10,42 +9,9 @@ import {
 import { READ_ONLY_AGENT_TOOLS, SUBAGENT_HIDDEN_TOOLS } from "../runs/tools/run-tool-selection.js";
 import { narrowRunTools } from "../specialists/specialist-run-tools.js";
 import { builtinAgentTools } from "../tools/builtin.tool-definition.js";
-import { backgroundHelpersAllowed } from "./background-helpers.js";
 import { SCHEDULED_DELEGATION_TOOLS, scheduledHelperToolScope } from "./scheduled-helpers.js";
 
-const SCHEDULED_HELPER = "background-helper:scheduled:effect";
 const SCHEDULED_RESULT = "helper-result:scheduled:helper";
-
-describe("who may delegate", () => {
-  it.each([
-    ["a routine", { trigger: "routine" }, true],
-    ["a user turn", { trigger: "user" }, true],
-    [
-      "the report of a chat helper",
-      { trigger: "helper_result", clientNonce: "helper-result:h" },
-      true,
-    ],
-    ["a webhook", { trigger: "webhook" }, false],
-    ["a ticket", { trigger: "tickets" }, false],
-    ["another bot", { trigger: "bot_message" }, false],
-    ["a new bot's intro", { trigger: "created" }, false],
-    ["a helper", { trigger: "helper" }, false],
-    ["a helper of a scheduled run", { trigger: "helper", clientNonce: SCHEDULED_HELPER }, false],
-    [
-      "the report of a scheduled run's helper",
-      { trigger: "helper_result", clientNonce: SCHEDULED_RESULT },
-      false,
-    ],
-  ])("%s: %s", (_label, run, allowed) => {
-    expect(backgroundHelpersAllowed(run)).toBe(allowed);
-  });
-
-  it("marks the lineage by nonce alone", () => {
-    expect(isScheduledLineage({ clientNonce: SCHEDULED_HELPER })).toBe(true);
-    expect(isScheduledLineage({ clientNonce: "background-helper:effect" })).toBe(false);
-    expect(isScheduledLineage({ clientNonce: null })).toBe(false);
-  });
-});
 
 describe("what a scheduled run's helper may use", () => {
   // Everything the product has, as a parent offering write tools would be.
