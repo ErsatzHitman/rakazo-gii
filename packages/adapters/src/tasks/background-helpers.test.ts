@@ -18,6 +18,10 @@ vi.mock("@rakazo/db", async (original) => ({
   appendEventInTransaction: vi.fn(async () => ({ seq: 7 })),
 }));
 
+const SCHEDULED_PREFIX = "background-helper:scheduled:";
+const SCHEDULED_HELPER = `${SCHEDULED_PREFIX}effect-0`;
+const SCHEDULED_RESULT = "helper-result:scheduled:helper-0";
+
 const START = {
   name: "scout",
   task: "compare the venues",
@@ -63,6 +67,9 @@ function profileRow(overrides: Record<string, unknown> = {}) {
 function harness(
   overrides: {
     trigger?: string;
+    clientNonce?: string | null;
+    offered?: { name: string; readOnly?: boolean }[];
+    ownerWords?: string;
     threadBotId?: string | null;
     providers?: string[];
     profiles?: Record<string, unknown>[];
@@ -94,7 +101,7 @@ function harness(
       findMany: vi.fn(async (_args: unknown): Promise<{ id: string; blocks: unknown[] }[]> => []),
     },
     thread: { create: vi.fn(async () => ({ id: "helper-thread" })) },
-    task: { create: vi.fn(async () => ({ id: "helper-task" })) },
+    task: { create: vi.fn(async (_args: unknown) => ({ id: "helper-task" })) },
     run: {
       findFirst: vi.fn(async () => null),
       count: vi.fn(async () => 0),
@@ -151,10 +158,18 @@ function harness(
       secretStore: { load: vi.fn(async () => "fake-api-key") },
       billingEnabled: false,
     },
-    run: { id: "run-1", spaceId: "space", userId: "user", trigger: overrides.trigger ?? "user" },
+    run: {
+      id: "run-1",
+      spaceId: "space",
+      userId: "user",
+      trigger: overrides.trigger ?? "user",
+      clientNonce: overrides.clientNonce ?? null,
+    },
     runId: "run-1",
+    tools: { offered: overrides.offered ?? [] },
     bot: { id: "bot" },
     secrets: [],
+    trust: { loadOwnerWords: vi.fn(async () => overrides.ownerWords ?? "") },
     thread: {
       id: "chat",
       botId: overrides.threadBotId === undefined ? "bot" : overrides.threadBotId,
@@ -181,6 +196,50 @@ describe("starting a background helper", () => {
     // It takes the chat's lock, which a snapshot read can hold for a while.
     expect(h.prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       timeout: 20_000,
+    });
+  });
+
+  describe("the owner's original request", () => {
+    function runSubagent(h: ReturnType<typeof harness>) {
+      const call = {
+        name: "run_subagent",
+        args: { name: "scout", task: START.task },
+        executionId: "call-1",
+        effectKey: "effect-1",
+        finish: async (result: unknown) => result,
+      } as unknown as ToolCall;
+      return messagingTools.run_subagent!(h.ctx, call);
+    }
+
+    it("reaches the helper before the Chief's task when the owner's own turn started it", async () => {
+      const h = harness({ ownerWords: "  Just check the first venue  " });
+      await runSubagent(h);
+      const prompt = String(
+        (h.tx.task.create.mock.calls[0] as unknown as [{ data: { prompt: string } }])[0].data
+          .prompt,
+      );
+      expect(prompt).toContain(
+        ["<owner_request>", "Just check the first venue", "</owner_request>"].join("\n"),
+      );
+      expect(prompt.indexOf("<owner_request>")).toBeLessThan(prompt.indexOf(START.task));
+      expect(prompt).toContain(`(not from the user):\n${START.task}`);
+    });
+
+    it("is not sent by a scheduled run that starts a helper, which has no turn from the owner", async () => {
+      const h = harness({
+        trigger: "routine",
+        offered: [{ name: "recall_memory" }, { name: "run_subagent" }],
+        ownerWords: "Run the weekly review",
+      });
+      await expect(runSubagent(h)).resolves.toMatchObject({ ok: true });
+      const prompt = String(
+        (h.tx.task.create.mock.calls[0] as unknown as [{ data: { prompt: string } }])[0].data
+          .prompt,
+      );
+      expect(prompt).toContain("Nobody can answer questions");
+      expect(prompt).not.toContain("owner_request");
+      expect(prompt).not.toContain("Run the weekly review");
+      expect(h.ctx.trust.loadOwnerWords).not.toHaveBeenCalled();
     });
   });
 
@@ -268,9 +327,10 @@ describe("starting a background helper", () => {
   });
 
   it.each([
-    ["a routine", { trigger: "routine" }],
     ["another bot's request", { trigger: "bot_message" }],
     ["a specialist", { trigger: "helper" }],
+    ["a specialist a scheduled run started", { trigger: "helper", clientNonce: SCHEDULED_HELPER }],
+    ["the report of one", { trigger: "helper_result", clientNonce: SCHEDULED_RESULT }],
   ])("refuses to start one from %s", async (_label, overrides) => {
     const h = harness(overrides);
     await expect(startBackgroundHelper(h.ctx, START)).resolves.toEqual({
@@ -304,6 +364,92 @@ describe("starting a background helper", () => {
         }),
       }),
     );
+  });
+
+  describe("from a scheduled run", () => {
+    const OFFERED = [
+      { name: "recall_memory" },
+      { name: "web_fetch" },
+      { name: "write_file" },
+      { name: "run_subagent" },
+      { name: "ask_user" },
+      { name: "mail_search_threads", readOnly: true },
+      { name: "mail_send_message", readOnly: true },
+    ];
+
+    /** What the three kinds of count see, told apart by the filter each one asks with. */
+    function counting(counts: { scheduled?: number; chat?: number; perRun?: number }) {
+      return async ({ where }: { where: Record<string, unknown> }) => {
+        if (where.delegatedFromRunId) return counts.perRun ?? 0;
+        return "OR" in where ? (counts.chat ?? 0) : (counts.scheduled ?? 0);
+      };
+    }
+
+    it("starts a read-only helper limited to what the run was offered", async () => {
+      const h = harness({ trigger: "routine", offered: OFFERED });
+      await expect(startBackgroundHelper(h.ctx, START)).resolves.toMatchObject({ ok: true });
+      expect(h.createRun).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          trigger: "helper",
+          delegatedFromRunId: "run-1",
+          clientNonce: "background-helper:scheduled:effect-1",
+          specialistToolScope: ["recall_memory", "web_fetch", "mail_search_threads"],
+        }),
+        select: { id: true },
+      });
+      expect(h.tx.task.create.mock.calls[0]?.[0]).toMatchObject({
+        data: { prompt: expect.stringContaining("Nobody can answer questions") },
+      });
+    });
+
+    it("narrows a saved specialist further, and never widens it", async () => {
+      const h = harness({
+        trigger: "routine",
+        offered: OFFERED,
+        profiles: [profileRow({ toolScope: ["web", "write_file"] })],
+      });
+      await startBackgroundHelper(h.ctx, { ...START, name: "", specialist: "venue scout" });
+      expect(h.createRun).toHaveBeenCalledWith({
+        data: expect.objectContaining({ specialistToolScope: ["web_fetch"] }),
+        select: { id: true },
+      });
+    });
+
+    it("refuses a fourth helper at once for the bot without queueing", async () => {
+      const h = harness({ trigger: "routine", offered: OFFERED });
+      h.tx.run.count.mockImplementation(counting({ scheduled: 3 }) as never);
+      await expect(startBackgroundHelper(h.ctx, START)).resolves.toEqual({
+        error: expect.stringContaining("cannot start more specialists"),
+      });
+      expect(h.createRun).not.toHaveBeenCalled();
+      expect(h.enqueue).not.toHaveBeenCalled();
+    });
+
+    it("refuses a sixth helper from one run", async () => {
+      const h = harness({ trigger: "routine", offered: OFFERED });
+      h.tx.run.count.mockImplementation(counting({ perRun: 5 }) as never);
+      await expect(startBackgroundHelper(h.ctx, START)).resolves.toMatchObject({
+        error: expect.stringContaining("cannot start more specialists"),
+      });
+      expect(h.createRun).not.toHaveBeenCalled();
+    });
+
+    it("is not held up by the chat's helpers, and holds none of their slots", async () => {
+      const scheduled = harness({ trigger: "routine", offered: OFFERED });
+      scheduled.tx.run.count.mockImplementation(counting({ chat: 8 }) as never);
+      await expect(startBackgroundHelper(scheduled.ctx, START)).resolves.toMatchObject({
+        ok: true,
+      });
+      const chat = harness();
+      chat.tx.run.count.mockImplementation(counting({ scheduled: 3, perRun: 5 }) as never);
+      await expect(startBackgroundHelper(chat.ctx, START)).resolves.toMatchObject({ ok: true });
+      // A chat helper whose nonce is missing still counts against the chat.
+      expect(chat.tx.run.count).toHaveBeenCalledWith({
+        where: expect.objectContaining({
+          OR: [{ clientNonce: null }, { NOT: { clientNonce: { startsWith: SCHEDULED_PREFIX } } }],
+        }),
+      });
+    });
   });
 
   describe("a saved specialist", () => {
@@ -532,12 +678,29 @@ describe("passing a helper's result back in a shared space", () => {
       archived?: boolean;
       attachments?: unknown[];
       botKind?: string | null;
+      /** The scheduled run that started the helper. */
+      scheduledParent?: { clientNonce: string | null; specialistToolScope: unknown };
+      parentGone?: boolean;
+      status?: "completed" | "failed";
     } = {},
   ) {
     const createRun = vi.fn(async (_args: unknown) => ({ id: "wake" }));
     const tx = {
       $queryRaw: vi.fn(async () => []),
-      run: { updateMany: vi.fn(async () => ({ count: 1 })), create: createRun },
+      run: {
+        updateMany: vi.fn(async () => ({ count: 1 })),
+        create: createRun,
+        findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
+          where.id === "helper-run"
+            ? {
+                clientNonce: overrides.scheduledParent ? SCHEDULED_HELPER : "background-helper:e",
+                delegatedFromRunId: "parent-run",
+              }
+            : overrides.scheduledParent && overrides.parentGone !== true
+              ? { id: "parent-run", ...overrides.scheduledParent }
+              : null,
+        ),
+      },
       message: {
         findMany: vi.fn(async () =>
           overrides.attachments ? [{ id: "helper-file", blocks: overrides.attachments }] : [],
@@ -563,7 +726,7 @@ describe("passing a helper's result back in a shared space", () => {
             : { id: "bot" },
         ),
       },
-      task: { create: vi.fn(async () => ({ id: "wake-task" })) },
+      task: { create: vi.fn(async (_args: unknown) => ({ id: "wake-task" })) },
     };
     const prisma = {
       message: { findUnique: vi.fn(async () => ({ threadId: "chat" })) },
@@ -594,9 +757,9 @@ describe("passing a helper's result back in a shared space", () => {
         jobs: { enqueue },
       } as never,
       run,
-      { status: "completed", text: "found three venues" },
+      { status: overrides.status ?? "completed", text: "found three venues" },
     );
-    return { returned, createRun, enqueue, publishSpaceChange };
+    return { returned, createRun, enqueue, publishSpaceChange, tx };
   }
 
   it("returns attached files to the conversation under the result run", async () => {
@@ -642,6 +805,73 @@ describe("passing a helper's result back in a shared space", () => {
     const h = shared({ botKind: null });
     await h.returned;
     expect(h.enqueue).toHaveBeenCalledExactlyOnceWith(runContinueJob("wake"));
+  });
+
+  describe("a helper a scheduled run started", () => {
+    const BRIEFING_SCOPE = ["recall_memory", "reflect_memory", "look_up_notes", "scratchpad_list"];
+
+    it.each([
+      [
+        "a briefing",
+        { clientNonce: "routine:1", specialistToolScope: BRIEFING_SCOPE },
+        BRIEFING_SCOPE,
+      ],
+      [
+        "a daily check-in",
+        { clientNonce: "strategic-initiative:bot:1", specialistToolScope: null },
+        [],
+      ],
+    ])("brings its report back no wider than %s", async (_label, scheduledParent, scope) => {
+      const h = shared({ scheduledParent });
+      await h.returned;
+      expect(h.createRun).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          trigger: "helper_result",
+          clientNonce: "helper-result:scheduled:helper-run",
+          specialistToolScope: scope,
+        }),
+        select: { id: true },
+      });
+      expect(h.tx.task.create.mock.calls[0]?.[0]).toMatchObject({
+        data: { prompt: expect.stringContaining("NO_RESPONSE") },
+      });
+    });
+
+    it("leaves a plain routine's tools as they are", async () => {
+      const h = shared({
+        scheduledParent: { clientNonce: "routine:1", specialistToolScope: null },
+      });
+      await h.returned;
+      expect(h.createRun.mock.calls[0]?.[0]).not.toHaveProperty("data.specialistToolScope");
+    });
+
+    it("reads a parent that is gone or unreadable as asking only", async () => {
+      const gone = shared({
+        scheduledParent: { clientNonce: "routine:1", specialistToolScope: null },
+        parentGone: true,
+      });
+      await gone.returned;
+      const broken = shared({
+        scheduledParent: { clientNonce: "routine:1", specialistToolScope: { not: "a list" } },
+      });
+      await broken.returned;
+      for (const h of [gone, broken])
+        expect(h.createRun).toHaveBeenCalledWith({
+          data: expect.objectContaining({ specialistToolScope: [] }),
+          select: { id: true },
+        });
+    });
+
+    it("only settles its card when it failed, so the scheduled run's own output stands", async () => {
+      const h = shared({
+        scheduledParent: { clientNonce: "routine:1", specialistToolScope: BRIEFING_SCOPE },
+        status: "failed",
+      });
+      await h.returned;
+      expect(h.tx.message.update).toHaveBeenCalledOnce();
+      expect(h.createRun).not.toHaveBeenCalled();
+      expect(h.enqueue).not.toHaveBeenCalledWith(runContinueJob("wake"));
+    });
   });
 
   it.each([

@@ -342,13 +342,19 @@ describe("strategic initiative tool guard", () => {
       { name: "message_user" },
       { name: "computer_shell" },
       { name: "gmail_send" },
+      { name: "run_subagent" },
+      { name: "find_specialist" },
+      { name: "create_specialist" },
+      { name: "scratchpad_list" },
+      { name: "scratchpad_add" },
     ];
+    // A look-up it hands to a read-only specialist, and the own-state reads that specialist needs.
     expect(
       filterStrategicInitiativeTools(tools, {
         trigger: "routine",
         clientNonce: "strategic-initiative:bot-1:123",
       }).map((tool) => tool.name),
-    ).toEqual(["ask_user"]);
+    ).toEqual(["ask_user", "run_subagent", "find_specialist", "scratchpad_list"]);
   });
 
   it("does not filter regular runs", () => {

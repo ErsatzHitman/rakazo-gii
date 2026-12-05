@@ -1,5 +1,5 @@
 import type { AgentToolExecutionObserver } from "@rakazo/adapter-kit";
-import { BACKGROUND_HELPER_TRIGGER, toolResultTaintsRun } from "@rakazo/core";
+import { BACKGROUND_HELPER_TRIGGER, isScheduledLineage, toolResultTaintsRun } from "@rakazo/core";
 import {
   isInternalTermination,
   isTerminatingReplyResult,
@@ -240,7 +240,7 @@ async function dispatchTool(
     return refuse(
       refusal(
         "daily_check_in_tool_not_allowed",
-        "Daily check-ins can only ask the user. Put any reminder in your final reply.",
+        "Daily check-ins can only ask the user, read memory and notes, or start a read-only specialist. Put any reminder in your final reply.",
       ),
     );
   }
@@ -257,7 +257,12 @@ async function dispatchTool(
   }
   // A routine with its owner's computer may run only what it was offered, whatever name the
   // runtime emits. It is offered no catalog or connector tool, so no call of its remaps either.
-  if (ctx.source.ownerComputerRoutine && !ctx.tools.offered.some((tool) => tool.name === name)) {
+  // The same holds for a helper a scheduled run started and the run that brings its report back:
+  // their tools were narrowed in code, so no other name may run.
+  if (
+    (ctx.source.ownerComputerRoutine || isScheduledLineage(ctx.run)) &&
+    !ctx.tools.offered.some((tool) => tool.name === name)
+  ) {
     return refuse(refusal("tool_not_offered", `${name} is not available in this run.`));
   }
   // Only offered tools reach the model, but a runtime can still emit any name, and a connector
