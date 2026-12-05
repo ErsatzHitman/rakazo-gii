@@ -26,7 +26,9 @@ async function specialistTool<T extends object>(
   work: (input: T) => Promise<object>,
   { writes }: { writes: boolean },
 ) {
-  if (!backgroundHelpersAllowed(ctx.run)) {
+  // A scheduled run may look specialists up but never write one, whatever name its model emits:
+  // a saved specialist outlives the run, and the run may have read outside text.
+  if (!backgroundHelpersAllowed(ctx.run) || (writes && ctx.run.trigger === "routine")) {
     return call.finish({ error: SUBAGENT_DELEGATION_UNAVAILABLE });
   }
   const parsed = schema.safeParse(withoutBlankFields(call.args));

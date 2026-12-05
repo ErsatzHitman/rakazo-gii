@@ -163,7 +163,8 @@ function modelTurnRequest(
   const { ctx } = turn;
   const { script, state } = turn.ctx;
   const { effects } = turn.ctx.state;
-  // The prompt names delegation only for a run that was offered the tool.
+  const scheduled = run.trigger === "routine";
+  // The optchat identity names delegation only for a run that was offered the tool.
   const delegates =
     backgroundHelpersAllowed(run) && tools.some((tool) => tool.name === "run_subagent");
   // The scripted runtime interprets the prompt as fixture commands.
@@ -212,7 +213,7 @@ function modelTurnRequest(
         optchat
           ? optchatIdentityInstruction({
               delegates,
-              scheduled: run.trigger === "routine",
+              scheduled,
               specialists: tools.some((tool) => tool.name === FIND_SPECIALIST_TOOL),
               ownInstructions: bot.instructions ?? "",
             })
@@ -262,8 +263,10 @@ function modelTurnRequest(
           : disabledBuiltinTools,
       offeredFleetTools: offeredFleetTools(strategicBuiltins),
       followUpsOffered: followUpsOffered(strategicBuiltins, ownerStartedRun, run.trigger),
-      backgroundHelpersAllowed: delegates,
-      scheduledHelpers: run.trigger === "routine",
+      // A scheduled run is told of delegation only when it was offered the tool. A chat turn keeps
+      // the wording it always had, so its cached prefix does not change.
+      backgroundHelpersAllowed: scheduled ? delegates : backgroundHelpersAllowed(run),
+      scheduledHelpers: scheduled,
       userComputer,
       ...(optchat ? { optchat: true } : {}),
       chatDrawsDiagrams: chatDrawsDiagrams(conversationRun.trigger, nonOwnerChatRun),
