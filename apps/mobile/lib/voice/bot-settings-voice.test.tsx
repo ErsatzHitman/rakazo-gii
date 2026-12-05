@@ -289,6 +289,7 @@ vi.mock("../native/native", () => ({
   useThemedStyles: (createStyles: () => unknown) => createStyles(),
 }));
 vi.mock("../../components/bots/bot-avatar", () => ({ BotAvatar: () => null }));
+vi.mock("../../components/bots/bot-upcoming-card", () => ({ BotUpcomingCard: () => null }));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({
     label,
