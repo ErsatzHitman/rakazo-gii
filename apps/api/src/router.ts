@@ -68,6 +68,7 @@ import { mcpRoutes } from "./routes/mcp.js";
 import { memoryRoutes } from "./routes/memory.js";
 import { messagingRoutes } from "./routes/messaging.js";
 import { modelsRoutes } from "./routes/models.js";
+import { morningBriefingRoutes } from "./routes/morning-briefing.js";
 import { onboardingRoutes } from "./routes/onboarding.js";
 import { organizationsRoutes } from "./routes/organizations.js";
 import { pagesRoutes } from "./routes/pages.js";
@@ -78,6 +79,7 @@ import { specialistProfilesRoutes } from "./routes/specialist-profiles.js";
 import { specialistsRoutes } from "./routes/specialists.js";
 import { spendingLimitRoutes } from "./routes/spending-limit.js";
 import { threadsRoutes } from "./routes/threads.js";
+import { upcomingRoutes } from "./routes/upcoming.js";
 
 export { botIntroPrompt } from "./bots/hidden-turns.prompt.js";
 export { nextConnectionLabel } from "./models/model-credentials.js";
@@ -221,6 +223,8 @@ export function createRouter(deps: RouterDeps) {
     ...computerProviderRoutes(ctx),
     ...memoryRoutes(ctx),
     ...routinesRoutes(ctx),
+    ...upcomingRoutes(ctx),
+    ...morningBriefingRoutes(ctx),
     ...boardsRoutes(ctx),
     ...capabilitiesRoutes(ctx),
     ...mcpRoutes(ctx),

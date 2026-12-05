@@ -245,6 +245,154 @@ describe("tickRoutineWatch", () => {
     ]);
   });
 
+  describe("a calendar watch", () => {
+    function calendarSetup(read: () => unknown) {
+      const made = setup(
+        {},
+        {
+          kind: "tool",
+          tool: "list_calendar_events",
+          args: { windowHours: 36, connectorId: "composio", app: "outlook" },
+          everyMinutes: 5,
+        },
+      );
+      const prisma = made.deps.prisma as unknown as {
+        bot: { findUnique: unknown };
+        connection: { findMany: unknown };
+      };
+      prisma.bot.findUnique = vi.fn(async () => ({ id: "bot-1", userId: "user-1" }));
+      prisma.connection.findMany = vi.fn(async () => [
+        {
+          id: "account-1",
+          connectorId: "composio",
+          organizationId: null,
+          provider: "OUTLOOK",
+          providerRef: "ref",
+          displayName: "Work",
+          status: "connected",
+        },
+      ]);
+      made.deps.connectors = {
+        managed: () => ({
+          calendarProvider: { supportsCalendar: () => true, calendar: async () => read() },
+        }),
+      } as never;
+      return made;
+    }
+    const unavailable = () => ({ status: "unavailable" });
+    const failing = <T extends { watchState: object }>(count: number, routine: T): T => ({
+      ...routine,
+      watchState: { ...routine.watchState, outcome: "failed", retrying: true, failedChecks: count },
+    });
+
+    it("records a failed read, says so once, and checks again after the interval", async () => {
+      const { deps, routine, messages, updateMany } = calendarSetup(unavailable);
+      const first = await tickRoutineWatch(deps, routine, target, scheduledAt);
+      expect(first.run).toBe(false);
+      expect(updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            watchState: expect.objectContaining({ outcome: "failed", failedChecks: 1 }),
+          }),
+        }),
+      );
+      expect(messages).toEqual([
+        expect.objectContaining({
+          blocks: [
+            {
+              kind: "meta",
+              text: "The **Brain check** routine's calendar check failed: Could not read the calendar. I'll keep checking.",
+            },
+          ],
+        }),
+      ]);
+      await tickRoutineWatch(deps, failing(5, routine), target, scheduledAt);
+      expect(messages).toHaveLength(1);
+    });
+
+    it("says it is still failing at the twelfth check and pauses at the twenty-fourth", async () => {
+      const { deps, routine, messages, updateMany } = calendarSetup(unavailable);
+      await tickRoutineWatch(deps, failing(11, routine), target, scheduledAt);
+      expect(JSON.stringify(messages)).toContain("is still failing");
+      updateMany.mockClear();
+      messages.length = 0;
+      await tickRoutineWatch(deps, failing(23, routine), target, scheduledAt);
+      expect(updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ active: false }) }),
+      );
+      expect(JSON.stringify(messages)).toContain("about two hours");
+    });
+
+    it("retries instead of keeping the work half done when the upkeep fails", async () => {
+      const event = {
+        id: "e1",
+        title: "Board",
+        calendar: { source: "connected", accountId: "account-1", calendarId: "cal" },
+        start: "2026-12-04T14:00:00.000Z",
+        end: "2026-12-04T15:00:00.000Z",
+        allDay: false,
+      };
+      const { deps, routine, updateMany } = calendarSetup(() => ({
+        status: "ok",
+        data: { events: [event], truncated: false, calendars: [] },
+      }));
+      deps.connectors = {
+        managed: () => ({
+          calendarProvider: {
+            supportsCalendar: () => true,
+            calendar: async (_c: unknown, operation: { action: string }) =>
+              operation.action === "list_calendars"
+                ? {
+                    status: "ok",
+                    data: {
+                      calendars: [
+                        {
+                          source: "connected",
+                          accountId: "account-1",
+                          calendarId: "cal",
+                          name: "Mine",
+                          accountName: "Work",
+                          writable: true,
+                          owned: true,
+                        },
+                      ],
+                      truncated: false,
+                    },
+                  }
+                : { status: "ok", data: { events: [event], truncated: false } },
+          },
+        }),
+      } as never;
+      const upkeepFails = deps.prisma as unknown as { $transaction: unknown };
+      const original = upkeepFails.$transaction as (fn: unknown) => unknown;
+      let transactions = 0;
+      upkeepFails.$transaction = vi.fn(async (fn: unknown) => {
+        transactions += 1;
+        if (transactions === 1) throw new Error("db down");
+        return original(fn);
+      });
+      const previous = {
+        ...routine.watchState,
+        entries: { gone: "item:{}" },
+        fingerprint: "old",
+      };
+      const tick = await tickRoutineWatch(
+        deps,
+        { ...routine, watchState: previous },
+        target,
+        scheduledAt,
+      );
+      expect(tick.run).toBe(false);
+      expect(updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            watchState: expect.objectContaining({ outcome: "failed", retrying: true }),
+          }),
+        }),
+      );
+    });
+  });
+
   it("clears a corrupt MCP cursor when pausing so the routine can resume", async () => {
     const { deps, routine, updateMany } = setup(
       {},

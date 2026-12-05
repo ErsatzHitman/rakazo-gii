@@ -42,6 +42,25 @@ describe("memory store contract shape", () => {
     });
   });
 
+  it("reads only a path prefix, up to a limit", async () => {
+    const findMany = vi.fn().mockResolvedValue([]);
+    const store = new MarkdownMemoryStore({ memoryDocument: { findMany } } as never);
+    await store.read(
+      { scope: "office_notes", botId: "bot-1", pathPrefix: "people/", limit: 400 },
+      context,
+    );
+    expect(findMany).toHaveBeenCalledWith({
+      where: {
+        spaceId: "workspace-1",
+        scope: "office_notes",
+        botId: "bot-1",
+        path: { startsWith: "people/" },
+      },
+      orderBy: [{ updatedAt: "desc" }, { path: "asc" }],
+      take: 400,
+    });
+  });
+
   it("removes one document by scope, bot and path inside the caller's space", async () => {
     const deleteMany = vi.fn().mockResolvedValue({ count: 1 });
     const store = new MarkdownMemoryStore({ memoryDocument: { deleteMany } } as never);
@@ -59,6 +78,20 @@ describe("memory store contract shape", () => {
         botId: "bot-1",
         path: "projects/retired.md",
       },
+    });
+  });
+
+  it("removes a document only at the revision it was read at", async () => {
+    const deleteMany = vi.fn().mockResolvedValue({ count: 0 });
+    const store = new MarkdownMemoryStore({ memoryDocument: { deleteMany } } as never);
+    await expect(
+      store.remove(
+        { id: "memory-9", expectedRevision: 2, scope: "bot", botId: "bot-1", path: "a.md" },
+        context,
+      ),
+    ).resolves.toEqual({ removed: false });
+    expect(deleteMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ id: "memory-9", revision: 2 }),
     });
   });
 

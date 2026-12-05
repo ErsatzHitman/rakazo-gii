@@ -21,6 +21,10 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "open_path",
   "launch_app",
   "remember",
+  // The Chief's own notes: a lookup is read-only and a write is bounded by the tool itself, which
+  // holds a bulk forget for the owner's card. Neither can wait on a card in an unattended run.
+  "look_up_notes",
+  "update_notes",
   "request_takeover",
   "request_secret",
   "generate_secret",
@@ -31,6 +35,7 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   "schedule_list",
   "schedule_update",
   "schedule_cancel",
+  "wake",
   "list_fleet",
   "organize_bot",
   // The wallet owner approves every purchase in the wallet itself; a card here would ask twice.
@@ -316,6 +321,10 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "recall_memory",
   "reflect_memory",
   "remember",
+  // Notes are the product's own saved state: an update only confirms refs and counts, and a lookup
+  // taints the run in its handler, as recall_memory does.
+  "look_up_notes",
+  "update_notes",
   "render_plot",
   "request_secret",
   "save_memory",
@@ -325,6 +334,7 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "schedule_create",
   "schedule_list",
   "schedule_update",
+  "wake",
   "scratchpad_add",
   "scratchpad_complete",
   "scratchpad_list",
@@ -894,6 +904,12 @@ export function approvalRuleEffectChoices(
 export type ApprovalRuleChoice = { matchKind: "tool"; matchValue: string; label: string };
 
 /**
+ * Built-ins no rule can govern. update_notes stores a redacted request, so a rule that made it ask
+ * would show a card whose approval could not replay the call.
+ */
+const RULELESS_BUILTIN_TOOLS = new Set(["update_notes"]);
+
+/**
  * What the rule picker lists: every built-in tool that has no rule yet, by name. Apps are left out:
  * an app rule matches a kind guessed from the action's name, which some providers' actions lack.
  */
@@ -903,7 +919,7 @@ export function approvalRuleChoices(
   const taken = new Set(
     rules.filter((rule) => rule.matchKind === "tool").map((rule) => rule.matchValue.toLowerCase()),
   );
-  return BUILTIN_TOOL_NAMES.filter((name) => !taken.has(name))
+  return BUILTIN_TOOL_NAMES.filter((name) => !taken.has(name) && !RULELESS_BUILTIN_TOOLS.has(name))
     .map(
       (name): ApprovalRuleChoice => ({
         matchKind: "tool",

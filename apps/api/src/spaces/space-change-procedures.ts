@@ -12,7 +12,9 @@ const SPACE_CHANGE_PROCEDURES: Record<string, readonly SpaceChangeKind[]> = {
   "routines.update": ["routines"],
   "routines.remove": ["routines"],
   "routines.testRun": ["runs"],
+  "upcoming.cancel": ["routines"],
   "connections.watch": ["routines"],
+  "morningBriefing.set": ["routines"],
   // These can queue a run.
   "threads.sendWithRoutines": ["runs"],
   "threads.react": ["runs"],

@@ -638,7 +638,13 @@ describe("routines.update", () => {
 
 describe("routines.remove", () => {
   function fixture() {
-    const routine = { id: "routine-1", botId: "bot-1", spaceId: "space-1", userId: "user-a" };
+    const routine = {
+      id: "routine-1",
+      botId: "bot-1",
+      spaceId: "space-1",
+      userId: "user-a",
+      taskKey: null,
+    };
     const remove = vi.fn(async () => routine);
     const cancel = vi.fn(async () => undefined);
     const router = createRouter({

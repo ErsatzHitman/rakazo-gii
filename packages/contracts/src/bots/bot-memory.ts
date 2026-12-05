@@ -1,6 +1,16 @@
 import * as z from "zod";
 import { Id, MemoryScope } from "../ids.js";
 
+/**
+ * The scope of the Chief's own notes on people, meetings and commitments. Only the Chief's note
+ * tools read and write it, so every other reader, the prompt included, filters on a scope it
+ * names and never sees these documents.
+ */
+export const OFFICE_NOTES_SCOPE = "office_notes";
+
+/** The scopes an owner can see, edit, delete and export as memory documents. */
+export const OWNER_MEMORY_SCOPES = MemoryScope.options;
+
 /** The heading seeded when a bot is created, before it has learned anything. */
 export function initialBotMemory(name: string): string {
   return `# ${name}\n\n`;

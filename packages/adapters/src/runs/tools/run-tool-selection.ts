@@ -8,6 +8,7 @@ import { selectCloudAgentTools } from "../../cloud-agents/cloud-agent-tools-sele
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { selectMemoryTools } from "../../memory/memory-tools.js";
 import { filterImageReturningComputerTools } from "../../models/model-vision.js";
+import { OFFICE_NOTE_TOOL_NAMES } from "../../office-notes/office-notes-access.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { shellDescription } from "../../tools/builtin-computer.tool-definition.js";
 import { searchHistoryThisChat } from "../../tools/builtin-memory.tool-definition.js";
@@ -24,14 +25,15 @@ import {
   filterBuiltinToolsForRun,
   filterBuiltinToolsForThread,
   ROUTINE_RUN_HIDDEN_TOOLS,
-  SCHEDULE_TOOL_NAMES,
 } from "../../tools/schedule-tools.js";
+import { SCHEDULING_TOOL_NAMES } from "../../tools/scheduling-tool-names.js";
 import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
 import {
   backgroundRunToolUnavailableReason,
   createdRunToolUnavailableReason,
   disabledBuiltinToolUnavailableReason,
   groupMessageBotUnavailableReason,
+  officeNotesUnavailableReason,
   routineRunToolUnavailableReason,
 } from "./run-tool-selection.prompt.js";
 import { USER_COMPUTER_SCREEN_TOOLS, USER_COMPUTER_TOOLS } from "./run-tools-user-computer.js";
@@ -56,6 +58,7 @@ export const READ_ONLY_AGENT_TOOLS = new Set([
   DATE_TOOL,
   "recall_memory",
   "reflect_memory",
+  "look_up_notes",
   "schedule_list",
   "scratchpad_list",
   "board_tickets",
@@ -204,6 +207,8 @@ export function selectBuiltinToolsForRun(options: {
   userComputer?: boolean;
   /** Their connected desktop can look at and drive its apps. */
   userComputerScreen?: boolean;
+  /** The Chief's notes on people, meetings and commitments (see officeNotesAccess). */
+  officeNotes?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
   /** This server receives email and the bot has no address yet. */
@@ -266,6 +271,8 @@ export function selectBuiltinToolsForRun(options: {
       (emailMailbox || !EMAIL_INBOX_TOOL_NAMES.has(tool.name)) &&
       ((emailMailbox && options.emailSend) || tool.name !== "send_email") &&
       (emailClaimOffered || tool.name !== "claim_email_address") &&
+      (!OFFICE_NOTE_TOOL_NAMES.has(tool.name) ||
+        (options.officeNotes && !options.messagingChannelRun && !officeNotesTurnedOff(disabled))) &&
       (options.userComputer || tool.name !== "user_computer_shell") &&
       (options.userComputer || options.userComputerScreen || tool.name !== "user_computer_list") &&
       (options.userComputerScreen || !USER_COMPUTER_SCREEN_TOOLS.has(tool.name)) &&
@@ -284,7 +291,7 @@ export function selectBuiltinToolsForRun(options: {
       (!options.ownPromptOnly || OWN_PROMPT_ONLY_TOOLS.has(tool.name)) &&
       (options.meetingTranscriptsAvailable || tool.name !== READ_MEETING_TRANSCRIPT) &&
       (!options.messagingChannelRun ||
-        (!SCHEDULE_TOOL_NAMES.has(tool.name) &&
+        (!SCHEDULING_TOOL_NAMES.has(tool.name) &&
           !SKILL_TOOL_NAMES.has(tool.name) &&
           ![
             "remember",
@@ -320,6 +327,10 @@ function withShellScreenTool<T extends { name: string; description?: string }>(t
   return tools.map((tool) => (tool.name === "shell" ? { ...tool, description } : tool));
 }
 
+/** Turning either notes tool off turns the notes off, so nobody is left holding half of them. */
+const officeNotesTurnedOff = (disabled: ReadonlySet<string>) =>
+  [...OFFICE_NOTE_TOOL_NAMES].some((name) => disabled.has(name));
+
 /**
  * Why each built-in this run was not offered is unavailable, for the model's find_tool and
  * use_tool responses. The first matching reason wins; a built-in dropped for another reason gets
@@ -340,7 +351,10 @@ export function unavailableBuiltinToolReasons(
     if (offeredNames.has(name)) continue;
     if (options.trigger === "created" && !CREATED_RUN_TOOL_NAMES.has(name)) {
       reasons[name] = createdRunToolUnavailableReason(name);
-    } else if (disabled.has(name)) {
+    } else if (
+      disabled.has(name) ||
+      (OFFICE_NOTE_TOOL_NAMES.has(name) && officeNotesTurnedOff(disabled))
+    ) {
       reasons[name] = disabledBuiltinToolUnavailableReason(name);
     } else if (options.groupId && name === "message_bot") {
       reasons[name] = groupMessageBotUnavailableReason(offeredNames.has("handoff_to_bot"));
@@ -348,6 +362,8 @@ export function unavailableBuiltinToolReasons(
       reasons[name] = backgroundRunToolUnavailableReason(name, offeredNames.has("ticket_comment"));
     } else if (options.trigger === "routine" && ROUTINE_RUN_HIDDEN_TOOLS.has(name)) {
       reasons[name] = routineRunToolUnavailableReason(name);
+    } else if (OFFICE_NOTE_TOOL_NAMES.has(name)) {
+      reasons[name] = officeNotesUnavailableReason(name);
     }
   }
   return reasons;

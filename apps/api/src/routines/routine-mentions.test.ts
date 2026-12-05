@@ -90,7 +90,7 @@ describe("routine mention batch endpoint", () => {
       select: { id: true },
     });
     expect(h.findRoutines).toHaveBeenCalledExactlyOnceWith({
-      where: { botId: { in: ids }, spaceId: actor.spaceId },
+      where: { taskKey: null, botId: { in: ids }, spaceId: actor.spaceId },
     });
     expect(h.findOwners).toHaveBeenCalledOnce();
     expect(body[0].routines[0].runsAs).toEqual({ name: "Riley", isViewer: true });

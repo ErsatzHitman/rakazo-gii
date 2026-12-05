@@ -19,6 +19,7 @@ import {
   routineEnded,
   routineEndInZone,
   runBeforeEnd,
+  scrubRoutineRunNotes,
   stableStringify,
   validateRoutineWatch,
   wakeRun,
@@ -32,7 +33,7 @@ import {
   isOneShotRoutineCrons,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { IsolationError, isRecordNotFound, Prisma } from "@rakazo/db";
+import { IsolationError, isRecordNotFound, Prisma, USER_ROUTINES } from "@rakazo/db";
 import { assertRoutineModel } from "../bots/model-pins.js";
 import { assertEmailTrigger } from "../email/bot-email-address.js";
 import { listRoutineRuns } from "../routines/routine-runs.js";
@@ -176,7 +177,11 @@ export function routinesRoutes(ctx: RouterContext) {
           select: { id: true },
         });
         const rows = await deps.prisma.routine.findMany({
-          where: { botId: { in: bots.map((bot) => bot.id) }, spaceId: actor.spaceId },
+          where: {
+            ...USER_ROUTINES,
+            botId: { in: bots.map((bot) => bot.id) },
+            spaceId: actor.spaceId,
+          },
         });
         const views = await routineViews(deps, actor, rows);
         return bots.map((bot) => ({
@@ -225,6 +230,7 @@ export function routinesRoutes(ctx: RouterContext) {
         // Archived bots keep their routines paused, so resolve an active parent before any write.
         const existing = await deps.prisma.routine.findFirst({
           where: {
+            ...USER_ROUTINES,
             id: input.routineId,
             spaceId: context.actor.spaceId,
             bot: { archivedAt: null },
@@ -291,6 +297,11 @@ export function routinesRoutes(ctx: RouterContext) {
           watch?.kind === "mcp" &&
           previousWatch?.kind === "mcp" &&
           stableStringify(watch.mcpEvent) === stableStringify(previousWatch.mcpEvent);
+        // The switch-managed routines run a fixed daily job; a change trigger would run them as one
+        // with their gathering and tool scope.
+        if (existing.builtin && watchChanged && watch) {
+          throw new ClientError("BAD_REQUEST", "This routine runs on a schedule, not on changes.");
+        }
         if (input.watch && !sameMcpEvent) await validateWatch(input.watch, context.actor, bot);
         if (
           crons.length === 0 &&
@@ -536,9 +547,10 @@ export function routinesRoutes(ctx: RouterContext) {
       remove: authed.routines.remove.handler(async ({ context, input }) => {
         // Any member can delete a routine, as they can turn it off.
         const existing = await deps.prisma.routine.findFirst({
-          where: { id: input.routineId, spaceId: context.actor.spaceId },
+          where: { ...USER_ROUTINES, id: input.routineId, spaceId: context.actor.spaceId },
         });
         if (!existing) throw new IsolationError();
+        if (existing.builtin) await scrubRoutineRunNotes(deps.prisma, existing.id);
         await deps.prisma.routine.delete({ where: { id: existing.id } });
         await deps.jobs.cancel(routineJobKey(existing.id));
         await postRoutineNotice(deps, {

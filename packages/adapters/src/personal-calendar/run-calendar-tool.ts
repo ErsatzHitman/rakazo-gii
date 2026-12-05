@@ -86,6 +86,25 @@ async function connectedCalendar(
 
 const unavailable: CalendarResponse = { status: "unavailable" };
 
+/**
+ * Leaves out of what the model reads the attendee digest (kept for change checks) and the
+ * detail only code asks for.
+ */
+function readEvents(response: CalendarResponse): CalendarResponse {
+  if (response.status !== "ok") return response;
+  const parsed = CalendarResults.list_calendar_events.safeParse(response.data);
+  if (!parsed.success) return response;
+  return {
+    ...response,
+    data: {
+      ...parsed.data,
+      events: parsed.data.events.map(
+        ({ attendees: _attendees, details: _details, ...event }) => event,
+      ),
+    },
+  };
+}
+
 function outcome(result: CalendarResponse) {
   if (result.status === "ok") return result;
   const message = {
@@ -120,11 +139,9 @@ export const calendarTool: ToolHandler = async (ctx, call) => {
       ),
     );
   }
-  if (
-    operation.action === "list_calendars" ||
-    operation.action === "list_calendar_events" ||
-    operation.action === "create_calendar_event"
-  )
+  if (operation.action === "list_calendar_events")
+    return call.finish(outcome(readEvents(await connectedCalendar(ctx, operation))));
+  if (operation.action === "list_calendars" || operation.action === "create_calendar_event")
     return call.finish(outcome(await connectedCalendar(ctx, operation)));
   return call.finish(outcome(unavailable));
 };

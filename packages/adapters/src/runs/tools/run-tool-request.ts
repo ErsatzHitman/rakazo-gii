@@ -27,6 +27,7 @@ import {
 } from "../../bots/update-bot-patch.js";
 import { validCloudAgentArgs } from "../../cloud-agents/cloud-agent-tools.js";
 import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
+import { prepareOfficeRecord } from "../../office-notes/office-notes-access.js";
 import { paidRequestEffect, restorePaidRequest } from "../../payments/paid-request.js";
 import type { PurchaseApproval, UncheckedPress } from "../../payments/purchase-gate.js";
 import {
@@ -56,7 +57,7 @@ import {
   resolveBot,
 } from "../../tools/fleet-tools.js";
 import { assertConnectorToolArgs, CATALOG_EXECUTE } from "../../tools/lazy-tool-catalog.js";
-import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
+import { SCHEDULING_TOOL_NAMES } from "../../tools/scheduling-tool-names.js";
 import { SKILL_TOOL_NAMES } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
 import {
@@ -429,7 +430,7 @@ export async function prepareToolRequest(
       "This Space has one assistant, so this tool does not apply.",
     );
   if (
-    (SCHEDULE_TOOL_NAMES.has(name) ||
+    (SCHEDULING_TOOL_NAMES.has(name) ||
       SKILL_TOOL_NAMES.has(name) ||
       SPECIALIST_WRITE_TOOL_NAMES.has(name) ||
       (name === "run_subagent" && String(args.specialist ?? "").trim() !== "") ||
@@ -581,6 +582,13 @@ export async function prepareToolRequest(
     }
   }
   if (name === "update_preferences") request.settingsChange = true;
+  if (name === "update_notes") {
+    const prepared = prepareOfficeRecord(args, nextApprovedTool === name);
+    if ("refusal" in prepared) return refusal(prepared.refusal.code, prepared.refusal.message);
+    request.heldForApproval = prepared.held;
+    request.ignoresAllowRules = prepared.held;
+    request.effectRequest = prepared.effect;
+  }
   if (name === "save_page") {
     const refused = await holdSharedPageSave(ctx, request);
     if (refused) return refused;

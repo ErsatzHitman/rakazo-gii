@@ -13,6 +13,7 @@ import {
   BOT_DESCRIPTION_MAX_LENGTH,
   BOT_INSTRUCTIONS_MAX_LENGTH,
   GROUP_MEMBER_MIN,
+  OFFICE_NOTES_SCOPE,
 } from "@rakazo/contracts";
 import { ACTIVE_RUN_STATUSES, retry } from "@rakazo/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
@@ -506,7 +507,7 @@ export async function destroyBot(
               "scope" = 'user',
               "path" = ${directory} || '/' || "path",
               "updatedAt" = CURRENT_TIMESTAMP
-          WHERE "botId" = ${bot.id}
+          WHERE "botId" = ${bot.id} AND "scope" <> ${OFFICE_NOTES_SCOPE}
         `;
       }
       await tx.botDeletion.create({

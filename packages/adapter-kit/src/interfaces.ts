@@ -1,6 +1,7 @@
 import type { ComputerSize } from "@rakazo/contracts";
 import type { AppWatchPreset } from "./app-watch.js";
 import type { ConnectedCalendarProvider } from "./personal-calendar.js";
+import type { ConnectedMailProvider } from "./personal-mail.js";
 import type {
   AdapterContext,
   AdapterDescriptor,
@@ -333,6 +334,7 @@ export interface ManagedConnectorProvider
   extends ConnectorProvider,
     Omit<ConnectionAuthProvider, "describe"> {
   calendarProvider?: ConnectedCalendarProvider;
+  mailProvider?: ConnectedMailProvider;
   catalog(context: AdapterContext, query?: string): Promise<ConnectorCatalogItem[]>;
   /** The actions one app offers, to show people what connecting it gives bots. */
   listAppTools?(context: AdapterContext, externalId: string): Promise<ConnectorTool[]>;

@@ -25,6 +25,7 @@ const payloadSchemas = {
     scheduledFor: z.string().datetime({ offset: true }),
   }),
   "routine.retry": z.object({ runId: z.string().min(1) }),
+  "routine.prep-check": z.object({ routineId: z.string().min(1) }),
   "computer.update": z.object({ updateId: z.string().min(1) }),
   "computer.sleep": z.object({ computerId: z.string().min(1) }),
   "task.callback": z.object({ taskId: z.string().min(1) }),
@@ -57,6 +58,7 @@ const payloadSchemas = {
   "memory.retain-turn": z.object({
     runId: z.string().min(1),
     messageIds: z.array(z.string().min(1)).optional(),
+    scheduled: z.object({ generation: z.number().int().min(0) }).optional(),
     pending: z
       .object({
         token: z.string().min(1).optional(),
@@ -73,6 +75,7 @@ const payloadSchemas = {
       })
       .optional(),
   }),
+  "office-notes.tidy": z.object({ botId: z.string().min(1) }),
   "messaging.send": z.object({ outboundId: z.string().min(1) }),
   "messaging.inbound_settle": z.object({
     provider: z.string().min(1),
@@ -294,6 +297,16 @@ export function routineRetryJob(runId: string, availableAt: Date): BackgroundJob
     payload: { runId },
     availableAt,
     replaceKey: `routine.retry:${runId}`,
+  };
+}
+
+/** One check per prep routine: each enqueue replaces the pending one. */
+export function prepCheckJob(routineId: string, availableAt: Date): BackgroundJob {
+  return {
+    name: "routine.prep-check",
+    payload: { routineId },
+    availableAt,
+    replaceKey: `routine.prep-check:${routineId}`,
   };
 }
 
@@ -581,6 +594,7 @@ export function memoryRetainTurnJob(
   messageIds: string[] = [],
   options: {
     pending?: BackgroundJobPayloads["memory.retain-turn"]["pending"];
+    scheduled?: { generation: number };
     availableAt?: Date;
   } = {},
 ): BackgroundJob {
@@ -589,6 +603,7 @@ export function memoryRetainTurnJob(
     payload: {
       runId,
       ...(messageIds.length ? { messageIds } : {}),
+      ...(options.scheduled ? { scheduled: options.scheduled } : {}),
       ...(options.pending ? { pending: options.pending } : {}),
     },
     // A slow recovery check must not overwrite a subsequently confirmed operation token.
@@ -596,6 +611,37 @@ export function memoryRetainTurnJob(
       ? memoryRetainTurnRecoveryJobKey(runId)
       : `memory.retain-turn:${runId}${options.pending ? ":settle" : ""}`,
     ...(options.availableAt ? { availableAt: options.availableAt } : {}),
+    maxAttempts: 4,
+  };
+}
+
+export function officeNotesTidyJobKey(botId: string): string {
+  return `office-notes.tidy:${botId}`;
+}
+
+/** How long after a write a Chief's notes are tidied, so a busy day of writes is one tidy. */
+export const OFFICE_NOTES_TIDY_DELAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Tidies one Chief's notes at `availableAt`. A write arms it, and a job already waiting is left
+ * alone, so the first write of a day sets the time and the rest cost nothing. The tidy's own
+ * `rearm` for its next retirement date, which can be months away, holds a separate key: it
+ * replaces its own earlier date, and a write is never kept out by a date that far off. The queue
+ * retries it.
+ */
+export function officeNotesTidyJob(
+  botId: string,
+  availableAt: Date,
+  options: { rearm?: true } = {},
+): BackgroundJob {
+  return {
+    name: "office-notes.tidy",
+    payload: { botId },
+    replaceKey: options.rearm
+      ? `${officeNotesTidyJobKey(botId)}:retire`
+      : officeNotesTidyJobKey(botId),
+    ...(options.rearm ? {} : { keepExisting: true }),
+    availableAt,
     maxAttempts: 4,
   };
 }

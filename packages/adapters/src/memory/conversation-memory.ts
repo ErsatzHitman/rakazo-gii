@@ -8,6 +8,7 @@ import { memoryRetainTurnJob } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
 import {
+  CHIEF_KIND,
   effectiveMemoryScope,
   isPartialReplyClientNonce,
   loadMessageAuthor,
@@ -16,6 +17,13 @@ import {
   storedMessageBlocks,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { SCHEDULED_RUN_LABEL } from "../office-notes/office-notes.prompt.js";
+import { isPrivateSpace } from "../office-notes/office-notes-access.js";
+import {
+  MAX_NOTE_LINES_CHARS,
+  officeNoteLinesForRun,
+} from "../office-notes/office-notes-retain.js";
+import { isStrategicInitiativeRun } from "../routines/strategic-initiative.js";
 import { messageBlocksText } from "../runs/assembly/run-replies.prompt.js";
 import {
   isUserProgressClientNonce,
@@ -51,6 +59,46 @@ export function retainsConversationTurn(input: {
     CONVERSATION_MEMORY_TRIGGERS.has(input.trigger) &&
     Boolean(input.sourceMessageId) &&
     (input.threadBotId === input.runBotId || input.threadGroupId !== null)
+  );
+}
+
+/**
+ * The facts a scheduled run must show before it teaches the memory provider anything. Callers
+ * also check `isPrivateSpace`, which needs the database.
+ */
+export interface ScheduledRunFacts {
+  trigger: string;
+  runBotId: string;
+  runUserId: string;
+  botKind: string | null;
+  botUserId: string;
+  threadBotId: string | null;
+  threadGroupId: string | null;
+  threadExternalConversationId: string | null;
+  strategic: boolean;
+  prep: boolean;
+  ownerComputerRoutine: boolean;
+  provider: SemanticMemoryProvider | null;
+}
+
+/**
+ * The Chief's own scheduled work in the owner's own thread, in a Space only they can read:
+ * what it read in mail and calendar is remembered as derived facts. A briefing restates memory
+ * to the owner alone, so it teaches nothing back, and a strategic sweep or a run on the owner's
+ * computer never does.
+ */
+export function retainsScheduledRun(input: ScheduledRunFacts): boolean {
+  return (
+    input.provider?.retainConversation !== undefined &&
+    input.trigger === "routine" &&
+    input.botKind === CHIEF_KIND &&
+    input.runUserId === input.botUserId &&
+    input.threadBotId === input.runBotId &&
+    input.threadGroupId === null &&
+    input.threadExternalConversationId === null &&
+    !input.strategic &&
+    !input.prep &&
+    !input.ownerComputerRoutine
   );
 }
 
@@ -188,6 +236,7 @@ export async function retainRunConversation(
   deps: RetainDeps & { jobs: JobPublisher },
   runId: string,
   answeredMessageIds: readonly string[] = [],
+  options: { scheduled?: { generation: number } } = {},
 ): Promise<RetainTurnResult> {
   const done: RetainTurnResult = {};
   const run = await deps.prisma.run.findUnique({
@@ -199,8 +248,15 @@ export async function retainRunConversation(
       threadId: true,
       userId: true,
       sourceMessageId: true,
+      trigger: true,
+      clientNonce: true,
+      specialistToolScope: true,
+      startedAt: true,
+      createdAt: true,
     },
   });
+  if (options.scheduled)
+    return run ? retainScheduledRun(deps, run, options.scheduled.generation) : done;
   if (!run?.sourceMessageId) return done;
   const thread = await deps.prisma.thread.findUnique({
     where: { id: run.threadId },
@@ -329,11 +385,46 @@ export async function retainRunConversation(
   ) {
     return done;
   }
+  return submitRetainedTurns(deps, {
+    run,
+    thread,
+    bot,
+    provider,
+    connectionIdentity,
+    scope: configured.defaultScope,
+    userName: author?.name || "the user",
+    conversation: thread.groupId ? "group" : "direct",
+    turns,
+  });
+}
+
+type RetainSubmission = {
+  run: RetainRun;
+  thread: { historyCompactionGeneration: number };
+  bot: { name: string; memoryScope: Parameters<typeof effectiveMemoryScope>[0] };
+  provider: SemanticMemoryProvider;
+  connectionIdentity: string;
+  scope: Parameters<typeof effectiveMemoryScope>[1];
+  userName: string;
+  conversation: "direct" | "group" | "scheduled";
+  turns: SemanticMemoryConversationTurn[];
+};
+
+/**
+ * Cleanup is scheduled before submitting any data, then the turns go to the provider. Shared by
+ * conversations and scheduled work, so both keep the same clear and purge guarantees.
+ */
+async function submitRetainedTurns(
+  deps: RetainDeps & { jobs: JobPublisher },
+  input: RetainSubmission,
+): Promise<RetainTurnResult> {
+  const { run, thread, bot, provider, turns } = input;
+  const runId = run.id;
   const generation = thread.historyCompactionGeneration;
   const context = retainContext(run);
   const pending: PendingTurn = {
     generation,
-    connectionIdentity,
+    connectionIdentity: input.connectionIdentity,
     source: { spaceId: run.spaceId, userId: run.userId, botId: run.botId, threadId: run.threadId },
   };
   // Persist cleanup before the network side effect. If this process dies before saving the
@@ -344,14 +435,14 @@ export async function retainRunConversation(
       availableAt: new Date(Date.now() + 5_000),
     }),
   );
-  const result = await provider.retainConversation(
+  const result = await provider.retainConversation!(
     {
       botId: run.botId,
       botName: bot.name || "the assistant",
-      userName: author?.name || "the user",
-      scope: effectiveMemoryScope(bot.memoryScope, configured.defaultScope),
+      userName: input.userName,
+      scope: effectiveMemoryScope(bot.memoryScope, input.scope),
       threadId: run.threadId,
-      conversation: thread.groupId ? "group" : "direct",
+      conversation: input.conversation,
       generation,
       runId,
       turns,
@@ -361,7 +452,7 @@ export async function retainRunConversation(
   if (!result.ok && result.accountRefused) {
     // No retry can store it. The recovery job stays: an earlier attempt may still have stored it.
     warnMemoryAccountRefused("retain", result.error);
-    return done;
+    return {};
   }
   // Retrying is safe: the provider makes a repeated turn a no-op.
   if (!result.ok) throw new Error(result.error);
@@ -376,6 +467,130 @@ export async function retainRunConversation(
   }
   // Replace the pre-submission watchdog even when the provider stored synchronously.
   return { pending };
+}
+
+type ScheduledRunRow = {
+  id: string;
+  spaceId: string;
+  botId: string;
+  threadId: string;
+  userId: string;
+  trigger: string;
+  clientNonce: string | null;
+  specialistToolScope: unknown;
+  startedAt: Date | null;
+  createdAt: Date;
+};
+
+/**
+ * Teaches the memory provider what a scheduled run said and recorded, as two turns: a fixed label
+ * saying a schedule started it, then the run's replies and the notes it wrote. The run's own
+ * instructions and everything it read are never sent. Every condition is checked again from
+ * stored rows, since the job runs after the routine may be gone.
+ */
+async function retainScheduledRun(
+  deps: RetainDeps & { jobs: JobPublisher },
+  run: ScheduledRunRow,
+  startedGeneration: number,
+): Promise<RetainTurnResult> {
+  const done: RetainTurnResult = {};
+  const [thread, bot, configured] = await Promise.all([
+    deps.prisma.thread.findUnique({
+      where: { id: run.threadId },
+      select: {
+        botId: true,
+        groupId: true,
+        externalConversationId: true,
+        spaceId: true,
+        historyCompactionGeneration: true,
+      },
+    }),
+    deps.prisma.bot.findUnique({
+      where: { id: run.botId },
+      select: { name: true, memoryScope: true, userId: true, kind: true },
+    }),
+    deps.memoryProviders.resolve(run.spaceId),
+  ]);
+  const provider = configured?.provider;
+  if (!thread || !bot || !configured || thread.spaceId !== run.spaceId) return done;
+  // A clear since the run started erased its replies but not the notes it wrote.
+  if (thread.historyCompactionGeneration !== startedGeneration) return done;
+  const facts: ScheduledRunFacts = {
+    trigger: run.trigger,
+    runBotId: run.botId,
+    runUserId: run.userId,
+    botKind: bot.kind,
+    botUserId: bot.userId,
+    threadBotId: thread.botId,
+    threadGroupId: thread.groupId,
+    threadExternalConversationId: thread.externalConversationId,
+    strategic: isStrategicInitiativeRun(run),
+    // Prep and other scoped runs carry a tool scope; the owner's computer was decided at enqueue.
+    prep: run.specialistToolScope != null,
+    ownerComputerRoutine: false,
+    provider: provider ?? null,
+  };
+  if (!retainsScheduledRun(facts) || !(await isPrivateSpace(deps.prisma, run))) return done;
+  const connectionIdentity = provider?.connectionIdentity;
+  if (!connectionIdentity?.trim()) {
+    throw new Error("Conversation retention requires a stable connection identity.");
+  }
+  const [replies, notes, author] = await Promise.all([
+    deps.prisma.message.findMany({
+      where: { runId: run.id, threadId: run.threadId, role: "bot" },
+      orderBy: { seq: "asc" },
+      select: { id: true, seq: true, blocks: true, createdAt: true, clientNonce: true },
+    }),
+    officeNoteLinesForRun(deps.prisma, run),
+    loadMessageAuthor(deps.prisma, run.userId),
+  ]);
+  const started = run.startedAt ?? run.createdAt;
+  const said: SaidMessage[] = replies
+    .filter(
+      (reply) =>
+        !isPartialReplyClientNonce(reply.clientNonce) &&
+        !isUserProgressClientNonce(reply.clientNonce),
+    )
+    .map((reply) => ({ ...reply, role: "assistant" as const }));
+  if (notes.lines.length) {
+    said.push({
+      id: `office-notes:${run.id}`,
+      seq: (said.at(-1)?.seq ?? 0) + 1,
+      blocks: [{ kind: "text", text: excerpt(notes.lines.join("\n"), MAX_NOTE_LINES_CHARS) }],
+      createdAt: notes.latest ?? started,
+      role: "assistant",
+    });
+  }
+  const selected = capConversationWindow(said).sort((a, b) => a.seq - b.seq);
+  const content = selected
+    .map((message) => message.text?.content ?? "")
+    .filter(Boolean)
+    .join("\n\n");
+  // A silent run that recorded nothing has nothing to teach.
+  if (!content) return done;
+  return submitRetainedTurns(deps, {
+    run,
+    thread,
+    bot,
+    provider: provider!,
+    connectionIdentity,
+    scope: configured.defaultScope,
+    userName: author?.name || "the user",
+    conversation: "scheduled",
+    turns: [
+      {
+        role: "user",
+        content: SCHEDULED_RUN_LABEL.content,
+        timestamp: started.toISOString(),
+        speaker: SCHEDULED_RUN_LABEL.speaker,
+      },
+      {
+        role: "assistant",
+        content,
+        timestamp: (selected.at(-1)?.createdAt ?? started).toISOString(),
+      },
+    ],
+  });
 }
 
 /**

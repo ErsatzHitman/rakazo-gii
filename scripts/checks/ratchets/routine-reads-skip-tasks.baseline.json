@@ -1,0 +1,23 @@
+{
+  "apps/api/src/account/ai-consent.ts": 1,
+  "apps/api/src/bots/agent-import.ts": 1,
+  "apps/api/src/bots/model-pins.ts": 3,
+  "apps/api/src/email/email-inbound.ts": 1,
+  "apps/api/src/messaging/messaging-inbound.ts": 1,
+  "apps/api/src/routes/routines.ts": 2,
+  "apps/api/src/routines/app-watch.ts": 2,
+  "apps/api/src/routines/routine-resume.ts": 2,
+  "apps/api/src/routines/routines.ts": 1,
+  "apps/api/src/webhooks/github-webhook.ts": 1,
+  "apps/api/src/webhooks/webhook.ts": 1,
+  "packages/adapters/src/bots/child-bots.ts": 2,
+  "packages/adapters/src/routines/routine-backoff.ts": 1,
+  "packages/adapters/src/routines/routine-end.ts": 1,
+  "packages/adapters/src/routines/routine-owner-computer.ts": 1,
+  "packages/adapters/src/runs/assembly/run-trust.ts": 1,
+  "packages/adapters/src/runs/tools/run-review-context.ts": 1,
+  "packages/adapters/src/runs/wakeups/job-reconciler.ts": 1,
+  "packages/adapters/src/runtime/pi/models/pi-live-catalog.ts": 1,
+  "packages/adapters/src/tools/fleet-tools.ts": 1,
+  "packages/adapters/src/tools/skill-tools.ts": 1
+}

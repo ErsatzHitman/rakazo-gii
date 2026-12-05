@@ -7,7 +7,9 @@ import type {
   ConnectionCatalogItem,
   HistoryToolStep,
   LifecycleEmailKind,
+  MemoryScope,
   ModelApiProtocol,
+  OFFICE_NOTES_SCOPE,
   PurchaseCardField,
   SandboxKind,
   ToolQuestion,
@@ -430,10 +432,20 @@ export interface ConnectorCapabilities {
 
 export type ConnectorCatalogItem = ConnectionCatalogItem;
 
+/**
+ * Where a stored memory document lives: the owner's `bot` and `user` memory, or the Chief's own
+ * notes, which only the note tools read and write.
+ */
+export type MemoryDocumentScope = MemoryScope | typeof OFFICE_NOTES_SCOPE;
+
 export interface MemoryReadRequest {
-  scope: "bot" | "user";
+  scope: MemoryDocumentScope;
   botId?: string;
   path?: string;
+  /** Only documents whose path starts with this, such as `people/`. */
+  pathPrefix?: string;
+  /** At most this many documents, most recently updated first. */
+  limit?: number;
 }
 
 export interface MemorySnapshot {
@@ -470,7 +482,7 @@ export class MemoryRevisionConflictError extends Error {
 }
 
 export interface MemoryCommitRequest {
-  scope: "bot" | "user";
+  scope: MemoryDocumentScope;
   botId?: string;
   path: string;
   content: string;
@@ -483,7 +495,9 @@ export interface MemoryCommitRequest {
 export interface MemoryRemoveRequest {
   /** When set, only this exact document is removed, never a newer one at the same path. */
   id?: string;
-  scope: "bot" | "user";
+  /** When set, the document is removed only if it still has this revision. */
+  expectedRevision?: number;
+  scope: MemoryDocumentScope;
   botId?: string;
   path: string;
 }
@@ -596,8 +610,12 @@ export interface SemanticMemoryConversationRequest {
   botId: string;
   botName: string;
   userName: string;
-  /** The bot's own chat with its person, or a group chat with other bots. */
-  conversation: "direct" | "group";
+  /**
+   * The bot's own chat with its person, a group chat with other bots, or notes from its own
+   * scheduled work: the turns are then a fixed label and what the run said and recorded, derived
+   * from connected apps. Providers learn from them as facts, never as the person's instructions.
+   */
+  conversation: "direct" | "group" | "scheduled";
   /** The bot's effective memory scope; shared also pools the turn with the Space's other bots. */
   scope: DurableMemoryScope;
   threadId: string;
@@ -1092,6 +1110,8 @@ export interface BackgroundJobPayloads {
   "routine.wakeup": { routineId: string; scheduledFor: string };
   /** Run a failed routine run once more; the payload names the failed run. */
   "routine.retry": { runId: string };
+  /** Post the reminder for a meeting prep whose run did not deliver one. */
+  "routine.prep-check": { routineId: string };
   "computer.sleep": { computerId: string };
   /** Tell an API caller's callback address that its task settled; rechecks until it does. */
   "task.callback": { taskId: string };
@@ -1126,6 +1146,12 @@ export interface BackgroundJobPayloads {
   "memory.retain-turn": {
     runId: string;
     messageIds?: string[];
+    /**
+     * The run was the Chief's own scheduled work, which has no message to answer. Decided when
+     * the run finished, because a spent routine no longer says so. `generation` is the chat's
+     * clear count when the run started: a later clear drops the turn instead of teaching it.
+     */
+    scheduled?: { generation: number };
     pending?: {
       token?: string;
       /** Submission may have started but its response was not durably handed off. */
@@ -1136,6 +1162,8 @@ export interface BackgroundJobPayloads {
       source: { spaceId: string; userId: string; botId: string; threadId: string };
     };
   };
+  /** Tidy one Chief's notes on people, meetings and commitments; re-armed by its own writes. */
+  "office-notes.tidy": { botId: string };
   /** Backup for one recorded outgoing chat message, and the conversation queued behind it. */
   "messaging.send": { outboundId: string };
   /**

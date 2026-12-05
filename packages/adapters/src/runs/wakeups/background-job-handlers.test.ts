@@ -120,6 +120,19 @@ describe("createBackgroundJobHandlers", () => {
     );
   });
 
+  it("checks that a meeting preparation reached the owner as the routine's tenant, and does nothing for a routine that is gone", async () => {
+    const checkPrepDelivery = vi.fn(async () => undefined);
+    const make = (row: typeof owner | null) =>
+      createBackgroundJobHandlers({
+        executor: { checkPrepDelivery },
+        prisma: { routine: { findUnique: vi.fn(async () => row) } },
+      } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+    await make(null)["routine.prep-check"]({ routineId: "gone" });
+    expect(checkPrepDelivery).not.toHaveBeenCalled();
+    await make(owner)["routine.prep-check"]({ routineId: "routine-1" });
+    expect(checkPrepDelivery).toHaveBeenCalledExactlyOnceWith("routine-1");
+  });
+
   it("signals the run's Space even when its turn throws", async () => {
     const { handlers, continueRun, publishSpaceChange } = chatHandlers();
     continueRun.mockRejectedValueOnce(new Error("setup failed"));
@@ -466,6 +479,38 @@ it("drains the previous release's messaging credential cleanup jobs the same way
     "retired-ref",
     expect.objectContaining({ recordId: "install-a" }),
   );
+});
+
+describe("office-notes.tidy", () => {
+  const tidy = (
+    bot: { kind: string | null; archivedAt: Date | null } | null,
+    configured = true,
+  ) => {
+    const jobs = { enqueue: vi.fn(async (_job: BackgroundJob) => undefined) };
+    const prisma = {
+      bot: { findUnique: vi.fn(async () => (bot ? { ...owner, ...bot } : null)) },
+      memoryDocument: { findMany: vi.fn(async () => []) },
+      user: { findUnique: vi.fn(async () => ({ timezone: "UTC" })) },
+    };
+    const handlers = createBackgroundJobHandlers({
+      prisma,
+      jobs,
+      memory: configured ? { read: vi.fn(), commit: vi.fn(), remove: vi.fn() } : undefined,
+      officeNotesKey: configured ? "key" : undefined,
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+    return { handle: handlers["office-notes.tidy"], prisma };
+  };
+
+  it("does nothing for an archived bot, one that is not a Chief, or a worker without notes", async () => {
+    for (const made of [
+      tidy({ kind: "chief", archivedAt: new Date() }),
+      tidy({ kind: "specialist", archivedAt: null }),
+      tidy({ kind: "chief", archivedAt: null }, false),
+    ]) {
+      await made.handle({ botId: "bot-1" });
+      expect(made.prisma.memoryDocument.findMany).not.toHaveBeenCalled();
+    }
+  });
 });
 
 describe("memory.retain-turn", () => {

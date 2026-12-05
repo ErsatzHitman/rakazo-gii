@@ -62,6 +62,8 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "save_memory",
   "recall_memory",
   "reflect_memory",
+  "look_up_notes",
+  "update_notes",
   "schedule_create",
   "schedule_list",
   "search_history",
@@ -86,7 +88,7 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ],
   ["skills", (name) => name.startsWith("skill_")],
   ["calendar", (name) => /calendar|reminder/.test(name)],
-  ["schedules", (name) => name.startsWith("schedule_")],
+  ["schedules", (name) => name.startsWith("schedule_") || name === "wake"],
   ["memory", (name) => name.includes("memory")],
   [
     "media",

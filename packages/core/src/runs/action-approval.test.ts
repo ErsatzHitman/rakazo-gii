@@ -1187,6 +1187,16 @@ it("classifies schedule_update like schedule_create", () => {
   }
 });
 
+it("never asks about the Chief's notes and offers no rule for the one that writes", () => {
+  for (const name of ["look_up_notes", "update_notes"]) {
+    expect(toolRequiresApproval(name, false)).toBe(false);
+    expect(toolResultTaintsRun(name)).toBe(false);
+  }
+  const names = approvalRuleChoices([]).map((choice) => choice.matchValue);
+  expect(names).toContain("look_up_notes");
+  expect(names).not.toContain("update_notes");
+});
+
 it("requires human confirmation to approve an agent connection", () => {
   expect(toolRequiresExplicitApproval("respond_agent_connection")).toBe(true);
   expect(toolRequiresApproval("respond_agent_connection", false)).toBe(true);

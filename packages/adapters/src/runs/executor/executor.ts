@@ -4,6 +4,7 @@ import { retryWhileDatabaseUnavailable } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import { createBrowserProvider } from "../../browser/browser-provider-factory.js";
 import { createMediaGenerationProvider } from "../../media/media-generation-factory.js";
+import { checkPrepDelivery } from "../../meeting-prep/prep-delivery.js";
 import { createPaidServiceProvider } from "../../payments/paid-services-factory.js";
 import { promptTaskCallback } from "../../tasks/task-callbacks.js";
 import { createWebProvider } from "../../web/web-provider-factory.js";
@@ -82,6 +83,7 @@ export function createRunExecutor(executorDeps: ExecutorDeps) {
       baseDeps,
     ),
     retryRoutineRun: retryRoutineRun.bind(undefined, baseDeps),
+    checkPrepDelivery: checkPrepDelivery.bind(undefined, baseDeps),
 
     async continueRun(runId: string, workerId: string, onRunStarted?: () => void) {
       const run = await findContinuableRun(baseDeps, endRunConnectorState, runId);

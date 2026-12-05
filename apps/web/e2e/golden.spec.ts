@@ -168,7 +168,7 @@ test("takeover, routine, plugins, and export are reachable", async ({ page }, te
   await expect(page.getByTestId("connection-accounts")).toBeVisible();
   await expect(page.getByTestId("connection-tools")).toBeVisible();
 
-  const watch = detail.getByRole("switch", { name: "Watch for new items", exact: true });
+  const watch = detail.getByRole("switch", { name: "Watch for changes", exact: true });
   await expect(watch).not.toBeChecked();
   await watch.click();
   await expect(watch).toBeChecked();

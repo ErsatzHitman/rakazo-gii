@@ -11,6 +11,7 @@ import { bestEffort } from "@rakazo/logging";
 import { loadBotGroupDirectory } from "../../bots/group-handoff.js";
 import { parsePlaybook } from "../../bots/teaching-session.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
+import { officeNotesRecording } from "../../office-notes/office-notes-access.js";
 import { routineEnded } from "../../routines/routine-end.js";
 import { lateRoutineRunInstruction } from "../../routines/routine-lateness.prompt.js";
 import { routineRunInstruction } from "../../routines/routine-run.prompt.js";
@@ -417,6 +418,7 @@ export async function buildTurnPrompt(
       ownerComputerRoutine ? undefined : routine?.name,
       parts.records.historyReach === "recent",
       routine ? routineEnded(routine) : false,
+      officeNotesRecording(parts.tools.officeNotes, parts.tools.tools),
     );
     if (routine && lateSince)
       lateRoutineNote = lateRoutineRunInstruction(lateSince, executionStartedAt, routine.timezone);

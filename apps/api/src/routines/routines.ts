@@ -4,10 +4,10 @@ import type { OwnerComputerRefusal } from "@rakazo/adapters";
 import {
   botEventRoutines,
   firstWatchCheck,
+  lastCheckView,
   listAgentSkillRecords,
   ownerComputerRefusal,
   parseRoutineWatch,
-  parseRoutineWatchState,
   routineComputerFingerprint,
   routineGroupThreadId,
   routineRunModelPin,
@@ -23,7 +23,7 @@ import {
   routineScheduleDelayed,
 } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "@rakazo/db";
-import { IsolationError } from "@rakazo/db";
+import { IsolationError, USER_ROUTINES } from "@rakazo/db";
 import type { RouterDeps } from "../router.js";
 import type { RouterContext } from "../routes/context.js";
 
@@ -132,7 +132,7 @@ export function mapRoutine(row: {
     modelId: row.modelId ?? null,
     thinkingLevel: (row.thinkingLevel as Routine["thinkingLevel"]) ?? null,
     watch: parseRoutineWatch(row.watch),
-    watchState: parseRoutineWatchState(row.watchState),
+    watchState: lastCheckView(row.watchState),
     lastRunAt: row.lastRunAt?.toISOString() ?? null,
     nextRunAt: row.nextRunAt?.toISOString() ?? null,
     endsAt: row.endsAt?.toISOString() ?? null,
@@ -261,7 +261,7 @@ export async function routineView(
 /** Only a routine's owner changes it; other members may turn it on or off (see routines.update). */
 export async function listRoutinesDto(deps: RouterDeps, actor: Actor, botId: string) {
   const rows = await deps.prisma.routine.findMany({
-    where: { botId, spaceId: actor.spaceId },
+    where: { ...USER_ROUTINES, botId, spaceId: actor.spaceId },
   });
   return routineViews(deps, actor, rows);
 }
@@ -296,7 +296,7 @@ export async function routineTestTarget(
   routineId: string,
 ) {
   const routine = await prisma.routine.findFirst({
-    where: { id: routineId, spaceId: actor.spaceId },
+    where: { ...USER_ROUTINES, id: routineId, spaceId: actor.spaceId },
   });
   if (!routine) throw new IsolationError();
   const bot = await repos.getBot(actor, routine.botId);

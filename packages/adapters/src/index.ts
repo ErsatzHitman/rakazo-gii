@@ -110,6 +110,8 @@ export * from "./media/media-generation-provider.js";
 export * from "./media/media-model-choices.js";
 export * from "./media/media-usage.js";
 export * from "./media/media-video-poll.js";
+export { deleteAppPreparations } from "./meeting-prep/prep-switch-off.js";
+export { scrubRoutineRunNotes } from "./meeting-prep/routine-notes-scrub.js";
 export * from "./meetings/calendar/calendar-notifications.js";
 export * from "./meetings/calendar/calendar-service.js";
 export * from "./meetings/meeting-provider.js";
@@ -158,6 +160,13 @@ export * from "./models/model-selection.js";
 export * from "./models/model-settings.js";
 export * from "./models/model-vision.js";
 export { MODEL_CANNOT_SEE_MESSAGE } from "./models/model-vision.prompt.js";
+export { gatherBriefingFacts } from "./morning-briefing/briefing-gather.js";
+export { BRIEFING_TOOL_SCOPE } from "./morning-briefing/briefing-run.js";
+export {
+  briefingTaskText,
+  MORNING_BRIEFING_NAME,
+  MORNING_BRIEFING_PROMPT,
+} from "./morning-briefing/morning-briefing.prompt.js";
 export { dispatcherFetch } from "./network/undici-fetch.js";
 export * from "./notifications/expo-push.js";
 export * from "./notifications/push-token-store.js";
@@ -170,6 +179,12 @@ export * from "./payments/payment-wallet-factory.js";
 export * from "./payments/payment-wallets.js";
 export * from "./payments/purchase-poll.js";
 export * from "./payments/purchase-service.js";
+export { calendarMonitorPrompt } from "./personal-calendar/calendar-monitor.prompt.js";
+export {
+  CALENDAR_WATCH_TOOL,
+  calendarWatchArgs,
+  isCalendarWatch,
+} from "./personal-calendar/calendar-watch.js";
 export * from "./personal-calendar/native-calendar.js";
 export * from "./providers/billing/stripe/stripe-billing.js";
 export * from "./providers/cloud-agent/cursor/cursor-cloud-agent.js";
@@ -216,6 +231,11 @@ export * from "./providers/web/keenable/keenable-web.js";
 export * from "./providers/web/keyless-http/keyless-http-web.js";
 export * from "./providers/web/parallel/parallel-web.js";
 export { appMonitorPrompt } from "./routines/app-monitor.prompt.js";
+export {
+  cancelUpcoming,
+  listUpcoming,
+  publishUpcoming,
+} from "./routines/chief-tasks.js";
 export * from "./routines/release-watch.js";
 export { releaseRoutineBackoffs } from "./routines/routine-backoff.js";
 export {

@@ -18,6 +18,7 @@ it("marks only the reads a change kind covers as stale", async () => {
     history: key("routines", "history"),
     usage: key("usage", "breakdown"),
     routines: key("routines", "list"),
+    upcoming: key("upcoming", "list"),
     bots: key("bots", "list"),
     specialists: key("specialists", "list"),
   };
@@ -30,7 +31,14 @@ it("marks only the reads a change kind covers as stale", async () => {
   await spaceChanged("runs", client);
   expect(invalidated()).toEqual(["runs", "history", "usage", "specialists"]);
   await spaceChanged("routines", client);
-  expect(invalidated()).toEqual(["runs", "history", "usage", "routines", "specialists"]);
+  expect(invalidated()).toEqual([
+    "runs",
+    "history",
+    "usage",
+    "routines",
+    "upcoming",
+    "specialists",
+  ]);
 });
 
 it("tells a listener only about its own kind, until it stops", async () => {

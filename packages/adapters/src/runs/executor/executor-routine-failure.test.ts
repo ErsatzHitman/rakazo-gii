@@ -11,6 +11,8 @@ import { countUnreadInboxChats } from "@rakazo/db";
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type * as ComputerLifecycleModule from "../../computers/computer-lifecycle.js";
+import { PREP_TOOL_SCOPE } from "../../meeting-prep/prep-delivery.js";
+import { prepKey } from "../../meeting-prep/prep-source.js";
 import { createRunExecutor } from "./executor.js";
 
 vi.mock("../../computers/computer-lifecycle.js", async (importOriginal) => ({
@@ -28,6 +30,7 @@ vi.mock("@rakazo/db", async (importOriginal) => ({
 
 const NOW = new Date("2026-03-02T09:00:00.000Z");
 const MINUTE = 60_000;
+const PREP_CALENDAR = { connectorId: "composio", app: "outlook", calendarId: "cal-a" };
 
 interface Scenario {
   error?: Error;
@@ -54,6 +57,7 @@ interface Scenario {
   setupFailsOnce?: boolean;
   oneShot?: boolean;
   endsAt?: Date;
+  prep?: boolean;
 }
 
 async function failRun(scenario: Scenario) {
@@ -77,6 +81,7 @@ async function failRun(scenario: Scenario) {
     lateSince: scenario.lateSince ?? null,
     leaseFence: 0,
     startedAt: scenario.startedAt ?? null,
+    ...(scenario.prep ? { specialistToolScope: [...PREP_TOOL_SCOPE] } : {}),
     ...(scenario.pinnedTo
       ? {
           modelPinned: true,
@@ -127,6 +132,7 @@ async function failRun(scenario: Scenario) {
         if (scenario.routineGone && select?.name) return null;
         return {
           name: "Inbox sweep",
+          ...(scenario.prep ? { taskKey: prepKey(PREP_CALENDAR, "event-1") } : {}),
           crons: scenario.oneShot
             ? ["@once"]
             : scenario.resumeAfterScheduleEdit && runtimeRun.mock.calls.length === 0
@@ -189,6 +195,8 @@ async function failRun(scenario: Scenario) {
       count: vi.fn(async () => scenario.botMessages ?? 0),
     },
     task: {
+      findMany: vi.fn(async () => [{ id: "task-1", prompt: "Prepare." }]),
+      updateMany: vi.fn(async () => ({ count: 1 })),
       findUniqueOrThrow: vi.fn(async () => {
         if (scenario.setupFailsOnce && prisma.task.findUniqueOrThrow.mock.calls.length === 1)
           throw Object.assign(new Error("too many connections"), { code: "53300" });
@@ -318,7 +326,7 @@ async function failRun(scenario: Scenario) {
   const retries = enqueue.mock.calls
     .map(([job]) => job)
     .filter((job) => job.name === "routine.retry");
-  return { retries, send, prisma, runtimeRun, run, publishSpaceChange };
+  return { retries, send, prisma, runtimeRun, run, publishSpaceChange, enqueue };
 }
 
 const overloaded = () =>
@@ -389,6 +397,13 @@ describe("routine failure notifications", () => {
     const { send } = await failRun({ error: new Error("Invalid API key"), badgeFails: true });
     expect(send).toHaveBeenCalled();
     expect(send.mock.calls[0]?.[0]).not.toHaveProperty("badge");
+  });
+
+  it("leaves a failed meeting preparation to its reminder: no retry, no failure notice, a check now", async () => {
+    const { retries, send, enqueue } = await failRun({ error: overloaded(), prep: true });
+    expect(retries).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+    expect(enqueue.mock.calls.map(([job]) => job.name)).toContain("routine.prep-check");
   });
 
   it("stays quiet about a failed routine that turned notifications off", async () => {

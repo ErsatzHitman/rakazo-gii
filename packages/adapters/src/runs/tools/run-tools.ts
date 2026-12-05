@@ -37,6 +37,7 @@ import { fleetTools } from "./run-tools-fleet.js";
 import { cloudAgentTool, connectorTool, integrationTools } from "./run-tools-integrations.js";
 import { memoryTools } from "./run-tools-memory.js";
 import { messagingTools } from "./run-tools-messaging.js";
+import { officeTools } from "./run-tools-office.js";
 import { optchatTools } from "./run-tools-optchat.js";
 import { pageTools } from "./run-tools-pages.js";
 import { preferenceTools } from "./run-tools-preferences.js";
@@ -54,6 +55,7 @@ import {
   userComputerObserve,
   userComputerShell,
 } from "./run-tools-user-computer.js";
+import { wakeTools } from "./run-tools-wake.js";
 
 /** The owner's own computer: its shell, screen and computer list. */
 const ownComputerResult = (tool: string) =>
@@ -64,6 +66,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(fileTools),
   ...Object.entries(pageTools),
   ...Object.entries(memoryTools),
+  ...Object.entries(officeTools),
   ...Object.entries(optchatTools),
   [
     READ_MEETING_TRANSCRIPT,
@@ -81,6 +84,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ],
   ...Object.entries(integrationTools),
   ...Object.entries(taskTools),
+  ...Object.entries(wakeTools),
   ...Object.entries(messagingTools),
   ...Object.entries(secretTools),
   ...Object.entries(specialistTools),

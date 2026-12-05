@@ -1,7 +1,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { connectionCleanupJob, connectionCleanupJobKey } from "@rakazo/adapter-kit";
+import {
+  connectionCleanupJob,
+  connectionCleanupJobKey,
+  routineJobKey,
+  routineWakeupJob,
+} from "@rakazo/adapter-kit";
 import type { InMemoryJobQueue } from "@rakazo/adapters";
 import {
   ComposioConnector,
@@ -1288,10 +1293,164 @@ describeWithDatabase("Composio catalog reconciliation", () => {
     await expect(routines()).resolves.toEqual([]);
   });
 
+  it("watches the owner's calendar through the same switch", async () => {
+    const cookie = await signup(app, `calendar-watch-${stamp}@rakazo.test`, "Calendar Watch");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    const catalogWatch = async () =>
+      (
+        await rpc<Array<{ slug: string; watch?: { enabled: boolean } }>>(
+          app,
+          cookie,
+          "connections/catalog",
+          { connectorId: "composio" },
+        )
+      ).find((item) => item.slug === "GOOGLECALENDAR")?.watch;
+    const routines = () =>
+      rpc<
+        Array<{
+          name: string;
+          active: boolean;
+          watch: { tool: string; everyMinutes?: number } | null;
+          watchState: Record<string, unknown> | null;
+        }>
+      >(app, cookie, "routines/list", { botId: chief.id });
+    const watch = (enabled: boolean) =>
+      rpc(app, cookie, "connections/watch", {
+        connectorId: "composio",
+        provider: "GOOGLECALENDAR",
+        enabled,
+      });
+
+    await expect(catalogWatch()).resolves.toBeUndefined();
+    await linkApp(cookie, "GOOGLECALENDAR", "Work");
+    await expect(catalogWatch()).resolves.toEqual({ enabled: false });
+    await expect(Promise.all([watch(true), watch(true)])).resolves.toEqual([
+      { enabled: true },
+      { enabled: true },
+    ]);
+    const [monitor, ...rest] = await routines();
+    expect(rest).toEqual([]);
+    expect(monitor).toMatchObject({
+      active: true,
+      watch: expect.objectContaining({ tool: "list_calendar_events" }),
+    });
+    expect(monitor?.watchState ?? {}).not.toHaveProperty("entries");
+    await expect(catalogWatch()).resolves.toEqual({ enabled: true });
+    await expect(rpc(app, cookie, "upcoming/list", { botId: chief.id })).resolves.toEqual([]);
+
+    await expect(watch(false)).resolves.toEqual({ enabled: false });
+    await expect(routines()).resolves.toEqual([]);
+  });
+
+  it("watches the one calendar app when the morning briefing is first switched on, and only then", async () => {
+    const cookie = await signup(app, `briefing-calendar-${stamp}@rakazo.test`, "Briefing Calendar");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    const routines = () =>
+      rpc<Array<{ name: string; active: boolean; watch: { tool: string } | null }>>(
+        app,
+        cookie,
+        "routines/list",
+        { botId: chief.id },
+      );
+    const calendarWatches = async () =>
+      (await routines()).filter((routine) => routine.watch?.tool === "list_calendar_events");
+    const briefing = (enabled: boolean) =>
+      rpc(app, cookie, "morningBriefing/set", { enabled, timeZone: "UTC" });
+
+    await linkApp(cookie, "GOOGLECALENDAR", "Work");
+    await briefing(true);
+    await expect(calendarWatches()).resolves.toHaveLength(1);
+
+    // The owner switched it off on the app's page: a later switch on does not override that.
+    await rpc(app, cookie, "connections/watch", {
+      connectorId: "composio",
+      provider: "GOOGLECALENDAR",
+      enabled: false,
+    });
+    await briefing(false);
+    await briefing(true);
+    await expect(calendarWatches()).resolves.toEqual([]);
+  });
+
+  it("leaves the calendar alone when the briefing is switched on with two calendar apps", async () => {
+    const cookie = await signup(app, `briefing-two-${stamp}@rakazo.test`, "Briefing Two Calendars");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    await linkApp(cookie, "GOOGLECALENDAR", "Work");
+    // The emulated catalog has no Outlook app to begin, so its connected account is written directly.
+    const owner = await rpc<Actor>(app, cookie, "me");
+    const outlook = await createConnection(owner, "OUTLOOK");
+    await asSystem(handles.prisma).connection.update({
+      where: { id: outlook.id },
+      data: { status: "connected" },
+    });
+
+    await rpc(app, cookie, "morningBriefing/set", { enabled: true, timeZone: "UTC" });
+
+    const listed = await rpc<Array<{ watch: unknown }>>(app, cookie, "routines/list", {
+      botId: chief.id,
+    });
+    expect(listed.filter((routine) => routine.watch)).toEqual([]);
+  });
+
+  it("cancels the meeting preparations read from an app when its watch is switched off", async () => {
+    const cookie = await signup(app, `prep-switch-off-${stamp}@rakazo.test`, "Prep Switch Off");
+    const call = (procedure: string, input?: unknown) => rpc(app, cookie, procedure, input ?? {});
+    const chief = await chiefBot(call);
+    const owner = await rpc<Actor>(app, cookie, "me");
+    const prisma = asSystem(handles.prisma);
+    const thread = await prisma.thread.findUniqueOrThrow({ where: { botId: chief.id } });
+    const queue = handles.jobs as unknown as InMemoryJobQueue;
+    const wake = new Date(Date.now() + 3_600_000);
+    const prep = await prisma.routine.create({
+      data: {
+        spaceId: owner.spaceId,
+        userId: owner.userId,
+        botId: chief.id,
+        threadId: thread.id,
+        name: "Prepare for the Fri 11:00 AM meeting",
+        prompt: "Get the owner ready.",
+        crons: ["@once"],
+        active: true,
+        nextRunAt: wake,
+        endsAt: wake,
+        taskKey: "prep:own",
+        watchState: {
+          prep: {
+            connectorId: "composio",
+            app: "googlecalendar",
+            calendarId: "primary",
+            eventId: "event-own",
+          },
+        },
+      },
+    });
+    await handles.jobs.enqueue(routineWakeupJob(prep.id, wake));
+    const watch = (enabled: boolean) =>
+      rpc(app, cookie, "connections/watch", {
+        connectorId: "composio",
+        provider: "GOOGLECALENDAR",
+        enabled,
+      });
+
+    await linkApp(cookie, "GOOGLECALENDAR", "Work");
+    await watch(true);
+    await expect(watch(false)).resolves.toEqual({ enabled: false });
+
+    expect(queue.keyedJob(routineJobKey(prep.id))).toBeUndefined();
+    await expect(rpc(app, cookie, "upcoming/list", { botId: chief.id })).resolves.toEqual([]);
+  });
+
   async function linkGmail(cookie: string, displayName: string) {
+    return linkApp(cookie, "GMAIL", displayName);
+  }
+
+  async function linkApp(cookie: string, provider: string, displayName: string) {
     const connection = await rpc<{ connectionId: string }>(app, cookie, "connections/begin", {
       connectorId: "composio",
-      provider: "GMAIL",
+      provider,
       displayName,
     });
     await expect(rpc(app, cookie, "connections/complete", connection)).resolves.toMatchObject({

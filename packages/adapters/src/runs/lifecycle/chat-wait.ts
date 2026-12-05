@@ -7,7 +7,7 @@ import type { Prisma } from "@rakazo/db";
 import { HOLDS_CHAT, handQueuedRunToWorkingRun } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import { dueRoutineHandoverPrompt } from "../../routines/routine-conversation.prompt.js";
-import { ROUTINE_WATCH_NOTE_START } from "../../routines/routine-watch.prompt.js";
+import { hasOutsideRoutineNote } from "../../routines/routine-watch.prompt.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { wakeRun } from "../wakeups/wake-run.js";
 
@@ -108,7 +108,7 @@ export async function holdRunForChat(deps: ExecutorDeps, run: ChatWaitingRun): P
     // A task queued while its routine watched still quotes what the watch read, even once the
     // routine stops watching.
     const handed =
-      task && !task.prompt.includes(ROUTINE_WATCH_NOTE_START)
+      task && !hasOutsideRoutineNote(task.prompt)
         ? await handQueuedRunToWorkingRun(deps.prisma, {
             runId: run.id,
             text: dueRoutineHandoverPrompt(run.routine?.name ?? null, task.prompt),

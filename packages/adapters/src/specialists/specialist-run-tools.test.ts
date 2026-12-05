@@ -33,6 +33,10 @@ describe("a specialist's tool scope", () => {
     ]);
   });
 
+  it("drops the question tool from a scoped run nobody is there to answer", () => {
+    expect(names(narrowRunTools(offered, ["web"], { unattended: true }))).toEqual(["web_search"]);
+  });
+
   it("never adds a tool the helper was not given", () => {
     expect(names(narrowRunTools(offered.slice(0, 2), ["shell", "send_email", "web"]))).toEqual([
       "shell",

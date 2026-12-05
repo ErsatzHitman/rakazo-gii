@@ -91,7 +91,7 @@ export function describeEntryChanges(
 }
 
 /** Marks an item signature, so a note can name items by title rather than identity. */
-const ITEM_SIGNATURE = "item:";
+export const ITEM_SIGNATURE = "item:";
 const TITLE_FIELDS = ["name", "title", "subject", "summary", "filename", "snippet"];
 
 function itemTitle(signature: string | undefined): string | null {
@@ -160,16 +160,21 @@ export function readJsonItems(
       `${ITEM_SIGNATURE}${stableStringify({ fields: item.fields.sort(), title: item.titles.sort()[0] ?? null })}`,
     ]),
   );
-  const fingerprint = sha256(
+  const fingerprint = entriesFingerprint(entries);
+  return count > MAX_TRACKED_ENTRIES
+    ? { fingerprint, detail: `${count} watched items; something among them changed.` }
+    : { fingerprint, entries, detail: null, secrets };
+}
+
+/** The fingerprint of tracked items: identity and tracked fields, never titles. */
+export function entriesFingerprint(entries: Record<string, string>): string {
+  return sha256(
     stableStringify(
       Object.fromEntries(
         Object.entries(entries).map(([id, signature]) => [id, itemFields(signature)]),
       ),
     ),
   );
-  return count > MAX_TRACKED_ENTRIES
-    ? { fingerprint, detail: `${count} watched items; something among them changed.` }
-    : { fingerprint, entries, detail: null, secrets };
 }
 
 /** A result as JSON: the parsed text of an MCP or text result, or the data itself. */

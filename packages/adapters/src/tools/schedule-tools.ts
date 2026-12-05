@@ -20,8 +20,9 @@ import {
   zonedDateTime,
 } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { Prisma, runAsSystemInTransaction } from "@rakazo/db";
+import { Prisma, runAsSystemInTransaction, USER_ROUTINES } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import { scrubRoutineRunNotes } from "../meeting-prep/routine-notes-scrub.js";
 import {
   newRoutineEnd,
   routineEndError,
@@ -47,17 +48,18 @@ import {
 } from "../routines/routine-triggers.prompt.js";
 import {
   firstWatchCheck,
+  lastCheckView,
   parseRoutineWatch,
-  parseRoutineWatchState,
   validateRoutineWatch,
   watchWithInterval,
 } from "../routines/routine-watch.js";
+import { userTimeZone } from "../routines/user-time-zone.js";
 import { localDateTime } from "../runs/assembly/current-time.prompt.js";
 import type { ScheduleUnit } from "./schedule-intervals.js";
 import { intervalRangeError } from "./schedule-intervals.js";
 import { describeRoutineTiming, routineChanges } from "./schedule-update-view.js";
 
-export { isOneShotRoutineCron, ONCE_ROUTINE_CRON };
+export { isOneShotRoutineCron, ONCE_ROUTINE_CRON, userTimeZone };
 
 export const SCHEDULE_TOOL_NAMES = new Set([
   "schedule_create",
@@ -402,24 +404,25 @@ function hasScheduleTiming(schedule: Record<string, unknown>): boolean {
   );
 }
 
-/** The user's saved timezone, so "every morning at 9" means their 9, not UTC's. */
-export async function userTimeZone(prisma: PrismaClient, userId: string): Promise<string> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { timezone: true } });
-  const timezone = user?.timezone;
-  return timezone && TimeZoneSchema.safeParse(timezone).success ? timezone : "UTC";
-}
-
 /**
- * The account zone under a share lock, for an insert sharing this transaction: a
+ * The saved account zone under a share lock, for an insert sharing this transaction: a
  * concurrent zone change either committed first (the fresh row starts in the new zone) or
- * waits for this transaction's lock, and the change then moves the fresh row too.
+ * waits for this transaction's lock, and the change then moves the fresh row too. Null when
+ * the account has none, which `UTC` cannot tell from a saved UTC.
  */
-async function sharedAccountZone(tx: Prisma.TransactionClient, userId: string): Promise<string> {
+export async function savedAccountZone(
+  tx: Prisma.TransactionClient,
+  userId: string,
+): Promise<string | null> {
   const [row] = await tx.$queryRaw<
     Array<{ timezone: string | null }>
   >`SELECT timezone FROM "user" WHERE id = ${userId} FOR SHARE`;
   const timezone = row?.timezone;
-  return timezone && TimeZoneSchema.safeParse(timezone).success ? timezone : "UTC";
+  return timezone && TimeZoneSchema.safeParse(timezone).success ? timezone : null;
+}
+
+async function sharedAccountZone(tx: Prisma.TransactionClient, userId: string): Promise<string> {
+  return (await savedAccountZone(tx, userId)) ?? "UTC";
 }
 
 /**
@@ -466,7 +469,12 @@ export async function changeUserTimezone(
         Array<{ id: string }>
       >`SELECT id FROM "routines" WHERE "userId" = ${userId} AND timezone = ${user.timezone} FOR UPDATE`;
       const routines = await tx.routine.findMany({
-        where: { id: { in: locked.map((row) => row.id) }, userId, timezone: user.timezone },
+        where: {
+          ...USER_ROUTINES,
+          id: { in: locked.map((row) => row.id) },
+          userId,
+          timezone: user.timezone,
+        },
         select: {
           id: true,
           spaceId: true,
@@ -595,7 +603,7 @@ async function activeRoutineConflict(
   input: { spaceId: string; botId: string; threadId: string; name: string },
 ): Promise<string | undefined> {
   const active = await prisma.routine.findMany({
-    where: { spaceId: input.spaceId, botId: input.botId, active: true },
+    where: { ...USER_ROUTINES, spaceId: input.spaceId, botId: input.botId, active: true },
     select: { id: true, name: true, threadId: true },
   });
   // Match per thread: schedule_update in a group only reaches this thread's routines.
@@ -1011,7 +1019,7 @@ export async function listSchedulesFromTool(
   input: { spaceId: string; botId: string; groupThreadId?: string },
 ) {
   const rows = await deps.prisma.routine.findMany({
-    where: { spaceId: input.spaceId, botId: input.botId },
+    where: { ...USER_ROUTINES, spaceId: input.spaceId, botId: input.botId },
     orderBy: { createdAt: "desc" },
   });
   const lastRunErrors = await failurePausedRunErrors(deps.prisma, rows);
@@ -1031,7 +1039,7 @@ export async function listSchedulesFromTool(
         ? { model: { provider: row.modelProvider, id: row.modelId } }
         : {}),
       ...describeRoutineTiming(row),
-      ...(row.watch ? { watch: row.watch, lastCheck: parseRoutineWatchState(row.watchState) } : {}),
+      ...(row.watch ? { watch: row.watch, lastCheck: lastCheckView(row.watchState) } : {}),
       ...(hasRoutineEvents(row) ? { on: routineEventsView(row) } : {}),
       ...(input.groupThreadId ? { inThisChat: row.threadId === input.groupThreadId } : {}),
     })),
@@ -1049,7 +1057,10 @@ async function groupNotFoundError(
   prisma: ScheduleToolDeps["prisma"],
   where: Prisma.RoutineWhereInput,
 ) {
-  const elsewhere = await prisma.routine.findFirst({ where, select: { id: true } });
+  const elsewhere = await prisma.routine.findFirst({
+    where: { ...USER_ROUTINES, ...where },
+    select: { id: true },
+  });
   return {
     error: elsewhere
       ? "That routine is not this group chat's. Change it from the bot's own chat."
@@ -1135,7 +1146,7 @@ export async function updateScheduleFromTool(
     ...(input.scopeThreadId ? { threadId: input.scopeThreadId } : {}),
   };
   const existing = await deps.prisma.routine.findFirst({
-    where: { ...scope, id: routineId, bot: { archivedAt: null } },
+    where: { ...USER_ROUTINES, ...scope, id: routineId, bot: { archivedAt: null } },
   });
   if (!existing) {
     return input.scopeThreadId
@@ -1463,11 +1474,14 @@ export async function cancelScheduleFromTool(
     botId: input.botId,
     ...(input.threadId ? { threadId: input.threadId } : {}),
   };
-  if (!routineId && (await deps.prisma.routine.count({ where: { ...scope, name: name! } })) > 1) {
+  if (
+    !routineId &&
+    (await deps.prisma.routine.count({ where: { ...USER_ROUTINES, ...scope, name: name! } })) > 1
+  ) {
     return { error: `More than one schedule is named "${name}". Pass routineId instead.` };
   }
   const existing = await deps.prisma.routine.findFirst({
-    where: { ...scope, ...(routineId ? { id: routineId } : { name: name! }) },
+    where: { ...USER_ROUTINES, ...scope, ...(routineId ? { id: routineId } : { name: name! }) },
   });
   if (!existing) {
     return input.threadId
@@ -1479,6 +1493,7 @@ export async function cancelScheduleFromTool(
       : { error: "Schedule not found." };
   }
 
+  if (existing.builtin) await scrubRoutineRunNotes(deps.prisma, existing.id);
   // The scope is part of the delete, so the routine cannot change hands between the read and it.
   const { count } = await deps.prisma.routine.deleteMany({ where: { ...scope, id: existing.id } });
   if (count === 0) return { error: "Schedule not found." };

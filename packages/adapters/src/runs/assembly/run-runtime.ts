@@ -51,6 +51,7 @@ import {
   resolveDeploymentModel,
 } from "../../models/deployment-model.js";
 import { ExpoPushProvider } from "../../notifications/expo-push.js";
+import { officeNotesKey } from "../../office-notes/office-notes.js";
 import { createPageRevisions } from "../../pages/page-revision.js";
 import { reconcilePurchases } from "../../payments/purchase-poll.js";
 import { pruneExpiredNativeCalendarRequests } from "../../personal-calendar/native-calendar.js";
@@ -72,6 +73,7 @@ import {
   PipedreamConnector,
   pipedreamConfigFromEnv,
 } from "../../providers/integration/pipedream/pipedream-connector.js";
+import { deleteStaleTasks } from "../../routines/chief-tasks.js";
 import { deleteStrandedEndedRoutines } from "../../routines/routine-end.js";
 import { createStrategicInitiativeReconciler } from "../../routines/strategic-initiative.js";
 import { localModelsApiKey } from "../../runtime/pi/models/pi-local-provider-id.js";
@@ -339,6 +341,7 @@ export function createRunRuntime(
         }),
       })
     : undefined;
+  const notesKey = officeNotesKey(env.encryptionKey);
   const executor = createRunExecutor({
     ...executorDeps,
     runtime,
@@ -377,6 +380,7 @@ export function createRunRuntime(
       : undefined,
     messagingDelivery,
     web: executorDeps.web ?? createWebProvider(),
+    officeNotesKey: notesKey,
   });
   const pageRevisions = createPageRevisions({
     prisma: deps.prisma,
@@ -414,6 +418,8 @@ export function createRunRuntime(
     meetingWork,
     meetingCalendarSync,
     taskCallbackRootKey: taskCallbackRootKey(env.encryptionKey),
+    memory: deps.memory,
+    officeNotesKey: notesKey,
   });
   return { runtime, executor, jobHandlers, messagingDelivery, teamChat, pageRevisions };
 }
@@ -487,6 +493,9 @@ export function createRunReconciler(
       { intervalMs: 60_000 },
     ),
     reconcileIdleComputers: createIdleComputerSweeper({ prisma, jobs }),
-    reconcileEndedRoutines: () => deleteStrandedEndedRoutines({ prisma, events: deps.events }),
+    reconcileEndedRoutines: async () => {
+      await deleteStrandedEndedRoutines({ prisma, events: deps.events });
+      await deleteStaleTasks({ prisma });
+    },
   });
 }
