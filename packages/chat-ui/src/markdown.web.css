@@ -223,6 +223,16 @@
   unicode-bidi: normal;
 }
 
+/* Lines never wrap, so a fence's code is as wide as its text whatever the column. A width that
+   does not follow the column lets a resize reuse the layout of every token instead of redoing it.
+   A block no longer sits on the pre's own lines, so it keeps the taller of the two line heights
+   the inline code was spaced by (`1lh` here is the pre's). */
+.rk-chat-markdown pre:not(.rk-chat-markdown-pre-prose) > code {
+  display: block;
+  width: max-content;
+  line-height: max(var(--text-body-sm--line-height), 1lh);
+}
+
 .rk-chat-markdown .rk-chat-markdown-pre-wrap pre {
   margin: 0;
 }

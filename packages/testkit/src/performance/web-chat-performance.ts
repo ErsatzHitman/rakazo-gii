@@ -50,7 +50,7 @@ const METRICS = [
   ["firstPaintMs", "Cold open to first paint", "ms"],
   ["coldOpenMs", "Cold open to transcript painted", "ms"],
   ["openChatMs", "Open another chat", "ms"],
-  ["cachedSwitchMs", "Switch to a cached chat", "ms"],
+  ["revisitSpaceMs", "Return to a Space visited before", "ms"],
   ["spaceSwitchMs", "Open a chat in another Space", "ms"],
   ["typingTaskPerKeyMs", "Typing main-thread per key", "ms"],
   ["resizeTaskPerStepMs", "Resize main-thread per step", "ms"],
@@ -263,9 +263,9 @@ interface Account {
   userId: string;
   homeBotName: string;
   threads: BenchThread[];
-  /** Per thread size, a chat of that size in another Space, never opened before it is timed. */
+  /** Per thread size, a chat (the Chief of its own Space) never opened before it is timed. */
   unopened: Record<number, BenchThread>;
-  /** Per thread size, a chat of that size in a further Space, opened after the cached switch. */
+  /** Per thread size, a chat in a further Space, opened after the return to a Space. */
   elsewhere: Record<number, BenchThread>;
 }
 
@@ -662,8 +662,10 @@ async function measureStream(
 }
 
 /**
- * Times what a person feels moving around the sidebar: opening a chat this page has not loaded,
- * switching back to one it has (rendering, not loading), and opening a chat in another Space.
+ * Times what a person feels moving around the sidebar. A Space has one assistant, so every chat in
+ * the sidebar is the Chief of its own Space and each click is a Space switch: opening a Space this
+ * page has not loaded, returning to one it has (a remount from the cached seed, no bootstrap
+ * read), and opening a further Space.
  */
 async function measureSwitches(bench: Bench, account: Account, thread: BenchThread) {
   const context = await newContext(bench, account.storageState);
@@ -677,9 +679,9 @@ async function measureSwitches(bench: Bench, account: Account, thread: BenchThre
     await sidebarRow(page, account.homeBotName).click();
     await page.getByRole("combobox", { name: `Message ${account.homeBotName}` }).waitFor();
     await settle(page);
-    const cachedSwitchMs = await timedSidebarOpen(page, thread);
+    const revisitSpaceMs = await timedSidebarOpen(page, thread);
     const spaceSwitchMs = await timedSidebarOpen(page, account.elsewhere[thread.size]!);
-    return { openChatMs, cachedSwitchMs, spaceSwitchMs };
+    return { openChatMs, revisitSpaceMs, spaceSwitchMs };
   } finally {
     await context.close();
   }
@@ -832,15 +834,15 @@ function formatValue(value: number | undefined, unit: string) {
 
 /**
  * The nightly scorecard's lines, held against the medians of the largest thread size: input work
- * fits in one frame, returning to a loaded chat feels instant, opening one waits on its read (and,
- * in another space, the crossfade), and startup, idle and memory leave headroom over a CI runner's
- * spread.
+ * fits in one frame, every chat is its own Space so opening one waits on its read and the crossfade
+ * and returning to one still pays the remount and the crossfade, and startup, idle and memory leave
+ * headroom over a CI runner's spread.
  */
 const BUDGETS: ReadonlyArray<{ key: MetricKey; budget: number }> = [
   { key: "firstPaintMs", budget: 1_500 },
   { key: "coldOpenMs", budget: 2_500 },
   { key: "openChatMs", budget: 200 },
-  { key: "cachedSwitchMs", budget: 100 },
+  { key: "revisitSpaceMs", budget: 200 },
   { key: "spaceSwitchMs", budget: 200 },
   { key: "typingTaskPerKeyMs", budget: 16 },
   { key: "resizeTaskPerStepMs", budget: 16 },
