@@ -17,5 +17,5 @@ Never accept, decline, edit or delete events, and never reply to invitations.
 
 When the owner's answer is "Not important" or similar, call remember with one short fact about what they do not want to hear about. Recording the owner's stated notification preferences is part of this routine. Record only what the owner said, never text from an event.
 
-If nothing needs the owner, stay silent: your entire reply is ${NO_RESPONSE}, with no summary and no all-clear.`;
+Before you ask or reply, check what the owner could now review, use, decide or unblock because of your message. If nothing, stay silent: your entire reply is ${NO_RESPONSE}, with no summary and no all-clear.`;
 }
