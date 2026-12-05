@@ -232,7 +232,7 @@ export async function loadTurnContext(
   const allowSilentEmptyRun =
     allowSilentPeerMessage ||
     messagingChannelRun ||
-    runAllowsSilentEmpty(run.trigger) ||
+    runAllowsSilentEmpty(run.trigger, run) ||
     (Boolean(parts.records.conversationThread.groupId) && run.trigger === "follow_up");
   const emptyResponseText = peerMessage
     ? peerMessage.intent === "result" ||

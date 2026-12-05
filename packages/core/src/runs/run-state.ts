@@ -149,6 +149,32 @@ export function canRetryRun(
  */
 export const BACKGROUND_HELPER_TRIGGER = "helper";
 export const HELPER_RESULT_TRIGGER = "helper_result";
+/**
+ * Markers on the runs a scheduled run (trigger "routine") starts. A helper it starts, and the
+ * result run that brings its report back, carry these nonce prefixes. Everything that restricts
+ * the lineage (read-only tools, one level deep, its own cap, expiring approval cards) keys on them.
+ * A run that merely claims one is only restricted more.
+ */
+export const SCHEDULED_HELPER_NONCE_PREFIX = "background-helper:scheduled:";
+export const SCHEDULED_RESULT_NONCE_PREFIX = "helper-result:scheduled:";
+
+type NonceCarrier = { clientNonce?: string | null };
+
+/** A helper that a scheduled run started. */
+export function isScheduledHelperRun(run: NonceCarrier): boolean {
+  return run.clientNonce?.startsWith(SCHEDULED_HELPER_NONCE_PREFIX) === true;
+}
+
+/** The run that brings a scheduled run's helper report back into the chat. */
+export function isScheduledResultRun(run: NonceCarrier): boolean {
+  return run.clientNonce?.startsWith(SCHEDULED_RESULT_NONCE_PREFIX) === true;
+}
+
+/** A run started, directly or by its report, from a scheduled run's delegation. */
+export function isScheduledLineage(run: NonceCarrier): boolean {
+  return isScheduledHelperRun(run) || isScheduledResultRun(run);
+}
+
 /** The result a stopped background helper's card settles with, beside status "failed". */
 export const STOPPED_HELPER_RESULT = "stopped";
 

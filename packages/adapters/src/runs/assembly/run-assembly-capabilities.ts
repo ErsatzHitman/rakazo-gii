@@ -8,6 +8,7 @@ import {
   isAppConnectionFollowUp,
   isCallClientNonce,
   isOwnerStartedRun,
+  isScheduledLineage,
   messagingChannelPrivacyBlock,
   messagingDmSurfaceNote,
   nonOwnerChatPrivacyBlock,
@@ -62,9 +63,13 @@ import {
   recentThreadFilesInstruction,
 } from "../../storage/thread-artifacts.prompt.js";
 import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
+import { scheduledToolRules } from "../../tasks/scheduled-helpers.js";
 import { TASK_CATALOG_GUIDANCE } from "../../tasks/task-catalog.prompt.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
-import { SPECIALIST_TOOL_NAMES } from "../../tools/builtin-specialists.tool-definition.js";
+import {
+  SPECIALIST_TOOL_NAMES,
+  SPECIALIST_WRITE_TOOL_NAMES,
+} from "../../tools/builtin-specialists.tool-definition.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
 import { APPROVED_EFFECT_REPLAY_ORDER } from "../lifecycle/run-effects.js";
 import { createRunWorkspaceCheckpoint, failRunBeforeTurn } from "../lifecycle/run-lifecycle.js";
@@ -535,11 +540,15 @@ export async function resolveRunCapabilities(
     ? null
     : (sourceMessage?.clientNonce ?? null);
   // A follow-up can be queued by a bot (group handoffs); only the user's own counts.
-  const ownerStartedRun = isOwnerStartedRun(
-    conversationRun.trigger,
-    (origin?.sourceMessage ?? sourceMessage)?.role === "user",
-    nonOwnerChatRun,
-  );
+  // A helper a scheduled run started, or its report, resolves to the routine as its conversation,
+  // whose prompt the owner wrote. What the helper reads and its brief are not the owner's words.
+  const ownerStartedRun =
+    !isScheduledLineage(run) &&
+    isOwnerStartedRun(
+      conversationRun.trigger,
+      (origin?.sourceMessage ?? sourceMessage)?.role === "user",
+      nonOwnerChatRun,
+    );
   // A hang-up run has no source message: its own nonce carries the call it closes.
   const callEndRun = run.trigger === "call_end";
   const callClientNonceForRun = callEndRun ? run.clientNonce : sourceClientNonce;
@@ -551,7 +560,7 @@ export async function resolveRunCapabilities(
   const graphicalToolsAllowed = graphical && acceptsImages && !heldForTakeover;
   const pageBrowserAllowed = graphical && browser.describe().capabilities.page && !heldForTakeover;
   const disabledBuiltinTools = disabledBuiltinToolSet(bot.disabledBuiltinTools);
-  const replyMode = runReplyMode(run.trigger, bot.replyMode, disabledBuiltinTools);
+  const replyMode = runReplyMode(run.trigger, bot.replyMode, disabledBuiltinTools, run);
   const emailName = deps.inboundEmailDomain
     ? await deps.prisma.botEmailAddress.findUnique({
         where: { botId: bot.id },
@@ -799,9 +808,12 @@ export async function selectRunTools(
     }).filter(
       (tool) =>
         (tool.name !== "run_subagent" && !SPECIALIST_TOOL_NAMES.has(tool.name)) ||
-        (backgroundHelpersAllowed({ trigger: run.trigger }) &&
+        (backgroundHelpersAllowed(run) &&
           // Saved specialists belong to the owner's own Chief, as skills do.
-          (tool.name === "run_subagent" || !nonOwnerChatRun)),
+          (tool.name === "run_subagent" || !nonOwnerChatRun) &&
+          // A persisted specialist written after outside text would be a standing injection, so a
+          // scheduled run only starts and finds them.
+          !(run.trigger === "routine" && SPECIALIST_WRITE_TOOL_NAMES.has(tool.name))),
     ),
     // Cross-owner agent connections only exist for chat-linked bots. The chat link is its
     // creator's, and a connected agent's messages run as them, so only their runs may
@@ -818,15 +830,14 @@ export async function selectRunTools(
   ];
   // A specialist's saved tool scope only takes tools away from what this helper run would get.
   const toolScope = runToolScope(run);
-  // A scoped routine runs with nobody to answer, so it never gets the question tool a scope keeps.
-  const unattended = run.trigger === "routine" && toolScope !== null;
+  const { hidden, ...narrowing } = scheduledToolRules(run, toolScope);
   const strategicBuiltins = narrowRunTools(
-    filterStrategicInitiativeTools(builtins, {
-      trigger: run.trigger,
-      clientNonce: run.clientNonce,
-    }),
+    filterStrategicInitiativeTools(
+      builtins.filter((tool) => !hidden.has(tool.name)),
+      { trigger: run.trigger, clientNonce: run.clientNonce },
+    ),
     toolScope,
-    { unattended },
+    narrowing,
   );
   // Connector and MCP results are other services' text, which a routine with its owner's computer
   // never reads (see selectBuiltinToolsForRun's ownPromptOnly).
