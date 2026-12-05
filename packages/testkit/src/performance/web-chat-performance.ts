@@ -11,7 +11,6 @@ import { abortableDelay, RESPONSE_STREAMING_STORAGE_KEY } from "@rakazo/core";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import { createThreadEvents, runAsSystem } from "@rakazo/db";
-import { createFixtureBot, fixtureOwnerOf } from "../fixture-bots.js";
 import type { NumericSummary } from "./performance-report.js";
 import {
   checkBudgets,
@@ -37,7 +36,6 @@ import {
   waitForUrl,
 } from "./performance-stack.js";
 import {
-  benchmarkBot,
   STREAM_END,
   STREAMED_REPLY,
   seedBenchmarkThread,
@@ -265,9 +263,9 @@ interface Account {
   userId: string;
   homeBotName: string;
   threads: BenchThread[];
-  /** Per thread size, a chat of that size in the same Space, never opened before it is timed. */
+  /** Per thread size, a chat of that size in another Space, never opened before it is timed. */
   unopened: Record<number, BenchThread>;
-  /** Per thread size, a chat of that size in a second Space. */
+  /** Per thread size, a chat of that size in a further Space, opened after the cached switch. */
   elsewhere: Record<number, BenchThread>;
 }
 
@@ -294,15 +292,17 @@ async function prepareAccount(bench: Bench, sizes: number[]): Promise<Account> {
     const user = await runAsSystem("benchmark seed", () =>
       bench.prisma.user.findFirstOrThrow({ where: { email }, select: { id: true } }),
     );
-    const space = await rpc<{ id: string }>(page, "spaces/create", { name: "Second space" });
-    const seed = async (name: string, size: number, spaceId?: string) => {
-      // The API refuses a second assistant, so the chats are written as an older Space holds them.
-      const created = await createFixtureBot(
-        bench.prisma,
-        await fixtureOwnerOf(bench.prisma, user.id, spaceId),
-        benchmarkBot(name),
+    // A Space holds one assistant, so each seeded chat is the Chief of a Space of its own.
+    const seed = async (name: string, size: number) => {
+      const space = await rpc<{ id: string }>(page, "spaces/create", { name: `${name} space` });
+      const { botId } = await rpc<{ botId: string }>(
+        page,
+        "onboarding/firstBot",
+        {},
+        { "x-rakazo-space-id": space.id },
       );
-      return seedBenchmarkThread(bench.prisma, created.id, name, size);
+      await rpc(page, "bots/update", { botId, name }, { "x-rakazo-space-id": space.id });
+      return seedBenchmarkThread(bench.prisma, botId, name, size);
     };
     const threads: BenchThread[] = [];
     const unopened: Account["unopened"] = {};
@@ -310,12 +310,12 @@ async function prepareAccount(bench: Bench, sizes: number[]): Promise<Account> {
     for (const size of sizes) {
       threads.push(await seed(`Bench ${size}`, size));
       unopened[size] = await seed(`Bench unopened ${size}`, size);
-      elsewhere[size] = await seed(`Bench elsewhere ${size}`, size, space.id);
+      elsewhere[size] = await seed(`Bench elsewhere ${size}`, size);
     }
     return {
       storageState: await context.storageState(),
       userId: user.id,
-      homeBotName: "Chief",
+      homeBotName: "Chief of Staff",
       threads,
       unopened,
       elsewhere,

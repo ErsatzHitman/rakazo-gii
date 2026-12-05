@@ -16,11 +16,26 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await signup(page, `sidebar-rail-${Date.now()}@rakazo.test`, "password12", "Sidebar Sample");
   await completeOnboarding(page);
   const bot = { id: activeBotId(page) };
-  await rpc(page, "threads/markUnread", { botId: bot.id });
+  // Opening a chat reads it, so the unread Chief is the one of another Space.
+  const otherSpace = await rpc<{ id: string }>(page, "spaces/create", { name: "Other" });
+  const otherHeaders = { "x-rakazo-space-id": otherSpace.id };
+  const otherChief = (
+    await (
+      await page.request.post("/rpc/onboarding/firstBot", {
+        headers: otherHeaders,
+        data: { json: {} },
+      })
+    ).json()
+  ).json as { botId: string };
+  await page.request.post("/rpc/threads/markUnread", {
+    headers: otherHeaders,
+    data: { json: { botId: otherChief.botId } },
+  });
   await page.reload();
   const sidebar = page.getByTestId("bots-sidebar");
   const handle = page.getByRole("separator", { name: "Resize bots sidebar" });
   const row = page.locator(`[data-roster-bot-id="${bot.id}"]`);
+  const unreadRow = page.locator(`[data-roster-bot-id="${otherChief.botId}"]`);
   await expect(sidebar).toHaveCSS("width", "316px");
   await handle.hover({ position: { x: 4, y: 300 } });
   const edge = (await handle.boundingBox())!;
@@ -40,7 +55,7 @@ test("sidebar rail keeps chats interactive and remembers a dragged width", async
   await page.getByTestId("minimize-bots-sidebar").click();
   await expect(sidebar).toHaveCSS("width", "72px");
   await expect(row).toHaveAccessibleName("Chief of Staff");
-  await expect(row).toHaveAccessibleDescription(/unread/);
+  await expect(unreadRow).toHaveAccessibleDescription(/unread/);
   await page.getByTestId("restore-bots-sidebar").click();
   await expect(sidebar.getByRole("textbox", { name: "Search", exact: true })).toHaveValue(
     "no roster matches",
