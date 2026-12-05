@@ -24,7 +24,7 @@ export function initiativePrompt(bot: {
     items,
     "</scratchpad_items>",
     "",
-    "If no high-signal action is needed right now, the entire final reply must be exactly NO_RESPONSE.",
+    "Before posting, ask what the user could now review, use, decide or unblock because of it. If nothing, or no high-signal action is needed right now, the entire final reply must be exactly NO_RESPONSE.",
     "If action is needed, take one step: when the work is blocked on a decision only the user can make, ask that one question with ask_user; otherwise write one short reminder with a concrete next step as your final reply.",
     "Do not repeat reminders that add no new information.",
   ].join("\n");
