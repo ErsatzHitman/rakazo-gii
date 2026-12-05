@@ -446,15 +446,23 @@ export async function returnHelperOutcome(
         });
       }
     }
+    // A run that failed or was stopped keeps no report: a late one cannot turn it into a success.
+    const report = outcome.status === "completed" ? helper.report : undefined;
+    const reportedFailure = report?.state === "failed";
     const result =
       outcome.status === "stopped"
         ? STOPPED_HELPER_RESULT
-        : helperResultText(outcome.text.trim() || "done.", undefined, RESULT_LIMIT);
+        : helperResultText(
+            outcome.text.trim() || report?.summary || "done.",
+            undefined,
+            RESULT_LIMIT,
+          );
     const settled: HelperBlock = {
       ...helper,
-      status: outcome.status === "completed" ? "completed" : "failed",
+      status: outcome.status === "completed" && !reportedFailure ? "completed" : "failed",
       progress: undefined,
       result,
+      report,
     };
     const next = changeMessageBlocks(card, (block) => (block === helper ? settled : block));
     if (!next) return null;
@@ -474,9 +482,11 @@ export async function returnHelperOutcome(
       select: { clientNonce: true, delegatedFromRunId: true },
     });
     const scheduled = Boolean(helperRun && isScheduledHelperRun(helperRun));
+    // A stopped helper and a dropped report only settle the card: the Chief hears nothing.
     if (
       outcome.status === "stopped" ||
-      (scheduled && outcome.status !== "completed") ||
+      report?.state === "dropped" ||
+      (scheduled && settled.status !== "completed") ||
       (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length))
     )
       return { threadId: card.threadId, eventSeq: event.seq };
@@ -509,7 +519,12 @@ export async function returnHelperOutcome(
         botId: run.botId,
         threadId: card.threadId,
         userId: run.userId,
-        prompt: resultPrompt(helper.name, outcome.status, result, { scheduled }),
+        prompt: resultPrompt(
+          helper.name,
+          settled.status === "completed" ? "completed" : "failed",
+          result,
+          { scheduled, report },
+        ),
         status: "queued",
       },
     });
@@ -568,4 +583,36 @@ export async function returnHelperOutcome(
       run.userId,
     );
   if (committed.wakeRunId && deps.jobs) await wakeRun(deps.jobs, committed.wakeRunId);
+}
+
+/**
+ * Keep what a running helper reported on its card, for returnHelperOutcome to read when the run
+ * ends. The last report wins. A card that already settled keeps the result it was given.
+ */
+export async function recordHelperReport(
+  deps: Pick<ExecutorDeps, "prisma">,
+  run: { sourceMessageId?: string | null },
+  report: NonNullable<HelperBlock["report"]>,
+): Promise<boolean> {
+  if (!run.sourceMessageId) return false;
+  const source = await deps.prisma.message.findUnique({
+    where: { id: run.sourceMessageId },
+    select: { threadId: true },
+  });
+  if (!source) return false;
+  return deps.prisma.$transaction(async (tx) => {
+    // Same lock order as returnHelperOutcome: thread first.
+    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${source.threadId} FOR UPDATE`;
+    const card = await tx.message.findFirst({
+      where: { id: run.sourceMessageId!, threadId: source.threadId },
+      select: { id: true, blocks: true },
+    });
+    if (!card) return false;
+    const next = changeMessageBlocks(card, (block) =>
+      block.kind === "subagent" && block.status === "running" ? { ...block, report } : block,
+    );
+    if (!next) return false;
+    await tx.message.update({ where: { id: card.id }, data: { blocks: next.stored } });
+    return true;
+  }, THREAD_LOCK_TRANSACTION_OPTIONS);
 }

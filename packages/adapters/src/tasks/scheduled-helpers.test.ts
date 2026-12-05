@@ -30,6 +30,20 @@ describe("what a scheduled run's helper may use", () => {
     expect(scope).not.toContain("write_file");
   });
 
+  it("still lets the helper record its outcome, which its parent was never offered, and nothing wider", () => {
+    const helperTools = [
+      { name: "recall_memory" },
+      { name: "web_fetch" },
+      { name: "write_file" },
+      { name: "report_outcome" },
+      { name: "ask_user" },
+    ];
+    const scope = scheduledHelperToolScope([{ name: "recall_memory" }], null);
+    expect(
+      narrowRunTools(helperTools, scope, { unattended: true }).map((tool) => tool.name),
+    ).toEqual(["recall_memory", "report_outcome"]);
+  });
+
   it("is a subset of what the parent was offered, and of a specialist's own scope", () => {
     const offered = [{ name: "recall_memory" }, { name: "web_fetch" }, { name: "write_file" }];
     expect(scheduledHelperToolScope(offered, null)).toEqual(["recall_memory", "web_fetch"]);

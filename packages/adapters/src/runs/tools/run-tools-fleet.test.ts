@@ -1,6 +1,7 @@
 import { createSpaceForMember, recordAuditEvent, SpaceLimitError } from "@rakazo/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { archiveSpawnedBot } from "../../bots/child-bots.js";
+import { recordHelperReport } from "../../tasks/background-helpers.js";
 import { publishMessage } from "../assembly/run-messages.js";
 import { fleetTools } from "./run-tools-fleet.js";
 import { SELF_ARCHIVED_NOTE } from "./run-tools-fleet.prompt.js";
@@ -44,6 +45,10 @@ function fakeRun() {
 vi.mock("../../bots/child-bots.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   archiveSpawnedBot: vi.fn(),
+}));
+vi.mock("../../tasks/background-helpers.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  recordHelperReport: vi.fn(async () => true),
 }));
 vi.mock("../assembly/run-messages.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -132,5 +137,65 @@ describe("archive_bot", () => {
       name: "Scout",
     });
     expect(state.selfArchived).toBeUndefined();
+  });
+});
+
+describe("report_outcome", () => {
+  function report(args: Record<string, unknown>, run: Record<string, unknown> = {}) {
+    vi.mocked(recordHelperReport).mockClear();
+    const ctx = {
+      deps: { prisma: {} },
+      run: { trigger: "helper", sourceMessageId: "card-1", ...run },
+      secrets: ["hunter2"],
+    };
+    return fleetTools.report_outcome!(
+      ctx as never,
+      {
+        name: "report_outcome",
+        args,
+        executionId: "call-1",
+        finish: async (value: unknown) => value,
+      } as never,
+    );
+  }
+
+  it("records the report on the helper's card, with secrets redacted", async () => {
+    await expect(
+      report({ state: "needs_input", summary: "Token hunter2 expired.", question: "Renew it?" }),
+    ).resolves.toMatchObject({ ok: true });
+    expect(recordHelperReport).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ sourceMessageId: "card-1" }),
+      { state: "needs_input", summary: "Token [redacted] expired.", question: "Renew it?" },
+    );
+  });
+
+  it("drops a question that is not what the helper stopped on", async () => {
+    await report({ state: "ready", summary: "Done.", question: "Anything else?" });
+    expect(recordHelperReport).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.anything(),
+      {
+        state: "ready",
+        summary: "Done.",
+      },
+    );
+  });
+
+  it.each([
+    ["needs_input without a question", { state: "needs_input", summary: "Stuck." }, {}],
+    [
+      "needs_input from a scheduled helper, which nobody can answer",
+      { state: "needs_input", summary: "Stuck.", question: "Which one?" },
+      { clientNonce: "background-helper:scheduled:parent" },
+    ],
+    [
+      "a run that is not a background helper",
+      { state: "ready", summary: "Done." },
+      { trigger: "user" },
+    ],
+  ])("records nothing for %s", async (_label, args, run) => {
+    await expect(report(args, run)).resolves.toHaveProperty("error");
+    expect(recordHelperReport).not.toHaveBeenCalled();
   });
 });

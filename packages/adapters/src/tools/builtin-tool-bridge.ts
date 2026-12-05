@@ -4,7 +4,7 @@ import type {
   ToolSearchRequest,
   ToolSearchResult,
 } from "@rakazo/adapter-kit";
-import { FLEET_TOOL_NAMES } from "@rakazo/contracts";
+import { FLEET_TOOL_NAMES, HELPER_REPORT_TOOL } from "@rakazo/contracts";
 import type { SpecialistToolArea } from "@rakazo/core";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
@@ -53,6 +53,7 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "request_secret",
   "connect_app",
   "run_subagent",
+  HELPER_REPORT_TOOL,
   "find_specialist",
   "message_bot",
   "skill_read",

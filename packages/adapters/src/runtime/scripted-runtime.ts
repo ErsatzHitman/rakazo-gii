@@ -847,7 +847,7 @@ function helperOutcome(
 ): { status: "completed" | "failed"; text: string } | undefined {
   if (prompt.startsWith(BACKGROUND_HELPER_TASK_CUE)) return undefined;
   const match =
-    /<helper_result from="[^"]*" status="(completed|failed)">\n([\s\S]*?)\n<\/helper_result>/.exec(
+    /<helper_result from="[^"]*" status="(completed|failed)"(?: state="[a-z_]+")?>\n([\s\S]*?)\n<\/helper_result>/.exec(
       prompt,
     );
   return match ? { status: match[1] as "completed" | "failed", text: match[2]! } : undefined;

@@ -79,6 +79,14 @@ describe("narrowToolsToScope", () => {
     ]);
   });
 
+  it("keeps the tool a helper records its outcome with", () => {
+    expect(
+      narrowToolsToScope([{ name: "web_search" }, { name: "report_outcome" }], ["send_email"]).map(
+        (tool) => tool.name,
+      ),
+    ).toEqual(["report_outcome"]);
+  });
+
   it("never adds a tool the helper does not have", () => {
     expect(
       narrowToolsToScope([{ name: "ask_user" }], ["send_email"]).map((tool) => tool.name),
