@@ -5,6 +5,7 @@ import type {
   MailResponse,
 } from "@rakazo/adapter-kit";
 import type { CalendarEvent } from "@rakazo/contracts";
+import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import { gatherPrepFacts } from "./prep-gather.js";
@@ -58,6 +59,8 @@ type Setup = {
   sharedSpace?: boolean;
   watchState?: unknown;
   deadlineMs?: number;
+  /** Holds the answer of the owner's watch lookup until it settles. */
+  watchLookup?: Promise<unknown>;
 };
 
 function setup(options: Setup = {}) {
@@ -103,10 +106,16 @@ function setup(options: Setup = {}) {
           },
         }),
   };
+  const databaseReads = {
+    connection: vi.fn(async () => options.accounts ?? [account()]),
+    space: vi.fn(async () => (options.sharedSpace ? 0 : 1)),
+    rules: vi.fn(async () => options.rules ?? []),
+  };
   const prisma = {
     routine: {
-      findMany: async () =>
-        options.watched === false
+      findMany: async () => {
+        await options.watchLookup;
+        return options.watched === false
           ? []
           : [
               {
@@ -118,12 +127,13 @@ function setup(options: Setup = {}) {
                   everyMinutes: 5,
                 },
               },
-            ],
+            ];
+      },
     },
-    space: { count: async () => (options.sharedSpace ? 0 : 1) },
-    connection: { findMany: async () => options.accounts ?? [account()] },
+    space: { count: databaseReads.space },
+    connection: { findMany: databaseReads.connection },
     spaceSettingOverride: { findUnique: async () => null },
-    userActionApprovalRule: { findMany: async () => options.rules ?? [] },
+    userActionApprovalRule: { findMany: databaseReads.rules },
     actionApprovalRule: { findMany: async () => options.rules ?? [] },
   } as unknown as PrismaClient;
   const routine = {
@@ -140,7 +150,7 @@ function setup(options: Setup = {}) {
       routine,
       now,
     );
-  return { run, calendar, mail, policy };
+  return { run, calendar, mail, policy, databaseReads };
 }
 
 const noteOf = (gathered: Awaited<ReturnType<ReturnType<typeof setup>["run"]>>) => {
@@ -181,6 +191,19 @@ describe("what is read just before a preparation runs", () => {
       [event({ start: new Date(now.getTime() - 60_000).toISOString() })],
     ])
       await expect(read(gone)).resolves.toEqual({ kind: "delete" });
+  });
+
+  it("reads the connections, rules and Space while the owner's watch lookup is still pending", async () => {
+    const watch = deferred();
+    const { run, databaseReads } = setup({ watchLookup: watch.promise });
+    const gathered = run();
+    await vi.waitFor(() => {
+      expect(databaseReads.connection).toHaveBeenCalled();
+      expect(databaseReads.rules).toHaveBeenCalled();
+      expect(databaseReads.space).toHaveBeenCalled();
+    });
+    watch.resolve();
+    noteOf(await gathered);
   });
 
   it("removes the preparation without reading anything when the owner's watch of the app is off", async () => {

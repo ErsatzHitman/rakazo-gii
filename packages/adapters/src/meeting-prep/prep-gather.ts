@@ -174,17 +174,27 @@ export async function gatherPrepFacts(
     reportJsonColumnOnce("A meeting preparation's source is unreadable", error.row);
     return unreadable;
   }
-  if (
-    !(await isCalendarWatched(deps.prisma, {
+  // These database reads do not depend on each other, so they go out together. The calendar and
+  // mail reads below cannot: mail needs the people the event read returns.
+  const [watched, context, rules, privateSpace] = await Promise.all([
+    isCalendarWatched(deps.prisma, {
       userId: routine.userId,
       botId: routine.botId,
       connectorId: source.connectorId,
       app: source.app,
-    }))
-  )
-    return { kind: "delete" };
+    }),
+    toolContext(deps.prisma, { ...routine, watch: null, watchState: null }),
+    listApprovalRules(deps.prisma, {
+      userId: routine.userId,
+      spaceId: routine.spaceId,
+    }) as Promise<ActionApprovalRule[]>,
+    // The briefing lands in the Chief's chat, which every member of a shared Space can read. Only in
+    // a private Space does the run read the invite's people, notes and link, or any mail.
+    isPrivateSpace(deps.prisma, routine),
+  ]);
+  if (!watched) return { kind: "delete" };
   const ctx: AdapterContext = {
-    ...(await toolContext(deps.prisma, { ...routine, watch: null, watchState: null })),
+    ...context,
     signal: deadlineSignal(deps.deadlineMs ?? PREP_GATHER_DEADLINE_MS),
   };
   const provider = deps.connectors?.managed(source.connectorId)?.calendarProvider;
@@ -199,13 +209,6 @@ export async function gatherPrepFacts(
   if (!provider || !connection) return { kind: "delete" };
   // Which of several accounts holds the calendar is unclear, so the reminder runs unread.
   if (accounts.length > 1) return unreadable;
-  const rules = (await listApprovalRules(deps.prisma, {
-    userId: routine.userId,
-    spaceId: routine.spaceId,
-  })) as ActionApprovalRule[];
-  // The briefing lands in the Chief's chat, which every member of a shared Space can read. Only in
-  // a private Space does the run read the invite's people, notes and link, or any mail.
-  const privateSpace = await isPrivateSpace(deps.prisma, routine);
   const read = await readEvent(provider, connection, source, ctx, rules, now, privateSpace);
   if (read.status === "unreadable") return unreadable;
   if (read.status === "absent" || !isMeeting(read.event)) return { kind: "delete" };
