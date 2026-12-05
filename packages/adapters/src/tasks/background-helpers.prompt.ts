@@ -63,7 +63,11 @@ ${specialist.instructions}`,
 /** What a helper recorded for the Chief. A dropped report gets here only when the Chief may be waiting on it. */
 export type HelperReportedState = { state: HelperReportState; question?: string };
 
-function resultInstruction(failed: boolean, scheduled: boolean, report?: HelperReportedState): string {
+function resultInstruction(
+  failed: boolean,
+  scheduled: boolean,
+  report?: HelperReportedState,
+): string {
   if (failed) return "Tell the user briefly that it could not finish and why.";
   if (scheduled)
     return `Your scheduled run already posted its own result. Add a short follow-up only if this report gives the owner something new; otherwise the entire reply is ${NO_RESPONSE}.`;
