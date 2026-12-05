@@ -47,15 +47,15 @@ export async function reconcilePrepTasks(
   let full = false;
   let unwatched = false;
   const skipped = new Map<PrepSkip, number>();
-  // Each calendar's rows are its own key prefix, so the reads overlap. The writes below stay in
-  // order: the open-task cap is checked by counting before each create.
-  const found = await Promise.all(
-    plan.calendars.map(({ calendar }) =>
-      deps.prisma.routine.findMany({
+  // One read for every calendar: each owns a fixed-length key prefix, so its rows are told apart
+  // by that prefix. The writes below stay in order: the open-task cap is counted before each create.
+  const prefixes = plan.calendars.map(({ calendar }) => calendarKeyPrefix(calendar));
+  const found = prefixes.length
+    ? await deps.prisma.routine.findMany({
         where: {
           userId: who.userId,
           botId: who.botId,
-          taskKey: { startsWith: calendarKeyPrefix(calendar) },
+          OR: prefixes.map((prefix) => ({ taskKey: { startsWith: prefix } })),
         },
         select: {
           id: true,
@@ -67,11 +67,11 @@ export async function reconcilePrepTasks(
           endsAt: true,
           lastRunAt: true,
         },
-      }),
-    ),
-  );
-  for (const [index, { calendar, events }] of plan.calendars.entries()) {
-    const rows = found[index] ?? [];
+      })
+    : [];
+  for (const { calendar, events } of plan.calendars) {
+    const prefix = calendarKeyPrefix(calendar);
+    const rows = found.filter((row) => row.taskKey?.startsWith(prefix));
     const byKey = new Map(rows.map((row) => [row.taskKey, row]));
     const wanted = new Set<string>();
     const upcoming = events
