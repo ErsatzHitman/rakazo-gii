@@ -690,6 +690,7 @@ describe("passing a helper's result back in a shared space", () => {
       parentGone?: boolean;
       status?: "completed" | "failed";
       report?: unknown;
+      resultSinceStart?: boolean;
     } = {},
   ) {
     const createRun = vi.fn(async (_args: unknown) => ({ id: "wake" }));
@@ -708,6 +709,7 @@ describe("passing a helper's result back in a shared space", () => {
               ? { id: "parent-run", ...overrides.scheduledParent }
               : null,
         ),
+        findFirst: vi.fn(async () => (overrides.resultSinceStart ? { id: "other-result" } : null)),
       },
       message: {
         findMany: vi.fn(async () =>
@@ -716,6 +718,7 @@ describe("passing a helper's result back in a shared space", () => {
         findFirst: vi.fn(async () => ({
           id: "card",
           threadId: "chat",
+          createdAt: new Date(0),
           blocks: [
             {
               kind: "subagent",
@@ -859,6 +862,15 @@ describe("passing a helper's result back in a shared space", () => {
     expect(promptOf(h)).not.toContain("state=");
   });
 
+  it("wakes the Chief for a dropped report when another helper's result reached it meanwhile", async () => {
+    const h = shared({
+      report: { state: "dropped", summary: "Covered." },
+      resultSinceStart: true,
+    });
+    await h.returned;
+    expect(promptOf(h)).toContain('state="dropped"');
+  });
+
   it("leaves a card in a thread that has no conversation log alone", async () => {
     const h = shared({ botKind: null });
     await h.returned;
@@ -927,6 +939,7 @@ describe("passing a helper's result back in a shared space", () => {
       const h = shared({
         scheduledParent: { clientNonce: "routine:1", specialistToolScope: BRIEFING_SCOPE },
         report,
+        resultSinceStart: true,
       });
       await h.returned;
       expect(h.createRun).not.toHaveBeenCalled();

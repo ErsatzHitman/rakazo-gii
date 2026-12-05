@@ -403,6 +403,7 @@ export async function returnHelperOutcome(
         id: true,
         threadId: true,
         blocks: true,
+        createdAt: true,
         thread: {
           select: {
             group: {
@@ -482,10 +483,23 @@ export async function returnHelperOutcome(
       select: { clientNonce: true, delegatedFromRunId: true },
     });
     const scheduled = Boolean(helperRun && isScheduledHelperRun(helperRun));
-    // A stopped helper and a dropped report only settle the card: the Chief hears nothing.
+    // A dropped report ends silently unless the Chief may be holding its answer for this helper:
+    // another helper's result reached it while this one worked. A scheduled run holds nothing back.
+    const silentDrop =
+      report?.state === "dropped" &&
+      (scheduled ||
+        !(await tx.run.findFirst({
+          where: {
+            threadId: card.threadId,
+            trigger: HELPER_RESULT_TRIGGER,
+            createdAt: { gt: card.createdAt },
+          },
+          select: { id: true },
+        })));
+    // A stopped helper and a silent drop only settle the card: the Chief hears nothing.
     if (
       outcome.status === "stopped" ||
-      report?.state === "dropped" ||
+      silentDrop ||
       (scheduled && settled.status !== "completed") ||
       (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length))
     )
