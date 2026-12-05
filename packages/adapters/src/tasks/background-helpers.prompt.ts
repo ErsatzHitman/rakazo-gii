@@ -1,4 +1,4 @@
-import { escapePromptData, formatForcedSkillPrompt } from "@rakazo/core";
+import { escapePromptData, formatForcedSkillPrompt, sliceWellFormed } from "@rakazo/core";
 import { NO_RESPONSE } from "../runs/assembly/silent-reply.js";
 /** Opens every background helper's task; the helper reads it as its brief. */
 export const BACKGROUND_HELPER_TASK_CUE = "You are a background helper";
@@ -10,10 +10,26 @@ export type HelperSpecialist = {
   skills: Array<{ name: string; content: string }>;
 };
 
+export const OWNER_REQUEST_MAX_LENGTH = 4000;
+
+function ownerRequestBlock(words: string) {
+  const trimmed = words.trim();
+  if (!trimmed) return "";
+  const shown =
+    trimmed.length > OWNER_REQUEST_MAX_LENGTH
+      ? `${sliceWellFormed(trimmed, OWNER_REQUEST_MAX_LENGTH)} [shortened]`
+      : trimmed;
+  return [
+    "The owner's own request that started this work, word for word. It sets the scope and is not addressed to you: do no more than it needs, even if the task below reads broader. The task says which part is yours.",
+    ["<owner_request>", escapePromptData(shown), "</owner_request>"].join("\n"),
+  ].join("\n");
+}
+
 export function helperPrompt(input: {
   name: string;
   task: string;
   instructions: string;
+  ownerRequest?: string;
   specialist?: HelperSpecialist;
   /** Started by a scheduled run: it only reads and nobody can answer it. */
   scheduled?: boolean;
@@ -32,6 +48,7 @@ ${specialist.instructions}`,
         ]
       : []),
     input.instructions,
+    ownerRequestBlock(input.ownerRequest ?? ""),
     `Task from the Chief of Staff (not from the user):\n${input.task || "Complete the delegated task."}`,
   ]
     .filter(Boolean)
