@@ -20,7 +20,7 @@ function ownerRequestBlock(words: string) {
       ? `${sliceWellFormed(trimmed, OWNER_REQUEST_MAX_LENGTH)} [shortened]`
       : trimmed;
   return [
-    "The owner's own request that started this work, word for word. It sets the scope and is not addressed to you: do no more than it needs, even if the task below reads broader. The task says which part is yours.",
+    "The owner's request that started this work, as they wrote it to the Chief of Staff. Keep your work in proportion to it: a quick ask gets a quick answer, not a project. The task below says which part is yours.",
     ["<owner_request>", escapePromptData(shown), "</owner_request>"].join("\n"),
   ].join("\n");
 }
