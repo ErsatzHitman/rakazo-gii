@@ -61,8 +61,8 @@ combined migration result; it cannot attribute the change to either layer in iso
 
 `pnpm perf:web-chat` measures the production web build against a seeded chat in headless Chromium,
 offline like the desktop benchmark. Besides scrolling and streaming, it times what people feel:
-first paint and a usable chat on a cold open, opening another chat, switching back to a loaded
-one, opening a chat in another Space, main-thread work per keystroke and per resize step, idle
+first paint and a usable chat on a cold open, opening another chat, returning to a Space visited
+before, opening a chat in another Space, main-thread work per keystroke and per resize step, idle
 main-thread CPU, and JS heap. Each run starts with unrecorded warmups.
 
 ```sh
@@ -71,11 +71,12 @@ pnpm perf:web-chat check .context/performance/web-chat-local.json
 ```
 
 `check` compares the medians for the largest thread size against fixed budgets and exits non-zero
-when any metric is over. Opening an uncached chat or a chat in another Space has a 200 ms budget.
-Switching back to a cached chat has a 100 ms budget. Typing and resizing each have a one-frame
-(16 ms) budget for main-thread work. The nightly verification workflow runs both commands on a
-GitHub-hosted Ubuntu runner, writes the table to the job summary, and keeps the JSON report as an
-artifact. Desktop and mobile are not on the scorecard yet.
+when any metric is over. A Space has one assistant, so every chat in the sidebar is the Chief of its
+own Space and each switch remounts the shell and crossfades. Opening a chat, returning to a Space
+visited before and opening a chat in another Space each have a 200 ms budget. Typing and resizing
+each have a one-frame (16 ms) budget for main-thread work. The nightly verification workflow runs
+both commands on a GitHub-hosted Ubuntu runner, writes the table to the job summary, and keeps the
+JSON report as an artifact. Desktop and mobile are not on the scorecard yet.
 
 ## Mobile
 

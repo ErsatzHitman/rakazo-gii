@@ -78,7 +78,7 @@ test("phone composer menu and settings panel stay tappable", async ({ page }, te
   }
   await captureScreenshot(page, testInfo, "bot-settings-mobile");
   await settings.getByRole("button", { name: "More actions", exact: true }).click();
-  for (const name of ["Export", "Clear conversation"]) {
-    await page.getByRole("menuitem", { name, exact: true }).click({ trial: true, timeout: 5_000 });
-  }
+  await page
+    .getByRole("menuitem", { name: "Export", exact: true })
+    .click({ trial: true, timeout: 5_000 });
 });

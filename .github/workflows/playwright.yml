@@ -371,7 +371,12 @@ jobs:
           PLAYWRIGHT_EVENT: ${{ github.event_name }}
           PLAYWRIGHT_BRANCH: ${{ github.ref_name }}
           PLAYWRIGHT_UPDATE_HISTORY: "false"
-        run: bash scripts/publish-playwright-report.sh
+        run: |
+          if [[ -z "$S3_BUCKET" ]]; then
+            echo "::notice::S3_BUCKET is not set; skipping the visual report."
+            exit 0
+          fi
+          bash scripts/publish-playwright-report.sh
       - name: Fail when a shard, heavy spec, or homepage capture failed
         if: env.SUITES_PASSED != 'true'
         env:

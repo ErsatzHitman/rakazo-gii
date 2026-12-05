@@ -123,6 +123,7 @@ function ChiefRow({
   const name = bot?.name ?? t`Chief of Staff`;
   const working = bot ? rosterWorkStatusLabel(bot.status) : null;
   const line = error ? t`Error` : (working ?? bot?.preview ?? "");
+  const miniUnreadId = `chief-unread-${space.id}`;
   const row = (
     <button
       type="button"
@@ -131,6 +132,7 @@ function ChiefRow({
       data-roster-unread={bot?.unread ? "true" : undefined}
       aria-current={selected ? "page" : undefined}
       aria-label={mini ? name : undefined}
+      aria-describedby={mini && bot?.unread ? miniUnreadId : undefined}
       onClick={onOpen}
       className={`flex items-center text-start ${
         mini ? "size-12 justify-center rounded-xl" : "w-full gap-3 rounded-xl px-2.5 py-[10px]"
@@ -145,11 +147,16 @@ function ChiefRow({
           status={bot?.status}
         />
         {mini && bot?.unread ? (
-          <span
-            aria-hidden="true"
-            data-roster-unread-dot
-            className="absolute -end-0.5 top-0 size-2 rounded-full bg-unread ring-2 ring-sidebar"
-          />
+          <>
+            <span
+              aria-hidden="true"
+              data-roster-unread-dot
+              className="absolute -end-0.5 top-0 size-2 rounded-full bg-unread ring-2 ring-sidebar"
+            />
+            <span id={miniUnreadId} className="sr-only">
+              <Trans> (unread)</Trans>
+            </span>
+          </>
         ) : null}
       </span>
       {mini ? null : (
