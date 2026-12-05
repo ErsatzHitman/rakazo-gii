@@ -14,7 +14,7 @@ import { isApplePlatform, isEditableTarget, primaryModifier } from "../shell-sho
 export const LOCK_DISTANCE_PX = 64;
 /** A press shorter than this is a tap, which dictates into the draft instead of sending. */
 export const TAP_MS = 350;
-/** The bubble now carries only errors, so it stays long enough to read. */
+/** The bubble carries only errors, so it stays long enough to read. */
 const NOTICE_MS = 6_000;
 
 /** What the words become: text for the draft to review, or a message sent as it is. */
@@ -365,12 +365,11 @@ export function HoldToTalkControls({
           {talk.notice}
         </span>
       ) : null}
-      <IconTooltip label={talk.sendOnRelease ? t`Tap to dictate, hold to send` : t`Dictate`}>
+      <IconTooltip label={talk.sendOnRelease ? t`Click to dictate, hold to send` : t`Dictate`}>
         <Button
           variant="outline"
           size="icon"
           aria-label={t`Dictate`}
-          aria-keyshortcuts={isApplePlatform() ? "Meta+D" : "Control+D"}
           disabled={disabled}
           {...talk.buttonProps}
           className={cn(

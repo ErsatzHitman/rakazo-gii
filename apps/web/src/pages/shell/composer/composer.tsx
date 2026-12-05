@@ -203,7 +203,7 @@ const ComposerBody = memo(function Composer({
     editSelections.current = [{ start: current.length, end: current.length }];
     const next = current ? `${current} ${text}` : text;
     updateDraft(next);
-    // Words meant for review land with the caret after them, ready to edit.
+    // Words left for review land with the caret after them, ready to edit.
     if (caretAtEnd) pendingCaret.current = { start: next.length, end: next.length };
     return true;
   }
@@ -268,7 +268,8 @@ const ComposerBody = memo(function Composer({
         compositionRef.current.text.trim().length > 0 ||
         selectedSkill !== null ||
         pendingAttachments.length > 0;
-      if (!appendDictation(text, intent === "draft") || intent === "draft" || reviewFirst) return;
+      const sendNow = intent === "send" && !reviewFirst;
+      if (!appendDictation(text, !sendNow) || !sendNow) return;
       const clientNonce = newClientId();
       retryNonce.current = clientNonce;
       queuedDictation.current = editRevision.current;
