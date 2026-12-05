@@ -1,6 +1,6 @@
 import { JsonColumnMismatchError } from "@rakazo/db";
 import { describe, expect, it } from "vitest";
-import { narrowRunTools, runToolScope } from "./specialist-run-tools.js";
+import { narrowRunTools, runToolScope, scopeIs } from "./specialist-run-tools.js";
 
 const names = (tools: readonly { name: string }[]) => tools.map((tool) => tool.name);
 const offered = [
@@ -49,5 +49,23 @@ describe("a specialist's tool scope", () => {
     expect(() => runToolScope({ id: "run", specialistToolScope: { web: true } })).toThrow(
       JsonColumnMismatchError,
     );
+  });
+
+  it("keeps only the named extra tools a run was already offered, beside its scope", () => {
+    const tools = [...offered, { name: "run_subagent" }];
+    expect(
+      names(narrowRunTools(tools, ["web"], { unattended: true, alwaysKeep: ["run_subagent"] })),
+    ).toEqual(["web_search", "run_subagent"]);
+    expect(
+      names(narrowRunTools(offered, ["web"], { unattended: true, alwaysKeep: ["run_subagent"] })),
+    ).toEqual(["web_search"]);
+  });
+
+  it("matches a scope exactly, in any order, and never a damaged one", () => {
+    const run = (specialistToolScope: unknown) => ({ id: "run", specialistToolScope });
+    expect(scopeIs(run(["b", "a"]), ["a", "b"])).toBe(true);
+    expect(scopeIs(run(["a", "b", "c"]), ["a", "b"])).toBe(false);
+    expect(scopeIs(run(null), ["a"])).toBe(false);
+    expect(scopeIs(run({ a: true }), ["a"])).toBe(false);
   });
 });

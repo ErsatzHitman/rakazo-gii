@@ -12,10 +12,10 @@ import { wakeRun } from "../runs/wakeups/wake-run.js";
 export async function scheduleApprovalExpiry(
   jobs: JobPublisher,
   tx: JobTransaction,
-  card: { trigger: string; runId: string; effectId: string },
+  card: { trigger: string; clientNonce?: string | null; runId: string; effectId: string },
   now = Date.now(),
 ): Promise<void> {
-  if (!approvalCardExpires(card.trigger)) return;
+  if (!approvalCardExpires(card.trigger, card)) return;
   await jobs.enqueueIn(
     tx,
     approvalExpireJob(card.runId, card.effectId, new Date(now + unattendedApprovalExpireAfterMs())),

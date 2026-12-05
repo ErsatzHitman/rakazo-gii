@@ -3,6 +3,7 @@ import {
   BACKGROUND_HELPER_TRIGGER,
   isBackgroundRunTrigger,
   isConversationalRun,
+  isScheduledResultRun,
 } from "@rakazo/core";
 import { messageUserMaxLength } from "../lifecycle/user-progress.js";
 import { NO_RESPONSE } from "./silent-reply.js";
@@ -21,13 +22,23 @@ export const REACTION_SILENT_REPLY_GUIDANCE = `The user reacted with an emoji to
 
 export const GROUP_UNADDRESSED_REPLY_GUIDANCE = `This message went to every member of the group and names nobody. Members decide at about the same time, so do not count on seeing the others' replies. Before using any tools, decide whether it is for you. Answer when it falls within your own description, or when it asks each member to reply. Stay silent when it fits another member's description better, or when no member's description fits it and you are not the first member listed. To stay silent, the entire final assistant reply must be exactly ${NO_RESPONSE}, with no tool calls, never a dot, a placeholder or an empty message.`;
 
-/** Runs nobody is waiting on: routines, reactions, and deliveries from outside, such as webhooks. */
-export function runAllowsSilentEmpty(trigger: string): boolean {
+/** The follow-up that brings back a report from a helper a scheduled run started. */
+export const SCHEDULED_RESULT_REPLY_GUIDANCE = `Nobody is waiting on this follow-up. If the report gives the owner nothing new, the entire final assistant reply must be exactly ${NO_RESPONSE}, with no other text and no tool call.`;
+
+/**
+ * Runs nobody is waiting on: routines, reactions, and deliveries from outside, such as webhooks,
+ * and the follow-up with a report from a helper a scheduled run started (told apart by its nonce).
+ */
+export function runAllowsSilentEmpty(
+  trigger: string,
+  run: { clientNonce?: string | null } = {},
+): boolean {
   return (
     trigger === "reaction" ||
     trigger === "routine" ||
     trigger === "webhook" ||
-    isBackgroundRunTrigger(trigger)
+    isBackgroundRunTrigger(trigger) ||
+    isScheduledResultRun(run)
   );
 }
 
@@ -58,22 +69,30 @@ export function runReplyMode(
   trigger: string,
   botReplyMode: string,
   disabled?: ReadonlySet<string>,
+  run: { clientNonce?: string | null } = {},
 ): ReplyMode {
   return botReplyMode === "messages" &&
     isConversationalRun(trigger) &&
     trigger !== "bot_message" &&
     trigger !== BACKGROUND_HELPER_TRIGGER &&
-    !runAllowsSilentEmpty(trigger) &&
+    !runAllowsSilentEmpty(trigger, run) &&
     !disabled?.has("message_user")
     ? "messages"
     : "chat";
 }
 
-export function runReplyGuidance(trigger: string, replyMode: ReplyMode = "chat"): string {
+export function runReplyGuidance(
+  trigger: string,
+  replyMode: ReplyMode = "chat",
+  run: { clientNonce?: string | null } = {},
+): string {
   if (replyMode === "messages") return messagesModeReplyGuidance();
   if (trigger === "reaction") return REACTION_SILENT_REPLY_GUIDANCE;
   if (isBackgroundRunTrigger(trigger)) return TICKET_SILENT_REPLY_GUIDANCE;
-  return runAllowsSilentEmpty(trigger) ? ROUTINE_SILENT_REPLY_GUIDANCE : longWorkProgressGuidance();
+  if (isScheduledResultRun(run)) return SCHEDULED_RESULT_REPLY_GUIDANCE;
+  return runAllowsSilentEmpty(trigger, run)
+    ? ROUTINE_SILENT_REPLY_GUIDANCE
+    : longWorkProgressGuidance();
 }
 
 export function replyGuidanceForOfferedTools(

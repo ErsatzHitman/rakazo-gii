@@ -250,6 +250,16 @@ describe("approvalCardExpires", () => {
   ])("expires a card from a %s run: %s", (trigger, expected) => {
     expect(approvalCardExpires(trigger)).toBe(expected);
   });
+
+  it("expires a card from a helper a scheduled run started, and from its report", () => {
+    expect(approvalCardExpires("helper", { clientNonce: "background-helper:scheduled:e" })).toBe(
+      true,
+    );
+    expect(approvalCardExpires("helper_result", { clientNonce: "helper-result:scheduled:h" })).toBe(
+      true,
+    );
+    expect(approvalCardExpires("helper", { clientNonce: "background-helper:e" })).toBe(false);
+  });
 });
 
 it("gates built-ins that change something only in runs outside text started", () => {

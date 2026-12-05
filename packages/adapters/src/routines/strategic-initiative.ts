@@ -20,7 +20,17 @@ const STALE_SCRATCHPAD_ITEM_MS = 12 * 60 * 60 * 1000;
 const PARK_SCRATCHPAD_ITEM_MS = 14 * STRATEGIC_INITIATIVE_INTERVAL_MS;
 const MAX_ITEMS_IN_PROMPT = 5;
 const MAX_STALE_ITEMS_SCANNED = 50;
-const STRATEGIC_INITIATIVE_SAFE_TOOL_NAMES = new Set(["ask_user"]);
+// Asking, and handing a look-up to a read-only specialist, which reads only the Chief's own state
+// (a helper gets a strict subset of what this run was offered, so it needs something to read).
+const STRATEGIC_INITIATIVE_SAFE_TOOL_NAMES = new Set([
+  "ask_user",
+  "run_subagent",
+  "find_specialist",
+  "recall_memory",
+  "reflect_memory",
+  "look_up_notes",
+  "scratchpad_list",
+]);
 
 type StrategicBot = {
   id: string;

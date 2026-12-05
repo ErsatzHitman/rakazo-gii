@@ -1,10 +1,14 @@
 import { prepCheckJob } from "@rakazo/adapter-kit";
-import { stuckWorkStatusMessages } from "@rakazo/core";
-import { JsonColumnMismatchError, MORNING_BRIEFING } from "@rakazo/db";
+import { isScheduledResultRun, stuckWorkStatusMessages } from "@rakazo/core";
+import { MORNING_BRIEFING } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
-import { checkBriefingScrub, isBriefingRun } from "../morning-briefing/briefing-run.js";
+import {
+  BRIEFING_TOOL_SCOPE,
+  checkBriefingScrub,
+  isBriefingRun,
+} from "../morning-briefing/briefing-run.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
-import { runToolScope } from "../specialists/specialist-run-tools.js";
+import { scopeIs } from "../specialists/specialist-run-tools.js";
 import { PREP_NOTE_START, withoutPrepNote } from "./meeting-prep.prompt.js";
 import type { RunRef } from "./note-scrub.js";
 import { ACTIVE_STATUSES, SCRUB_RECHECK_MS, scrubHorizon, scrubTaskNotes } from "./note-scrub.js";
@@ -46,21 +50,21 @@ export function prepFirstLook(claimedAt: Date, endsAt: Date): Date {
 
 /** A preparation run carries exactly the preparation tool scope, also after its routine was deleted. */
 export function isPrepRun(run: RunRef): boolean {
-  if (run.trigger !== "routine") return false;
-  try {
-    const scope = runToolScope(run);
-    return (
-      scope?.length === PREP_TOOL_SCOPE.length &&
-      PREP_TOOL_SCOPE.every((tool) => scope.includes(tool))
-    );
-  } catch (error) {
-    if (error instanceof JsonColumnMismatchError) return false;
-    throw error;
-  }
+  return run.trigger === "routine" && scopeIs(run, PREP_TOOL_SCOPE);
 }
 
-/** A run whose message carries facts about people and mail, so only the owner's devices hear of it. */
-export const isOwnerOnlyRun = (run: RunRef) => isPrepRun(run) || isBriefingRun(run);
+/**
+ * A run whose message carries facts about people and mail, so only the owner's devices hear of it:
+ * a briefing or preparation, and the follow-up that brings back a report from a helper one started.
+ */
+export function isOwnerOnlyRun(run: RunRef & { clientNonce?: string | null }): boolean {
+  return (
+    isPrepRun(run) ||
+    isBriefingRun(run) ||
+    (isScheduledResultRun(run) &&
+      (scopeIs(run, PREP_TOOL_SCOPE) || scopeIs(run, BRIEFING_TOOL_SCOPE)))
+  );
+}
 
 const scrubPrepNotes = (prisma: Pick<ExecutorDeps["prisma"], "task">, taskIds: readonly string[]) =>
   scrubTaskNotes(prisma, taskIds, { start: PREP_NOTE_START, without: withoutPrepNote });
