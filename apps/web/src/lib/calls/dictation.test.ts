@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   combineTranscript,
   Dictation,
+  dictationAvailable,
   MAX_ENDPOINT_RECORDING_MS,
   transcriptionLanguage,
   webSpeechAvailable,
@@ -1215,6 +1216,16 @@ describe("dictation engine choice", () => {
       rakazoDesktop: { platform: "darwin", speech: {} },
     });
     expect(webSpeechAvailable()).toBe(true);
+  });
+
+  it("offers dictation when a provider transcribes or the browser can listen, and otherwise not", () => {
+    vi.stubGlobal("window", {});
+    expect(dictationAvailable(true)).toBe(true);
+    expect(dictationAvailable(false)).toBe(false);
+    expect(dictationAvailable(undefined)).toBe(false);
+    vi.stubGlobal("window", { SpeechRecognition: class {} });
+    expect(dictationAvailable(false)).toBe(true);
+    expect(dictationAvailable(undefined)).toBe(true);
   });
 
   it("treats Electron as having no usable Web Speech", () => {

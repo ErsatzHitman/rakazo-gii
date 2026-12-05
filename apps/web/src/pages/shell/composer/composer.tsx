@@ -28,6 +28,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useCallSession } from "../../../lib/calls/call-session";
+import { dictationAvailable } from "../../../lib/calls/dictation";
 import { attachmentPickerAccept } from "../../../lib/composer/attachment-picker-accept";
 import {
   appendComposerDraftText,
@@ -47,12 +48,9 @@ import {
 import { isFilePaste } from "../../../lib/composer/pending-attachments";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { usePageSession } from "../../../lib/pages/pages";
-import { hasOpenDialog } from "../../../lib/platform/has-open-dialog";
-import { useEventListener } from "../../../lib/use-event-listener";
 import { ComposerReplyPreview } from "../chat/chat-context";
 import type { PendingAttachment } from "../chat/chat-shared";
 import { previewMessageText } from "../chat/chat-shared";
-import { isApplePlatform, isEditableTarget, primaryModifier } from "../shell-shortcuts";
 import { ComposerError } from "./composer-error";
 import { ComposerChip, ComposerMentionHighlights } from "./composer-mentions";
 import {
@@ -62,7 +60,7 @@ import {
   SlashPicker,
 } from "./composer-parts";
 import { recordMessageSent } from "./github-star-prompt";
-import { HoldToTalkStrip, useHoldToTalk } from "./hold-to-talk";
+import { HoldToTalkStrip, useDictationKeys, useHoldToTalk } from "./hold-to-talk";
 import { useComposerFileDrop } from "./use-composer-file-drop";
 import { useComposerLayout } from "./use-composer-layout";
 import { useComposerTriggers } from "./use-composer-triggers";
@@ -195,7 +193,7 @@ const ComposerBody = memo(function Composer({
     if (persist) writeComposerDraft(draftKey, next.text, undefined, next.bindings);
   }
   /** False when the words went to this chat's saved draft because it is no longer shown. */
-  function appendDictation(text: string): boolean {
+  function appendDictation(text: string, caretAtEnd: boolean): boolean {
     if (!mountedRef.current || draftKeyRef.current !== draftKey) {
       // The chat changed while the words were transcribed; they wait in its draft for review.
       appendComposerDraftText(draftKey, text);
@@ -203,7 +201,10 @@ const ComposerBody = memo(function Composer({
     }
     const current = compositionRef.current.text;
     editSelections.current = [{ start: current.length, end: current.length }];
-    updateDraft(current ? `${current} ${text}` : text);
+    const next = current ? `${current} ${text}` : text;
+    updateDraft(next);
+    // Words left for review land with the caret after them, ready to edit.
+    if (caretAtEnd) pendingCaret.current = { start: next.length, end: next.length };
     return true;
   }
   const pendingCaret = useRef<ComposerMentionRange | null>(null);
@@ -248,10 +249,17 @@ const ComposerBody = memo(function Composer({
     onSlashAction,
   });
   const onCall = useCallSession() !== null;
+  const canDictate = dictationAvailable(dictationTranscribe);
   const talk = useHoldToTalk({
     transcribe: dictationTranscribe,
-    disabled: disabled || onCall || !phoneCallsEnabled,
-    onText: (text) => {
+    disabled: disabled || onCall,
+    // Releasing a long hold sends, which only suits a call-ready chat with nothing yet composed.
+    sendOnRelease:
+      Boolean(phoneCallsEnabled) &&
+      draft.trim().length === 0 &&
+      selectedSkill === null &&
+      pendingAttachments.length === 0,
+    onText: (text, intent) => {
       // Dictation rides the typed-message path: the words land in the draft and
       // the normal send carries them, with its nonce, edit guards and recovery.
       // Words added to a draft, a skill or attachments wait for the user to review
@@ -260,7 +268,8 @@ const ComposerBody = memo(function Composer({
         compositionRef.current.text.trim().length > 0 ||
         selectedSkill !== null ||
         pendingAttachments.length > 0;
-      if (!appendDictation(text) || reviewFirst) return;
+      const sendNow = intent === "send" && !reviewFirst;
+      if (!appendDictation(text, !sendNow) || !sendNow) return;
       const clientNonce = newClientId();
       retryNonce.current = clientNonce;
       queuedDictation.current = editRevision.current;
@@ -349,30 +358,10 @@ const ComposerBody = memo(function Composer({
     composerFieldRef,
     expanded,
   } = useComposerLayout(draft, selectedSkill !== null);
-  // Cmd/Ctrl+D in the message field dictates hands-free, like a keyboard press on the mic button,
-  // and sends once pressed again. The field hides while recording, so the key is heard window-wide.
-  const dictateKey = useRef({ talk, available: false });
-  dictateKey.current = {
-    talk,
-    available: Boolean(phoneCallsEnabled) && !disabled && !onCall && draft.trim().length === 0,
-  };
-  useEventListener(window, "keydown", (event) => {
-    if (event.repeat || event.altKey || event.shiftKey || event.key?.toLowerCase() !== "d") return;
-    if (!primaryModifier(event, isApplePlatform())) return;
-    const { talk, available } = dictateKey.current;
-    if (talk.recording) {
-      // Pressed while typing elsewhere, it belongs to that field rather than this recording.
-      if (!talk.recording.locked || talk.transcribing) return;
-      if (isEditableTarget(event.target) || hasOpenDialog(document)) return;
-      event.preventDefault();
-      talk.submit();
-    } else if (available && document.activeElement === textareaRef.current) {
-      event.preventDefault();
-      talk.startHandsFree();
-    }
-  });
+  useDictationKeys(talk, textareaRef, canDictate && !disabled && !onCall);
   useLayoutEffect(() => {
-    if (pendingCaret.current === null) return;
+    // The field is hidden while recording, so a caret waits for it to show again.
+    if (pendingCaret.current === null || talk.recording) return;
     const selection = pendingCaret.current;
     pendingCaret.current = null;
     completedSelection.current = selection.start === selection.end ? selection.start : null;
@@ -640,7 +629,7 @@ const ComposerBody = memo(function Composer({
     >
       {fileDropOverlay}
       <div role="status" data-testid="composer-announcement" className="sr-only">
-        {replyAnnouncement}
+        {replyAnnouncement || talk.status}
       </div>
       <ComposerError
         sendError={sendError}
@@ -945,7 +934,7 @@ const ComposerBody = memo(function Composer({
           expanded={expanded}
           talk={talk}
           running={running}
-          showTalk={Boolean(phoneCallsEnabled) && draft.trim().length === 0}
+          showTalk={canDictate}
           talkDisabled={disabled || onCall}
           sendDisabled={sending || !canSend || disabled}
           stopDisabled={sending}

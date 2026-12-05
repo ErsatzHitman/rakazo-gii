@@ -205,7 +205,7 @@ export function SlashPicker({
   );
 }
 
-/** Hold-to-talk, Send, and while a reply runs, Stop. */
+/** The dictation mic, Send, and while a reply runs, Stop. */
 export function ComposerActions({
   actionsRef,
   expanded,
@@ -224,7 +224,7 @@ export function ComposerActions({
   expanded: boolean;
   talk: ReturnType<typeof useHoldToTalk>;
   running: boolean;
-  /** Hold-to-talk shows beside Send while the draft is empty. */
+  /** The mic shows beside Send whenever dictation can work. */
   showTalk: boolean;
   talkDisabled: boolean;
   sendDisabled: boolean | undefined;
