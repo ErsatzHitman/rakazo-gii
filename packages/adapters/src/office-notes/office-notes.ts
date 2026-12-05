@@ -52,9 +52,9 @@ const SHAPES: Record<NoteKind, Shape> = {
     identityLists: [],
   },
   commitment: {
-    fields: ["owes", "to", "what", "due", "status", "closedAt", "meeting"],
+    fields: ["owes", "to", "what", "due", "status", "closedAt", "meeting", "thread", "replied"],
     lists: {},
-    dates: ["due", "closedAt"],
+    dates: ["due", "closedAt", "replied"],
     identityFields: ["owes", "to"],
     identityLists: [],
   },
@@ -143,8 +143,10 @@ export function cleanEntry(entry: NoteEntry, today: string): CleanEntry {
   for (const key of shape.fields) {
     const value = raw[key];
     if (typeof value !== "string") continue;
-    const text = plainLine(value);
+    // A thread id is matched exactly, so one that does not fit is dropped, never cut short.
+    const text = plainLine(value, key === "thread" ? FIELD_MAX + 1 : FIELD_MAX);
     if (!text || (shape.dates.includes(key) && !isDate(text))) continue;
+    if (key === "thread" && text.length > FIELD_MAX) continue;
     fields[key] = text;
   }
   for (const key of Object.keys(shape.lists)) {
@@ -268,6 +270,8 @@ export function mergeEntry(
     // A mail cannot rename a person or move a commitment to someone else.
     if (existing && shape.identityFields.includes(key) && !pinned) continue;
     if (current?.owner && !pinned) continue;
+    // The mail a commitment came from is set once, so later mail cannot repoint it.
+    if (key === "thread" && current && !pinned) continue;
     note.fields[key] = pinned ? { value, owner: true } : { value };
   }
   const closeTo = entry.fields.status && entry.fields.status !== "open";
@@ -283,6 +287,7 @@ export function mergeEntry(
   if (entry.kind === "commitment") {
     note.fields.status ??= { value: "open" };
     if (note.fields.status.value === "open") delete note.fields.closedAt;
+    if (writer.ownerReopen) delete note.fields.replied;
   }
   for (const [key, items] of Object.entries(entry.lists)) {
     const list = note.lists[key] ?? [];

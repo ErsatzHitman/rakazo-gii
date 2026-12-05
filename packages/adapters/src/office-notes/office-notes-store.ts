@@ -175,6 +175,7 @@ function commitmentView(stored: StoredNote, today: string) {
     ...(due ? { due } : {}),
     status: isClosed(stored.note) ? seen(fields.status) : "open",
     ...(fields.meeting ? { meeting: seen(fields.meeting) } : {}),
+    ...(fields.replied ? { replied: seen(fields.replied) } : {}),
     ...(overdue ? { overdue: true } : {}),
     ...(overdue && due! < daysBefore(today, LONG_OVERDUE_DAYS) ? { longOverdue: true } : {}),
   };
@@ -262,6 +263,7 @@ export interface LookupInput {
   queries?: string[];
   with?: string;
   dueBefore?: string;
+  threads?: string[];
   status?: "open" | "done" | "dropped";
 }
 
@@ -280,6 +282,11 @@ export async function lookupOfficeNotes(
       .filter(
         ({ note }) =>
           !input.dueBefore || (note.fields.due && note.fields.due.value <= input.dueBefore),
+      )
+      .filter(
+        ({ note }) =>
+          !input.threads?.length ||
+          (note.fields.thread !== undefined && input.threads.includes(note.fields.thread.value)),
       )
       .filter(
         ({ note }) =>
