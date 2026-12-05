@@ -456,6 +456,7 @@ describe("account preferences", () => {
           timezone: "Africa/Cairo",
           active: true,
           watch: null,
+          taskKey: null,
           nextRunAt: new Date("2026-11-09T07:00:00.000Z"),
         },
         {
@@ -465,6 +466,7 @@ describe("account preferences", () => {
           timezone: "Asia/Tokyo",
           active: true,
           watch: null,
+          taskKey: null,
           nextRunAt: new Date("2026-11-09T00:00:00.000Z"),
         },
       );
