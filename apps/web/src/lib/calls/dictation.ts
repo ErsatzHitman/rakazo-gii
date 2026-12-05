@@ -95,6 +95,11 @@ export function usesServerDictation(transcribe: boolean | undefined): boolean {
   );
 }
 
+/** Whether some path can turn speech into text, so a dictation control is worth showing. */
+export function dictationAvailable(transcribe: boolean | undefined): boolean {
+  return transcribe === true || webSpeechAvailable();
+}
+
 /** Connected server transcription should take over after Web Speech cannot run. */
 export function webSpeechNeedsServerFallback(
   error: string | undefined,

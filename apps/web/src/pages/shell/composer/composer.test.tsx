@@ -23,6 +23,7 @@ vi.mock("../../../components/billing/SubscriptionGate", () => ({
   useBilling: () => ({ status: billing.status, showPlans: () => {} }),
 }));
 
+import type { DictationSnapshot } from "../../../lib/calls/dictation";
 import { dictation } from "../../../lib/calls/dictation";
 import { replaceComposerDraft } from "../../../lib/composer/composer-draft";
 import { createPageSession, PagesProvider } from "../../../lib/pages/pages";
@@ -111,6 +112,11 @@ function renderComposer(
 function rerenderComposer(overrides: Partial<ComponentProps<typeof Composer>>) {
   composerProps = { ...composerProps, ...overrides };
   act(() => root?.render(<Composer {...composerProps} />));
+}
+
+/** A press on the mic starts a recording that sends on release, like a held finger. */
+function holdMic(mic: HTMLButtonElement | null | undefined) {
+  act(() => mic?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
 }
 
 it("colors the send button like the bot's user bubbles", () => {
@@ -1400,10 +1406,13 @@ it.each([false, true])(
       onFinal = options.onFinal;
     });
     try {
-      const textarea = renderComposer(onSend, { phoneCallsEnabled: true });
-      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
+      const textarea = renderComposer(onSend, {
+        phoneCallsEnabled: true,
+        dictationTranscribe: true,
+      });
+      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
       expect(mic).not.toBeNull();
-      act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+      holdMic(mic);
       act(() => onFinal("dictated words"));
       await act(async () => {});
       // The words went out alone, as a typed send of the same draft would.
@@ -1441,9 +1450,12 @@ it.each([
       onFinal = options.onFinal;
     });
     try {
-      const original = renderComposer(onSend, { phoneCallsEnabled: true });
-      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-      act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+      const original = renderComposer(onSend, {
+        phoneCallsEnabled: true,
+        dictationTranscribe: true,
+      });
+      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+      holdMic(mic);
       act(() => onFinal("late dictation"));
       type(original, "original draft");
       act(() => root?.unmount());
@@ -1489,10 +1501,11 @@ it("restores dictation to the previous chat after switching draft keys", async (
       },
       {
         phoneCallsEnabled: true,
+        dictationTranscribe: true,
       },
     );
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("late dictation"));
     rerenderComposer({ draftKey: "bot:other-bot" });
     type(textarea, "newer draft");
@@ -1516,10 +1529,10 @@ it("keeps a dictation still being transcribed in the chat it was recorded in", a
     .spyOn(dictation, "state", "get")
     .mockReturnValue({ status: "transcribing", transcript: "" });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
     localStorage.setItem("rakazo.composerDraft.bot:bot-1", "earlier draft");
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     // The user opens another chat while the recording is on its way to the server.
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     expect(stop).not.toHaveBeenCalledWith("cancel");
@@ -1548,10 +1561,10 @@ it("shows late dictated words in the chat's composer when the user came back fir
   try {
     renderComposer(
       vi.fn(async () => true),
-      { phoneCallsEnabled: true },
+      { phoneCallsEnabled: true, dictationTranscribe: true },
     );
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" />));
     const returned = container?.querySelector("textarea");
@@ -1582,13 +1595,13 @@ it("keeps only the late dictated words once the earlier send is accepted", async
     .spyOn(dictation, "state", "get")
     .mockReturnValue({ status: "transcribing", transcript: "" });
   try {
-    const textarea = renderComposer(onSend, { phoneCallsEnabled: true });
+    const textarea = renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
     type(textarea, "already sent");
     pressEnter(textarea);
     await act(async () => {});
     expect(onSend).toHaveBeenCalledTimes(1);
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => onFinal("new words"));
     await act(async () => finish.resolve(true));
@@ -1613,12 +1626,12 @@ it("keeps the failed send's text with the late dictated words", async () => {
     .spyOn(dictation, "state", "get")
     .mockReturnValue({ status: "transcribing", transcript: "" });
   try {
-    const textarea = renderComposer(onSend, { phoneCallsEnabled: true });
+    const textarea = renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
     type(textarea, "not sent");
     pressEnter(textarea);
     await act(async () => {});
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => onFinal("new words"));
     await act(async () => finish.resolve(false));
@@ -1643,9 +1656,9 @@ it("keeps late dictated words that landed during a send that then fails", async 
     .spyOn(dictation, "state", "get")
     .mockReturnValue({ status: "transcribing", transcript: "" });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-1:again" />));
     const returned = container?.querySelector("textarea");
@@ -1672,9 +1685,9 @@ it("still cancels a recording that is listening when the chat changes", () => {
   const listen = vi.spyOn(dictation, "listen").mockImplementation(async () => {});
   const stop = vi.spyOn(dictation, "stop");
   try {
-    renderComposer(vi.fn(), { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    renderComposer(vi.fn(), { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => root?.render(<Composer {...composerProps} key="bot:bot-2" draftKey="bot:bot-2" />));
     expect(stop).toHaveBeenCalledWith("cancel");
   } finally {
@@ -1694,9 +1707,9 @@ it("retries an unchanged dictation with the same nonce after a failed send", asy
     onFinal = options.onFinal;
   });
   try {
-    const textarea = renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const textarea = renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("create the task"));
     await act(async () => {});
     expect(textarea.value).toBe("create the task");
@@ -1722,9 +1735,9 @@ it("does not retry a changed payload with a dictation's nonce", async () => {
     onFinal = options.onFinal;
   });
   try {
-    const textarea = renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const textarea = renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("create the task"));
     await act(async () => {});
     // Arming a reply while the send is in flight changes the payload; the
@@ -1759,9 +1772,9 @@ it.each([
     onFinal = options.onFinal;
   });
   try {
-    const textarea = renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const textarea = renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("create the task"));
     await act(async () => {});
     expect(textarea.value).toBe("create the task");
@@ -1802,6 +1815,7 @@ it.each(["a typed draft", "a chosen skill", "a pending attachment"])(
     try {
       const textarea = renderComposer(onSend, {
         phoneCallsEnabled: true,
+        dictationTranscribe: true,
         pendingAttachments:
           content === "a pending attachment"
             ? [{ id: "a-1", threadKey: "bot:bot-1", file: new File(["notes"], "notes.txt") }]
@@ -1815,8 +1829,10 @@ it.each(["a typed draft", "a chosen skill", "a pending attachment"])(
             ?.click(),
         );
       }
-      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-      act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+      // A skill or attachment already made the message, so the mic dictates instead of sending.
+      if (content === "a typed draft") holdMic(mic);
+      else act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
       // The draft is already there when the words arrive.
       if (content === "a typed draft") type(textarea, "half typed");
       act(() => onFinal("dictated words"));
@@ -1850,10 +1866,11 @@ it("keeps a reply-linked dictation's words without its nonce", async () => {
   try {
     renderComposer(onSend, {
       phoneCallsEnabled: true,
+      dictationTranscribe: true,
       replyTarget: { id: "m-9", blocks: [] } as unknown as ThreadMessage,
     });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("spoken words"));
     await act(async () => {});
     // Leaving during the send drops the armed reply; the answer never arrives.
@@ -1894,9 +1911,9 @@ it("reuses the stored nonce when a send that lost its answer is retried from the
     onFinal = options.onFinal;
   });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("spoken words"));
     await act(async () => {});
     // The chat closes before the server's answer, which then never arrives.
@@ -1935,9 +1952,9 @@ it("recovers a dictation in a chat reopened before the send settles", async () =
     onFinal = options.onFinal;
   });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("spoken words"));
     await act(async () => {});
     act(() => root?.unmount());
@@ -1974,9 +1991,9 @@ it("sends a dictation that finishes while an earlier send is in flight", async (
     onFinal = options.onFinal;
   });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("first words"));
     await act(async () => {});
     rerenderComposer({ sending: true });
@@ -2004,9 +2021,9 @@ it("keeps a dictation queued behind a send that fails with that send's words", a
     onFinal = options.onFinal;
   });
   try {
-    const textarea = renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const textarea = renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("please book the flight"));
     await act(async () => {});
     rerenderComposer({ sending: true });
@@ -2038,9 +2055,9 @@ it("keeps a newer draft typed after returning to the chat when the queued send f
     onFinal = options.onFinal;
   });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("please book the flight"));
     await act(async () => {});
     rerenderComposer({ sending: true });
@@ -2073,9 +2090,9 @@ it("recovers a queued dictation's failed send for a chat that was left and not e
     onFinal = options.onFinal;
   });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("please book the flight"));
     await act(async () => {});
     rerenderComposer({ sending: true });
@@ -2111,9 +2128,9 @@ it("keeps a mention bound after reopening the chat when the queued send fails", 
     onFinal = options.onFinal;
   });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("please book the flight"));
     await act(async () => {});
     rerenderComposer({ sending: true });
@@ -2153,9 +2170,9 @@ it("does not auto-send a draft typed over a dictation queued behind an earlier s
     onFinal = options.onFinal;
   });
   try {
-    const textarea = renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const textarea = renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("first words"));
     await act(async () => {});
     rerenderComposer({ sending: true });
@@ -2183,9 +2200,9 @@ it("does not auto-send a queued dictation when a reply arms as the earlier send 
     onFinal = options.onFinal;
   });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("first words"));
     await act(async () => {});
     rerenderComposer({ sending: true });
@@ -2215,7 +2232,7 @@ it("does not auto-send a queued dictation into a page opened before the earlier 
     onFinal = options.onFinal;
   });
   try {
-    renderComposer(onSend, { phoneCallsEnabled: true });
+    renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
     const session = createPageSession();
     const renderInChat = (overrides: Partial<ComponentProps<typeof Composer>>) => {
       composerProps = { ...composerProps, ...overrides };
@@ -2228,8 +2245,8 @@ it("does not auto-send a queued dictation into a page opened before the earlier 
       );
     };
     renderInChat({});
-    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    holdMic(mic);
     act(() => onFinal("first words"));
     await act(async () => {});
     renderInChat({ sending: true });
@@ -2339,9 +2356,9 @@ it.each([false, true])(
       onFinal = options.onFinal;
     });
     try {
-      renderComposer(onSend, { phoneCallsEnabled: true });
-      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
-      act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+      renderComposer(onSend, { phoneCallsEnabled: true, dictationTranscribe: true });
+      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+      holdMic(mic);
       act(() => onFinal("spoken words"));
       act(() => root?.unmount());
       container?.remove();
@@ -2371,10 +2388,13 @@ it.each([false, true])(
       onFinal = options.onFinal;
     });
     try {
-      const textarea = renderComposer(onSend, { phoneCallsEnabled: true });
-      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Hold to talk"]');
+      const textarea = renderComposer(onSend, {
+        phoneCallsEnabled: true,
+        dictationTranscribe: true,
+      });
+      const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
       expect(mic).not.toBeNull();
-      act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 0 })));
+      holdMic(mic);
       act(() => onFinal("@Bob"));
       await act(async () => {});
       type(textarea, "@Bo");
@@ -2400,9 +2420,68 @@ it.each([false, true])(
   },
 );
 
-it("hides call dictation until the server enables it", () => {
-  renderComposer(vi.fn().mockResolvedValue(true));
-  expect(container?.querySelector('button[aria-label="Hold to talk"]')).toBeNull();
+it("hides the mic when no provider transcribes and the browser cannot listen", () => {
+  renderComposer(vi.fn().mockResolvedValue(true), {
+    phoneCallsEnabled: true,
+    dictationTranscribe: false,
+  });
+  expect(container?.querySelector('button[aria-label="Dictate"]')).toBeNull();
+});
+
+it("dictates into a typed draft for review, with the caret after the words", async () => {
+  const onSend = vi.fn(async () => true);
+  let onFinal!: (text: string) => void;
+  let watch!: (snapshot: DictationSnapshot) => void;
+  const subscribe = vi.spyOn(dictation, "subscribe").mockImplementation((watcher) => {
+    watch = watcher;
+    return () => {};
+  });
+  const listen = vi.spyOn(dictation, "listen").mockImplementation(async (options) => {
+    onFinal = options.onFinal;
+  });
+  try {
+    const textarea = renderComposer(onSend, { dictationTranscribe: true });
+    type(textarea, "typed draft");
+    const mic = container?.querySelector<HTMLButtonElement>('button[aria-label="Dictate"]');
+    expect(mic).not.toBeNull();
+    act(() => mic?.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
+    act(() => watch({ status: "listening", transcript: "" }));
+    act(() => onFinal("more words"));
+    act(() => watch({ status: "idle", transcript: "" }));
+    expect(onSend).not.toHaveBeenCalled();
+    expect(textarea.value).toBe("typed draft more words");
+    expect(document.activeElement).toBe(textarea);
+    expect(textarea.selectionStart).toBe(textarea.value.length);
+  } finally {
+    listen.mockRestore();
+    subscribe.mockRestore();
+  }
+});
+
+it("starts dictation with Ctrl+D in the field and ends it with Ctrl+D again", () => {
+  const listen = vi.spyOn(dictation, "listen").mockImplementation(async () => {});
+  const submit = vi.spyOn(dictation, "submitHold").mockImplementation(() => {});
+  try {
+    const textarea = renderComposer(
+      vi.fn(async () => true),
+      { dictationTranscribe: true },
+    );
+    type(textarea, "typed draft");
+    textarea.focus();
+    const press = (target: EventTarget) =>
+      act(() =>
+        target.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "d", ctrlKey: true, bubbles: true }),
+        ),
+      );
+    press(textarea);
+    expect(listen).toHaveBeenCalledOnce();
+    press(document.body);
+    expect(submit).toHaveBeenCalledOnce();
+  } finally {
+    submit.mockRestore();
+    listen.mockRestore();
+  }
 });
 
 it("shows file confirmation only for a recognized server response", () => {
