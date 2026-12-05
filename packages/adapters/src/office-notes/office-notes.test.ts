@@ -371,6 +371,82 @@ describe("recording notes", () => {
     expect(stored(w, first!.ref!)?.fields.status?.value).toBe("open");
   });
 
+  it("links a commitment to its mail thread once and finds it by that id as given", async () => {
+    const w = world();
+    const promise = (rest: Partial<NoteEntry> = {}): NoteEntry => ({
+      kind: "commitment",
+      owes: "Sarah Chen",
+      to: "owner",
+      what: "send the term sheet",
+      due: "2026-12-10",
+      ...rest,
+    });
+    const [plain] = (await record(w, [promise()])).entries;
+    expect(stored(w, plain!.ref!)?.fields.thread).toBeUndefined();
+    // Recorded again by wording, it gains the link it did not have.
+    await record(w, [promise({ what: "Send term sheet", thread: "<CAB1x2@mail.example>" })]);
+    expect(stored(w, plain!.ref!)?.fields.thread?.value).toBe("CAB1x2@mail.example");
+    // Later mail cannot repoint it, and a thread too long to match is not stored cut short.
+    await record(w, [promise({ thread: "OtherThread" })]);
+    expect(stored(w, plain!.ref!)?.fields.thread?.value).toBe("CAB1x2@mail.example");
+    const [long] = (await record(w, [promise({ what: "book the venue", thread: "x".repeat(200) })]))
+      .entries;
+    expect(stored(w, long!.ref!)?.fields.thread).toBeUndefined();
+
+    const look = async (threads: string[]) =>
+      (
+        (
+          await lookupOfficeNotes(
+            new NotesReader(w.env()),
+            { action: "commitments", threads },
+            TODAY,
+          )
+        ).commitments as unknown[]
+      ).length;
+    expect(await look(["<CAB1x2@mail.example>"])).toBe(1);
+    expect(await look(["cab1x2@mail.example"])).toBe(0);
+  });
+
+  it("marks a reply as seen without closing the commitment, and the owner saying it is open clears it", async () => {
+    const w = world();
+    const [made] = (
+      await record(w, [
+        {
+          kind: "commitment",
+          owes: "Sarah Chen",
+          to: "owner",
+          what: "send the term sheet",
+          due: "2026-11-20",
+          thread: "AAQkThread1",
+        },
+      ])
+    ).entries;
+    const reply = (replied: string): NoteEntry => ({
+      kind: "commitment",
+      ref: made!.ref,
+      replied,
+    });
+    await record(w, [reply("2026-11-25")]);
+    await record(w, [reply("2026-11-28")]);
+    expect(stored(w, made!.ref!)?.fields.status?.value).toBe("open");
+    expect(stored(w, made!.ref!)?.fields.replied?.value).toBe("2026-11-28");
+    const [view] = (
+      await lookupOfficeNotes(
+        new NotesReader(w.env()),
+        { action: "commitments", threads: ["AAQkThread1"] },
+        TODAY,
+      )
+    ).commitments as Record<string, unknown>[];
+    expect(view).toMatchObject({ replied: "2026-11-28 (seen)", overdue: true });
+
+    await record(w, [{ kind: "commitment", ref: made!.ref, status: "open" }], {
+      ownerRun: true,
+      words: "Sarah still owes the term sheet",
+    });
+    expect(stored(w, made!.ref!)?.fields.status?.value).toBe("open");
+    expect(stored(w, made!.ref!)?.fields.replied).toBeUndefined();
+  });
+
   it("forgets by ref only when the owner's words name the entry, and keeps what is unreadable", async () => {
     const w = world();
     const [made] = (await record(w, [person("Rohan Mehta")])).entries;
