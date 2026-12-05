@@ -12,16 +12,26 @@ const CHIEF_SPECIALISTS =
 const CHIEF_ALONE =
   "Do the work yourself in this turn: specialists cannot be started now. Reports from specialists that are still working arrive later as messages starting [Name]. Review them critically against what the user asked, and deliver the consolidated result and the finished deliverables yourself.";
 
+/** What a scheduled run is told about the read-only specialists it may start. */
+export const CHIEF_SCHEDULED_DELEGATES =
+  "This run is scheduled and nobody is waiting on it. Post your own result in this run. Use run_subagent only for work that can report later: specialists here are read-only, and a report comes back as a follow-up in this chat. Never wait for one.";
+
 /** Who the run is, then what its owner told it to do in every turn. */
 export function optchatIdentityInstruction(options: {
   delegates: boolean;
+  /** The run is a scheduled one: it delegates read-only work and never waits for it. */
+  scheduled?: boolean;
   specialists?: boolean;
   ownInstructions: string;
 }): string {
   const identity = [
     CHIEF_IDENTITY,
-    options.delegates ? CHIEF_DELEGATES : CHIEF_ALONE,
-    ...(options.delegates && options.specialists ? [CHIEF_SPECIALISTS] : []),
+    options.delegates
+      ? options.scheduled
+        ? CHIEF_SCHEDULED_DELEGATES
+        : CHIEF_DELEGATES
+      : CHIEF_ALONE,
+    ...(options.delegates && options.specialists && !options.scheduled ? [CHIEF_SPECIALISTS] : []),
   ].join(" ");
   const own = options.ownInstructions.trim();
   return own

@@ -315,7 +315,7 @@ describe("daily check-in dispatch restriction", () => {
     "computer_shell",
     "browser_act",
     "load_skill",
-    "run_subagent",
+    "create_specialist",
     "cloud_agent_start",
     "catalog_execute",
     "update_bot",
@@ -328,7 +328,8 @@ describe("daily check-in dispatch restriction", () => {
       run: { trigger: "routine", clientNonce: "strategic-initiative:bot-1:1" },
     };
     expect(await applyTool(ctx as never, name, {}, "call-1")).toEqual({
-      error: "Daily check-ins can only ask the user. Put any reminder in your final reply.",
+      error:
+        "Daily check-ins can only ask the user, read memory and notes, or start a read-only specialist. Put any reminder in your final reply.",
     });
     expect(audited).toEqual([]);
     // Kept for the log line of a loop this refusal goes on to cause.

@@ -1,5 +1,7 @@
-/** Tools a specialist always keeps: it asks the owner through this one. */
-export const SPECIALIST_ALWAYS_KEPT_TOOLS: readonly string[] = ["ask_user"];
+import { HELPER_REPORT_TOOL } from "@rakazo/contracts";
+
+/** Tools a specialist always keeps: it asks the owner through the first and records how it ended with the second. */
+export const SPECIALIST_ALWAYS_KEPT_TOOLS: readonly string[] = ["ask_user", HELPER_REPORT_TOOL];
 
 /** A named group of tools a scope entry can stand for. */
 export type SpecialistToolArea = { name: string; includes: (toolName: string) => boolean };

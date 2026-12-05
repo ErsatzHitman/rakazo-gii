@@ -6,6 +6,10 @@ import {
   HELPER_RESULT_TRIGGER,
   isApprovalAskBlock,
   isConversationalRun,
+  isScheduledHelperRun,
+  isScheduledLineage,
+  SCHEDULED_HELPER_NONCE_PREFIX,
+  SCHEDULED_RESULT_NONCE_PREFIX,
   STOPPED_HELPER_RESULT,
 } from "@rakazo/core";
 import {
@@ -34,6 +38,8 @@ import { listPiCatalog } from "../runtime/pi/models/pi-models.js";
 import {
   helperResultText,
   MAX_PARALLEL_SUBAGENTS,
+  MAX_SCHEDULED_SUBAGENTS,
+  MAX_SCHEDULED_SUBAGENTS_PER_RUN,
 } from "../runtime/pi/tools/pi-runtime-subagent.js";
 import { loadSpecialistForRun } from "../specialists/specialist-run.js";
 import {
@@ -41,14 +47,17 @@ import {
   HELPER_MODEL_DECLINED,
   helperPrompt,
   resultPrompt,
+  SCHEDULED_HELPER_LIMIT_NOTE,
   SPECIALIST_CHANGED,
   SUBAGENT_DELEGATION_UNAVAILABLE,
   specialistModelFallbackNote,
   specialistSkillsMissingNote,
   startedNote,
 } from "./background-helpers.prompt.js";
+import { scheduledHelperToolScope, scheduledResultToolScope } from "./scheduled-helpers.js";
 
 const RESULT_LIMIT = 12_000;
+const SCHEDULED_TRIGGER = "routine";
 
 // Stop only settles a card, so it brings no job queue.
 type HelperDeps = Pick<ExecutorDeps, "prisma"> & {
@@ -57,9 +66,19 @@ type HelperDeps = Pick<ExecutorDeps, "prisma"> & {
 };
 type HelperBlock = Extract<MessageBlock, { kind: "subagent" }>;
 
-/** A conversation turn, including the one a specialist's report starts, may delegate. A specialist never does. */
-export function backgroundHelpersAllowed(turn: { trigger: string }): boolean {
-  return isConversationalRun(turn.trigger);
+/**
+ * A conversation turn, including the one a specialist's report starts, may delegate, and so may a
+ * scheduled run (trigger "routine"). A specialist never does, and neither does the report of a
+ * specialist a scheduled run started: delegation from scheduled work stays one level deep.
+ */
+export function backgroundHelpersAllowed(run: {
+  trigger: string;
+  clientNonce?: string | null;
+}): boolean {
+  return (
+    !isScheduledLineage(run) &&
+    (run.trigger === SCHEDULED_TRIGGER || isConversationalRun(run.trigger))
+  );
 }
 
 /** A catalog provider id, including the stored Azure alias. Display labels are not ids. */
@@ -109,6 +128,8 @@ export async function startBackgroundHelper(
     name: string;
     task: string;
     instructions: string;
+    /** The owner's own words for the turn that started this, or empty when there are none. */
+    ownerRequest?: string;
     modelProvider: string;
     modelId: string;
     /** The name of a saved specialist to run, or empty for a one-off helper. */
@@ -160,8 +181,16 @@ export async function startBackgroundHelper(
       notes.push(specialistModelFallbackNote(resolved.error));
     }
   }
-  const clientNonce = `background-helper:${input.effectKey}`;
-  const started = { ok: true as const, name, note: startedNote(name, notes) };
+  // A scheduled run's helper is limited in code: it only reads, from the tools its parent was
+  // offered, and it is counted apart from the chat's helpers.
+  const scheduled = run.trigger === SCHEDULED_TRIGGER;
+  const clientNonce = scheduled
+    ? `${SCHEDULED_HELPER_NONCE_PREFIX}${input.effectKey}`
+    : `background-helper:${input.effectKey}`;
+  const toolScope = scheduled
+    ? scheduledHelperToolScope(ctx.tools.offered, profile?.toolScope ?? null)
+    : (profile?.toolScope ?? null);
+  const started = { ok: true as const, name, note: startedNote(name, notes, { scheduled }) };
   const card: HelperBlock = {
     kind: "subagent",
     agentId: input.executionId,
@@ -181,14 +210,30 @@ export async function startBackgroundHelper(
       await tx.run.findFirst({ where: { spaceId: run.spaceId, clientNonce }, select: { id: true } })
     )
       return null;
-    const running = await tx.run.count({
-      where: {
-        botId: bot.id,
-        trigger: BACKGROUND_HELPER_TRIGGER,
-        status: { in: [...ACTIVE_RUN_STATUSES] },
-      },
-    });
-    if (running >= MAX_PARALLEL_SUBAGENTS) return "full" as const;
+    const scheduledNonce = { clientNonce: { startsWith: SCHEDULED_HELPER_NONCE_PREFIX } };
+    const active = {
+      botId: bot.id,
+      trigger: BACKGROUND_HELPER_TRIGGER,
+      status: { in: [...ACTIVE_RUN_STATUSES] },
+    };
+    // The two kinds never count each other, so scheduled work cannot take the chat's slots and
+    // the chat cannot hold scheduled work up. A refused start leaves nothing behind to wait.
+    if (scheduled) {
+      const [running, startedByRun] = await Promise.all([
+        tx.run.count({ where: { ...active, ...scheduledNonce } }),
+        tx.run.count({
+          where: { trigger: BACKGROUND_HELPER_TRIGGER, delegatedFromRunId: runId },
+        }),
+      ]);
+      if (running >= MAX_SCHEDULED_SUBAGENTS || startedByRun >= MAX_SCHEDULED_SUBAGENTS_PER_RUN)
+        return "scheduled_full" as const;
+    } else {
+      // A null nonce is a chat helper too, which NOT alone would leave out.
+      const running = await tx.run.count({
+        where: { ...active, OR: [{ clientNonce: null }, { NOT: scheduledNonce }] },
+      });
+      if (running >= MAX_PARALLEL_SUBAGENTS) return "full" as const;
+    }
     // Counts the use of the version this run reads, and refuses when it changed since.
     if (
       profile &&
@@ -232,6 +277,8 @@ export async function startBackgroundHelper(
           name,
           task: input.task,
           instructions: input.instructions,
+          scheduled,
+          ownerRequest: input.ownerRequest ?? "",
           ...(saved
             ? {
                 specialist: {
@@ -262,9 +309,9 @@ export async function startBackgroundHelper(
           ? {
               specialistProfileId: profile.id,
               specialistProfileVersion: profile.version,
-              ...(profile.toolScope ? { specialistToolScope: profile.toolScope } : {}),
             }
           : {}),
+        ...(toolScope ? { specialistToolScope: toolScope } : {}),
       },
       select: { id: true },
     });
@@ -306,6 +353,7 @@ export async function startBackgroundHelper(
       error: backgroundHelperLimitNote(MAX_PARALLEL_SUBAGENTS),
     };
   }
+  if (committed === "scheduled_full") return { error: SCHEDULED_HELPER_LIMIT_NOTE };
   if (committed === "changed") return { error: SPECIALIST_CHANGED };
   if (!committed) return started;
   await deps.events.notify(thread.id, committed.eventSeq);
@@ -355,6 +403,7 @@ export async function returnHelperOutcome(
         id: true,
         threadId: true,
         blocks: true,
+        createdAt: true,
         thread: {
           select: {
             group: {
@@ -398,15 +447,23 @@ export async function returnHelperOutcome(
         });
       }
     }
+    // A run that failed or was stopped keeps no report: a late one cannot turn it into a success.
+    const report = outcome.status === "completed" ? helper.report : undefined;
+    const reportedFailure = report?.state === "failed";
     const result =
       outcome.status === "stopped"
         ? STOPPED_HELPER_RESULT
-        : helperResultText(outcome.text.trim() || "done.", undefined, RESULT_LIMIT);
+        : helperResultText(
+            outcome.text.trim() || report?.summary || "done.",
+            undefined,
+            RESULT_LIMIT,
+          );
     const settled: HelperBlock = {
       ...helper,
-      status: outcome.status === "completed" ? "completed" : "failed",
+      status: outcome.status === "completed" && !reportedFailure ? "completed" : "failed",
       progress: undefined,
       result,
+      report,
     };
     const next = changeMessageBlocks(card, (block) => (block === helper ? settled : block));
     if (!next) return null;
@@ -419,8 +476,31 @@ export async function returnHelperOutcome(
       type: "thread.message.updated",
       payload: { messageId: card.id, role: "bot", blocks: nextBlocks },
     });
+    // A helper a scheduled run started reports to that run's chat only when it finished: a failed
+    // one leaves its card, which says so, and the scheduled run has posted its own output anyway.
+    const helperRun = await tx.run.findUnique({
+      where: { id: run.id },
+      select: { clientNonce: true, delegatedFromRunId: true },
+    });
+    const scheduled = Boolean(helperRun && isScheduledHelperRun(helperRun));
+    // A dropped report ends silently unless the Chief may be holding its answer for this helper:
+    // another helper's result reached it while this one worked. A scheduled run holds nothing back.
+    const silentDrop =
+      report?.state === "dropped" &&
+      (scheduled ||
+        !(await tx.run.findFirst({
+          where: {
+            threadId: card.threadId,
+            trigger: HELPER_RESULT_TRIGGER,
+            createdAt: { gt: card.createdAt },
+          },
+          select: { id: true },
+        })));
+    // A stopped helper and a silent drop only settle the card: the Chief hears nothing.
     if (
       outcome.status === "stopped" ||
+      silentDrop ||
+      (scheduled && settled.status !== "completed") ||
       (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length))
     )
       return { threadId: card.threadId, eventSeq: event.seq };
@@ -437,13 +517,28 @@ export async function returnHelperOutcome(
       }),
     ]);
     if (!member || !bot) return { threadId: card.threadId, eventSeq: event.seq };
+    // The report's follow-up may do no more than the scheduled run could, and a daily check-in's
+    // may only ask. A parent that is gone or unreadable gives the narrowest scope.
+    const parent =
+      scheduled && helperRun?.delegatedFromRunId
+        ? await tx.run.findUnique({
+            where: { id: helperRun.delegatedFromRunId },
+            select: { id: true, clientNonce: true, specialistToolScope: true },
+          })
+        : null;
+    const resultScope = scheduled ? (parent ? scheduledResultToolScope(parent) : []) : null;
     const task = await tx.task.create({
       data: {
         spaceId: run.spaceId,
         botId: run.botId,
         threadId: card.threadId,
         userId: run.userId,
-        prompt: resultPrompt(helper.name, outcome.status, result),
+        prompt: resultPrompt(
+          helper.name,
+          settled.status === "completed" ? "completed" : "failed",
+          result,
+          { scheduled, report },
+        ),
         status: "queued",
       },
     });
@@ -457,7 +552,8 @@ export async function returnHelperOutcome(
         status: "queued",
         trigger: HELPER_RESULT_TRIGGER,
         delegatedFromRunId: run.id,
-        clientNonce: `helper-result:${run.id}`,
+        clientNonce: `${scheduled ? SCHEDULED_RESULT_NONCE_PREFIX : "helper-result:"}${run.id}`,
+        ...(resultScope ? { specialistToolScope: resultScope } : {}),
       },
       select: { id: true },
     });
@@ -501,4 +597,36 @@ export async function returnHelperOutcome(
       run.userId,
     );
   if (committed.wakeRunId && deps.jobs) await wakeRun(deps.jobs, committed.wakeRunId);
+}
+
+/**
+ * Keep what a running helper reported on its card, for returnHelperOutcome to read when the run
+ * ends. The last report wins. A card that already settled keeps the result it was given.
+ */
+export async function recordHelperReport(
+  deps: Pick<ExecutorDeps, "prisma">,
+  run: { sourceMessageId?: string | null },
+  report: NonNullable<HelperBlock["report"]>,
+): Promise<boolean> {
+  if (!run.sourceMessageId) return false;
+  const source = await deps.prisma.message.findUnique({
+    where: { id: run.sourceMessageId },
+    select: { threadId: true },
+  });
+  if (!source) return false;
+  return deps.prisma.$transaction(async (tx) => {
+    // Same lock order as returnHelperOutcome: thread first.
+    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${source.threadId} FOR UPDATE`;
+    const card = await tx.message.findFirst({
+      where: { id: run.sourceMessageId!, threadId: source.threadId },
+      select: { id: true, blocks: true },
+    });
+    if (!card) return false;
+    const next = changeMessageBlocks(card, (block) =>
+      block.kind === "subagent" && block.status === "running" ? { ...block, report } : block,
+    );
+    if (!next) return false;
+    await tx.message.update({ where: { id: card.id }, data: { blocks: next.stored } });
+    return true;
+  }, THREAD_LOCK_TRANSACTION_OPTIONS);
 }

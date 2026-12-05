@@ -1,6 +1,5 @@
 import { prepCheckJob } from "@rakazo/adapter-kit";
 import { stuckWorkStatusMessages } from "@rakazo/core";
-import { JsonColumnMismatchError } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import type { RunRef } from "../meeting-prep/note-scrub.js";
 import {
@@ -11,7 +10,7 @@ import {
 } from "../meeting-prep/note-scrub.js";
 import { postOwnerFallback } from "../meeting-prep/owner-fallback.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
-import { runToolScope } from "../specialists/specialist-run-tools.js";
+import { scopeIs } from "../specialists/specialist-run-tools.js";
 import { BRIEFING_NOTE_START, withoutBriefingNote } from "./morning-briefing.prompt.js";
 
 /**
@@ -38,17 +37,7 @@ export const briefingFallbackNonce = (routineId: string, lastRunAt: Date) =>
 
 /** A briefing run carries exactly the briefing tool scope, also after its routine was deleted. */
 export function isBriefingRun(run: RunRef): boolean {
-  if (run.trigger !== "routine") return false;
-  try {
-    const scope = runToolScope(run);
-    return (
-      scope?.length === BRIEFING_TOOL_SCOPE.length &&
-      BRIEFING_TOOL_SCOPE.every((tool) => scope.includes(tool))
-    );
-  } catch (error) {
-    if (error instanceof JsonColumnMismatchError) return false;
-    throw error;
-  }
+  return run.trigger === "routine" && scopeIs(run, BRIEFING_TOOL_SCOPE);
 }
 
 const scrubBriefingNotes = (

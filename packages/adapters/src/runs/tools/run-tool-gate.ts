@@ -819,6 +819,7 @@ async function showApprovalCard(ctx: RunContext, call: ToolCall, card: ApprovalC
       await scheduleRunSecretsExpiry(deps.jobs, runId)(tx);
       await scheduleApprovalExpiry(deps.jobs, tx, {
         trigger: run.trigger,
+        clientNonce: run.clientNonce,
         runId,
         effectId: applied!.effect.id,
       });

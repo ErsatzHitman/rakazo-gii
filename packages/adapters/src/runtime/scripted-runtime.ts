@@ -846,11 +846,13 @@ function helperOutcome(
   prompt: string,
 ): { status: "completed" | "failed"; text: string } | undefined {
   if (prompt.startsWith(BACKGROUND_HELPER_TASK_CUE)) return undefined;
-  const match =
-    /<helper_result from="[^"]*" status="(completed|failed)">\n([\s\S]*?)\n<\/helper_result>/.exec(
-      prompt,
-    );
-  return match ? { status: match[1] as "completed" | "failed", text: match[2]! } : undefined;
+  const open =
+    /<helper_result from="[^"]*" status="(completed|failed)"(?: state="[a-z_]+")?>\n/.exec(prompt);
+  if (!open) return undefined;
+  const start = open.index + open[0].length;
+  const end = prompt.indexOf("\n</helper_result>", start);
+  if (end < 0) return undefined;
+  return { status: open[1] as "completed" | "failed", text: prompt.slice(start, end) };
 }
 
 function shouldFail(prompt: string): boolean {
@@ -886,9 +888,18 @@ function scriptedFailure(prompt: string): string {
     : "Scripted run failure";
 }
 
+/** A helper's cues come from its own task, not the owner's words quoted above it. */
+function withoutOwnerRequest(prompt: string): string {
+  const start = prompt.indexOf("<owner_request>");
+  if (start < 0) return prompt;
+  const close = "</owner_request>";
+  const end = prompt.indexOf(close, start);
+  return end < 0 ? prompt : prompt.slice(0, start) + prompt.slice(end + close.length);
+}
+
 /** How long a scripted run keeps working before it finishes; undefined runs its script. */
 function hangDuration(prompt: string): number | undefined {
-  const lower = prompt.toLowerCase();
+  const lower = withoutOwnerRequest(prompt).toLowerCase();
   // Asking another bot or a background helper to keep working makes that run hang, not this one.
   if (
     lower.includes("message the bot named") ||

@@ -4,6 +4,7 @@ import {
   BOT_MESSAGE_MAX_LENGTH,
   BOT_MESSAGE_TOO_LONG,
   isBackgroundRunTrigger,
+  isConversationalRun,
   redactSecrets,
   resolveBotAddress,
 } from "@rakazo/core";
@@ -262,6 +263,10 @@ export const messagingTools: ToolHandlers = {
   },
   async run_subagent(ctx, call) {
     const { args } = call;
+    // Scheduled and webhook runs have no turn from the owner, so they send nothing extra.
+    const ownerRequest = isConversationalRun(ctx.run.trigger)
+      ? redactSecrets((await ctx.trust.loadOwnerWords()).trim(), ctx.secrets)
+      : "";
     return call.finish(
       await startBackgroundHelper(ctx, {
         name: String(args.name ?? "")
@@ -270,6 +275,7 @@ export const messagingTools: ToolHandlers = {
         specialist: String(args.specialist ?? "").trim(),
         task: redactSecrets(String(args.task ?? "").trim(), ctx.secrets),
         instructions: redactSecrets(String(args.instructions ?? "").trim(), ctx.secrets),
+        ownerRequest,
         modelProvider: String(args.model_provider ?? "").trim(),
         modelId: String(args.model_id ?? "").trim(),
         executionId: call.executionId,
