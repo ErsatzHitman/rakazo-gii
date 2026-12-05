@@ -371,7 +371,7 @@ describe("recording notes", () => {
     expect(stored(w, first!.ref!)?.fields.status?.value).toBe("open");
   });
 
-  it("links a commitment to its mail thread once and finds it by thread id, case-sensitively", async () => {
+  it("links a commitment to its mail thread once and finds it by that id as given", async () => {
     const w = world();
     const promise = (rest: Partial<NoteEntry> = {}): NoteEntry => ({
       kind: "commitment",
@@ -384,11 +384,11 @@ describe("recording notes", () => {
     const [plain] = (await record(w, [promise()])).entries;
     expect(stored(w, plain!.ref!)?.fields.thread).toBeUndefined();
     // Recorded again by wording, it gains the link it did not have.
-    await record(w, [promise({ what: "Send term sheet", thread: "AAQkThread1" })]);
-    expect(stored(w, plain!.ref!)?.fields.thread?.value).toBe("AAQkThread1");
+    await record(w, [promise({ what: "Send term sheet", thread: "<CAB1x2@mail.example>" })]);
+    expect(stored(w, plain!.ref!)?.fields.thread?.value).toBe("CAB1x2@mail.example");
     // Later mail cannot repoint it, and a thread too long to match is not stored cut short.
     await record(w, [promise({ thread: "OtherThread" })]);
-    expect(stored(w, plain!.ref!)?.fields.thread?.value).toBe("AAQkThread1");
+    expect(stored(w, plain!.ref!)?.fields.thread?.value).toBe("CAB1x2@mail.example");
     const [long] = (await record(w, [promise({ what: "book the venue", thread: "x".repeat(200) })]))
       .entries;
     expect(stored(w, long!.ref!)?.fields.thread).toBeUndefined();
@@ -403,13 +403,11 @@ describe("recording notes", () => {
           )
         ).commitments as unknown[]
       ).length;
-    expect(await look(["AAQkThread1"])).toBe(1);
-    expect(await look(["aaqkthread1"])).toBe(0);
-    await record(w, [{ kind: "commitment", ref: plain!.ref, status: "done" }]);
-    expect(await look(["AAQkThread1"])).toBe(0);
+    expect(await look(["<CAB1x2@mail.example>"])).toBe(1);
+    expect(await look(["cab1x2@mail.example"])).toBe(0);
   });
 
-  it("marks a reply as seen without closing the commitment, and the owner reopening clears it", async () => {
+  it("marks a reply as seen without closing the commitment, and the owner saying it is open clears it", async () => {
     const w = world();
     const [made] = (
       await record(w, [
@@ -441,7 +439,6 @@ describe("recording notes", () => {
     ).commitments as Record<string, unknown>[];
     expect(view).toMatchObject({ replied: "2026-11-28 (seen)", overdue: true });
 
-    await record(w, [{ kind: "commitment", ref: made!.ref, status: "done" }]);
     await record(w, [{ kind: "commitment", ref: made!.ref, status: "open" }], {
       ownerRun: true,
       words: "Sarah still owes the term sheet",

@@ -238,6 +238,8 @@ export interface Writer {
   ownerClose?: boolean;
   /** The owner's own chat named a closed commitment and said it is open again. */
   ownerReopen?: boolean;
+  /** The owner's own chat named this commitment and said it is open, which clears a seen reply. */
+  ownerOpen?: boolean;
 }
 
 function cappedList(items: Scalar[], cap: number): Scalar[] {
@@ -287,7 +289,7 @@ export function mergeEntry(
   if (entry.kind === "commitment") {
     note.fields.status ??= { value: "open" };
     if (note.fields.status.value === "open") delete note.fields.closedAt;
-    if (writer.ownerReopen) delete note.fields.replied;
+    if (writer.ownerOpen) delete note.fields.replied;
   }
   for (const [key, items] of Object.entries(entry.lists)) {
     const list = note.lists[key] ?? [];

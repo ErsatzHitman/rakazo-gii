@@ -25,6 +25,7 @@ import {
   noteRef,
   parseNote,
   parseRef,
+  plainLine,
   renderNote,
   sameCommitment,
   tokens,
@@ -276,6 +277,8 @@ export async function lookupOfficeNotes(
   if (input.action === "commitments") {
     const status = input.status ?? "open";
     const person = input.with?.trim();
+    // Cleaned the way a stored thread id is, so an id with markup still finds its commitment.
+    const threads = (input.threads ?? []).map((thread) => plainLine(thread)).filter(Boolean);
     const all = await reader.scan("commitment");
     const views = all
       .filter(({ note }) => (note.fields.status?.value ?? "open") === status)
@@ -285,8 +288,8 @@ export async function lookupOfficeNotes(
       )
       .filter(
         ({ note }) =>
-          !input.threads?.length ||
-          (note.fields.thread !== undefined && input.threads.includes(note.fields.thread.value)),
+          !threads.length ||
+          (note.fields.thread !== undefined && threads.includes(note.fields.thread.value)),
       )
       .filter(
         ({ note }) =>
@@ -570,15 +573,16 @@ export async function recordOfficeNotes(
         if (live === "unreadable") return { outcome: "refused", reason: OFFICE_NOTES_UNREADABLE };
         if (target.existing && !live)
           return { outcome: "refused", reason: officeNotesUnknownRef(noteRef(kind, id)) };
+        const ownerOpen =
+          entry.fields.status === "open" &&
+          authority.ownerRun &&
+          live !== undefined &&
+          ownerNamed(authority.words, live.note);
         const merged = mergeEntry(live?.note, entry, {
           ...writer,
           ownerClose: closing && authority.ownerRun,
-          ownerReopen:
-            entry.fields.status === "open" &&
-            authority.ownerRun &&
-            live !== undefined &&
-            isClosed(live.note) &&
-            ownerNamed(authority.words, live.note),
+          ownerReopen: ownerOpen && live !== undefined && isClosed(live.note),
+          ownerOpen,
         });
         if (!merged.changed) return { outcome: "unchanged" };
         const committed = await env.memory.commit(

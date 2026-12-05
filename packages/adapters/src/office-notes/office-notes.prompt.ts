@@ -48,7 +48,7 @@ export function officeNotesUnknownRef(ref: string): string {
 
 /** Appended to the per-turn routine instruction, outside the cached prefix. */
 export const OFFICE_NOTES_RECORD_NOTE =
-  "Before you finish, record with update_notes any lasting fact this run showed about a person, a recurring meeting or what someone owes by a date, even when your reply will be exactly NO_RESPONSE. When the work involves people, meetings or what is owed, check look_up_notes first, and use recall_memory when offered for what earlier runs learned. When new mail arrives on a thread, check look_up_notes commitments with its thread ids and record a reply with update_notes replied.";
+  "Before you finish, record with update_notes any lasting fact this run showed about a person, a recurring meeting or what someone owes by a date, even when your reply will be exactly NO_RESPONSE. When the work involves people, meetings or what is owed, check look_up_notes first, and use recall_memory when offered for what earlier runs learned. When new mail arrives, check look_up_notes commitments with its thread ids, and when the other side answered on a linked thread, record it with update_notes replied.";
 
 /** The fixed text of the first turn a scheduled run teaches the memory provider. */
 export const SCHEDULED_RUN_LABEL = { speaker: "Scheduled run", content: "Started on a schedule." };
