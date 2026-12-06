@@ -10,6 +10,7 @@ import type {
   MailMessage,
   MailResponse,
 } from "@rakazo/adapter-kit";
+import { mapConcurrent } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import * as z from "zod";
 import { isComposioOutage } from "./composio-errors.js";
@@ -20,6 +21,8 @@ type Proxy = (request: ProxyRequest) => Promise<{ status: number; data?: unknown
 const graphUrl = "https://graph.microsoft.com/v1.0";
 const SUBJECT_MAX = 200;
 const PREVIEW_MAX = 200;
+/** Outlook serves at most four concurrent requests per app and mailbox (Microsoft Graph service limits). */
+const MAIL_CONCURRENCY = 4;
 /** Plain addresses only: the value goes inside a quoted search clause, so nothing else may enter it. */
 const SMTP_ADDRESS = /^[A-Za-z0-9._%+'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/u;
 
@@ -73,8 +76,11 @@ export async function executeConnectedMail(
   const addresses = [...new Set(lookup.addresses.filter(isMailAddress))];
   if (!addresses.length) return { status: "ok", messages: [] };
   const oldest = now.getTime() - lookup.sinceMs;
-  const reads = await Promise.all(
-    addresses.map(async (address): Promise<MailResponse> => {
+  const reads = await mapConcurrent(
+    addresses,
+    MAIL_CONCURRENCY,
+    async (address): Promise<MailResponse> => {
+      // One address's outage costs only that address; any other failure, an abort included, stops all.
       const response = await proxy({
         method: "GET",
         endpoint: `${graphUrl}/me/messages`,
@@ -83,7 +89,11 @@ export async function executeConnectedMail(
           { in: "query", name: "$top", value: 10 },
           { in: "query", name: "$select", value: "id,subject,from,receivedDateTime" },
         ],
+      }).catch((error: unknown) => {
+        if (!isComposioOutage(error)) throw error;
+        return undefined;
       });
+      if (!response) return { status: "unavailable" };
       if (response.status === 401 || response.status === 403) return { status: "denied" };
       if (response.status < 200 || response.status >= 300) return { status: "unavailable" };
       const page = graphMessages.safeParse(response.data);
@@ -108,7 +118,7 @@ export async function executeConnectedMail(
         .slice(0, lookup.perAddress)
         .map(({ at: _at, ...message }) => message);
       return { status: "ok", messages };
-    }),
+    },
   );
   const answered = reads.flatMap((read) => (read.status === "ok" ? [read.messages] : []));
   if (!answered.length) return reads[0] ?? { status: "unavailable" };

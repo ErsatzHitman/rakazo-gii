@@ -201,17 +201,18 @@ async function readBriefing(
   // Like the calendar watch: a routine taken over by someone else reads no one's accounts.
   if (routine.userId !== input.ownerUserId)
     return { ...base, calendar: emptyCalendar("skipped"), mail: emptyMail("skipped") };
-  const ctx: AdapterContext = {
-    ...(await toolContext(deps.prisma, { ...routine, watch: null, watchState: null })),
-    signal: deadlineSignal(deps.deadlineMs ?? BRIEFING_GATHER_DEADLINE_MS),
-  };
-  const [rules, privateSpace] = await Promise.all([
+  const [context, rules, privateSpace] = await Promise.all([
+    toolContext(deps.prisma, { ...routine, watch: null, watchState: null }),
     listApprovalRules(deps.prisma, {
       userId: routine.userId,
       spaceId: routine.spaceId,
     }) as Promise<ActionApprovalRule[]>,
     isPrivateSpace(deps.prisma, routine),
   ]);
+  const ctx: AdapterContext = {
+    ...context,
+    signal: deadlineSignal(deps.deadlineMs ?? BRIEFING_GATHER_DEADLINE_MS),
+  };
   const accounts: CalendarAccount[] = (ctx.connectedConnections ?? [])
     .flatMap((connection) => {
       const provider = deps.connectors?.managed(connection.connectorId)?.calendarProvider;
@@ -226,6 +227,22 @@ async function readBriefing(
     readOnly: true,
     rules,
   });
+  // Which watch covers each account is a database read the provider reads need not wait for.
+  const watchIds = calendarRefused
+    ? undefined
+    : bestEffort(
+        "look up the owner's calendar watches",
+        Promise.all(
+          accounts.map(({ connection }) =>
+            calendarWatchId(deps.prisma, {
+              userId: routine.userId,
+              botId: routine.botId,
+              connectorId: connection.connectorId,
+              app: connection.externalId,
+            }),
+          ),
+        ),
+      );
   const [reads, mail] = await Promise.all([
     calendarRefused
       ? Promise.resolve([])
@@ -240,7 +257,15 @@ async function readBriefing(
     : !accounts.length
       ? emptyCalendar("no_account")
       : { status: failure ?? (shown.length ? "ok" : "none"), events: shown };
-  const prep = await keepPreparationsInStep(deps, routine, input, day.to, accounts, reads);
+  const prep = await keepPreparationsInStep(
+    deps,
+    routine,
+    input,
+    day.to,
+    accounts,
+    reads,
+    await watchIds,
+  );
   return {
     ...base,
     ...(privateSpace ? {} : { shared: true as const }),
@@ -263,6 +288,7 @@ async function keepPreparationsInStep(
   dayEnd: Date,
   accounts: readonly CalendarAccount[],
   reads: readonly AccountRead[],
+  watchIds: readonly (string | null)[] | undefined,
 ): Promise<"scheduled" | "off" | undefined> {
   const covered: Array<{ watchId: string; calendars: ReadCalendar[]; account: CalendarAccount }> =
     [];
@@ -271,15 +297,11 @@ async function keepPreparationsInStep(
     const accountRead = reads[index];
     if (!accountRead?.calendars.length) continue;
     read = true;
-    const watchId = await calendarWatchId(deps.prisma, {
-      userId: routine.userId,
-      botId: routine.botId,
-      connectorId: account.connection.connectorId,
-      app: account.connection.externalId,
-    });
+    const watchId = watchIds?.[index];
     if (watchId) covered.push({ watchId, calendars: accountRead.calendars, account });
   }
-  if (!read) return undefined;
+  // A failed watch lookup leaves it unknown whether preparation is on, so the note says nothing.
+  if (!read || !watchIds) return undefined;
   if (!covered.length) return "off";
   await bestEffort(
     "reconcile meeting preparation for the briefing",
