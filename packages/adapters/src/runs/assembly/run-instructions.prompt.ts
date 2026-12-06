@@ -4,7 +4,7 @@ import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
 import { SCHEDULE_TOOL_NAMES } from "../../tools/schedule-tools.js";
 import type { UserComputerState } from "../tools/run-tools-user-computer.js";
 import { DESKTOP_HELD_FOR_TAKEOVER_MESSAGE } from "../turn/takeover-resume.prompt.js";
-import { OPTCHAT_VIEW_INSTRUCTION } from "./run-optchat.prompt.js";
+import { CHIEF_SCHEDULED_DELEGATES, OPTCHAT_VIEW_INSTRUCTION } from "./run-optchat.prompt.js";
 import { replyGuidanceForOfferedTools } from "./run-replies.prompt.js";
 
 /** Added to the turn prompt when the user spoke this message on a live voice call. */
@@ -466,6 +466,8 @@ export function userTurnInstructions(parts: {
   followUpsOffered?: boolean;
   /** Whether this turn may start a background helper (only in the bot's own app chat). */
   backgroundHelpersAllowed?: boolean;
+  /** The helpers are those a scheduled run starts: read-only, with the report as a follow-up. */
+  scheduledHelpers?: boolean;
   userComputer?: UserComputerState;
   /**
    * The run remembers its conversation as a view and has no other bots to manage or message: it
@@ -510,9 +512,11 @@ export function userTurnInstructions(parts: {
       // The Chief of Staff's identity says how it delegates.
       !otherBots
         ? undefined
-        : parts.backgroundHelpersAllowed
-          ? "run_subagent delegates work independently and returns immediately. Use it for work another agent can complete. Its result comes back later; end your turn when nothing else needs doing, and remain available for new user messages. Wait for the needed results before giving a final answer, combine related results, and honor newer instructions or cancellation. Subagents can act under the applicable permissions and request approval in this chat."
-          : "Subagent delegation is unavailable in this conversation. Complete the work yourself; do not claim to have delegated it.",
+        : parts.backgroundHelpersAllowed && parts.scheduledHelpers
+          ? CHIEF_SCHEDULED_DELEGATES
+          : parts.backgroundHelpersAllowed
+            ? "run_subagent delegates work independently and returns immediately. Use it for work another agent can complete. Its result comes back later; end your turn when nothing else needs doing, and remain available for new user messages. Wait for the needed results before giving a final answer, combine related results, and honor newer instructions or cancellation. Subagents can act under the applicable permissions and request approval in this chat."
+            : "Subagent delegation is unavailable in this conversation. Complete the work yourself; do not claim to have delegated it.",
     ),
     otherBots ? parts.botDirectory : undefined,
     otherBots

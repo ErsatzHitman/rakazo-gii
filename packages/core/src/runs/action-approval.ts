@@ -4,6 +4,7 @@ import { BUILTIN_TOOL_NAMES } from "@rakazo/contracts";
 export { isSecretAskBlock } from "../asks/ask-kind.js";
 
 import { humanizeToolName } from "../messages/events.js";
+import { isScheduledLineage } from "./run-state.js";
 
 const APPROVAL_EXEMPT_TOOLS = new Set([
   "computer_observe",
@@ -291,8 +292,12 @@ export function unattendedApprovalExpireAfterMs(
 
 const UNATTENDED_TRIGGERS = new Set(["routine", "webhook", "bot_message", "spawn", "tickets"]);
 
-export function approvalCardExpires(trigger: string): boolean {
-  return UNATTENDED_TRIGGERS.has(trigger);
+/** Also a helper a scheduled run started and its report run: nobody is watching those either. */
+export function approvalCardExpires(
+  trigger: string,
+  run: { clientNonce?: string | null } = {},
+): boolean {
+  return UNATTENDED_TRIGGERS.has(trigger) || isScheduledLineage(run);
 }
 
 /**

@@ -373,7 +373,7 @@ async function finalReply(ctx: RunContext) {
     ? []
     : finalBlocksAfterMidTurnProgress(
         redactBlocks(completionBlocks, ctx.secrets),
-        reply.publishedMidTurnUserMessage || runAllowsSilentEmpty(run.trigger),
+        reply.publishedMidTurnUserMessage || runAllowsSilentEmpty(run.trigger, run),
       );
   const text = ctx.state.handedOff
     ? ""

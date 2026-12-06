@@ -127,7 +127,7 @@ export function canPostLongTaskHeadsUp(ctx: RunContext) {
     reply.computerTaskStarted &&
     reply.midTurnProgressCount === 0 &&
     isConversationalRun(ctx.run.trigger) &&
-    !runAllowsSilentEmpty(ctx.run.trigger)
+    !runAllowsSilentEmpty(ctx.run.trigger, ctx.run)
   );
 }
 

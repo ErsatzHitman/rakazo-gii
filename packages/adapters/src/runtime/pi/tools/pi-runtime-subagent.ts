@@ -1,6 +1,13 @@
 import { clipToolResultText } from "../pi-runtime-limits.js";
 
 export const MAX_PARALLEL_SUBAGENTS = 8;
+/**
+ * What helpers started by scheduled runs may use, counted apart from the chat's eight so that
+ * scheduled work never takes a slot the owner's own asks need: at once for a bot, and in all for
+ * one scheduled run.
+ */
+export const MAX_SCHEDULED_SUBAGENTS = 3;
+export const MAX_SCHEDULED_SUBAGENTS_PER_RUN = 5;
 
 /**
  * A helper's result within `limit` characters. A stop text (the spent-budget message or a

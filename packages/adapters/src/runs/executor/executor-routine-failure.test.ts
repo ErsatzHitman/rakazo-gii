@@ -367,7 +367,7 @@ describe("routine failure notifications", () => {
     );
   });
 
-  it("offers a daily check-in only ask_user and never tells it to use message_user", async () => {
+  it("offers a daily check-in only asking, reading and read-only specialists, and never message_user", async () => {
     const { runtimeRun } = await failRun({
       error: new Error("Invalid API key"),
       clientNonce: "strategic-initiative:bot-1:1",
@@ -376,9 +376,24 @@ describe("routine failure notifications", () => {
       tools: { name: string }[];
       instructions: string;
     };
-    expect(request.tools.map((tool) => tool.name)).toEqual(["ask_user"]);
+    expect(request.tools.map((tool) => tool.name)).toEqual([
+      "ask_user",
+      "scratchpad_list",
+      "run_subagent",
+      "find_specialist",
+    ]);
     expect(request.instructions).toContain("exactly NO_RESPONSE");
+    expect(request.instructions).toContain("Never wait for one");
     expect(request.instructions).not.toContain("message_user");
+  });
+
+  it("offers a preparation run only its reads and the read-only delegation tools", async () => {
+    const { runtimeRun } = await failRun({ error: new Error("Invalid API key"), prep: true });
+    const request = runtimeRun.mock.calls[0]?.[0] as unknown as { tools: { name: string }[] };
+    const offered = request.tools.map((tool) => tool.name);
+    expect(offered).toEqual(expect.arrayContaining(["run_subagent", "find_specialist"]));
+    for (const name of offered)
+      expect([...PREP_TOOL_SCOPE, "run_subagent", "find_specialist"]).toContain(name);
   });
 
   it("puts the unread chats across the user's Spaces on the app icon", async () => {

@@ -1,5 +1,5 @@
 import { narrowToolsToScope } from "@rakazo/core";
-import { readJsonColumn } from "@rakazo/db";
+import { JsonColumnMismatchError, readJsonColumn } from "@rakazo/db";
 import { z } from "zod";
 import { SPECIALIST_TOOL_AREAS } from "../tools/builtin-tool-bridge.js";
 
@@ -19,15 +19,37 @@ export function runToolScope(run: { id: string; specialistToolScope: unknown }):
 }
 
 /**
- * Keeps the tools a run's scope allows. It only removes tools, so a scope never adds one. A scope
- * always keeps the question tool, so a run nobody is there to answer (`unattended`) drops it.
+ * Whether the run carries exactly this tool scope (in any order). A scope that cannot be read is
+ * no match, so a damaged row is never mistaken for a scoped run.
+ */
+export function scopeIs(
+  run: { id: string; specialistToolScope: unknown },
+  scope: readonly string[],
+): boolean {
+  try {
+    const stored = runToolScope(run);
+    return stored?.length === scope.length && scope.every((tool) => stored.includes(tool));
+  } catch (error) {
+    if (error instanceof JsonColumnMismatchError) return false;
+    throw error;
+  }
+}
+
+/**
+ * Keeps the tools a run's scope allows. It only removes tools, so a scope never adds one, except
+ * those named in `alwaysKeep` that the run was already offered: a scheduled run keeps its
+ * delegation tools although its stored scope never names them. A scope always keeps the question
+ * tool, so a run nobody is there to answer (`unattended`) drops it.
  */
 export function narrowRunTools<T extends { name: string }>(
   tools: readonly T[],
   scope: readonly string[] | null,
-  options: { unattended?: boolean } = {},
+  options: { unattended?: boolean; alwaysKeep?: readonly string[] } = {},
 ): T[] {
-  return narrowToolsToScope(tools, scope, SPECIALIST_TOOL_AREAS).filter(
-    (tool) => !(options.unattended && tool.name === "ask_user"),
+  const kept = new Set(narrowToolsToScope(tools, scope, SPECIALIST_TOOL_AREAS));
+  return tools.filter(
+    (tool) =>
+      (kept.has(tool) || options.alwaysKeep?.includes(tool.name)) &&
+      !(options.unattended && tool.name === "ask_user"),
   );
 }

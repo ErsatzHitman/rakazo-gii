@@ -1,4 +1,5 @@
 import { escapePromptData, formatForcedSkillPrompt } from "@rakazo/core";
+import { NO_RESPONSE } from "../runs/assembly/silent-reply.js";
 /** Opens every background helper's task; the helper reads it as its brief. */
 export const BACKGROUND_HELPER_TASK_CUE = "You are a background helper";
 
@@ -14,11 +15,15 @@ export function helperPrompt(input: {
   task: string;
   instructions: string;
   specialist?: HelperSpecialist;
+  /** Started by a scheduled run: it only reads and nobody can answer it. */
+  scheduled?: boolean;
 }) {
   const { specialist } = input;
   return [
     `${BACKGROUND_HELPER_TASK_CUE} named "${input.name}": a temporary specialist working for the Chief of Staff on this one delegated task.`,
-    "Complete the task using the available tools and applicable permission and approval rules. Questions and approval requests appear in the Chief of Staff's conversation. Ask through those tools when input is needed. You cannot delegate further or change the Chief of Staff's settings. Do not address the user directly. Your final reply is your report to the Chief of Staff, so make it complete: what you delivered with every file or artifact named, the facts you learned, and anything that failed and why.",
+    input.scheduled
+      ? "Complete the task using only the read-only tools you have. Nobody can answer questions or approve actions while you work, so do not ask. You cannot delegate further, change anything or change the Chief of Staff's settings. Do not address the user directly. Your final reply is your report to the Chief of Staff, so make it complete: the facts you learned, and anything that failed and why."
+      : "Complete the task using the available tools and applicable permission and approval rules. Questions and approval requests appear in the Chief of Staff's conversation. Ask through those tools when input is needed. You cannot delegate further or change the Chief of Staff's settings. Do not address the user directly. Your final reply is your report to the Chief of Staff, so make it complete: what you delivered with every file or artifact named, the facts you learned, and anything that failed and why.",
     ...(specialist
       ? [
           `Your role is the saved specialist "${specialist.name}". Work by its instructions:
@@ -33,7 +38,12 @@ ${specialist.instructions}`,
     .join("\n\n");
 }
 
-export function resultPrompt(name: string, status: "completed" | "failed", result: string) {
+export function resultPrompt(
+  name: string,
+  status: "completed" | "failed",
+  result: string,
+  options: { scheduled?: boolean } = {},
+) {
   const label = escapePromptData(name).replaceAll('"', "");
   const failed = status === "failed";
   return [
@@ -45,13 +55,21 @@ export function resultPrompt(name: string, status: "completed" | "failed", resul
     "",
     failed
       ? "Tell the user briefly that it could not finish and why."
-      : "Use this result to continue the original task. Check the latest conversation for changed instructions or cancellation. Combine related results before giving a final answer; if other specialists are still working, end your turn until their results arrive unless there is useful work or a new user message to address.",
+      : options.scheduled
+        ? `Your scheduled run already posted its own result. Add a short follow-up only if this report gives the owner something new; otherwise the entire reply is ${NO_RESPONSE}.`
+        : "Use this result to continue the original task. Check the latest conversation for changed instructions or cancellation. Combine related results before giving a final answer; if other specialists are still working, end your turn until their results arrive unless there is useful work or a new user message to address.",
   ].join("\n");
 }
 
-export function startedNote(name: string, notes: readonly string[] = []) {
+export function startedNote(
+  name: string,
+  notes: readonly string[] = [],
+  options: { scheduled?: boolean } = {},
+) {
   return [
-    `Specialist "${name}" started. Its report returns later. End your turn when nothing else needs doing; wait for the results before giving a final answer, without blocking new conversation.`,
+    options.scheduled
+      ? `Specialist "${name}" started. It only reads, whatever its saved tools, and its report arrives later as a follow-up. Post your own result in this run and do not wait for it.`
+      : `Specialist "${name}" started. Its report returns later. End your turn when nothing else needs doing; wait for the results before giving a final answer, without blocking new conversation.`,
     ...notes,
   ].join(" ");
 }
@@ -74,6 +92,10 @@ export const HELPER_MODEL_DECLINED =
 export function backgroundHelperLimitNote(limit: number): string {
   return `${limit} specialists are already working. End your turn; their reports will return later.`;
 }
+
+/** A scheduled run asks for a specialist the limits for scheduled work do not allow. */
+export const SCHEDULED_HELPER_LIMIT_NOTE =
+  "Scheduled runs cannot start more specialists right now. Do the work yourself.";
 
 /** Opens a helper's result as the parent bot reads it in a tool result. */
 export function helperResultLabel(name: string): string {
