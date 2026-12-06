@@ -19,6 +19,24 @@ export type BotMessageIntent = z.infer<typeof BotMessageIntent>;
 
 export const MAX_CHART_DATA_ROWS = 5_000;
 
+/** The tool a background helper calls to record how its task ended, just before its final reply. */
+export const HELPER_REPORT_TOOL = "report_outcome";
+export const HELPER_REPORT_STATES = [
+  "ready",
+  "needs_input",
+  "blocked",
+  "failed",
+  "dropped",
+] as const;
+export type HelperReportState = (typeof HELPER_REPORT_STATES)[number];
+
+/** How a helper says its task ended. Kept on its card; a helper that never reports has none. */
+const HelperReport = z.object({
+  state: z.enum(HELPER_REPORT_STATES),
+  summary: z.string(),
+  question: z.string().optional(),
+});
+
 const ChartSpec = z.record(z.string(), z.any());
 
 function embeddedChartRowCount(spec: Record<string, unknown>): number {
@@ -303,6 +321,7 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     status: z.enum(["running", "completed", "failed"]),
     progress: z.string().optional(),
     result: z.string().optional(),
+    report: HelperReport.optional(),
   }),
   z.object({
     kind: z.literal("child_bot"),

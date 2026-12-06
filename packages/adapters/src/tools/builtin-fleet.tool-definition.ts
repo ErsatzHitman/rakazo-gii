@@ -6,11 +6,14 @@ import {
   ComputerModeSchema,
   FEEDBACK_DESCRIPTION_MAX_LENGTH,
   FEEDBACK_KINDS,
+  HELPER_REPORT_STATES,
+  HELPER_REPORT_TOOL,
   MemoryScopeSchema,
   ReplyModeSchema,
   TEAM_CHAT_RULES_MAX_LENGTH,
   ThinkingLevelSchema,
 } from "@rakazo/contracts";
+import { z } from "zod";
 import { scheduleCreateBranch } from "./builtin-work.tool-definition.js";
 
 const childRoutineTargetProperties = {
@@ -38,6 +41,17 @@ const fleetGroupTargetProperties = {
   group_id: { type: "string", description: "Id of the group." },
   group_name: { type: "string", description: "Exact name of the group." },
 };
+
+export const HelperReportInputSchema = z
+  .object({
+    state: z.enum(HELPER_REPORT_STATES),
+    summary: z.string().trim().min(1).max(400).describe("One or two sentences."),
+    question: z.string().trim().max(300).optional().describe("The one question for the owner."),
+  })
+  .refine((report) => report.state !== "needs_input" || Boolean(report.question), {
+    message: "needs_input requires a question.",
+    path: ["question"],
+  });
 
 /** Skill, helper, bot, group, preference and feedback tools. */
 export const fleetTools: ConnectorTool[] = [
@@ -146,6 +160,12 @@ export const fleetTools: ConnectorTool[] = [
       },
       required: ["task"],
     },
+  },
+  {
+    name: HELPER_REPORT_TOOL,
+    description:
+      "Record how this task ended. Call it once, just before your final reply. ready: finished. needs_input: you cannot go on without the owner's answer to the one question you give. blocked: something outside your tools stops you. failed: you could not do it. dropped: no longer needed or already covered, so the owner hears nothing.",
+    inputSchema: z.toJSONSchema(HelperReportInputSchema, { io: "input" }),
   },
   {
     name: "create_space",

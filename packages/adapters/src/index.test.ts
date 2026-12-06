@@ -3,6 +3,7 @@ import {
   BUILTIN_TOOL_NAMES,
   DisabledBuiltinToolsSchema,
   FLEET_TOOL_NAMES,
+  HELPER_REPORT_TOOL,
 } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
 import {
@@ -286,6 +287,7 @@ describe("builtin tools", () => {
       [...builtinAgentTools, ...agentConnectionTools]
         .map((tool) => tool.name)
         .filter((name) => !OPTCHAT_TOOL_NAMES.has(name))
+        .filter((name) => name !== HELPER_REPORT_TOOL)
         .sort(),
     );
     const options = {

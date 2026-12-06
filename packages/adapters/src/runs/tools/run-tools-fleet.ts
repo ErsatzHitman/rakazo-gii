@@ -1,4 +1,5 @@
 import { BotSettingsValuesSchema } from "@rakazo/contracts";
+import { BACKGROUND_HELPER_TRIGGER, isScheduledHelperRun, redactSecrets } from "@rakazo/core";
 import {
   appendEventInTransaction,
   commitBotUpdate,
@@ -27,6 +28,8 @@ import {
   ignoredFieldsNote,
   parseBotSettingsPatch,
 } from "../../bots/update-bot-patch.js";
+import { recordHelperReport } from "../../tasks/background-helpers.js";
+import { HelperReportInputSchema } from "../../tools/builtin-fleet.tool-definition.js";
 import {
   createChildRoutine,
   createFleetGroup,
@@ -45,8 +48,14 @@ import {
 import { publishMessage } from "../assembly/run-messages.js";
 import { mayOpenModelStream } from "../lifecycle/run-lifecycle.js";
 import { fleetPrepareDeps } from "../turn/run-model.js";
+import { argsError } from "../turn/tool-args.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
-import { SELF_ARCHIVED_NOTE } from "./run-tools-fleet.prompt.js";
+import {
+  HELPER_REPORT_NOBODY_TO_ASK,
+  HELPER_REPORT_RECORDED,
+  HELPER_REPORT_UNAVAILABLE,
+  SELF_ARCHIVED_NOTE,
+} from "./run-tools-fleet.prompt.js";
 
 async function archiveBot(ctx: RunContext, call: ToolCall) {
   const { deps, run, bot, thread, context } = ctx;
@@ -186,6 +195,24 @@ export const fleetTools: ToolHandlers = {
       }
       throw error;
     }
+  },
+  async report_outcome(ctx, call) {
+    // A runtime can emit any tool name, so this is the check that holds, not the tool list.
+    if (ctx.run.trigger !== BACKGROUND_HELPER_TRIGGER || !ctx.run.sourceMessageId)
+      return call.finish({ error: HELPER_REPORT_UNAVAILABLE });
+    const parsed = HelperReportInputSchema.safeParse(call.args);
+    if (!parsed.success) return call.finish({ error: argsError(parsed.error) });
+    const { state, summary, question } = parsed.data;
+    if (state === "needs_input" && isScheduledHelperRun(ctx.run))
+      return call.finish({ error: HELPER_REPORT_NOBODY_TO_ASK });
+    await recordHelperReport(ctx.deps, ctx.run, {
+      state,
+      summary: redactSecrets(summary, ctx.secrets),
+      ...(state === "needs_input" && question
+        ? { question: redactSecrets(question, ctx.secrets) }
+        : {}),
+    });
+    return call.finish({ ok: true, note: HELPER_REPORT_RECORDED });
   },
   async spawn_bot(ctx, call) {
     const { deps, run, runId, bot, thread } = ctx;

@@ -8,7 +8,11 @@ import type { RunContext } from "../runs/assembly/run-context.js";
 import type { ToolCall } from "../runs/tools/run-tool-gate.js";
 import { messagingTools } from "../runs/tools/run-tools-messaging.js";
 import { fleetTools } from "../tools/builtin-fleet.tool-definition.js";
-import { returnHelperOutcome, startBackgroundHelper } from "./background-helpers.js";
+import {
+  recordHelperReport,
+  returnHelperOutcome,
+  startBackgroundHelper,
+} from "./background-helpers.js";
 import { HELPER_MODEL_DECLINED, startedNote } from "./background-helpers.prompt.js";
 
 vi.mock("@rakazo/db", async (original) => ({
@@ -671,6 +675,9 @@ describe("returning a helper's outcome", () => {
 });
 
 describe("passing a helper's result back in a shared space", () => {
+  const promptOf = (h: { createTask: { mock: { calls: unknown[][] } } }) =>
+    (h.createTask.mock.calls[0]![0] as { data: { prompt: string } }).data.prompt;
+
   // The bot was made by "creator"; "member" shares the space and started the helper.
   function shared(
     overrides: {
@@ -682,6 +689,8 @@ describe("passing a helper's result back in a shared space", () => {
       scheduledParent?: { clientNonce: string | null; specialistToolScope: unknown };
       parentGone?: boolean;
       status?: "completed" | "failed";
+      report?: unknown;
+      resultSinceStart?: boolean;
     } = {},
   ) {
     const createRun = vi.fn(async (_args: unknown) => ({ id: "wake" }));
@@ -700,6 +709,7 @@ describe("passing a helper's result back in a shared space", () => {
               ? { id: "parent-run", ...overrides.scheduledParent }
               : null,
         ),
+        findFirst: vi.fn(async () => (overrides.resultSinceStart ? { id: "other-result" } : null)),
       },
       message: {
         findMany: vi.fn(async () =>
@@ -708,11 +718,19 @@ describe("passing a helper's result back in a shared space", () => {
         findFirst: vi.fn(async () => ({
           id: "card",
           threadId: "chat",
+          createdAt: new Date(0),
           blocks: [
-            { kind: "subagent", agentId: "call-1", name: "scout", task: "t", status: "running" },
+            {
+              kind: "subagent",
+              agentId: "call-1",
+              name: "scout",
+              task: "t",
+              status: "running",
+              ...(overrides.report ? { report: overrides.report } : {}),
+            },
           ],
         })),
-        update: vi.fn(async () => ({})),
+        update: vi.fn(async (_args: unknown) => ({})),
       },
       spaceMember: {
         findUnique: vi.fn(async () => (overrides.member === false ? null : { id: "membership" })),
@@ -759,7 +777,15 @@ describe("passing a helper's result back in a shared space", () => {
       run,
       { status: overrides.status ?? "completed", text: "found three venues" },
     );
-    return { returned, createRun, enqueue, publishSpaceChange, tx };
+    return {
+      tx,
+      returned,
+      createRun,
+      enqueue,
+      publishSpaceChange,
+      createTask: tx.task.create,
+      updateMessage: tx.message.update,
+    };
   }
 
   it("returns attached files to the conversation under the result run", async () => {
@@ -799,6 +825,50 @@ describe("passing a helper's result back in a shared space", () => {
     expect(h.enqueue).toHaveBeenCalledTimes(2);
     expect(h.enqueue).toHaveBeenCalledWith(runContinueJob("wake"));
     expect(h.enqueue).toHaveBeenCalledWith(optchatSummarizeJob("chat", "member"));
+  });
+
+  it("tells the Chief what a helper that needs the owner asked, from its recorded state", async () => {
+    const h = shared({
+      report: { state: "needs_input", summary: "Two venues fit.", question: "Which one?" },
+    });
+    await h.returned;
+    const prompt = promptOf(h);
+    expect(prompt).toContain('status="completed" state="needs_input"');
+    expect(prompt).toContain("Question for the owner: Which one?");
+  });
+
+  it("settles the card as failed when the helper reports failure, and keeps what it recorded", async () => {
+    const h = shared({ report: { state: "failed", summary: "No access." } });
+    await h.returned;
+    const saved = (h.updateMessage.mock.calls[0]![0] as { data: { blocks: unknown[] } }).data
+      .blocks[0];
+    expect(saved).toMatchObject({
+      status: "failed",
+      result: "found three venues",
+      report: { state: "failed" },
+    });
+    expect(promptOf(h)).toContain('status="failed" state="failed"');
+  });
+
+  it("ignores a report left by a run that then failed", async () => {
+    const h = shared({
+      report: { state: "ready", summary: "Done." },
+      status: "failed",
+    });
+    await h.returned;
+    const saved = (h.updateMessage.mock.calls[0]![0] as { data: { blocks: unknown[] } }).data
+      .blocks[0];
+    expect((saved as { report?: unknown }).report).toBeUndefined();
+    expect(promptOf(h)).not.toContain("state=");
+  });
+
+  it("wakes the Chief for a dropped report when another helper's result reached it meanwhile", async () => {
+    const h = shared({
+      report: { state: "dropped", summary: "Covered." },
+      resultSinceStart: true,
+    });
+    await h.returned;
+    expect(promptOf(h)).toContain('state="dropped"');
   });
 
   it("leaves a card in a thread that has no conversation log alone", async () => {
@@ -862,6 +932,36 @@ describe("passing a helper's result back in a shared space", () => {
         });
     });
 
+    it.each([
+      ["dropped", { state: "dropped", summary: "Covered." }],
+      ["failed", { state: "failed", summary: "No access." }],
+    ])("only settles its card when it reported %s", async (_state, report) => {
+      const h = shared({
+        scheduledParent: { clientNonce: "routine:1", specialistToolScope: BRIEFING_SCOPE },
+        report,
+        resultSinceStart: true,
+      });
+      await h.returned;
+      expect(h.createRun).not.toHaveBeenCalled();
+    });
+
+    it("keeps the scheduled follow-up's silence and scope when it reports blocked", async () => {
+      const h = shared({
+        scheduledParent: { clientNonce: "routine:1", specialistToolScope: BRIEFING_SCOPE },
+        report: { state: "blocked", summary: "Login wall." },
+      });
+      await h.returned;
+      expect(h.createRun).toHaveBeenCalledWith({
+        data: expect.objectContaining({ specialistToolScope: BRIEFING_SCOPE }),
+        select: { id: true },
+      });
+      const prompt = (h.tx.task.create.mock.calls[0]![0] as { data: { prompt: string } }).data
+        .prompt;
+      expect(prompt).toContain('state="blocked"');
+      expect(prompt).toContain("NO_RESPONSE");
+      expect(prompt).not.toContain("Ask the owner");
+    });
+
     it("only settles its card when it failed, so the scheduled run's own output stands", async () => {
       const h = shared({
         scheduledParent: { clientNonce: "routine:1", specialistToolScope: BRIEFING_SCOPE },
@@ -877,11 +977,54 @@ describe("passing a helper's result back in a shared space", () => {
   it.each([
     ["the member has left the space", { member: false }],
     ["the bot is archived", { archived: true }],
+    ["the helper reported its work dropped", { report: { state: "dropped", summary: "Covered." } }],
   ])("only settles the card when %s", async (_label, overrides) => {
     const h = shared(overrides);
     await h.returned;
+    expect(h.updateMessage).toHaveBeenCalledOnce();
     expect(h.createRun).not.toHaveBeenCalled();
     // The settled card is still a message the conversation log needs to read.
     expect(h.enqueue).toHaveBeenCalledExactlyOnceWith(optchatSummarizeJob("chat", "member"));
+  });
+});
+
+describe("recording a helper's report", () => {
+  function card(status: "running" | "completed") {
+    const tx = {
+      $queryRaw: vi.fn(async () => []),
+      message: {
+        findFirst: vi.fn(async () => ({
+          id: "card",
+          blocks: [{ kind: "subagent", agentId: "call-1", name: "scout", task: "t", status }],
+        })),
+        update: vi.fn(async (_args: unknown) => ({})),
+      },
+    };
+    const prisma = {
+      message: { findUnique: vi.fn(async () => ({ threadId: "chat" })) },
+      $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
+    };
+    return { tx, prisma };
+  }
+  const report = { state: "blocked" as const, summary: "Login wall." };
+
+  it("keeps the report on the running card, under the chat's lock", async () => {
+    const { tx, prisma } = card("running");
+    await expect(
+      recordHelperReport({ prisma } as never, { sourceMessageId: "card" }, report),
+    ).resolves.toBe(true);
+    expect(tx.$queryRaw).toHaveBeenCalledOnce();
+    expect(tx.message.update).toHaveBeenCalledWith({
+      where: { id: "card" },
+      data: { blocks: [expect.objectContaining({ status: "running", report })] },
+    });
+  });
+
+  it("leaves a card that already settled as it is", async () => {
+    const { tx, prisma } = card("completed");
+    await expect(
+      recordHelperReport({ prisma } as never, { sourceMessageId: "card" }, report),
+    ).resolves.toBe(false);
+    expect(tx.message.update).not.toHaveBeenCalled();
   });
 });

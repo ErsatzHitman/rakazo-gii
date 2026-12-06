@@ -215,3 +215,20 @@ describe("the office note tools", () => {
     expect(reasons.look_up_notes).toBe("look_up_notes is turned off for this bot.");
   });
 });
+
+describe("the helper's outcome tool", () => {
+  const offered = (trigger: string) =>
+    selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger,
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+    }).map((tool) => tool.name);
+
+  it("is offered to a background helper and to no other run", () => {
+    expect(offered("helper")).toContain("report_outcome");
+    expect(offered("user")).not.toContain("report_outcome");
+    expect(offered("routine")).not.toContain("report_outcome");
+  });
+});

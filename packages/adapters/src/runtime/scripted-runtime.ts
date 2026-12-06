@@ -846,11 +846,13 @@ function helperOutcome(
   prompt: string,
 ): { status: "completed" | "failed"; text: string } | undefined {
   if (prompt.startsWith(BACKGROUND_HELPER_TASK_CUE)) return undefined;
-  const match =
-    /<helper_result from="[^"]*" status="(completed|failed)">\n([\s\S]*?)\n<\/helper_result>/.exec(
-      prompt,
-    );
-  return match ? { status: match[1] as "completed" | "failed", text: match[2]! } : undefined;
+  const open =
+    /<helper_result from="[^"]*" status="(completed|failed)"(?: state="[a-z_]+")?>\n/.exec(prompt);
+  if (!open) return undefined;
+  const start = open.index + open[0].length;
+  const end = prompt.indexOf("\n</helper_result>", start);
+  if (end < 0) return undefined;
+  return { status: open[1] as "completed" | "failed", text: prompt.slice(start, end) };
 }
 
 function shouldFail(prompt: string): boolean {
