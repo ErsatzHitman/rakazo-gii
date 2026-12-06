@@ -69,6 +69,7 @@ function harness(
     trigger?: string;
     clientNonce?: string | null;
     offered?: { name: string; readOnly?: boolean }[];
+    ownerWords?: string;
     threadBotId?: string | null;
     providers?: string[];
     profiles?: Record<string, unknown>[];
@@ -168,6 +169,7 @@ function harness(
     tools: { offered: overrides.offered ?? [] },
     bot: { id: "bot" },
     secrets: [],
+    trust: { loadOwnerWords: vi.fn(async () => overrides.ownerWords ?? "") },
     thread: {
       id: "chat",
       botId: overrides.threadBotId === undefined ? "bot" : overrides.threadBotId,
@@ -194,6 +196,50 @@ describe("starting a background helper", () => {
     // It takes the chat's lock, which a snapshot read can hold for a while.
     expect(h.prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       timeout: 20_000,
+    });
+  });
+
+  describe("the owner's original request", () => {
+    function runSubagent(h: ReturnType<typeof harness>) {
+      const call = {
+        name: "run_subagent",
+        args: { name: "scout", task: START.task },
+        executionId: "call-1",
+        effectKey: "effect-1",
+        finish: async (result: unknown) => result,
+      } as unknown as ToolCall;
+      return messagingTools.run_subagent!(h.ctx, call);
+    }
+
+    it("reaches the helper before the Chief's task when the owner's own turn started it", async () => {
+      const h = harness({ ownerWords: "  Just check the first venue  " });
+      await runSubagent(h);
+      const prompt = String(
+        (h.tx.task.create.mock.calls[0] as unknown as [{ data: { prompt: string } }])[0].data
+          .prompt,
+      );
+      expect(prompt).toContain(
+        ["<owner_request>", "Just check the first venue", "</owner_request>"].join("\n"),
+      );
+      expect(prompt.indexOf("<owner_request>")).toBeLessThan(prompt.indexOf(START.task));
+      expect(prompt).toContain(`(not from the user):\n${START.task}`);
+    });
+
+    it("is not sent by a scheduled run that starts a helper, which has no turn from the owner", async () => {
+      const h = harness({
+        trigger: "routine",
+        offered: [{ name: "recall_memory" }, { name: "run_subagent" }],
+        ownerWords: "Run the weekly review",
+      });
+      await expect(runSubagent(h)).resolves.toMatchObject({ ok: true });
+      const prompt = String(
+        (h.tx.task.create.mock.calls[0] as unknown as [{ data: { prompt: string } }])[0].data
+          .prompt,
+      );
+      expect(prompt).toContain("Nobody can answer questions");
+      expect(prompt).not.toContain("owner_request");
+      expect(prompt).not.toContain("Run the weekly review");
+      expect(h.ctx.trust.loadOwnerWords).not.toHaveBeenCalled();
     });
   });
 

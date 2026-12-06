@@ -128,6 +128,8 @@ export async function startBackgroundHelper(
     name: string;
     task: string;
     instructions: string;
+    /** The owner's own words for the turn that started this, or empty when there are none. */
+    ownerRequest?: string;
     modelProvider: string;
     modelId: string;
     /** The name of a saved specialist to run, or empty for a one-off helper. */
@@ -276,6 +278,7 @@ export async function startBackgroundHelper(
           task: input.task,
           instructions: input.instructions,
           scheduled,
+          ownerRequest: input.ownerRequest ?? "",
           ...(saved
             ? {
                 specialist: {
