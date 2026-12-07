@@ -342,6 +342,18 @@ describe("starting a live call", () => {
     await service.drain("test", new AbortController().signal);
   });
 
+  it("tells a client that starts following after the call was ready that it is ready", async () => {
+    const { service, orchestrators } = setup();
+    const result = await start(service, { transports: ["webrtc"], offerSdp: OFFER });
+    const { sessionId } = result as { sessionId: string };
+    orchestrators[0]!.options.sink.emit({ type: "ready" });
+    await flush();
+    const followed = service.events(actor, sessionId, undefined);
+    expect((await followed.next()).value).toEqual({ type: "ready" });
+    await followed.return(undefined);
+    await service.drain("test", new AbortController().signal);
+  });
+
   it("maps a refusal from the member's own provider account to a client error", async () => {
     const { service, handle } = setup();
     scriptedLive.script = {

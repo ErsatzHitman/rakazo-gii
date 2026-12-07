@@ -8,7 +8,9 @@ export const liveVoiceTopic = (userId: string): string => `live-voice:${userId}`
 export type LiveFanoutMessage =
   | { v: 1; type: "event"; sessionId: string; event: LiveClientEvent }
   /** sessionId "*" = every session of the user. */
-  | { v: 1; type: "end"; sessionId: string; reason: "user" | "superseded" };
+  | { v: 1; type: "end"; sessionId: string; reason: "user" | "superseded" }
+  /** A client began following a call: its instance repeats the state a late follower missed. */
+  | { v: 1; type: "sync"; sessionId: string };
 
 export interface LivePlan {
   sessionId: string;

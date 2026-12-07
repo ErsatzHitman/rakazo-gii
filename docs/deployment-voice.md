@@ -74,6 +74,69 @@ recipient and current disclosure version in that Space before dispatch or allowa
 Web, Electron and mobile ask through their voice disclosure. Automatic messaging voice-note
 transcription leaves the attachment without a transcript when that consent is absent.
 
+## Live calls
+
+A deployment can also fund live speech-to-speech calls. Add a `live` object to
+`DEPLOYMENT_VOICE`. Without it, live calls are available only to members who opt in on their own
+key. There are no provider-specific environment variables: the provider, its connection and its
+price are all in this JSON.
+
+```json
+{
+  "live": {
+    "model": "live-model-id",
+    "voiceId": "live-voice-id",
+    "maxSessionSeconds": 1800,
+    "idleTimeoutSeconds": 120,
+    "standbyMaxSeconds": 600,
+    "price": {
+      "unit": "seconds",
+      "microsPerUnit": 10000,
+      "standbyMicrosPerUnit": 2000,
+      "source": "https://pricing.example/live",
+      "version": "operator-reviewed-rate-v1"
+    }
+  }
+}
+```
+
+- `provider` and `connection` default to the speech ones. A different provider needs its own
+  `connection`, so the speech key is never sent anywhere else. `connection` takes `plaintext` and an
+  optional `baseUrl`.
+- `model` and `voiceId` must be a live model and voice the provider offers. Startup rejects the
+  whole `DEPLOYMENT_VOICE` value with one generic message when anything here is invalid.
+- `maxSessionSeconds` (60 to 3600, default 1800) is the longest a call may run. `idleTimeoutSeconds`
+  (30 to 600, default 120) ends a silent call. `standbyMaxSeconds` (60 to 1800, default 600) is how
+  long a call may wait on background work.
+- `price.unit` must match how the model is billed. `seconds` is metered from the provider's own
+  usage report, with the call's wall clock as a fallback, and `standbyMicrosPerUnit` prices the
+  time a provider bills differently while a call only stands by. `tokens` needs
+  `"allowUnmeteredUsage": true` at the top level of this JSON, for the same reason as token-billed
+  speech: the reservation stays as the cost until evidence is imported.
+- Amounts are illustrative reservation prices, not plan quotas. One USD is 1,000,000 micros.
+
+Each call reserves time against the same organization allowance as other speech, in short blocks,
+and asks for another block shortly before the last runs out. A call that cannot reserve more ends
+softly. When the call ends the reservation is settled from the provider's usage. A durable
+background job settles a call whose process died, so no reservation is left open. Calls on a
+member's own key are never charged to the operator.
+
+Live calls ask for their own consent. Members approve the live recipient, separately from the
+speech recipient, before the first call and any time the provider changes.
+
+### Network
+
+Web and desktop calls are brokered by the server: the browser sends its offer to the API and gets
+the provider's answer back, then audio flows directly between the browser and the provider, so
+browsers need outbound access to the provider's media servers. No provider token reaches a client.
+
+Mobile calls use a WebSocket relay at `/api/voice/live/relay`. A reverse proxy in front of the API
+must forward the `Upgrade` and `Connection` headers for that path, and must not close the
+connection before the longest call ends. The one-time ticket that authorizes the socket is carried in
+the `Sec-WebSocket-Protocol` header and lasts 30 seconds, so keep that header out of access logs.
+Only trusted origins can open the socket. The API server and the bundled web server both forward
+the path.
+
 ## Allowance
 
 Each organization may spend a fifth of its plan's monthly list price on included speech per

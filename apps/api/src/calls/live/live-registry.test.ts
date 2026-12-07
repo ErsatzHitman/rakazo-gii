@@ -267,6 +267,20 @@ describe("live events over the member's topic", () => {
     expect(unsubscribe).toHaveBeenCalledOnce();
   });
 
+  it("asks the call to repeat its state once it is listening", async () => {
+    const realtime = new InMemoryRealtimeFanout();
+    const control: LiveFanoutMessage[] = [];
+    await subscribeFanout(realtime, "user-1", (message) => control.push(message));
+    const controller = new AbortController();
+    const done = (async () => {
+      for await (const _ of followLiveEvents(realtime, "user-1", "s1", controller.signal));
+    })();
+    await flush();
+    controller.abort();
+    await done;
+    expect(control).toEqual([{ v: 1, type: "sync", sessionId: "s1" }]);
+  });
+
   it("stops when the caller goes away", async () => {
     const realtime = new InMemoryRealtimeFanout();
     const controller = new AbortController();

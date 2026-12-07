@@ -34,6 +34,7 @@ const FanoutMessage = z.discriminatedUnion("type", [
     sessionId: z.string().min(1),
     reason: z.enum(["user", "superseded"]),
   }),
+  z.object({ v: z.literal(1), type: z.literal("sync"), sessionId: z.string().min(1) }),
 ]);
 
 /** A message from this topic, or undefined for anything that is not one (the fanout's catch-up is empty). */
@@ -68,7 +69,9 @@ export function subscribeFanout(
 
 /**
  * One call's events for a client that reads them over the RPC stream. It ends with the call's
- * `ended` event, when the caller stops, or when the subscription fails.
+ * `ended` event, when the caller stops, or when the subscription fails. The call may have been
+ * ready before this started listening, so once subscribed it asks the instance that runs the call
+ * (over the same topic, whichever instance that is) to repeat what it is ready for.
  */
 export async function* followLiveEvents(
   realtime: RealtimeFanout,
@@ -86,6 +89,10 @@ export async function* followLiveEvents(
   const stop = () => wake?.();
   signal.addEventListener("abort", stop, { once: true });
   try {
+    await bestEffort(
+      "ask a live call to repeat its state",
+      publishFanout(realtime, userId, { v: 1, type: "sync", sessionId }),
+    );
     while (!signal.aborted) {
       const event = pending.shift();
       if (!event) {

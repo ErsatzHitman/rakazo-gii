@@ -6,7 +6,9 @@ import { deploymentVoiceFromEnv } from "../../voice/deployment-config.js";
 import { planActor, requireLiveConsent, sessionStillValid, stillAuthorized } from "./live-authz.js";
 import { LiveConsentRequiredError } from "./live-errors.js";
 import type { LivePlan } from "./live-seams.js";
+import { chooseLive } from "./live-target.js";
 
+vi.mock("./live-target.js", () => ({ chooseLive: vi.fn() }));
 vi.mock("../../account/ai-consent.js", () => ({ aiConsentStatus: vi.fn() }));
 // The scripted provider receives nothing outside the server, so it has no recipient to approve.
 vi.mock("../../voice/deployment-consent.js", async (original) => ({
@@ -99,6 +101,7 @@ function fakeDeps(state: {
 }
 
 beforeEach(() => {
+  vi.mocked(chooseLive).mockResolvedValue({ funding: "user", optedIn: true } as never);
   vi.mocked(aiConsentStatus).mockResolvedValue({
     recipients: [{ allowed: true }],
   } as never);
@@ -115,6 +118,13 @@ describe("live authorization", () => {
     ["the bot was archived", { bot: false }],
   ])("ends the call when %s", async (_name, state) => {
     expect(await sessionStillValid(fakeDeps(state), actor, plan)).toBe(false);
+  });
+
+  it("ends a call on the member's own connection once that connection or its live switch is gone", async () => {
+    vi.mocked(chooseLive).mockResolvedValue({ funding: "deployment", optedIn: true } as never);
+    expect(await sessionStillValid(fakeDeps({}), actor, plan)).toBe(false);
+    const deployed = fakeDeps({ deployment: true, consents: ["live-recipient"] });
+    expect(await sessionStillValid(deployed, actor, { ...plan, funding: "deployment" })).toBe(true);
   });
 
   it("ends the call when the member withdrew consent", async () => {

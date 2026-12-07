@@ -11,6 +11,7 @@ import {
 } from "../../voice/deployment-consent.js";
 import { LiveConsentRequiredError } from "./live-errors.js";
 import type { LivePlan } from "./live-seams.js";
+import { chooseLive } from "./live-target.js";
 
 /**
  * Throws LiveConsentRequiredError unless the member approved sending live voice to the provider
@@ -64,7 +65,8 @@ export async function planActor(
 
 /**
  * The call may go on: the sign-in is unexpired, the member is still in a Space that is not being
- * deleted, the bot is not archived, and live consent is still on file.
+ * deleted, the bot is not archived, live consent is still on file, and a call on the member's own
+ * connection still has that connection with live switched on.
  */
 export async function sessionStillValid(
   deps: RouterDeps,
@@ -88,6 +90,7 @@ export async function sessionStillValid(
     ]),
   );
   if (!session || !member || !bot) return false;
+  if (plan.funding === "user" && (await chooseLive(deps, actor))?.funding !== "user") return false;
   try {
     await requireLiveConsent(deps, actor, plan.funding);
     return true;

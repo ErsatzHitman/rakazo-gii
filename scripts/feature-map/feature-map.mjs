@@ -445,6 +445,18 @@ export const areas = [
         status: "missing",
       },
       {
+        id: "live-calls",
+        name: "Talk live in a call",
+        web: [
+          "lib/calls/live/live-call.ts",
+          "components/call/orb/CallOrb.tsx",
+          "pages/settings/LiveVoiceSetting.tsx",
+        ],
+        mobile: ["index", "(settings)/voice"],
+        exact: [],
+        status: "missing",
+      },
+      {
         id: "meetings",
         name: "Meetings, calendar and transcripts",
         web: ["pages/shell/meetings/meetings-dialog.tsx"],

@@ -46,6 +46,18 @@ Turn off **Haptics** in Settings if you don't want touch feedback.
 - [Teach a task](./skills.md#teach-a-task-by-showing-it).
 - [Using your own computer](./desktop-app.md) with bots.
 
+## Live calls
+
+Where your server offers them, calls with a bot are live: you talk, it answers at once, and you
+can interrupt it. See [Voice and calls](./voice-and-calls.md#live-voice-calls) for what a live call
+does and how to turn it on.
+
+Live calls use a native audio module that ships inside the app binary, so they need a store build
+that includes it. An older install, or one that only received an over-the-air update, keeps the
+turn-based call. The module cancels echo with the phone's voice processing; when the current audio
+route cannot, or the module is missing, or anything fails while connecting, the call continues
+turn-based in the same chat. Approvals and codes are always entered on screen.
+
 ## Notifications
 
 Bots notify you when they finish or need input, controlled per bot with

@@ -550,20 +550,18 @@ describe("deployment live voice", () => {
     });
   });
 
-  it("keeps the operator's limits, standby rate and session cap", () => {
+  it("keeps the operator's limits and standby rate", () => {
     expect(
       parse({
         maxSessionSeconds: 3600,
         idleTimeoutSeconds: 30,
         standbyMaxSeconds: 60,
-        maxConcurrentSessions: 5,
         price: { ...live.price, standbyMicrosPerUnit: 1 },
       })?.live,
     ).toMatchObject({
       maxSessionSeconds: 3600,
       idleTimeoutSeconds: 30,
       standbyMaxSeconds: 60,
-      maxConcurrentSessions: 5,
       price: { standbyMicrosPerUnit: 1 },
     });
   });
@@ -575,7 +573,6 @@ describe("deployment live voice", () => {
     { idleTimeoutSeconds: 601 },
     { standbyMaxSeconds: 59 },
     { standbyMaxSeconds: 1801 },
-    { maxConcurrentSessions: 0 },
     { price: { ...live.price, microsPerUnit: 0 } },
     { price: { ...live.price, unit: "characters" } },
     { price: { ...live.price, source: "not a url" } },

@@ -51,7 +51,6 @@ const liveSchema = z
     idleTimeoutSeconds: z.number().int().min(30).max(600).default(120),
     /** How long a call may stand by while work runs in the background. */
     standbyMaxSeconds: z.number().int().min(60).max(1800).default(600),
-    maxConcurrentSessions: z.number().int().positive().optional(),
     price: livePrice,
   })
   .strict();

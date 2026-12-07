@@ -220,7 +220,7 @@ describe("NarrationPump", () => {
     expect(spoken()).toEqual([expect.objectContaining({ kind })]);
   });
 
-  it("reports what the thread asks of the call, and says nothing while a code is asked for", async () => {
+  it("reports what the thread asks of the call, and says only that it needs the screen while a code is asked for", async () => {
     const secret = {
       id: "bot-0",
       seq: 2,
@@ -239,8 +239,10 @@ describe("NarrationPump", () => {
     );
     await tick(60_000);
 
-    expect(send).not.toHaveBeenCalled();
-    expect(spoken()).toEqual([]);
+    expect(spoken()).toEqual([
+      { type: "task.say", kind: "screen", text: expect.stringContaining("needs you on screen") },
+    ]);
+    expect(JSON.stringify(send.mock.calls)).not.toMatch(/424242|Finished|working/);
   });
 
   it("goes on from its cursor when the stream drops after delivering, without repeating", async () => {

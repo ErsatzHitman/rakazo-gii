@@ -113,14 +113,20 @@ function openFailure(error: unknown): unknown {
   return new LiveProviderUnavailableError({ cause: error });
 }
 
-/** Events for a client that reads them over the RPC stream, in order and bounded. */
-function fanoutSink(realtime: RealtimeFanout, plan: LivePlan): LiveClientSink {
+/**
+ * Events for a client that reads them over the RPC stream, in order and bounded. A client that
+ * starts following after the call became ready would never hear it, so `replay` repeats it.
+ */
+function fanoutSink(realtime: RealtimeFanout, plan: LivePlan): LiveClientSink & { replay(): void } {
   let tail: Promise<void> = Promise.resolve();
   let pending = 0;
-  return {
+  let ready = false;
+  const sink: LiveClientSink & { replay(): void } = {
     emit(event) {
       const parsed = LiveClientEventSchema.safeParse(event);
       if (!parsed.success || pending >= MAX_PENDING_PUBLISHES) return;
+      if (parsed.data.type === "ready") ready = true;
+      if (parsed.data.type === "ended") ready = false;
       pending += 1;
       tail = tail
         .then(() =>
@@ -140,7 +146,11 @@ function fanoutSink(realtime: RealtimeFanout, plan: LivePlan): LiveClientSink {
     },
     audio() {},
     flush() {},
+    replay() {
+      if (ready) sink.emit({ type: "ready" });
+    },
   };
+  return sink;
 }
 
 /**
@@ -397,12 +407,14 @@ export class LiveVoiceService {
     relay?.onClose(
       () => void bestEffort("end a live call after its socket closed", handle.close("hangup")),
     );
+    const fanout = fanoutSink(realtime, plan);
     let unsubscribe: (() => Promise<void>) | undefined;
     let meter: LiveMeterHandle | undefined;
     let session: LiveSession | undefined;
     let openedAt = this.now();
     try {
       unsubscribe = await subscribeFanout(realtime, plan.userId, (message) => {
+        if (message.type === "sync" && message.sessionId === plan.sessionId) fanout.replay();
         if (message.type !== "end") return;
         if (message.sessionId !== plan.sessionId && message.sessionId !== "*") return;
         void bestEffort(
@@ -445,7 +457,7 @@ export class LiveVoiceService {
         plan,
         actor,
         session,
-        sink: relay ?? fanoutSink(realtime, plan),
+        sink: relay ?? fanout,
         ...(meter ? { meter } : {}),
         deps: this.deps,
         limits: target.limits,

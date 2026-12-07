@@ -141,13 +141,15 @@ export class NarrationPump {
     ) {
       this.options.onState(state);
     }
-    // A code is being asked for on screen: nothing about the thread goes to the model meanwhile.
-    if (state.secretPending) return;
+    // A code is being asked for on screen: the model hears only the static line that says so, and
+    // everything else waits unrecorded in the ledger until the code is done.
+    const held = state.secretPending;
     const updates = voiceUpdates(previous, next, {
       callId: this.options.callId,
       sinceSeq: this.sinceSeq,
-      ledger: this.ledger,
-    });
+      ledger: held ? { has: (key) => this.ledger.has(key), add: () => {} } : this.ledger,
+    }).filter((update) => !held || update.kind === "screen");
+    if (held) for (const update of updates) this.ledger.add(update.key);
     for (const update of updates) {
       await this.inject({ type: "task.progress", text: narrationItem(update.kind, update.text) });
       if (update.speak) this.queue.offer(update);
@@ -158,13 +160,12 @@ export class NarrationPump {
   private async speak(): Promise<void> {
     const { signal } = this.options;
     while (!signal.aborted) {
-      const hold = this.state.secretPending;
-      const update = hold ? undefined : this.queue.take();
+      const update = this.queue.take();
       if (update) {
         await this.say(update);
         continue;
       }
-      const due = hold ? undefined : this.queue.nextDueInMs();
+      const due = this.queue.nextDueInMs();
       await this.wake.wait(due === undefined ? SPEAK_IDLE_WAIT_MS : Math.max(1, due), signal);
     }
   }
