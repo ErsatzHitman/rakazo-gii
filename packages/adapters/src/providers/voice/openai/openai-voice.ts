@@ -21,8 +21,10 @@ import {
   voiceRequestError,
 } from "../../../voice/voice-http.js";
 import type { VoiceProviderDefinition } from "../../../voice/voice-provider-descriptor.js";
+import { OPENAI_API_BASE } from "./openai-gpt-live-dialect.js";
+import { OPENAI_LIVE_CATALOG, openaiLive } from "./openai-live-voice.js";
 
-const API = "https://api.openai.com/v1";
+const API = OPENAI_API_BASE;
 const TTS_MODEL = "gpt-4o-mini-tts";
 const STT_MODEL = "gpt-4o-mini-transcribe";
 
@@ -161,6 +163,8 @@ export const openaiVoice: VoiceProviderDefinition = {
     name: "OpenAI",
     description: "Simple TTS plus Whisper-class transcription. Reuse an OpenAI key.",
     transcribe: true,
+    live: OPENAI_LIVE_CATALOG,
   },
   create: () => new OpenAIVoiceProvider(),
+  live: openaiLive,
 };

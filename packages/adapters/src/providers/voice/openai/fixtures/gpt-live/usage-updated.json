@@ -1,0 +1,27 @@
+{
+  "source": "documented example, design-wire.md section 2.4 (session.usage.updated, a cumulative snapshot)",
+  "message": {
+    "type": "session.usage.updated",
+    "event_id": "ev5",
+    "usage": {
+      "seconds": 32,
+      "active_seconds": 20,
+      "paused_seconds": 12
+    },
+    "context_window": {
+      "usage_ratio": 0.12
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "usage.updated",
+        "usage": {
+          "seconds": 32,
+          "activeSeconds": 20,
+          "pausedSeconds": 12
+        }
+      }
+    ]
+  }
+}

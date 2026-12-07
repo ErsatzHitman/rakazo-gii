@@ -666,6 +666,17 @@ export async function ensureVoiceConsent(
   });
 }
 
+/** Asks before the call's voice streams live to a recipient the user has not allowed yet; throws AiConsentBlocked on a refusal. */
+export async function ensureLiveVoiceConsent(requestContext: ApiRequestContext): Promise<void> {
+  await ensureAiDataConsent({
+    uses: ["live"],
+    status: () => rpc("aiConsent/status", { uses: ["live"] }, { requestContext }),
+    prompt: promptAiConsent,
+    allow: (input) => allowPromptedAiConsent(input, requestContext),
+    coalesceKey: aiConsentCoalesceKey(requestContext),
+  });
+}
+
 async function renderUtterance(
   text: string,
   opts: SpeechOptions,

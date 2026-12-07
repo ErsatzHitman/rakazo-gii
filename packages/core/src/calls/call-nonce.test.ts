@@ -42,3 +42,24 @@ describe("call client nonce", () => {
     expect(callIdFromClientNonce(callClientNonce(first))).toBe(first);
   });
 });
+
+describe("call client nonce with a suffix", () => {
+  it("is deterministic and still reads back the call id", () => {
+    const nonce = callClientNonce("call-1", "d-task_1");
+    expect(nonce).toBe("call:call-1:d-task_1");
+    expect(callClientNonce("call-1", "d-task_1")).toBe(nonce);
+    expect(callIdFromClientNonce(nonce)).toBe("call-1");
+  });
+
+  it("hashes a suffix that would put a colon or odd characters in the nonce", () => {
+    const nonce = callClientNonce("call-1", "tool:call/1");
+    expect(callClientNonce("call-1", "tool:call/1")).toBe(nonce);
+    expect(nonce).toMatch(/^call:call-1:[0-9a-f]{32}$/);
+    expect(callIdFromClientNonce(nonce)).toBe("call-1");
+    expect(callClientNonce("call-1", "tool:call/2")).not.toBe(nonce);
+  });
+
+  it("still refuses a call id with a colon", () => {
+    expect(() => callClientNonce("call:1", "d-a")).toThrow();
+  });
+});

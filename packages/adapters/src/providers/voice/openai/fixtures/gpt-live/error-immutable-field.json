@@ -1,0 +1,20 @@
+{
+  "source": "documented example, design-wire.md section 2.4 (immutable_field_update is reported and the call goes on)",
+  "message": {
+    "type": "error",
+    "error": {
+      "type": "invalid_request_error",
+      "code": "immutable_field_update",
+      "message": "That field cannot change.",
+      "client_event_id": "e1"
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "notice",
+        "code": "provider"
+      }
+    ]
+  }
+}

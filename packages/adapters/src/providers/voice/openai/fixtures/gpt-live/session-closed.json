@@ -1,0 +1,26 @@
+{
+  "source": "documented example, design-wire.md section 2.4 (session.closed with the final usage)",
+  "message": {
+    "type": "session.closed",
+    "event_id": "ev6",
+    "reason": "remote_hangup",
+    "usage": {
+      "seconds": 95
+    },
+    "session": {
+      "id": "live_123",
+      "expires_at": 1788307200
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "session.closed",
+        "reason": "provider",
+        "usage": {
+          "seconds": 95
+        }
+      }
+    ]
+  }
+}

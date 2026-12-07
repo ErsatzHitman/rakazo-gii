@@ -1,0 +1,64 @@
+{
+  "source": "documented example, design-wire.md section 3 (response.done carries usage and the finished function calls)",
+  "given": [
+    {
+      "type": "response.created",
+      "response": {
+        "id": "resp_1"
+      }
+    },
+    {
+      "type": "response.output_audio.delta",
+      "response_id": "resp_1",
+      "item_id": "item_a1",
+      "delta": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "message": {
+    "type": "response.done",
+    "response": {
+      "id": "resp_1",
+      "status": "completed",
+      "output": [
+        {
+          "type": "function_call",
+          "call_id": "call_5",
+          "name": "delegate",
+          "arguments": "{\"request\":\"check the calendar\"}"
+        }
+      ],
+      "usage": {
+        "input_tokens": 120,
+        "output_tokens": 45,
+        "input_token_details": {
+          "audio_tokens": 90,
+          "text_tokens": 30,
+          "cached_tokens": 0
+        }
+      }
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "assistant.speech",
+        "itemId": "item_a1",
+        "speaking": false
+      },
+      {
+        "type": "usage.updated",
+        "usage": {
+          "seconds": 7,
+          "inputTokens": 120,
+          "outputTokens": 45
+        }
+      },
+      {
+        "type": "task.requested",
+        "taskId": "call_5",
+        "kind": "request",
+        "text": "check the calendar"
+      }
+    ]
+  }
+}

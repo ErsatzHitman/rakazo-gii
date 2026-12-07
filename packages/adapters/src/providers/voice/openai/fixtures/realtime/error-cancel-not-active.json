@@ -1,0 +1,12 @@
+{
+  "source": "documented example, design-wire.md section 3 (response.cancel when idle returns an error that is noise)",
+  "message": {
+    "type": "error",
+    "error": {
+      "type": "invalid_request_error",
+      "code": "response_cancel_not_active",
+      "message": "No active response."
+    }
+  },
+  "expect": {}
+}

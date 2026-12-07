@@ -131,6 +131,9 @@ export const AUDITED_PROCEDURES: Record<string, AuditedProcedure> = {
     type: "approval.policy.changed",
     fields: ["setting", "enabled"],
   },
+  // Only the bot: the offer holds network addresses and a call's content is never audited.
+  "voice.live.start": { type: "voice.live.started", fields: ["botId"] },
+  "voice.live.end": { type: "voice.live.ended", fields: ["botId"] },
 };
 
 /**

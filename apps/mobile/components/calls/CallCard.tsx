@@ -1,20 +1,26 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { accountDisplay } from "@rakazo/core";
+import { accountDisplay, resolvePersonaColorDef } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { AudioModule } from "expo-audio";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
 import type { ComponentProps } from "react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { currentSessionGeneration, subscribeSessionGeneration } from "../../lib/api/session";
 import { startCallBackground, stopCallBackground } from "../../lib/calls/call-background";
 import type { CallPhase } from "../../lib/calls/call-session";
-import { hangUp, toggleMute, toggleTranscript, useCallSession } from "../../lib/calls/call-session";
+import {
+  hangUp,
+  stopLiveWork,
+  toggleMute,
+  toggleTranscript,
+  useCallSession,
+} from "../../lib/calls/call-session";
 import { useMobileTokens } from "../../lib/native/native";
 import { accountRpcQuery, queryClient } from "../../lib/query/query";
 import { getVoicePlaybackState, subscribeVoicePlayback } from "../../lib/voice/voice";
@@ -22,6 +28,9 @@ import { BotAvatar } from "../bots/bot-avatar";
 import { GlassIconButton } from "../native/glass-icon-button";
 import { GlassSurface } from "../native/glass-surface";
 import type { NativeSymbol } from "../native/native-symbol";
+
+// Only a live call draws the orb, so a turn-based call never loads it or its drawing library.
+const LiveOrb = lazy(() => import("./orb/LiveOrb").then((module) => ({ default: module.LiveOrb })));
 
 const BARS = [9, 15, 21, 15, 9];
 const TRANSCRIPT_LINES = 4;
@@ -107,6 +116,13 @@ export function CallCard() {
 
   if (!call) return null;
   const recentExchanges = call.exchanges.slice(-TRANSCRIPT_LINES);
+  const { live } = call;
+  // What is being said right now: the bot's tail while it speaks, otherwise what the caller said.
+  const liveLine = live
+    ? call.phase === "speaking"
+      ? { text: call.caption || call.heard, bot: Boolean(call.caption) }
+      : { text: call.heard || call.caption, bot: !call.heard }
+    : null;
   return (
     <GlassSurface
       shape="roundedRectangle"
@@ -138,20 +154,42 @@ export function CallCard() {
             {call.botName}
           </Text>
         </Pressable>
-        <Waveform phase={call.phase} />
+        {live ? (
+          <View style={styles.orbSlot}>
+            <Suspense fallback={null}>
+              <LiveOrb
+                state={live.orb}
+                color={resolvePersonaColorDef(call.botId, call.botColor).hex}
+              />
+            </Suspense>
+          </View>
+        ) : (
+          <Waveform phase={call.phase} />
+        )}
         <View style={[styles.initial, { backgroundColor: tokens.muted }]}>
           <Text style={[styles.initialText, { color: tokens.mutedForeground }]}>{initial}</Text>
         </View>
       </View>
       <View style={styles.actions}>
-        <RoundButton
-          label={t`Settings`}
-          ios="gearshape"
-          android="settings-outline"
-          color={tokens.foreground}
-          border={tokens.border}
-          onPress={() => router.push("/voice")}
-        />
+        {live?.stoppable ? (
+          <RoundButton
+            label={t`Stop`}
+            ios="stop.fill"
+            android="stop-outline"
+            color={tokens.foreground}
+            border={tokens.border}
+            onPress={stopLiveWork}
+          />
+        ) : (
+          <RoundButton
+            label={t`Settings`}
+            ios="gearshape"
+            android="settings-outline"
+            color={tokens.foreground}
+            border={tokens.border}
+            onPress={() => router.push("/voice")}
+          />
+        )}
         <RoundButton
           label={t`Transcript`}
           ios="captions.bubble"
@@ -201,7 +239,17 @@ export function CallCard() {
             {call.caption || call.heard || " "}
           </Text>
         </View>
-      ) : call.phase === "listening" && call.caption ? (
+      ) : liveLine?.text ? (
+        <Text
+          numberOfLines={2}
+          style={[
+            styles.line,
+            { color: liveLine.bot ? tokens.foreground : tokens.mutedForeground, marginTop: 12 },
+          ]}
+        >
+          {liveLine.text}
+        </Text>
+      ) : !live && call.phase === "listening" && call.caption ? (
         <Text style={[styles.line, { color: tokens.mutedForeground, marginTop: 12 }]}>
           {call.caption}
         </Text>
@@ -310,6 +358,7 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
   name: { ...typeScale.cardTitle, maxWidth: 110, writingDirection: "auto" },
+  orbSlot: { flex: 1, alignItems: "center", justifyContent: "center" },
   waveform: {
     flex: 1,
     flexDirection: "row",

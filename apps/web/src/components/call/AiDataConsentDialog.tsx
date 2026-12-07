@@ -12,7 +12,9 @@ export function AiDataConsentDialog({ request }: { request: VoiceConsentRequest 
       title={
         request.recipient.use === "model"
           ? t`Share data with ${name}?`
-          : t`Share voice data with ${name}?`
+          : request.recipient.use === "live"
+            ? t`Share live voice data with ${name}?`
+            : t`Share voice data with ${name}?`
       }
       description={
         <>
@@ -21,6 +23,11 @@ export function AiDataConsentDialog({ request }: { request: VoiceConsentRequest 
           ) : null}
           {request.recipient.use === "model" ? (
             pageRevisionDataDisclosure()
+          ) : request.recipient.use === "live" ? (
+            <Trans>
+              Your voice streams live to this service during a call, along with the text your bot
+              reads back.
+            </Trans>
           ) : (
             <Trans>
               Your recordings are sent for transcription, and text you play is sent to generate

@@ -344,6 +344,9 @@ export function createWindow(url: string, partition: string | null) {
     },
   });
   if (saved?.maximized === true && !saved.fullScreen) win.maximize();
+  // Live voice opens a WebRTC connection from the page. Offer only the public route in its ICE
+  // candidates, so private network addresses stay out of them.
+  win.webContents.setWebRTCIPHandlingPolicy("default_public_interface_only");
   // The page names its background in its theme-color meta tag, including an appearance picked
   // in settings; the window keeps it for resizes and opens in it next time.
   win.webContents.on("did-change-theme-color", (_event, color) => {

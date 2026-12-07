@@ -1,0 +1,35 @@
+{
+  "source": "inferred from documented shapes, design-wire.md section 0 finding 3: a gap above 1.2 s on the provider timeline starts a new item",
+  "given": [
+    {
+      "type": "session.input_transcript.delta",
+      "delta": "Hello",
+      "start_ms": 0,
+      "end_ms": 400
+    }
+  ],
+  "message": {
+    "type": "session.input_transcript.delta",
+    "delta": "Another thing",
+    "start_ms": 1700,
+    "end_ms": 2300
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "role": "user",
+        "itemId": "user-1",
+        "text": "Hello",
+        "final": true
+      },
+      {
+        "type": "transcript",
+        "role": "user",
+        "itemId": "user-2",
+        "text": "Another thing",
+        "final": false
+      }
+    ]
+  }
+}

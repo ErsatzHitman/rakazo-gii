@@ -43,4 +43,24 @@ describe("mobile AI recipient disclosure", () => {
     ).toContain("http://127.0.0.1:11434");
     expect(fetch).not.toHaveBeenCalled();
   });
+  it("keeps live voice apart from speech, so approving one never approves the other", () => {
+    const voice = aiRecipient({ provider: "openai", use: "voice" })!;
+    const live = aiRecipient({ provider: "openai", use: "live" })!;
+    expect(live.use).toBe("live");
+    expect(live.key).not.toBe(voice.key);
+    expect(live.name).toBe(voice.name);
+    expect(live.privacyUrl).toBe(voice.privacyUrl);
+  });
+  it("asks again for live voice when the provider or the endpoint changes, not for the model", () => {
+    const live = aiRecipient({ provider: "openai", use: "live" })!;
+    expect(aiRecipient({ provider: "openai", use: "live" })?.key).toBe(live.key);
+    expect(aiRecipient({ provider: "elevenlabs", use: "live" })?.key).not.toBe(live.key);
+    expect(
+      aiRecipient({ provider: "openai", use: "live", baseUrl: "https://live.example.test/v1" })
+        ?.key,
+    ).not.toBe(live.key);
+  });
+  it("names no live recipient for the offline scripted provider", () => {
+    expect(aiRecipient({ provider: "scripted", use: "live" })).toBeNull();
+  });
 });

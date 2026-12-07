@@ -13,8 +13,17 @@ import { deferred } from "@rakazo/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { recheckSessionOnUnauthorized, rpc } from "../query/rpc.js";
 import { pickUp } from "./call-pickup.js";
-import { ECHO_GUARD_MS, endCall, getSnapshot, startCall, toggleMute } from "./call-session";
+import {
+  ECHO_GUARD_MS,
+  endCall,
+  getSnapshot,
+  startCall,
+  stopCallWork,
+  toggleMute,
+} from "./call-session";
 import { dictation, usesServerDictation } from "./dictation.js";
+import type { LiveCallHandle, LiveCallHost } from "./live/live-call.js";
+import { connectLiveCall } from "./live/live-call.js";
 import { speaker } from "./tts.js";
 
 // The macro compiles away in the app build; tests run the source, so tag the template as-is.
@@ -55,9 +64,13 @@ vi.mock("./tts.js", () => ({
   },
 }));
 
+vi.mock("./live/live-call.js", () => ({ connectLiveCall: vi.fn() }));
+
 vi.mock("../query/rpc.js", () => ({
   recheckSessionOnUnauthorized: vi.fn(),
+  selectedSpaceId: vi.fn(() => "space-1"),
   rpc: {
+    voice: { live: { end: vi.fn(async () => ({ ok: true })) } },
     threads: {
       answer: vi.fn(),
       endCall: vi.fn(async () => ({ ok: true })),
@@ -65,6 +78,7 @@ vi.mock("../query/rpc.js", () => ({
       get: vi.fn(),
       head: vi.fn(),
       send: vi.fn(),
+      stop: vi.fn(async () => ({ ok: true })),
       subscribe: vi.fn(),
     },
   },
@@ -2267,3 +2281,136 @@ describe("session ends during a call", () => {
 });
 
 type Feed = Parameters<typeof runThreadSubscription>[0];
+
+describe("live call", () => {
+  const connect = vi.mocked(connectLiveCall);
+  const liveEnd = vi.mocked(rpc.voice.live.end);
+
+  beforeEach(() => {
+    endCall();
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    listen.mockResolvedValue(undefined);
+    getThread.mockResolvedValue(snapshot([]) as never);
+    endCallRpc.mockResolvedValue({ ok: true } as never);
+    liveEnd.mockResolvedValue({ ok: true } as never);
+  });
+
+  afterEach(() => {
+    endCall();
+    vi.useRealTimers();
+  });
+
+  function liveHandle(): LiveCallHandle {
+    return {
+      sessionId: "session-1",
+      open: vi.fn(),
+      setMuted: vi.fn(),
+      onThread: vi.fn(),
+      expectFarewell: vi.fn(),
+      close: vi.fn(),
+    };
+  }
+
+  /** Starts a live call whose connection succeeds, and returns the host it was given. */
+  async function liveCall(handle = liveHandle()) {
+    let host: LiveCallHost | undefined;
+    connect.mockImplementation(async (given) => {
+      host = given;
+      return handle;
+    });
+    startCall({ botId: "call-bot", botName: "Ada", live: true });
+    await vi.waitFor(() => expect(handle.open).toHaveBeenCalled());
+    return { handle, host: host as LiveCallHost };
+  }
+
+  it("connects live beside the ring and never opens the dictation microphone", async () => {
+    const { handle } = await liveCall();
+
+    expect(connect).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ botId: "call-bot", spaceId: "space-1" }),
+    );
+    expect(getSnapshot()).toMatchObject({ phase: "listening", live: "live" });
+    expect(handle.open).toHaveBeenCalledWith(false);
+    expect(handle.onThread).toHaveBeenCalled();
+    expect(listen).not.toHaveBeenCalled();
+    expect(speak).not.toHaveBeenCalled();
+  });
+
+  it("hangs up through the live session, not the turn-based hang-up", async () => {
+    await liveCall();
+    endCall();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(liveEnd).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ botId: "call-bot", sessionId: "session-1" }),
+    );
+    expect(endCallRpc).not.toHaveBeenCalled();
+    expect(getSnapshot()).toBeNull();
+  });
+
+  it("continues the same call turn-based when live cannot carry it", async () => {
+    const { handle, host } = await liveCall();
+    expect(listen).not.toHaveBeenCalled();
+
+    host.failed();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(handle.close).toHaveBeenCalled();
+    expect(getSnapshot()?.live).toBeUndefined();
+    expect(getSnapshot()?.phase).toBe("listening");
+    expect(listen).toHaveBeenCalledOnce();
+    // The call kept its clock: it had already connected.
+    expect(getSnapshot()?.connectedAt).not.toBeNull();
+    endCall();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(endCallRpc).toHaveBeenCalledOnce();
+    expect(liveEnd).not.toHaveBeenCalled();
+  });
+
+  it("speaks the opening itself when live fails before the call connects", async () => {
+    connect.mockRejectedValue(new Error("not available"));
+    startCall({
+      botId: "call-bot",
+      botName: "Ada",
+      live: true,
+      answered: { callId: "call-9", opening: "Hello, it is Ada." },
+    });
+    await vi.waitFor(() => expect(speak).toHaveBeenCalled());
+
+    expect(speak).toHaveBeenCalledWith(
+      "Hello, it is Ada.",
+      expect.objectContaining({ callId: "call-9" }),
+    );
+    expect(getSnapshot()?.live).toBeUndefined();
+  });
+
+  it("sends the mute to the live call", async () => {
+    const { handle } = await liveCall();
+
+    toggleMute();
+
+    expect(handle.setMuted).toHaveBeenCalledWith(true);
+    expect(getSnapshot()?.muted).toBe(true);
+    expect(listen).not.toHaveBeenCalled();
+  });
+
+  it("hands the thread to the live call and waits for the server's farewell", async () => {
+    const { handle } = await liveCall();
+    const feed = vi.mocked(runThreadSubscription).mock.calls.at(-1)![0];
+
+    const { callId } = connect.mock.calls[0]![1];
+    feed.onEvent?.(callEndedEvent(callId), { threadId: "thread-1", cursor: 3 });
+
+    expect(handle.expectFarewell).toHaveBeenCalledOnce();
+    expect(speak).not.toHaveBeenCalled();
+    expect(getSnapshot()).not.toBeNull();
+  });
+
+  it("stops the bot's work for the thread", () => {
+    startCall({ botId: "call-bot", botName: "Ada" });
+    stopCallWork();
+    expect(rpc.threads.stop).toHaveBeenCalledWith({ botId: "call-bot" });
+  });
+});

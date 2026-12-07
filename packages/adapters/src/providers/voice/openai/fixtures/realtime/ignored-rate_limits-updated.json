@@ -1,0 +1,8 @@
+{
+  "source": "documented example, design-wire.md section 3 (rate_limits.updated is seen and not acted on)",
+  "message": {
+    "type": "rate_limits.updated",
+    "event_id": "evx"
+  },
+  "expect": {}
+}

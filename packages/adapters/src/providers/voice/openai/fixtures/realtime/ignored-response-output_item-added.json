@@ -1,0 +1,8 @@
+{
+  "source": "documented example, design-wire.md section 3 (response.output_item.added is seen and not acted on)",
+  "message": {
+    "type": "response.output_item.added",
+    "event_id": "evx"
+  },
+  "expect": {}
+}

@@ -23,8 +23,13 @@ import {
   registerSessionDiskCache,
 } from "../api/session";
 import { registerCallPushToken } from "../notifications/push";
+import { loadDeviceVoiceEnabled } from "../voice/device-voice";
+import { available as dictationAvailable } from "../voice/dictation";
 import { autoLanguageNeedsTranscription, loadCallAutoLanguage } from "./call-language-preference";
 import { endCall, getSnapshot, startCall, subscribe as subscribeCall } from "./call-session";
+import { liveCallOffer, liveStarterFor } from "./live/live-entry";
+import { nativeVoiceStream } from "./live/voice-stream";
+import { resolveVoiceCallPlan } from "./voice-call-entry";
 
 type Ringing = NonNullable<ReturnType<typeof ringingCall>>;
 export function usesNativeIncomingCallRingtone() {
@@ -308,6 +313,22 @@ export async function respondToMobileCall(call: IncomingBotCall, action: "answer
       if (generation !== currentSessionGeneration())
         throw new Error(t`Something went wrong. Try again.`);
       if (nativeEnded.has(target.callId)) throw new Error(t`This call is no longer ringing.`);
+      const offer =
+        nativeVoiceStream && voice.live?.available
+          ? liveCallOffer(
+              voice,
+              await resolveVoiceCallPlan({
+                autoLanguage,
+                loadDeviceVoiceEnabled,
+                dictationAvailable,
+                loadVoiceStatus: async () => voice,
+              }),
+              nativeVoiceStream,
+            )
+          : null;
+      if (generation !== currentSessionGeneration())
+        throw new Error(t`Something went wrong. Try again.`);
+      if (nativeEnded.has(target.callId)) throw new Error(t`This call is no longer ringing.`);
       // Answering during a call replaces it, like a phone's end-and-accept.
       if (getSnapshot()) endCall();
       activeNativeCall = target.callId;
@@ -322,6 +343,9 @@ export async function respondToMobileCall(call: IncomingBotCall, action: "answer
         answered: { callId: target.callId },
         session: generation,
         requestContext: context,
+        live: offer
+          ? liveStarterFor(offer, { autoLanguage, requestContext: context, session: generation })
+          : undefined,
       });
       await native?.finishAnswer(target.callId, true);
     }

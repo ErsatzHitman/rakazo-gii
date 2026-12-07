@@ -1,0 +1,8 @@
+{
+  "source": "documented example, design-wire.md section 3 (output_audio_buffer.started is seen and not acted on)",
+  "message": {
+    "type": "output_audio_buffer.started",
+    "event_id": "evx"
+  },
+  "expect": {}
+}

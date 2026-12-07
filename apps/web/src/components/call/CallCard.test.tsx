@@ -4,7 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CallState } from "../../lib/calls/call-session";
-import { endCall } from "../../lib/calls/call-session";
+import { endCall, stopCallWork } from "../../lib/calls/call-session";
 import { CallCard } from "./CallCard";
 
 vi.mock("@lingui/react/macro", () => ({
@@ -20,11 +20,15 @@ vi.mock("@rakazo/ui-web", () => ({
     <button {...props}>{children}</button>
   ),
 }));
+vi.mock("./orb/CallOrb", () => ({
+  default: ({ state }: { state: string }) => <svg data-testid="call-orb" data-state={state} />,
+}));
 vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn(), useParams: () => ({}) }));
 let session: CallState | null = null;
 vi.mock("../../lib/calls/call-session", () => ({
   endCall: vi.fn(),
   setCallMinimized: vi.fn(),
+  stopCallWork: vi.fn(),
   toggleMute: vi.fn(),
   toggleTranscript: vi.fn(),
   useCallSession: () => session,
@@ -156,4 +160,70 @@ it("consumes call Escape before underlying document handlers", async () => {
   document.removeEventListener("keydown", onKey);
   expect(endCall).toHaveBeenCalledOnce();
   expect(underlyingClose).not.toHaveBeenCalled();
+});
+
+const bars = () => container.querySelectorAll("span.animate-pulse");
+const orb = () => container.querySelector('[data-testid="call-orb"]');
+const stopButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Stop"]');
+/** The orb loads as its own chunk. */
+const orbLoaded = () => act(() => vi.advanceTimersByTimeAsync(0));
+
+it("shows the orb instead of the bars on a live call", async () => {
+  viewport(1024);
+  render({ phase: "listening", connectedAt: 0 });
+  expect(bars()).toHaveLength(5);
+  expect(orb()).toBeNull();
+
+  render({ phase: "speaking", connectedAt: 0, live: "live" });
+  await orbLoaded();
+  expect(bars()).toHaveLength(0);
+  expect(orb()?.getAttribute("data-state")).toBe("speaking");
+});
+
+it("shows Connecting until the live call is up, and Calling while it still rings", async () => {
+  viewport(1024);
+  render({ phase: "listening", connectedAt: 0, live: "connecting" });
+  await orbLoaded();
+  expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe("Connecting…");
+  expect(orb()?.getAttribute("data-state")).toBe("connecting");
+
+  render({ phase: "ringing", connectedAt: null, live: "connecting" });
+  expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe("Calling…");
+});
+
+it("offers Stop only while the bot is working on a live call", async () => {
+  viewport(1024);
+  render({ phase: "thinking", connectedAt: 0, live: "live", work: "idle" });
+  await orbLoaded();
+  expect(stopButton()).toBeNull();
+
+  render({ phase: "thinking", connectedAt: 0, live: "live", work: "working" });
+  expect(orb()?.getAttribute("data-state")).toBe("working");
+  expect(stopButton()).not.toBeNull();
+  act(() => stopButton()?.click());
+  expect(stopCallWork).toHaveBeenCalledOnce();
+
+  render({ phase: "thinking", connectedAt: 0, work: "working" });
+  expect(stopButton()).toBeNull();
+});
+
+it("shows what is being said as the caption of a live call", async () => {
+  viewport(1024);
+  render({ phase: "speaking", connectedAt: 0, live: "live", caption: "", heard: "Book it" });
+  await orbLoaded();
+  expect(container.textContent).toContain("Book it");
+
+  render({
+    phase: "speaking",
+    connectedAt: 0,
+    live: "live",
+    caption: "Booking now",
+    heard: "Book it",
+  });
+  expect(container.textContent).toContain("Booking now");
+  expect(container.textContent).not.toContain("Book it");
+
+  // A turn-based call keeps showing only its own caption.
+  render({ phase: "listening", connectedAt: 0, caption: "", heard: "Book it" });
+  expect(container.textContent).not.toContain("Book it");
 });

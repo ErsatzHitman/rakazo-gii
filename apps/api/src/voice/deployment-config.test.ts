@@ -15,6 +15,7 @@ import {
   transcribeVoice,
 } from "../calls/voice.js";
 import { deploymentVoiceFromEnv } from "./deployment-config.js";
+import { deploymentLiveRecipient, requireLiveVoiceConsent } from "./deployment-consent.js";
 
 vi.mock("@rakazo/db", async (original) => ({
   ...(await original<typeof Database>()),
@@ -511,4 +512,190 @@ describe("interactive included speech consent", () => {
       }
     },
   );
+});
+
+describe("deployment live voice", () => {
+  const live = {
+    model: "scripted-live",
+    voiceId: "alloy-test",
+    price: {
+      unit: "seconds",
+      microsPerUnit: 4,
+      source: "https://pricing.example/live",
+      version: "test-v1",
+    },
+  };
+  const parse = (override: Record<string, unknown> = {}, deployment: object = {}) =>
+    deploymentVoiceFromEnv(
+      JSON.stringify({ ...config, ...deployment, live: { ...live, ...override } }),
+    );
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+  });
+
+  it("is absent unless the operator configures it", () => {
+    expect(deploymentVoiceFromEnv(JSON.stringify(config))?.live).toBeUndefined();
+  });
+
+  it("fills the limits, provider and connection from the defaults", () => {
+    expect(parse()?.live).toEqual({
+      ...live,
+      provider: "scripted",
+      connection: { plaintext: "fake-server-key" },
+      maxSessionSeconds: 1800,
+      idleTimeoutSeconds: 120,
+      standbyMaxSeconds: 600,
+    });
+  });
+
+  it("keeps the operator's limits, standby rate and session cap", () => {
+    expect(
+      parse({
+        maxSessionSeconds: 3600,
+        idleTimeoutSeconds: 30,
+        standbyMaxSeconds: 60,
+        maxConcurrentSessions: 5,
+        price: { ...live.price, standbyMicrosPerUnit: 1 },
+      })?.live,
+    ).toMatchObject({
+      maxSessionSeconds: 3600,
+      idleTimeoutSeconds: 30,
+      standbyMaxSeconds: 60,
+      maxConcurrentSessions: 5,
+      price: { standbyMicrosPerUnit: 1 },
+    });
+  });
+
+  it.each([
+    { maxSessionSeconds: 59 },
+    { maxSessionSeconds: 3601 },
+    { idleTimeoutSeconds: 29 },
+    { idleTimeoutSeconds: 601 },
+    { standbyMaxSeconds: 59 },
+    { standbyMaxSeconds: 1801 },
+    { maxConcurrentSessions: 0 },
+    { price: { ...live.price, microsPerUnit: 0 } },
+    { price: { ...live.price, unit: "characters" } },
+    { price: { ...live.price, source: "not a url" } },
+    { apiKey: "fake-key" },
+  ])("rejects %o without disclosing input", (override) => {
+    expect(() => parse(override)).toThrow(
+      /^Invalid DEPLOYMENT_VOICE connection or pricing policy$/,
+    );
+  });
+
+  it("rejects a model or voice the provider's live catalog does not list", () => {
+    expect(() => parse({ model: "no-such-live-model" })).toThrow("Invalid DEPLOYMENT_VOICE");
+    expect(() => parse({ voiceId: "no-such-voice" })).toThrow("Invalid DEPLOYMENT_VOICE");
+  });
+
+  it("rejects a price unit that differs from how the model is billed", () => {
+    expect(() =>
+      parse({ price: { ...live.price, unit: "tokens" } }, { allowUnmeteredUsage: true }),
+    ).toThrow("Invalid DEPLOYMENT_VOICE");
+  });
+
+  it("never sends the speech key to a different live provider", () => {
+    expect(() => parse({ provider: "openai" })).toThrow("Invalid DEPLOYMENT_VOICE");
+  });
+
+  it("needs the operator's acceptance to run a token-billed model unmetered", () => {
+    const entry = {
+      id: "token-live",
+      label: "Token live",
+      transports: ["websocket"],
+      voices: [{ id: "alloy-test", label: "Alloy" }],
+      defaultVoiceId: "alloy-test",
+      billing: "tokens",
+    } as const;
+    vi.spyOn(adapters, "liveModelEntry").mockReturnValue(entry as never);
+    vi.spyOn(adapters, "liveDeploymentModelSupported").mockReturnValue(true);
+    vi.spyOn(adapters, "liveVoiceSupported").mockReturnValue(true);
+    const tokens = { model: "token-live", price: { ...live.price, unit: "tokens" } };
+    // Speech that meters on its own, so only the live price can need the acceptance.
+    const metered = {
+      provider: "openai",
+      allowUnmeteredUsage: undefined,
+      pricing: {
+        synthesize: { ...price, model: "tts-1" },
+        transcribe: { ...price, model: "whisper-1", unit: "seconds" },
+      },
+    };
+
+    expect(deploymentVoiceFromEnv(JSON.stringify({ ...config, ...metered }))).toBeDefined();
+    expect(() => parse(tokens, metered)).toThrow("Invalid DEPLOYMENT_VOICE");
+    expect(parse(tokens, { ...metered, allowUnmeteredUsage: true })?.live).toMatchObject({
+      price: { unit: "tokens" },
+    });
+  });
+
+  it("reads no provider-specific environment variable", () => {
+    const before = parse();
+    for (const name of [
+      "DEPLOYMENT_VOICE_LIVE",
+      "LIVE_VOICE_MODEL",
+      "LIVE_VOICE_API_KEY",
+      "OPENAI_API_KEY",
+      "OPENAI_REALTIME_MODEL",
+    ])
+      vi.stubEnv(name, "unused-value");
+    expect(parse()).toEqual(before);
+  });
+});
+
+describe("live voice consent", () => {
+  const owner = { userId: "user-1", spaceId: "space-1" };
+  const recipient = adapters.aiRecipient({ provider: "elevenlabs", use: "live" })!;
+  const consentedTo = (...keys: string[]) => {
+    const findMany = vi.fn(async () => keys.map((recipientKey) => ({ recipientKey })));
+    return { findMany, prisma: { aiDataConsent: { findMany } } as never };
+  };
+
+  it("refuses with the stable consent code until the live recipient itself was approved", async () => {
+    const speech = adapters.aiRecipient({ provider: "elevenlabs", use: "voice" })!;
+    for (const { prisma } of [consentedTo(), consentedTo(speech.key)])
+      await expect(requireLiveVoiceConsent(prisma, owner, recipient)).rejects.toMatchObject({
+        kind: "FORBIDDEN",
+        code: "AI_CONSENT_REQUIRED",
+      });
+    await expect(
+      requireLiveVoiceConsent(consentedTo(recipient.key).prisma, owner, recipient),
+    ).resolves.toBeUndefined();
+  });
+
+  it("asks for the live recipient of this member and Space only", async () => {
+    const { findMany, prisma } = consentedTo(recipient.key);
+    await requireLiveVoiceConsent(prisma, owner, recipient);
+    expect(findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          userId: "user-1",
+          spaceId: "space-1",
+          recipientKey: { in: [recipient.key] },
+        }),
+      }),
+    );
+  });
+
+  it("needs nothing for a provider that sends no data off this server", async () => {
+    const { findMany, prisma } = consentedTo();
+    await expect(requireLiveVoiceConsent(prisma, owner, null)).resolves.toBeUndefined();
+    expect(findMany).not.toHaveBeenCalled();
+  });
+
+  it("names the deployment's live recipient from its own provider and endpoint", () => {
+    const live = deploymentLiveRecipient({
+      provider: "elevenlabs",
+      connection: { plaintext: "fake-server-key" },
+    } as never);
+    expect(live).toEqual(recipient);
+    expect(
+      deploymentLiveRecipient({
+        provider: "elevenlabs",
+        connection: { plaintext: "fake-server-key", baseUrl: "https://live.example.test/v1" },
+      } as never)?.key,
+    ).not.toBe(recipient.key);
+  });
 });

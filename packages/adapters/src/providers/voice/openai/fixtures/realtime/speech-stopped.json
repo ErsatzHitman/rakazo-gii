@@ -1,0 +1,16 @@
+{
+  "source": "documented example, design-wire.md section 3 (input_audio_buffer.speech_stopped)",
+  "message": {
+    "type": "input_audio_buffer.speech_stopped",
+    "item_id": "item_u1",
+    "audio_end_ms": 1800
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "user.speech",
+        "speaking": false
+      }
+    ]
+  }
+}

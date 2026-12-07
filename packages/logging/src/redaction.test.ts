@@ -184,6 +184,47 @@ describe("redaction", () => {
     expect(JSON.stringify(redacted)).not.toContain("private");
   });
 
+  it("redacts what a live voice call carries, at any depth, and keeps counters beside it", () => {
+    const liveKeys = [
+      "ticket",
+      "relayTicket",
+      "sdp",
+      "offerSdp",
+      "answerSdp",
+      "audio",
+      "pcm",
+      "delta",
+      "captions",
+      "utterance",
+      "narration",
+      "commentary",
+      "instructions",
+      "request",
+      "ice-pwd",
+    ];
+    const payload = Object.fromEntries(liveKeys.map((key) => [key, `private ${key}`]));
+
+    const redacted = redactBindings({
+      ...payload,
+      sessionId: "session-1",
+      audioFrames: 12,
+      nested: { call: payload },
+    });
+
+    expect(JSON.stringify(redacted)).not.toContain("private");
+    expect(redacted).toMatchObject({ sessionId: "session-1", audioFrames: 12 });
+    for (const key of liveKeys) expect(redacted[key]).toBe("[Redacted]");
+  });
+
+  it("redacts an ICE password in an SDP line written as text", () => {
+    expect(redactSensitiveText("a=ice-pwd=fakeicepassword0123456789")).not.toContain(
+      "fakeicepassword",
+    );
+    expect(redactSensitiveText("ice-pwd: fakeicepassword0123456789")).not.toContain(
+      "fakeicepassword",
+    );
+  });
+
   it("keeps metadata fields whose names only contain a content key", () => {
     const redacted = redactBindings({
       "output.chars": 120,

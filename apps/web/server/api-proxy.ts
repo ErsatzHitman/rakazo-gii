@@ -11,13 +11,22 @@ import { appendForwardedFor } from "./forwarded-for.js";
 export const DEVICE_SOCKET = `^${USER_DEVICE_CONNECT_PATH}(?:\\?|$)`;
 
 /**
+ * The relay a phone keeps open for the length of a live voice call. The server config cannot load
+ * the contracts barrel, so the path is repeated here; api-proxy.test.ts pins it to `LIVE_RELAY_PATH`.
+ */
+const LIVE_RELAY_ROUTE = "/api/voice/live/relay";
+export const LIVE_RELAY_SOCKET = `^${LIVE_RELAY_ROUTE}(?:\\?|$)`;
+
+/**
  * What the web server forwards to the API, keyed the way Vite's proxy matches: a prefix, or a
- * pattern when the key starts with `^`. True marks the only route that forwards upgrades: a
- * user's own computer keeps its device socket open there, so it is anchored to the exact path.
+ * pattern when the key starts with `^`. True marks the routes that forward upgrades: a user's own
+ * computer keeps its device socket open, and a live call its relay, so each is anchored to its
+ * exact path.
  */
 export const API_ROUTES: Readonly<Record<string, boolean>> = {
   "/api": false,
   [DEVICE_SOCKET]: true,
+  [LIVE_RELAY_SOCKET]: true,
   "/rpc": false,
   // Native app domain association, served by the API from deployment settings.
   "/.well-known/apple-app-site-association": false,

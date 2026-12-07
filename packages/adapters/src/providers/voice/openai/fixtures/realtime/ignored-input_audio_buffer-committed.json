@@ -1,0 +1,8 @@
+{
+  "source": "documented example, design-wire.md section 3 (input_audio_buffer.committed is seen and not acted on)",
+  "message": {
+    "type": "input_audio_buffer.committed",
+    "event_id": "evx"
+  },
+  "expect": {}
+}

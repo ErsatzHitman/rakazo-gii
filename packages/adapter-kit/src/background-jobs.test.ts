@@ -6,6 +6,11 @@ import {
   HISTORY_COMPACT_MAX_ATTEMPTS,
   historyCompactJob,
   historyCompactJobKey,
+  LIVE_SETTLE_GRACE_SECONDS,
+  LIVE_SETTLE_MAX_ATTEMPTS,
+  liveSettleDueAt,
+  liveSettleJob,
+  liveSettleJobKey,
   MACHINE_CLEANUP_MAX_ATTEMPTS,
   MESSAGING_INBOUND_SETTLE_MAX_ATTACHMENTS,
   MESSAGING_INBOUND_SETTLE_MAX_ATTEMPTS,
@@ -44,6 +49,7 @@ function handlers(): BackgroundJobHandlers {
     "run.forget-secrets": vi.fn(async () => undefined),
     "approval.expire": vi.fn(async () => undefined),
     "call.expire": vi.fn(async () => undefined),
+    "live.settle": vi.fn(async () => undefined),
     "optchat.summarize": vi.fn(async () => undefined),
     "history.compact": vi.fn(async () => undefined),
     "memory.retain-turn": vi.fn(async () => undefined),
@@ -464,5 +470,42 @@ describe("optchatSummarizeJob", () => {
     });
     expect(optchatSummarizeJob("thread-1")).not.toHaveProperty("availableAt");
     expect(optchatSummarizeJobKey("thread-1")).not.toBe(optchatSummarizeJobKey("thread-2"));
+  });
+});
+
+describe("liveSettleJob", () => {
+  const payload = {
+    speechCostId: "cost-1",
+    userId: "user-1",
+    spaceId: "space-1",
+    maxSeconds: 1800,
+  };
+
+  it("is one job per reservation, keyed so a clean close can cancel it", () => {
+    const availableAt = new Date("2027-01-01T00:00:00Z");
+    expect(liveSettleJob(payload, availableAt)).toEqual({
+      name: "live.settle",
+      payload,
+      availableAt,
+      replaceKey: liveSettleJobKey("cost-1"),
+      maxAttempts: LIVE_SETTLE_MAX_ATTEMPTS,
+    });
+    expect(liveSettleJobKey("cost-1")).toBe("live.settle:cost-1");
+    expect(liveSettleJobKey("cost-1")).not.toBe(liveSettleJobKey("cost-2"));
+  });
+
+  it("is due when the longest call has ended, plus a grace period", () => {
+    const now = new Date("2027-01-01T00:00:00Z");
+    expect(liveSettleDueAt(1800, now).getTime() - now.getTime()).toBe(
+      (1800 + LIVE_SETTLE_GRACE_SECONDS) * 1000,
+    );
+  });
+
+  it("dispatches a valid payload and rejects a malformed one", async () => {
+    const target = handlers();
+    await dispatchBackgroundJob(target, "live.settle", payload);
+    expect(target["live.settle"]).toHaveBeenCalledWith(payload);
+    expect(() => parseBackgroundJob("live.settle", { ...payload, maxSeconds: 0 })).toThrow();
+    expect(() => parseBackgroundJob("live.settle", { ...payload, userId: undefined })).toThrow();
   });
 });

@@ -67,8 +67,13 @@ vi.mock("../../lib/native/native", () => ({
 }));
 
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("@rakazo/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@rakazo/core")>()),
+  mergeCallTranscript: vi.fn(),
+}));
 
 import type { VoiceChatGroup } from "@rakazo/core";
+import { mergeCallTranscript } from "@rakazo/core";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 import { VoiceChatCard } from "./VoiceChatCard";
 
@@ -256,5 +261,53 @@ describe("VoiceChatCard", () => {
     expect(container.querySelector('[data-role="checkbox"]')).toBeNull();
     expect(container.textContent).toContain("Hello there");
     await act(async () => root.unmount());
+  });
+
+  it("shows a live call's persisted transcript merged with the thread's own turns", async () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const typed = {
+      id: "m1",
+      role: "user",
+      createdAt: "2026-01-01T00:00:10Z",
+      blocks: [{ kind: "text", text: "Send the report" }],
+    };
+    const marker = {
+      id: "marker",
+      role: "bot",
+      blocks: [
+        {
+          kind: "voice_call",
+          title: "Report",
+          transcript: [{ role: "bot", text: "Sure, sending it.", at: "2026-01-01T00:00:11Z" }],
+        },
+      ],
+    };
+    const group = {
+      kind: "voiceChat",
+      key: "call:1",
+      callId: "1",
+      marker,
+      messages: [typed, marker],
+    } as unknown as VoiceChatGroup<MobileMessage>;
+    vi.mocked(mergeCallTranscript).mockReturnValue([
+      { role: "bot", text: "Hello, what do you need?" },
+      { role: "user", text: "Send the report" },
+      { role: "bot", text: "Sure, sending it." },
+    ]);
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<VoiceChatCard group={group} />));
+      await act(async () => container.querySelector("button")?.click());
+      expect(mergeCallTranscript).toHaveBeenCalledWith(
+        [{ role: "user", text: "Send the report", at: "2026-01-01T00:00:10Z" }],
+        marker,
+      );
+      expect(container.textContent).toContain("Hello, what do you need?");
+      expect(container.textContent).toContain("Sure, sending it.");
+      expect(container.textContent?.match(/Send the report/g)).toHaveLength(1);
+    } finally {
+      await act(async () => root.unmount());
+    }
   });
 });

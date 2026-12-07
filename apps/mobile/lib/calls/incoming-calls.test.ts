@@ -23,7 +23,22 @@ const fake = vi.hoisted(() => ({
   autoLanguage: false,
   transcribe: true,
   preferenceError: false,
+  liveStream: null as object | null,
+  liveStarter: vi.fn(),
+  liveOffer: vi.fn(),
+  deviceVoice: false,
 }));
+vi.mock("./live/voice-stream", () => ({
+  get nativeVoiceStream() {
+    return fake.liveStream;
+  },
+}));
+vi.mock("./live/live-entry", () => ({
+  liveCallOffer: fake.liveOffer,
+  liveStarterFor: fake.liveStarter,
+}));
+vi.mock("../voice/device-voice", () => ({ loadDeviceVoiceEnabled: async () => fake.deviceVoice }));
+vi.mock("../voice/dictation", () => ({ available: async () => true }));
 vi.mock("expo-modules-core", () => ({ requireOptionalNativeModule: () => fake.native }));
 vi.mock("expo-secure-store", () => ({
   getItemAsync: async () => {
@@ -118,6 +133,8 @@ beforeEach(() => {
   fake.autoLanguage = false;
   fake.transcribe = true;
   fake.preferenceError = false;
+  fake.liveStream = null;
+  fake.deviceVoice = false;
   vi.clearAllMocks();
   fake.native.incomingState.mockResolvedValue({ token: "", actions: [] });
   fake.rpc.mockImplementation(async (path: string) => {
@@ -179,6 +196,45 @@ describe("mobile incoming calls", () => {
       }),
     );
     expect(getIncomingCall()).toBeNull();
+  });
+
+  it("answers on the live conversation when the server offers it and this build can run it", async () => {
+    const status = {
+      ready: true,
+      transcribe: true,
+      live: { available: true, transports: ["websocket"] },
+    };
+    const stream = {};
+    const starter = vi.fn();
+    fake.liveStream = stream;
+    fake.liveOffer.mockReturnValue({ stream });
+    fake.liveStarter.mockReturnValue(starter);
+    fake.rpc.mockImplementation(async (path: string) => {
+      if (path === "spaces/list") return { current: { bots: [bot] }, spaces: [] };
+      if (path === "threads/get") return { cursor: 1, messages: [] };
+      if (path === "threads/answerCall") return { opening: "Hello" };
+      if (path === "voice/status") return status;
+      return { ok: true };
+    });
+    const call = await ring();
+    await respondToMobileCall(call, "answer");
+    expect(fake.liveOffer).toHaveBeenCalledWith(
+      status,
+      { kind: "provider", transcribe: true },
+      stream,
+    );
+    expect(fake.liveStarter).toHaveBeenCalledWith(
+      { stream },
+      expect.objectContaining({ autoLanguage: false, session: 1 }),
+    );
+    expect(fake.startCall).toHaveBeenCalledWith(expect.objectContaining({ live: starter }));
+  });
+
+  it("answers turn-based, without asking for an offer, when this build has no audio module", async () => {
+    const call = await ring();
+    await respondToMobileCall(call, "answer");
+    expect(fake.liveOffer).not.toHaveBeenCalled();
+    expect(fake.startCall).toHaveBeenCalledWith(expect.objectContaining({ live: undefined }));
   });
 
   it("does not answer in automatic mode until a transcriber is configured", async () => {

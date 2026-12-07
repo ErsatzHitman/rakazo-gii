@@ -367,3 +367,38 @@ describe("voiceChatDuration", () => {
     expect(group?.kind === "voiceChat" && voiceChatDuration(group)).toBe(83);
   });
 });
+
+describe("a marker that carries a live transcript", () => {
+  it("still closes its group, and the summary and duration are unchanged", () => {
+    const request = message({ role: "user", callId: "call-1", runId: "run-1" });
+    const marker = message({
+      role: "bot",
+      callId: "call-1",
+      runId: "run-1",
+      blocks: [
+        {
+          kind: "voice_call",
+          callId: "call-1",
+          title: "Pricing check",
+          farewell: "Bye",
+          durationSeconds: 61,
+          transcript: [
+            { role: "user", text: "hello", at: new Date(Date.UTC(2026, 7, 16)).toISOString() },
+            {
+              role: "bot",
+              text: "Hi!",
+              at: new Date(Date.UTC(2026, 7, 16, 0, 0, 1)).toISOString(),
+            },
+          ],
+        },
+      ],
+    });
+    const wrapUp = message({ role: "bot", runId: "run-1" });
+    const [group, after] = groupVoiceChats([request, marker, wrapUp]);
+
+    expect(group?.kind === "voiceChat" && group.marker).toBe(marker);
+    expect(group?.kind === "voiceChat" && voiceChatSummary(group)).toBe("Pricing check");
+    expect(group?.kind === "voiceChat" && voiceChatDuration(group)).toBe(61);
+    expect(after).toMatchObject({ kind: "message", message: wrapUp });
+  });
+});

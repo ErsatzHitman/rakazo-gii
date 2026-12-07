@@ -1,0 +1,10 @@
+{
+  "source": "invented: a type the adapter has never seen",
+  "message": {
+    "type": "session.something_new",
+    "event_id": "ev8"
+  },
+  "expect": {
+    "unknownType": "session.something_new"
+  }
+}

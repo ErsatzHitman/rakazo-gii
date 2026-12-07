@@ -1,0 +1,11 @@
+{
+  "source": "documented example, design-wire.md section 3 (response.created)",
+  "message": {
+    "type": "response.created",
+    "response": {
+      "id": "resp_1",
+      "status": "in_progress"
+    }
+  },
+  "expect": {}
+}

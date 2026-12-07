@@ -37,6 +37,12 @@ const payloadSchemas = {
   "run.forget-secrets": z.object({ runId: z.string().min(1) }),
   "approval.expire": z.object({ runId: z.string().min(1), effectId: z.string().min(1) }),
   "call.expire": z.object({ threadId: z.string().min(1), callId: z.string().min(1) }),
+  "live.settle": z.object({
+    speechCostId: z.string().min(1),
+    userId: z.string().min(1),
+    spaceId: z.string().min(1),
+    maxSeconds: z.number().int().positive(),
+  }),
   // The member whose turn asked for it, who pays; older jobs name only the thread.
   "history.compact": z.object({
     threadId: z.string().min(1),
@@ -372,6 +378,39 @@ export function callExpireJob(threadId: string, callId: string, availableAt: Dat
     availableAt,
     replaceKey: `call.expire:${callId}`,
   };
+}
+
+export function liveSettleJobKey(speechCostId: string): string {
+  return `live.settle:${speechCostId}`;
+}
+
+/** Tries of a live call's backup settle: a few keyed writes, so a handful rides out an outage. */
+export const LIVE_SETTLE_MAX_ATTEMPTS = 5;
+
+/** How long past the longest a live call may run its backup settle waits. */
+export const LIVE_SETTLE_GRACE_SECONDS = 90;
+
+/**
+ * Backup for the metering of one live voice call. It is queued with the reservation, due once the
+ * call's longest possible length has passed. A clean close cancels it; a clean failure moves it
+ * up; a crashed process leaves it to run.
+ */
+export function liveSettleJob(
+  payload: BackgroundJobPayloads["live.settle"],
+  availableAt: Date,
+): BackgroundJob {
+  return {
+    name: "live.settle",
+    payload,
+    availableAt,
+    replaceKey: liveSettleJobKey(payload.speechCostId),
+    maxAttempts: LIVE_SETTLE_MAX_ATTEMPTS,
+  };
+}
+
+/** When a live call's backup settle is due: its longest length, plus a grace period. */
+export function liveSettleDueAt(maxSeconds: number, now: Date = new Date()): Date {
+  return new Date(now.getTime() + (maxSeconds + LIVE_SETTLE_GRACE_SECONDS) * 1000);
 }
 
 export function historyCompactJobKey(threadId: string): string {

@@ -1,0 +1,45 @@
+{
+  "source": "documented example, design-wire.md section 2.4 (session.delegation.created carries no text)",
+  "given": [
+    {
+      "type": "session.input_transcript.delta",
+      "delta": "Look into ",
+      "start_ms": 3000,
+      "end_ms": 3300
+    },
+    {
+      "type": "session.input_transcript.delta",
+      "delta": "pricing for me",
+      "start_ms": 3300,
+      "end_ms": 3600
+    }
+  ],
+  "message": {
+    "type": "session.delegation.created",
+    "event_id": "ev9",
+    "offset_ms": 3600,
+    "delegation": {
+      "id": "del_abc",
+      "type": "delegation",
+      "target": "client"
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "role": "user",
+        "itemId": "user-1",
+        "text": "Look into pricing for me",
+        "final": true
+      },
+      {
+        "type": "task.requested",
+        "taskId": "del_abc",
+        "kind": "request",
+        "text": "Look into pricing for me",
+        "userItemId": "user-1"
+      }
+    ]
+  }
+}

@@ -3,6 +3,7 @@ import { flush } from "@rakazo/core/test-async";
 import { afterEach, expect, it, vi } from "vitest";
 import {
   cancelVoiceConsent,
+  ensureLiveVoiceConsent,
   ensureVoiceConsent,
   invalidateVoiceConsent,
   pendingVoiceConsent,
@@ -132,4 +133,44 @@ it("reuses successful consent briefly per Space and copy, and clears it on inval
   invalidateVoiceConsent();
   await ensureVoiceConsent("space-a");
   expect(api.status).toHaveBeenCalledTimes(5);
+});
+
+const liveRecipient = { ...recipient, key: "live-example", use: "live" as const };
+
+it("reviews live voice on its own, even when speech consent is already granted", async () => {
+  setup();
+  api.status.mockImplementation(async (input: { uses: string[] }) => ({
+    scope: "account-space",
+    version: AI_DISCLOSURE_VERSION,
+    recipients: input.uses.includes("live") ? [liveRecipient] : [{ ...recipient, allowed: true }],
+  }));
+  await ensureVoiceConsent("space-a");
+
+  const live = ensureLiveVoiceConsent("space-a");
+  await flush();
+  expect(api.status).toHaveBeenLastCalledWith({ uses: ["live"] }, { signal: undefined });
+  expect(pendingVoiceConsent()?.recipient.use).toBe("live");
+  pendingVoiceConsent()!.finish(true);
+  await live;
+  expect(api.allow).toHaveBeenCalledExactlyOnceWith({
+    scope: "account-space",
+    version: AI_DISCLOSURE_VERSION,
+    keys: [liveRecipient.key],
+  });
+});
+
+it("reuses live consent briefly and asks again after an invalidation", async () => {
+  setup();
+  api.status.mockResolvedValue({
+    scope: "account-space",
+    version: AI_DISCLOSURE_VERSION,
+    recipients: [{ ...liveRecipient, allowed: true }],
+  });
+  await ensureLiveVoiceConsent("space-a");
+  await ensureLiveVoiceConsent("space-a");
+  expect(api.status).toHaveBeenCalledTimes(1);
+
+  invalidateVoiceConsent();
+  await ensureLiveVoiceConsent("space-a");
+  expect(api.status).toHaveBeenCalledTimes(2);
 });

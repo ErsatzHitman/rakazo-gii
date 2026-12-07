@@ -1,0 +1,28 @@
+{
+  "source": "documented example, design-wire.md section 3 (response.function_call_arguments.done for delegate)",
+  "given": [
+    {
+      "type": "conversation.item.input_audio_transcription.completed",
+      "item_id": "item_u1",
+      "transcript": "look into pricing"
+    }
+  ],
+  "message": {
+    "type": "response.function_call_arguments.done",
+    "call_id": "call_1",
+    "name": "delegate",
+    "arguments": "{\"request\":\"  look into pricing \"}",
+    "item_id": "item_f1"
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "task.requested",
+        "taskId": "call_1",
+        "kind": "request",
+        "text": "look into pricing",
+        "userItemId": "item_u1"
+      }
+    ]
+  }
+}

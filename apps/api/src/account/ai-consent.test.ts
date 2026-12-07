@@ -1,8 +1,9 @@
+import * as adapters from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { AI_DISCLOSURE_VERSION } from "@rakazo/contracts";
 import type * as Database from "@rakazo/db";
 import { remainingSpeechAllowance } from "@rakazo/db";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@rakazo/db", async (original) => ({
   ...(await original<typeof Database>()),
@@ -414,6 +415,7 @@ it("discloses the Space's own voices where it overrides voice", async () => {
   Object.assign(deps.prisma, {
     spaceVoicePreference: {
       findMany: vi.fn(async () => [{ credential: { provider: "elevenlabs" } }]),
+      findFirst: vi.fn(async () => null),
     },
   });
   vi.mocked(deps.prisma.spaceSettingOverride.findUnique).mockResolvedValue({
@@ -448,6 +450,7 @@ it("grants the account's voice provider when the grant names the account copy", 
   Object.assign(deps.prisma, {
     spaceVoicePreference: {
       findMany: vi.fn(async () => [{ credential: { provider: "elevenlabs" } }]),
+      findFirst: vi.fn(async () => null),
     },
   });
   vi.mocked(deps.prisma.spaceSettingOverride.findUnique).mockResolvedValue({
@@ -565,4 +568,117 @@ it("allows included speech consent with saved non-default voice preferences", as
     ),
   ).toHaveLength(2);
   expect(granted.recipients.filter((recipient) => recipient.allowed)).toHaveLength(2);
+});
+
+describe("live voice consent", () => {
+  const liveCatalog = {
+    models: [
+      {
+        id: "live-model",
+        label: "Live",
+        transports: ["websocket"],
+        voices: [{ id: "voice-1", label: "Voice" }],
+        defaultVoiceId: "voice-1",
+        billing: "seconds",
+      },
+    ],
+  } as const;
+  const deploymentLive = {
+    provider: "elevenlabs",
+    connection: { plaintext: "fake-server-key" },
+    model: "live-model",
+    voiceId: "voice-1",
+  };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("lists no live recipient unless the query asks for live, so a turn-based call never prompts", async () => {
+    const { deps, actor } = setup();
+    vi.spyOn(adapters, "liveVoiceCatalog").mockReturnValue(liveCatalog as never);
+
+    const ordinary = await aiConsentStatus(deps, actor);
+    const voiceOnly = await aiConsentStatus(deps, actor, { uses: ["voice"] });
+
+    for (const status of [ordinary, voiceOnly])
+      expect(status.recipients.filter((recipient) => recipient.use === "live")).toEqual([]);
+  });
+
+  it("lists the member's live provider apart from their speech provider", async () => {
+    const { deps, actor } = setup();
+    vi.spyOn(adapters, "liveVoiceCatalog").mockReturnValue(liveCatalog as never);
+
+    const live = await aiConsentStatus(deps, actor, { uses: ["live"] });
+    const voice = await aiConsentStatus(deps, actor, { uses: ["voice"] });
+
+    expect(live.recipients).toEqual([
+      expect.objectContaining({ name: "OpenAI", use: "live", allowed: false }),
+    ]);
+    expect(live.recipients[0]!.key).not.toBe(voice.recipients[0]!.key);
+  });
+
+  it("asks again when the member's live provider changes, and not before", async () => {
+    const { deps, actor } = setup();
+    vi.spyOn(adapters, "liveVoiceCatalog").mockReturnValue(liveCatalog as never);
+    const first = (await aiConsentStatus(deps, actor, { uses: ["live"] })).recipients[0]!;
+    vi.mocked(deps.prisma.aiDataConsent.findMany).mockResolvedValue([
+      { recipientKey: first.key },
+    ] as never);
+    expect((await aiConsentStatus(deps, actor, { uses: ["live"] })).recipients[0]).toMatchObject({
+      allowed: true,
+    });
+
+    vi.mocked(deps.prisma.userVoicePreference.findFirst).mockResolvedValue({
+      credential: { provider: "elevenlabs" },
+      voiceId: "voice-1",
+    } as never);
+    expect((await aiConsentStatus(deps, actor, { uses: ["live"] })).recipients[0]).toMatchObject({
+      name: "ElevenLabs",
+      allowed: false,
+    });
+  });
+
+  it("lists the deployment's live provider when the member has no live-capable connection", async () => {
+    const { deps, actor } = setup();
+    deps.env.deploymentVoice = { live: deploymentLive } as never;
+    vi.mocked(deps.prisma.userVoicePreference.findFirst).mockResolvedValue(null as never);
+
+    const status = await aiConsentStatus(deps, actor, { uses: ["live"] });
+
+    expect(status.recipients).toEqual([
+      expect.objectContaining({ name: "ElevenLabs", use: "live", allowed: false }),
+    ]);
+  });
+
+  it("prefers the member's own live-capable connection over the deployment's", async () => {
+    const { deps, actor } = setup();
+    deps.env.deploymentVoice = { live: deploymentLive } as never;
+    vi.spyOn(adapters, "liveVoiceCatalog").mockReturnValue(liveCatalog as never);
+
+    const status = await aiConsentStatus(deps, actor, { uses: ["live"] });
+
+    expect(status.recipients.map((recipient) => recipient.name)).toEqual(["OpenAI"]);
+  });
+
+  it("lists nothing when no connection or deployment can hold a live call", async () => {
+    const { deps, actor } = setup();
+    vi.spyOn(adapters, "liveVoiceCatalog").mockReturnValue(undefined);
+    expect((await aiConsentStatus(deps, actor, { uses: ["live"] })).recipients).toEqual([]);
+  });
+
+  it("lets the member allow a live recipient, and still refuses one nobody listed", async () => {
+    const { deps, actor, upsert } = setup();
+    vi.spyOn(adapters, "liveVoiceCatalog").mockReturnValue(liveCatalog as never);
+    const status = await aiConsentStatus(deps, actor, { uses: ["live"] });
+    const base = { scope: status.scope, version: status.version };
+
+    await expect(allowAiConsent(deps, actor, { ...base, keys: ["unknown"] })).rejects.toThrow(
+      "changed",
+    );
+    await allowAiConsent(deps, actor, { ...base, keys: [status.recipients[0]!.key] });
+
+    expect(upsert).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ recipientKey: status.recipients[0]!.key }),
+      }),
+    );
+  });
 });

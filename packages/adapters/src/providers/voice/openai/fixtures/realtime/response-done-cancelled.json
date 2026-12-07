@@ -1,0 +1,19 @@
+{
+  "source": "documented example, design-wire.md section 3 (a cancelled response has status cancelled and no calls)",
+  "message": {
+    "type": "response.done",
+    "response": {
+      "id": "resp_9",
+      "status": "cancelled",
+      "output": [
+        {
+          "type": "function_call",
+          "call_id": "call_6",
+          "name": "delegate",
+          "arguments": "{\"request\":\"x\"}"
+        }
+      ]
+    }
+  },
+  "expect": {}
+}

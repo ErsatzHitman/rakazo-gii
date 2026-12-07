@@ -1,0 +1,19 @@
+{
+  "source": "documented example, design-wire.md section 3 (response.output_audio_transcript.done)",
+  "message": {
+    "type": "response.output_audio_transcript.done",
+    "item_id": "item_a1",
+    "transcript": "Sure, one moment."
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "role": "assistant",
+        "itemId": "item_a1",
+        "text": "Sure, one moment.",
+        "final": true
+      }
+    ]
+  }
+}

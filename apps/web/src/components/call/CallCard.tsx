@@ -1,18 +1,24 @@
 import { useLingui } from "@lingui/react/macro";
 import { useNow } from "@rakazo/chat-ui/hooks";
+import { liveOrbState } from "@rakazo/core";
 import { BotAvatar, Button, cn, defaultBotAvatarValue } from "@rakazo/ui-web";
-import { Captions, ChevronDown, Mic, MicOff, PhoneOff, Settings } from "lucide-react";
+import { Captions, ChevronDown, Mic, MicOff, PhoneOff, Settings, Square } from "lucide-react";
+import { Suspense } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { CallState } from "../../lib/calls/call-session";
 import {
   endCall,
   setCallMinimized,
+  stopCallWork,
   toggleMute,
   toggleTranscript,
   useCallSession,
 } from "../../lib/calls/call-session";
+import { lazyComponent } from "../../lib/platform/preload-recovery";
 import { useEventListener } from "../../lib/use-event-listener";
 import { CallWindow } from "./CallWindow";
+
+const CallOrb = lazyComponent(() => import("./orb/CallOrb").then((module) => module.default));
 
 const BARS = [9, 15, 21, 15, 9];
 const TRANSCRIPT_LINES = 4;
@@ -49,13 +55,15 @@ export function CallCard({ onSettings }: { onSettings: () => void }) {
   const onBotScreen = botId === call.botId;
   const ringing = call.phase === "ringing";
   const activity =
-    call.phase === "speaking"
-      ? t`Speaking`
-      : call.phase === "thinking"
-        ? t`Thinking`
-        : call.muted
-          ? t`Muted`
-          : t`Listening`;
+    call.live === "connecting" && !ringing
+      ? t`Connecting…`
+      : call.phase === "speaking"
+        ? t`Speaking`
+        : call.phase === "thinking"
+          ? t`Thinking`
+          : call.muted
+            ? t`Muted`
+            : t`Listening`;
   return (
     <CallWindow
       onKeyDown={(event) => onKey(event.nativeEvent)}
@@ -105,30 +113,60 @@ export function CallCard({ onSettings }: { onSettings: () => void }) {
           }}
           className="relative grid size-32 place-items-center md:size-24"
         >
-          {ringing ? (
+          {call.live ? (
+            <Suspense fallback={null}>
+              <CallOrb
+                state={liveOrbState({
+                  phase: call.live === "live" ? "live" : "connecting",
+                  assistantSpeaking: call.phase === "speaking",
+                  work: call.work ?? "idle",
+                  muted: call.muted,
+                })}
+                color={call.botColor}
+              />
+            </Suspense>
+          ) : ringing ? (
             <span
               aria-hidden="true"
               className="absolute inset-0 animate-ping rounded-full border-2"
               style={{ borderColor: defaultBotAvatarValue(call.botColor) }}
             />
           ) : null}
-          <BotAvatar
-            avatarSet={call.botAvatarSet}
-            color={call.botColor}
-            identity={call.botId}
-            size={96}
-          />
+          <span className="relative">
+            <BotAvatar
+              avatarSet={call.botAvatarSet}
+              color={call.botColor}
+              identity={call.botId}
+              size={96}
+            />
+          </span>
         </button>
         <div className="flex flex-col items-center gap-1 text-center">
           <span className="text-heading1 font-semibold text-foreground md:text-heading2" dir="auto">
             {call.botName}
           </span>
-          <span className="flex gap-2 text-body tabular-nums text-muted-foreground">
+          <span
+            className={cn(
+              "flex items-center gap-2 text-body tabular-nums text-muted-foreground",
+              call.live && "min-h-8",
+            )}
+          >
             {!ringing ? <span>{callClock(elapsed)}</span> : null}
             <span aria-live="polite">{ringing ? t`Calling…` : activity}</span>
+            {call.live && call.work === "working" ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                className="rounded-full text-muted-foreground"
+                aria-label={t`Stop`}
+                onClick={stopCallWork}
+              >
+                <Square />
+              </Button>
+            ) : null}
           </span>
         </div>
-        {!ringing ? (
+        {!ringing && !call.live ? (
           <div className="flex h-7 items-center gap-[4px]" aria-hidden="true">
             {BARS.map((height, index) => (
               <span
@@ -170,9 +208,15 @@ export function CallCard({ onSettings }: { onSettings: () => void }) {
             </p>
           ) : null}
         </div>
-      ) : call.caption ? (
-        <p className="mb-4 text-center text-body text-muted-foreground" dir="auto">
-          {call.caption}
+      ) : call.caption || (call.live && call.heard) ? (
+        <p
+          className={cn(
+            "mb-4 text-center text-body",
+            call.caption ? "text-muted-foreground" : "text-muted-foreground/70",
+          )}
+          dir="auto"
+        >
+          {call.caption || call.heard}
         </p>
       ) : null}
 

@@ -6,14 +6,22 @@ import { deferred } from "@rakazo/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { desktop } from "../desktop-state.js";
 import { sessionPartitionForServerUrl } from "../setup/setup-config.js";
-import { PROBE_TIMEOUT_MS, resolveSessionForTarget } from "./app-window.js";
+import { createWindow, PROBE_TIMEOUT_MS, resolveSessionForTarget } from "./app-window.js";
 
 /** A hidden probe window whose navigation never finishes. */
 type ProbeWindow = EventEmitter & {
   webContents: {
     executeJavaScript: ReturnType<typeof vi.fn<(script: string) => Promise<unknown>>>;
     stop: ReturnType<typeof vi.fn>;
+    // What createWindow touches on an app window's page.
+    on: ReturnType<typeof vi.fn>;
+    once: ReturnType<typeof vi.fn>;
+    loadURL: ReturnType<typeof vi.fn>;
+    setWindowOpenHandler: ReturnType<typeof vi.fn>;
+    setWebRTCIPHandlingPolicy: ReturnType<typeof vi.fn>;
+    session: { webRequest: { onCompleted: ReturnType<typeof vi.fn> } };
   };
+  isVisible: () => boolean;
   loadURL: ReturnType<typeof vi.fn>;
   isDestroyed: () => boolean;
   destroy: ReturnType<typeof vi.fn<() => void>>;
@@ -61,7 +69,14 @@ vi.mock("electron", () => ({
     probe.webContents = {
       executeJavaScript: vi.fn(() => new Promise(() => {})),
       stop: vi.fn(),
+      on: vi.fn(),
+      once: vi.fn(),
+      loadURL: vi.fn(() => new Promise<void>(() => {})),
+      setWindowOpenHandler: vi.fn(),
+      setWebRTCIPHandlingPolicy: vi.fn(),
+      session: { webRequest: { onCompleted: vi.fn() } },
     };
+    probe.isVisible = () => false;
     // The real window resolves this from did-finish-load and rejects it from did-fail-load.
     probe.loadURL = vi.fn(() => state.load?.promise ?? new Promise<void>(() => {}));
     probe.isDestroyed = () => destroyed;
@@ -74,7 +89,11 @@ vi.mock("electron", () => ({
   }),
   Menu: { buildFromTemplate: vi.fn() },
   net: { fetch: vi.fn() },
-  screen: { getPrimaryDisplay: () => ({ workAreaSize: { width: 800, height: 600 } }) },
+  nativeTheme: { shouldUseDarkColors: false },
+  screen: {
+    getPrimaryDisplay: () => ({ workAreaSize: { width: 800, height: 600 } }),
+    getAllDisplays: () => [],
+  },
   session: {
     defaultSession: state.defaultSession,
     fromPartition: state.fromPartition,
@@ -308,5 +327,20 @@ describe("legacy session probe", () => {
     expect(probe.destroy).toHaveBeenCalledOnce();
     expect(desktop.liveProbeWindows).toBe(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("app window", () => {
+  it("shares only the public network route in its WebRTC candidates", () => {
+    state.probes.length = 0;
+    // Skips the update-check timers the first window schedules.
+    desktop.launchUpdateCheckScheduled = true;
+    const { win } = createWindow(TARGET, null);
+    const page = (win as unknown as ProbeWindow).webContents;
+    expect(page.setWebRTCIPHandlingPolicy).toHaveBeenCalledExactlyOnceWith(
+      "default_public_interface_only",
+    );
+    desktop.mainWindow = null;
+    desktop.launchUpdateCheckScheduled = false;
   });
 });

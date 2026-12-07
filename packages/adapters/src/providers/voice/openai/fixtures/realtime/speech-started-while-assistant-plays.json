@@ -1,0 +1,49 @@
+{
+  "source": "documented example, design-wire.md section 3 (barge-in: truncate to what was played, never above the audio sent)",
+  "given": [
+    {
+      "type": "response.created",
+      "response": {
+        "id": "resp_1"
+      }
+    },
+    {
+      "type": "response.output_audio.delta",
+      "response_id": "resp_1",
+      "item_id": "item_a1",
+      "delta": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  ],
+  "message": {
+    "type": "input_audio_buffer.speech_started",
+    "item_id": "item_u2",
+    "audio_start_ms": 900
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "user.speech",
+        "speaking": true
+      },
+      {
+        "type": "assistant.speech",
+        "itemId": "item_a1",
+        "speaking": false
+      },
+      {
+        "type": "assistant.interrupted",
+        "itemId": "item_a1",
+        "generation": 1,
+        "playedMs": 10
+      }
+    ],
+    "send": [
+      {
+        "type": "conversation.item.truncate",
+        "item_id": "item_a1",
+        "content_index": 0,
+        "audio_end_ms": 10
+      }
+    ]
+  }
+}

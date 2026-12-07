@@ -1,6 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import type { VoiceChatGroup } from "@rakazo/core";
-import { speechFromBlocks, voiceChatDuration, voiceChatSummary } from "@rakazo/core";
+import {
+  mergeCallTranscript,
+  speechFromBlocks,
+  voiceChatDuration,
+  voiceChatSummary,
+} from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Fragment, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
@@ -11,6 +16,41 @@ import { NativeSymbol } from "../native/native-symbol";
 
 function clock(seconds: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+type CallTurn = {
+  key: string;
+  role: "user" | "bot";
+  text: string;
+  /** The thread message the turn came from; absent for a turn only the call's marker holds. */
+  message?: MobileMessage;
+};
+
+/** The call's turns: its messages, with a live call's own transcript from the marker merged in. */
+function callTurns(group: VoiceChatGroup<MobileMessage>): CallTurn[] {
+  const own = group.messages.flatMap((message) => {
+    // The marker is the card's summary line, never a transcript turn.
+    if (message === group.marker) return [];
+    const text = speechFromBlocks(message.blocks).trim();
+    if (!text) return [];
+    const role: CallTurn["role"] = message.role === "user" ? "user" : "bot";
+    return [{ key: message.id, role, text, message, at: message.createdAt }];
+  });
+  const block = group.marker?.blocks[0];
+  if (block?.kind !== "voice_call" || !block.transcript?.length) return own;
+  const merged = mergeCallTranscript(
+    own.map(({ role, text, at }) => ({ role, text, at })),
+    group.marker,
+  );
+  let next = 0;
+  return merged.map((line, index) => {
+    const candidate = own[next];
+    if (candidate && candidate.role === line.role && candidate.text === line.text) {
+      next += 1;
+      return candidate;
+    }
+    return { key: `marker-${index}`, role: line.role, text: line.text };
+  });
 }
 
 /** One call's exchange, collapsed to a card; expanding it shows the transcript. */
@@ -71,13 +111,9 @@ export function VoiceChatCard({
       </Pressable>
       {open ? (
         <View style={styles.transcript}>
-          {group.messages.map((message) => {
-            // The marker is the card's summary line, never a transcript turn.
-            if (message === group.marker) return null;
-            const text = speechFromBlocks(message.blocks).trim();
-            if (!text) return null;
+          {callTurns(group).map(({ key, role, text, message }) => {
             const turn =
-              message.role === "user" ? (
+              role === "user" ? (
                 <Text style={[styles.user, { color: tokens.mutedForeground }]}>{text}</Text>
               ) : (
                 <Text
@@ -89,6 +125,7 @@ export function VoiceChatCard({
                   {text}
                 </Text>
               );
+            if (!message) return <Fragment key={key}>{turn}</Fragment>;
             if (!selectedIds && onStartSelection && canSelectMessage(message)) {
               return (
                 <Pressable

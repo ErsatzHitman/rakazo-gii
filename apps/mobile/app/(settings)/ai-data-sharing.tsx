@@ -1,6 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { AiRecipient } from "@rakazo/contracts";
+import type { AiDataUse, AiRecipient } from "@rakazo/contracts";
 import { AI_PRIVACY_URL } from "@rakazo/contracts";
 import { writeSaved } from "@rakazo/core/query";
 import { useIsFocused } from "expo-router";
@@ -34,6 +34,12 @@ export default function AiDataSharing() {
   const { data, error: loadError, refetch } = useScreenQuery(statusRead);
   const status = data ?? null;
   const placeholder = aiDataSharingPlaceholder(status, Boolean(loadError));
+  const groupLabels: Record<AiDataUse, string> = {
+    model: t`AI models`,
+    voice: t`Voice`,
+    live: t`Live voice calls`,
+    memory: t`Memory`,
+  };
   const styles = useThemedStyles(createStyles);
   const stacked = useStackedSettings();
   // A read can fail while another screen covers this one; its alert waits for the return.
@@ -94,11 +100,7 @@ export default function AiDataSharing() {
       {status && (
         <>
           {groupAiRecipients(status.recipients).map(({ use, recipients }) => (
-            <SettingsGroup
-              key={use}
-              label={use === "model" ? t`AI models` : use === "voice" ? t`Voice` : t`Memory`}
-              footer={aiDataDisclosure(use)}
-            >
+            <SettingsGroup key={use} label={groupLabels[use]} footer={aiDataDisclosure(use)}>
               {recipients.map((recipient) => (
                 <SettingsSwitch
                   key={recipient.key}

@@ -1,0 +1,19 @@
+{
+  "source": "documented example, design-wire.md section 3 (conversation.item.input_audio_transcription.delta)",
+  "message": {
+    "type": "conversation.item.input_audio_transcription.delta",
+    "item_id": "item_u1",
+    "delta": "look into"
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "role": "user",
+        "itemId": "item_u1",
+        "text": "look into",
+        "final": false
+      }
+    ]
+  }
+}

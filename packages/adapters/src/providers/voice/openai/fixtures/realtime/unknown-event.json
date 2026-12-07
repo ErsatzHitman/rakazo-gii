@@ -1,0 +1,9 @@
+{
+  "source": "invented: a type the adapter has never seen",
+  "message": {
+    "type": "session.something_new"
+  },
+  "expect": {
+    "unknownType": "session.something_new"
+  }
+}

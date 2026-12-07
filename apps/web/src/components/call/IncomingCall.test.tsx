@@ -354,3 +354,27 @@ it("leaves focus in the app beside the desktop card", async () => {
   expect(composer.closest('[aria-hidden="true"]')).toBeNull();
   composer.remove();
 });
+
+it("answers into a live call when the server offers one", async () => {
+  vi.mocked(rpc.threads.answerCall).mockResolvedValue({ opening: "Ready?", reason: "Review" });
+  act(() =>
+    root.render(
+      <IncomingCall
+        bots={[bot("call-1", start + 45_000)]}
+        live={{ dataChannelLabel: "example-events" }}
+        onAnswered={vi.fn()}
+      />,
+    ),
+  );
+  await act(async () =>
+    [...container.querySelectorAll("button")]
+      .find((button) => button.textContent === "Answer")!
+      .click(),
+  );
+  expect(startCall).toHaveBeenCalledWith(
+    expect.objectContaining({
+      live: { dataChannelLabel: "example-events" },
+      answered: { callId: "call-1", opening: "Ready?" },
+    }),
+  );
+});

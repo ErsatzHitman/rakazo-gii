@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type { BotAvatarSet, ProductEvent, ThreadMessage, ThreadSnapshot } from "@rakazo/contracts";
-import type { CallExchange } from "@rakazo/core";
+import type { CallExchange, LiveWork } from "@rakazo/core";
 import {
   CALL_FAREWELL_TIMEOUT_MS,
   callClientNonce,
@@ -27,6 +27,7 @@ import {
   spokenMemory,
   withBotSpeech,
 } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { getGlobalBroadcastChannel } from "better-auth/client";
 import { useSyncExternalStore } from "react";
 import {
@@ -35,11 +36,13 @@ import {
   webLogoAvatarActivity,
 } from "../bots/logo-avatar-activity.js";
 import { reportClientError } from "../platform/monitoring";
-import { recheckSessionOnUnauthorized, rpc } from "../query/rpc.js";
+import { recheckSessionOnUnauthorized, rpc, selectedSpaceId } from "../query/rpc.js";
 import { errorText } from "../query/user-error";
 import { callAutoLanguage } from "./call-language-preference.js";
 import { pickUp } from "./call-pickup.js";
 import { dictation, usesServerDictation } from "./dictation.js";
+import type { LiveCallStart } from "./live/live-availability.js";
+import type { LiveCallHandle, LiveCallHost } from "./live/live-call.js";
 import { speaker } from "./tts.js";
 
 /** `ringing` until the call picks up; the rest describe the conversation. */
@@ -60,6 +63,9 @@ export interface CallState {
   caption: string;
   heard: string;
   exchanges: CallExchange[];
+  /** Absent for a turn-based call: a live call is connecting, then live. */
+  live?: "connecting" | "live";
+  work?: LiveWork;
 }
 
 /**
@@ -86,6 +92,7 @@ let leaving = false;
 let callId = "";
 /** Cancels the ringing of a call that is hung up before it picks up. */
 let pickup: AbortController | null = null;
+let liveCall: LiveCallHandle | null = null;
 /** The bot's opening is playing: nothing else is spoken and the mic waits for it. */
 let openingPending = false;
 /** Requests for this call that must persist before its server-side hang-up. */
@@ -172,6 +179,8 @@ export function startCall(call: {
   autoLanguage?: boolean;
   /** The bot called and the user picked up: no ringing, and the bot speaks first. */
   answered?: { callId: string; opening: string };
+  /** Talk live when the server offers it; any failure continues the same call turn-based. */
+  live?: boolean | LiveCallStart;
 }): void {
   if (leaving) return;
   endCall();
@@ -202,7 +211,27 @@ export function startCall(call: {
     caption: "",
     heard: "",
     exchanges: [],
+    ...(call.live ? { live: "connecting" as const } : {}),
   };
+  if (!call.live) watchAudio();
+  watchThread(call.botId);
+  emit();
+  const ringing = new AbortController();
+  pickup = ringing;
+  const ringingCallId = callId;
+  const opening = call.answered?.opening.trim() ?? "";
+  if (call.live) {
+    startLive(ringing, opening, call);
+    return;
+  }
+  void pickUp(ringing.signal, { ring: !call.answered }).then(() => {
+    if (ringing.signal.aborted || !state || callId !== ringingCallId) return;
+    pickup = null;
+    beginTurnBased(opening);
+  });
+}
+
+function watchAudio(): void {
   unsubSpeech = speaker.subscribe((speech) => {
     if (!state || state.phase === "ringing") return;
     if (openingPending && speech.status === "idle") openingPending = false;
@@ -240,34 +269,85 @@ export function startCall(call: {
       set({ caption: heard.error });
     }
   });
-  watchThread(call.botId);
-  emit();
-  const ringing = new AbortController();
-  pickup = ringing;
-  const ringingCallId = callId;
-  const opening = call.answered?.opening.trim() ?? "";
-  void pickUp(ringing.signal, { ring: !call.answered }).then(() => {
-    if (ringing.signal.aborted || !state || callId !== ringingCallId) return;
-    pickup = null;
-    if (!opening) {
-      set({ phase: "listening", connectedAt: Date.now() });
-      void listen();
+}
+
+function beginTurnBased(opening: string): void {
+  if (!state) return;
+  const { botId } = state;
+  const connectedAt = state.connectedAt ?? Date.now();
+  const openingCallId = callId;
+  if (!opening) {
+    set({ phase: "listening", connectedAt });
+    void listen();
+    return;
+  }
+  // The bot opens the call; its speech ending hands the turn to the user.
+  set({ phase: "thinking", connectedAt, exchanges: [{ role: "bot", text: opening }] });
+  spokenMemory.remember(opening);
+  openingPending = true;
+  void speaker.speak(opening, { botId, callId }).catch(() => {
+    if (callId !== openingCallId) return;
+    openingPending = false;
+    void listen();
+  });
+}
+
+/** Connects the live call beside the ring; any failure continues the same call turn-based. */
+function startLive(
+  ringing: AbortController,
+  opening: string,
+  call: { answered?: unknown; live?: boolean | LiveCallStart },
+) {
+  if (!state) return;
+  const { botId } = state;
+  const liveCallId = callId;
+  let failed = false;
+  const current = () => !ringing.signal.aborted && state !== null && callId === liveCallId;
+  const host: LiveCallHost = {
+    isCurrent: current,
+    patch: (patch) => current() && set(patch),
+    ended: () => current() && endCall(),
+    failed: () => {
+      failed = true;
+      if (current() && liveCall) fallBackToTurnBased(opening);
+    },
+  };
+  const connected = import("./live/live-call.js").then(({ connectLiveCall }) =>
+    connectLiveCall(host, {
+      botId,
+      callId: liveCallId,
+      spaceId: selectedSpaceId(),
+      dataChannelLabel: typeof call.live === "object" ? call.live.dataChannelLabel : undefined,
+      signal: ringing.signal,
+    }),
+  );
+  void Promise.all([
+    pickUp(ringing.signal, { ring: !call.answered }),
+    bestEffort("connect live call", connected),
+  ]).then(([, handle]) => {
+    if (!current() || !handle || failed) {
+      handle?.close();
+      if (current()) fallBackToTurnBased(opening);
       return;
     }
-    // The bot opens the call; its speech ending hands the turn to the user.
-    set({
-      phase: "thinking",
-      connectedAt: Date.now(),
-      exchanges: [{ role: "bot", text: opening }],
-    });
-    spokenMemory.remember(opening);
-    openingPending = true;
-    void speaker.speak(opening, { botId: call.botId, callId }).catch(() => {
-      if (callId !== ringingCallId) return;
-      openingPending = false;
-      void listen();
-    });
+    pickup = null;
+    liveCall = handle;
+    // The clock starts at ready, which is where billing starts.
+    set({ phase: "listening", live: "live", connectedAt: Date.now() });
+    handle.open(state?.muted ?? false);
+    handle.onThread(thread);
   });
+}
+
+/** Live cannot carry the call: the same call goes on turn-based, in the same thread. */
+function fallBackToTurnBased(opening: string): void {
+  if (!state?.live) return;
+  liveCall?.close();
+  liveCall = null;
+  set({ live: undefined, work: undefined });
+  watchAudio();
+  // The bot already opened a call that connected: only the clock carries on.
+  beginTurnBased(state.connectedAt === null ? opening : "");
 }
 
 export function prepareCallAudio(): void {
@@ -280,16 +360,19 @@ export function endCall(): void {
   if (state && !botEndedCall) {
     const { botId, connectedAt } = state;
     const closingCallId = callId;
+    const liveSessionId = liveCall?.sessionId;
     const epoch = sessionEpoch;
     const durationSeconds =
       connectedAt === null ? undefined : Math.max(0, Math.round((Date.now() - connectedAt) / 1000));
     const closeServerCall = async () => {
       if (epoch !== sessionEpoch) return;
-      await rpc.threads.endCall({
+      const hangUp = {
         botId,
         callId: closingCallId,
         ...(durationSeconds === undefined ? {} : { durationSeconds }),
-      });
+      };
+      if (liveSessionId) await rpc.voice.live.end({ ...hangUp, sessionId: liveSessionId });
+      else await rpc.threads.endCall(hangUp);
     };
     const closed = callSends.closeAfterSends(closingCallId, closeServerCall);
     hangUps.add(closed);
@@ -302,6 +385,8 @@ export function endCall(): void {
 function dropCall(): void {
   pickup?.abort();
   pickup = null;
+  liveCall?.close();
+  liveCall = null;
   openingPending = false;
   feed?.controller.abort();
   feed = null;
@@ -430,7 +515,9 @@ function publishSignedInUser(userId: string | null): void {
 export function toggleMute(): void {
   if (!state) return;
   const muted = !state.muted;
+  liveCall?.setMuted(muted);
   set({ muted });
+  if (state.live) return;
   if (muted) {
     pendingTranscript = undefined;
     dictation.stop("cancel");
@@ -440,6 +527,11 @@ export function toggleMute(): void {
   }
   if (state.phase === "listening") void listen();
   else if (state.phase === "speaking") void openMic();
+}
+
+/** Stops the work the bot is doing for the caller, as the chat's Stop button does. */
+export function stopCallWork(): void {
+  if (state) void bestEffort("stop call work", rpc.threads.stop({ botId: state.botId }));
 }
 
 export function toggleTranscript(): void {
@@ -517,10 +609,12 @@ function watchThread(botId: string) {
       // work lands in the thread as chat, which the caller is no longer listening to.
       if (event.type !== "thread.call.ended" || event.payload.callId !== callId) return;
       if (botEndedCall) return;
-      hangUpAfterReply = true;
       botEndedCall = true;
       if (hangUpTimer) clearTimeout(hangUpTimer);
       hangUpTimer = setTimeout(endCall, CALL_FAREWELL_TIMEOUT_MS);
+      // A live call hears the farewell from the server, which then closes the call.
+      if (state?.live) return liveCall?.expectFarewell();
+      hangUpAfterReply = true;
       speakFarewell(event.payload);
     },
   });
@@ -755,6 +849,7 @@ function watchInterim(text: string) {
  * card's phase indicator is the only feedback, so nothing talks over the caller.
  */
 function reactToThread() {
+  if (state?.live) return liveCall?.onThread(thread);
   // Nothing is spoken before the call picks up, or over the bot's opening.
   if (!state || state.phase === "ringing" || openingPending) return;
   // The bot already said goodbye: neither its marker nor the work it files after it is spoken.

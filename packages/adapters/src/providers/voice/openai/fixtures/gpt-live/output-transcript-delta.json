@@ -1,0 +1,21 @@
+{
+  "source": "documented example, design-wire.md section 2.4 (session.output_transcript.delta)",
+  "message": {
+    "type": "session.output_transcript.delta",
+    "event_id": "ev3",
+    "delta": "Sure.",
+    "start_ms": 5400,
+    "end_ms": 5800
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "role": "assistant",
+        "itemId": "assistant-1",
+        "text": "Sure.",
+        "final": false
+      }
+    ]
+  }
+}

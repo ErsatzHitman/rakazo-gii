@@ -3,11 +3,11 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { USER_DEVICE_CONNECT_PATH } from "@rakazo/contracts";
+import { LIVE_RELAY_PATH, USER_DEVICE_CONNECT_PATH } from "@rakazo/contracts";
 import type { PreviewServer } from "vite";
 import { preview } from "vite";
 import { afterEach, describe, expect, it } from "vitest";
-import { apiProxy, hostAllowed } from "./api-proxy.js";
+import { apiProxy, hostAllowed, LIVE_RELAY_SOCKET } from "./api-proxy.js";
 
 const cleanup: (() => Promise<void>)[] = [];
 afterEach(async () => {
@@ -107,6 +107,30 @@ describe("apiProxy", () => {
         "x-forwarded-for": "203.0.113.9, 127.0.0.1",
       }),
     ]);
+  });
+
+  it("anchors the relay entry to the contract's relay path", () => {
+    expect(LIVE_RELAY_SOCKET).toBe(`^${LIVE_RELAY_PATH}(?:\\?|$)`);
+  });
+
+  it("forwards the live relay socket with its subprotocol, and no lookalike path", async () => {
+    const { target, upgrades } = await startApi();
+    const port = await startPreview(target);
+
+    await expect(
+      upgrade(port, {
+        path: LIVE_RELAY_PATH,
+        headers: { "Sec-WebSocket-Protocol": "rakazo-live.v1, fake-ticket" },
+      }),
+    ).resolves.toBe(101);
+    expect(upgrades).toEqual([
+      expect.objectContaining({ "sec-websocket-protocol": "rakazo-live.v1, fake-ticket" }),
+    ]);
+    for (const path of [`${LIVE_RELAY_PATH}x`, `${LIVE_RELAY_PATH}/../threads`, "/api/voice/live"])
+      await expect(upgrade(port, { path, timeoutMs: 500 })).rejects.toThrow(
+        "upgrade was never answered",
+      );
+    expect(upgrades).toHaveLength(1);
   });
 
   it("appends the hop it saw to an API request's forwarded address", async () => {

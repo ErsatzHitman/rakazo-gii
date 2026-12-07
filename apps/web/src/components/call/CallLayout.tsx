@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Outlet, useNavigate } from "react-router-dom";
+import { liveCallStart } from "../../lib/calls/live/live-availability";
 import { useSpaceQueries } from "../../lib/query/query";
 import { CallCard, CallReturnBar } from "./CallCard";
 import { IncomingCall } from "./IncomingCall";
@@ -29,6 +30,7 @@ export function CallLayout() {
       <IncomingCall
         bots={calls}
         transcribe={voiceStatus ? Boolean(voiceStatus.transcribe) : undefined}
+        live={liveCallStart(voiceStatus)}
         onAnswered={(botId) => navigate(`/app/${botId}`)}
       />
     </div>

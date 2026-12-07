@@ -1,0 +1,15 @@
+{
+  "source": "documented example, design-wire.md section 3 (session.created, then the adapter sends session.update and the facts)",
+  "message": {
+    "type": "session.created",
+    "event_id": "e0",
+    "session": {
+      "id": "sess_1",
+      "model": "gpt-realtime-2.1-mini"
+    }
+  },
+  "expect": {
+    "providerSessionId": "sess_1",
+    "sendTypes": ["session.update", "conversation.item.create"]
+  }
+}

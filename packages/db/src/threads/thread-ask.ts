@@ -16,6 +16,7 @@ import {
 import {
   ACTIVE_RUN_STATUSES,
   BACKGROUND_HELPER_TRIGGER,
+  ClientError,
   callIdFromClientNonce,
   instructionUpdateDiff,
   isApprovalAskBlock,
@@ -274,6 +275,11 @@ async function commitAnswerRunInput(
   const { entry: pendingAskEntry, ask: pendingAsk } = found;
   const approvalAsk = isApprovalAskBlock(pendingAsk);
   const secretAsk = isSecretAskBlock(pendingAsk);
+  const callId = callIdFromClientNonce(input.clientNonce);
+  // A client can forge a call nonce, so this is only a backstop: approvals, codes and secrets
+  // are answered on screen, never by a voice turn. Nothing has been written yet.
+  if (callId && (approvalAsk || secretAsk))
+    throw new ClientError("FORBIDDEN", "This answer must be given on screen.", "ANSWER_ON_SCREEN");
   const choiceAsk = !approvalAsk && !secretAsk && Boolean(pendingAsk.actions?.length);
   const selectedChoice = choiceAsk ? resolveAskChoice(input.answer, pendingAsk.actions) : undefined;
   const dismissed = Boolean(input.dismiss);
@@ -412,8 +418,7 @@ async function commitAnswerRunInput(
   }
 
   const recordedAnswer = secretAsk ? "" : (selectedChoice?.id ?? approvalAnswer);
-  const callId = callIdFromClientNonce(input.clientNonce);
-  const recordsCallUtterance = Boolean(callId && !secretAsk);
+  const recordsCallUtterance = Boolean(callId);
 
   // Give spoken answers the same durable, call-scoped user utterance as other voice turns.
   // Secret asks stay out of message history; the call UI requires those answers on screen.

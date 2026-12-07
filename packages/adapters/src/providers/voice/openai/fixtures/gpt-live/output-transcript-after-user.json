@@ -1,0 +1,36 @@
+{
+  "source": "inferred from documented shapes, design-wire.md section 2.4: a speaker change ends the user's item",
+  "given": [
+    {
+      "type": "session.input_transcript.delta",
+      "delta": "What is",
+      "start_ms": 1000,
+      "end_ms": 1200
+    }
+  ],
+  "message": {
+    "type": "session.output_transcript.delta",
+    "event_id": "ev3",
+    "delta": "Sure.",
+    "start_ms": 1300,
+    "end_ms": 1700
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "role": "user",
+        "itemId": "user-1",
+        "text": "What is",
+        "final": true
+      },
+      {
+        "type": "transcript",
+        "role": "assistant",
+        "itemId": "assistant-2",
+        "text": "Sure.",
+        "final": false
+      }
+    ]
+  }
+}

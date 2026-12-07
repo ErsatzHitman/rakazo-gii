@@ -1,0 +1,19 @@
+{
+  "source": "documented example, design-wire.md section 3 (conversation.item.input_audio_transcription.completed)",
+  "message": {
+    "type": "conversation.item.input_audio_transcription.completed",
+    "item_id": "item_u1",
+    "transcript": "look into pricing"
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "role": "user",
+        "itemId": "item_u1",
+        "text": "look into pricing",
+        "final": true
+      }
+    ]
+  }
+}

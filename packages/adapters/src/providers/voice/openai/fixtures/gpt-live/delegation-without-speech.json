@@ -1,0 +1,22 @@
+{
+  "source": "documented example, design-wire.md section 2.5 item 2 (empty text is still emitted so the server answers unclear)",
+  "message": {
+    "type": "session.delegation.created",
+    "offset_ms": 100,
+    "delegation": {
+      "id": "del_empty",
+      "type": "delegation",
+      "target": "client"
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "task.requested",
+        "taskId": "del_empty",
+        "kind": "request",
+        "text": ""
+      }
+    ]
+  }
+}

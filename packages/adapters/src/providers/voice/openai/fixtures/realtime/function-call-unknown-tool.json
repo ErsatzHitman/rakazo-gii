@@ -1,0 +1,11 @@
+{
+  "source": "inferred from documented shapes, design-wire.md section 3: a tool the session never offered is ignored",
+  "message": {
+    "type": "response.function_call_arguments.done",
+    "call_id": "call_4",
+    "name": "other_tool",
+    "arguments": "{}",
+    "item_id": "item_f4"
+  },
+  "expect": {}
+}

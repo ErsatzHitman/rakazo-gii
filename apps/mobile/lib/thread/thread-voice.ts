@@ -1,5 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import type { VoiceStatus } from "@rakazo/contracts";
 import { memberName, resolvePersonaColorDef, speechFromBlocks } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { useNavigation, useRouter } from "expo-router";
@@ -20,6 +21,8 @@ import {
   startCall,
 } from "../calls/call-session";
 import { loadCallGreetingEnabled } from "../calls/call-sounds";
+import { liveCallOffer, liveStarterFor } from "../calls/live/live-entry";
+import { nativeVoiceStream } from "../calls/live/voice-stream";
 import {
   loadCallCallerName,
   probeProviderTranscribe,
@@ -185,7 +188,12 @@ export function useThreadVoiceCall({
     const targetBotId = botId;
     if (!targetBotId || voiceCallStarting.current) return;
     voiceCallStarting.current = true;
-    const loadVoiceStatus = () => rpc("voice/status");
+    // The last status read, which also says whether the server offers a live call.
+    let voiceStatus: VoiceStatus | undefined;
+    const loadVoiceStatus = async () => {
+      voiceStatus = await rpc("voice/status");
+      return voiceStatus;
+    };
     const spaceId = selectedSpaceId();
     // A late answer must not act on another chat or a newer sign-in.
     const stillHere = () =>
@@ -240,6 +248,7 @@ export function useThreadVoiceCall({
       // not move its turns, speech or hang-up to another Space.
       const requestContext: ApiRequestContext = await captureApiRequestContext(spaceId);
       if (!stillHere()) return;
+      const offer = liveCallOffer(voiceStatus, plan, nativeVoiceStream);
       const startedCallId = startCall({
         botId: targetBotId,
         botName,
@@ -250,6 +259,9 @@ export function useThreadVoiceCall({
         greeting: greet ? callGreeting(botName, callerName) : undefined,
         session: setupSession,
         requestContext,
+        live: offer
+          ? liveStarterFor(offer, { autoLanguage, requestContext, session: setupSession })
+          : undefined,
       });
       if (!startedCallId) return;
       if (plan.kind === "device" && !autoLanguage) {

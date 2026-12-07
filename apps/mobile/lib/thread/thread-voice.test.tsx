@@ -56,6 +56,13 @@ vi.mock("../calls/call-session", () => ({
   setCallProviderTranscribe: vi.fn(),
   startCall: vi.fn(() => "call-1"),
 }));
+const liveAudio = vi.hoisted(() => ({ stream: null as object | null }));
+vi.mock("../calls/live/voice-stream", () => ({
+  get nativeVoiceStream() {
+    return liveAudio.stream;
+  },
+  requestMicPermission: vi.fn(),
+}));
 vi.mock("../calls/call-sounds", () => ({ loadCallGreetingEnabled: vi.fn(async () => true) }));
 vi.mock("../voice/device-voice", () => ({ loadDeviceVoiceEnabled: vi.fn(async () => true) }));
 vi.mock("../voice/dictation", () => ({ available: async () => true }));
@@ -162,6 +169,52 @@ describe("useThreadVoiceCall", () => {
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/voice",
       params: { spaceId: "space-riley" },
+    });
+  });
+
+  describe("when the server offers a live call", () => {
+    const status = {
+      ready: true,
+      transcribe: true,
+      live: {
+        available: true,
+        funding: "operator",
+        optedIn: true,
+        transports: ["websocket"],
+        label: "Live",
+      },
+    };
+
+    beforeEach(() => {
+      vi.mocked(loadDeviceVoiceEnabled).mockResolvedValueOnce(false);
+      vi.mocked(rpc).mockImplementation((async (proc: string) => {
+        if (proc === "voice/status") return status;
+        throw new Error("Unauthorized");
+      }) as typeof rpc);
+    });
+    afterEach(() => {
+      liveAudio.stream = null;
+      vi.mocked(rpc).mockReset().mockRejectedValue(new Error("Unauthorized"));
+    });
+
+    it("starts the call with a live starter when this build has the audio module", async () => {
+      liveAudio.stream = {};
+      render("riley");
+      await act(async () => {
+        await startVoiceCall?.();
+      });
+      expect(startCall).toHaveBeenCalledWith(
+        expect.objectContaining({ botId: "riley", live: expect.any(Function) }),
+      );
+    });
+
+    it("starts the turn-based call when this build lacks the audio module", async () => {
+      render("riley");
+      await act(async () => {
+        await startVoiceCall?.();
+      });
+      expect(startCall).toHaveBeenCalledOnce();
+      expect(vi.mocked(startCall).mock.calls[0]?.[0].live).toBeUndefined();
     });
   });
 

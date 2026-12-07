@@ -38,7 +38,13 @@ import {
 import { ensureVoiceConsent, setDictationAudio, speakText } from "../voice/voice";
 import type { VoiceClip } from "../voice/voice-clip";
 import { ExpectedTurnFailure, recordClip } from "../voice/voice-clip";
-import type { CallDeps, CallEnded, DictationHandlers } from "./call-session";
+import type {
+  CallDeps,
+  CallEnded,
+  DictationHandlers,
+  LiveCallHandle,
+  LiveCallHost,
+} from "./call-session";
 import {
   ECHO_GUARD_MS,
   endCall,
@@ -48,9 +54,11 @@ import {
   SIGN_OUT_HANG_UP_MS,
   setCallProviderTranscribe,
   startCall,
+  stopLiveWork,
   subscribe,
   toggleMute,
 } from "./call-session";
+import { LiveUnavailable } from "./live/live-driver";
 
 const device = vi.hoisted(() => ({ languageTag: "en-US", os: "ios" }));
 
@@ -3117,5 +3125,157 @@ describe("mobile call on a session change", () => {
       ["threads/send", "space-a"],
       ["threads/endCall", "space-a"],
     ]);
+  });
+});
+
+describe("mobile call as a live conversation", () => {
+  function fakeLive() {
+    const handle = {
+      setMuted: vi.fn(),
+      stopWork: vi.fn(),
+      thread: vi.fn(),
+      hangUp: vi.fn(async () => undefined),
+      dispose: vi.fn(async () => undefined),
+    } satisfies LiveCallHandle;
+    let host: LiveCallHost | undefined;
+    const live = vi.fn(async (next: LiveCallHost) => {
+      host = next;
+      return handle;
+    });
+    return { handle, live, host: () => host as LiveCallHost };
+  }
+
+  it("leaves the greeting, the replies and the goodbye to the server, and the thread and mute to the live session", async () => {
+    const fake = fakes();
+    const liveCall = fakeLive();
+    const id = startCall(
+      { botId: "bot-1", botName: "Ada", greeting: "Hello", live: liveCall.live },
+      fake.deps,
+    );
+    await flush();
+    expect(getSnapshot()?.live).toEqual({ orb: "connecting", stoppable: false });
+    expect(liveCall.handle.thread).toHaveBeenCalledWith(idleThread("bot-1"));
+
+    fake.replyWith("reply-1", "Hi there", "run-1");
+    fake.endedCall(id, "Goodbye.");
+    setCallProviderTranscribe(true, id);
+    await flush();
+    expect(fake.spoken).toEqual([]);
+    expect(fake.signals).toEqual([]);
+    expect(getSnapshot()).not.toBeNull();
+
+    const next = { ...idleThread("bot-1"), cursor: 4 };
+    fake.thread(next);
+    expect(liveCall.handle.thread).toHaveBeenLastCalledWith(next);
+    expect(liveCall.host().thread()).toBe(next);
+
+    toggleMute();
+    expect(getSnapshot()?.muted).toBe(true);
+    expect(liveCall.handle.setMuted).toHaveBeenLastCalledWith(true);
+    expect(fake.signals).toEqual([]);
+
+    liveCall.host().patch({
+      caption: "On it",
+      live: { orb: "working", stoppable: true },
+    });
+    expect(getSnapshot()).toMatchObject({
+      caption: "On it",
+      live: { orb: "working", stoppable: true },
+    });
+    stopLiveWork();
+    expect(liveCall.handle.stopWork).toHaveBeenCalledTimes(1);
+  });
+
+  it("hangs up through the live session, which sign-out waits for, then releases the audio", async () => {
+    const fake = fakes();
+    const liveCall = fakeLive();
+    const hungUp = deferred<undefined>();
+    liveCall.handle.hangUp.mockReturnValue(hungUp.promise);
+    startCall({ botId: "bot-1", botName: "Ada", live: liveCall.live }, fake.deps);
+    await flush();
+
+    let signedOut = false;
+    hangUp();
+    void endCallBeforeSessionEnd().then(() => {
+      signedOut = true;
+    });
+    await flush();
+    expect(getSnapshot()).toBeNull();
+    expect(liveCall.handle.hangUp).toHaveBeenCalledTimes(1);
+    expect(liveCall.handle.dispose).toHaveBeenCalledTimes(1);
+    expect(fake.closeCall).not.toHaveBeenCalled();
+    expect(fake.audioSession).toEqual([true, false]);
+    expect(signedOut).toBe(false);
+
+    hungUp.resolve(undefined);
+    await vi.waitFor(() => expect(signedOut).toBe(true));
+  });
+
+  it("sends no second hang-up when the server ended the call", async () => {
+    const fake = fakes();
+    const liveCall = fakeLive();
+    startCall({ botId: "bot-1", botName: "Ada", live: liveCall.live }, fake.deps);
+    await flush();
+    liveCall.host().ended();
+    await flush();
+    expect(getSnapshot()).toBeNull();
+    expect(liveCall.handle.hangUp).not.toHaveBeenCalled();
+    expect(liveCall.handle.dispose).toHaveBeenCalledTimes(1);
+    expect(fake.closeCall).not.toHaveBeenCalled();
+  });
+
+  it("carries on as the turn-based call, greeting included, when live is unavailable", async () => {
+    const fake = fakes();
+    startCall(
+      {
+        botId: "bot-1",
+        botName: "Ada",
+        greeting: "Hello",
+        live: async () => {
+          throw new LiveUnavailable("microphone");
+        },
+      },
+      fake.deps,
+    );
+    await flush();
+    expect(getSnapshot()?.live).toBeUndefined();
+    expect(fake.spoken).toEqual(["Hello"]);
+    expect(reportMobileError).not.toHaveBeenCalled();
+    endCall();
+    await flush();
+    expect(fake.closeCall).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds a refused live disclosure like any refused voice disclosure", async () => {
+    const fake = fakes();
+    startCall(
+      {
+        botId: "bot-1",
+        botName: "Ada",
+        greeting: "Hello",
+        live: async () => {
+          throw new AiConsentBlocked(AI_CONSENT_REQUIRED);
+        },
+      },
+      fake.deps,
+    );
+    await flush();
+    expect(getSnapshot()).toMatchObject({ muted: true });
+    expect(getSnapshot()?.live).toBeUndefined();
+    expect(fake.spoken).toEqual([]);
+  });
+
+  it("closes a live session that became ready after the call had ended", async () => {
+    const fake = fakes();
+    const liveCall = fakeLive();
+    const ready = deferred<LiveCallHandle>();
+    startCall({ botId: "bot-1", botName: "Ada", live: () => ready.promise }, fake.deps);
+    await flush();
+    endCall();
+    ready.resolve(liveCall.handle);
+    await flush();
+    expect(liveCall.handle.hangUp).toHaveBeenCalledTimes(1);
+    expect(liveCall.handle.dispose).toHaveBeenCalledTimes(1);
+    expect(fake.spoken).toEqual([]);
   });
 });

@@ -1,0 +1,8 @@
+{
+  "source": "documented example, design-wire.md section 3 (conversation.item.truncated is seen and not acted on)",
+  "message": {
+    "type": "conversation.item.truncated",
+    "event_id": "evx"
+  },
+  "expect": {}
+}

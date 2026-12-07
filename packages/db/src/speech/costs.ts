@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { VoiceUsage } from "@rakazo/adapter-kit";
 import { ClientError } from "@rakazo/core";
 import { speechAllowancePlan } from "../billing/sandbox-allowance.js";
-import type { PrismaClient } from "../database/client.js";
+import type { Prisma, PrismaClient } from "../database/client.js";
 import { currentDbContext, runAsSystem } from "../database/row-security.js";
 
 export interface SpeechPrice {
@@ -43,13 +43,18 @@ export async function remainingSpeechAllowance(
   });
 }
 
-/** A reservation survives a crash/cancel: only evidence of no charge may release it. */
+/**
+ * A reservation survives a crash/cancel: only evidence of no charge may release it. `afterAdmit`
+ * runs in the admission's transaction with the new row's id, so a backup job it queues exists
+ * exactly when the reservation does.
+ */
 export async function admitSpeech(
   prisma: Pick<PrismaClient, "$transaction">,
   scope: { userId: string; spaceId: string; callId?: string },
   provider: string,
-  operation: "synthesize" | "transcribe",
+  operation: "synthesize" | "transcribe" | "live",
   price: SpeechPrice,
+  afterAdmit?: (tx: Prisma.TransactionClient, id: string) => Promise<void>,
 ) {
   const context = currentDbContext();
   if (!context) throw new Error("Speech admission requires the owning account context");
@@ -75,6 +80,7 @@ export async function admitSpeech(
         (SELECT "organizationId" FROM spaces WHERE id = ${scope.spaceId}), ${scope.callId ?? null}, ${provider},
         ${operation}, ${price.model}, ${price.unit}, ${BigInt(price.maxRequestMicros)},
         ${BigInt(price.maxRequestMicros)}, ${price.source}, ${price.version}, ${price.microsPerUnit})`;
+      await afterAdmit?.(tx, id);
     }),
   );
   return id;
@@ -129,9 +135,100 @@ export async function settleSpeech(
       "observedUnit" = ${usage?.unit ?? null}, "costMicros" = ${micros},
       "accountedMicros" = ${micros !== null ? BigInt(micros) : row.reservedMicros},
       "billableUnits" = ${usage ? JSON.stringify(usage) : null}::jsonb,
-      "providerRequestId" = ${providerRequestId ?? null}, "updatedAt" = now()
+      "providerRequestId" = COALESCE(${providerRequestId ?? null}, "providerRequestId"), "updatedAt" = now()
       WHERE id = ${id}`;
     }),
+  );
+}
+
+/**
+ * Adds `addMicros` to a pending reservation, such as the next block of a live call, under the
+ * same per-organization lock as admission. False when the allowance cannot cover it or the row
+ * is no longer pending; the caller then ends its work softly.
+ */
+export async function extendSpeechReservation(
+  prisma: Pick<PrismaClient, "$transaction">,
+  id: string,
+  addMicros: number,
+): Promise<boolean> {
+  const context = currentDbContext();
+  if (!context) throw new Error("Speech admission requires the owning account context");
+  if (!Number.isSafeInteger(addMicros) || addMicros <= 0)
+    throw new RangeError("A reservation extends by a positive whole number of micros.");
+  return runAsSystem("Extend operator-funded speech for the authenticated account", () =>
+    prisma.$transaction(async (tx) => {
+      const [row] = await tx.$queryRaw<
+        Array<{ userId: string; spaceId: string; organizationId: string | null }>
+      >`SELECT "userId", "spaceId", "organizationId" FROM speech_costs WHERE id = ${id}`;
+      if (!row) return false;
+      if (
+        context.kind === "tenant" &&
+        (row.userId !== context.userId || row.spaceId !== context.spaceId)
+      )
+        throw new ClientError("FORBIDDEN", "Speech admission requires the owning account context");
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(
+        'speech:' || ${row.organizationId ?? ""}, 0))::text`;
+      const remaining = await remainingSpeechAllowance(tx, row.spaceId);
+      if (remaining !== null && remaining < BigInt(addMicros)) return false;
+      const extended = await tx.$executeRaw`UPDATE speech_costs SET
+        "reservedMicros" = "reservedMicros" + ${BigInt(addMicros)},
+        "accountedMicros" = "accountedMicros" + ${BigInt(addMicros)}, "updatedAt" = now()
+        WHERE id = ${id} AND state = 'pending'`;
+      return extended === 1;
+    }),
+  );
+}
+
+/** Records the provider's id for a pending row, which is the evidence that a session opened. */
+export async function recordSpeechProviderRequest(
+  prisma: Pick<PrismaClient, "$transaction">,
+  id: string,
+  providerRequestId: string,
+) {
+  const context = currentDbContext();
+  if (!context) throw new Error("Speech settlement requires account context");
+  await runAsSystem("Record the provider request of operator-funded speech", () =>
+    prisma.$transaction(async (tx) => {
+      const [row] = await tx.$queryRaw<Array<{ userId: string; spaceId: string }>>`
+        SELECT "userId", "spaceId" FROM speech_costs WHERE id = ${id} AND state = 'pending' FOR UPDATE`;
+      if (!row) return;
+      if (
+        context.kind === "tenant" &&
+        (row.userId !== context.userId || row.spaceId !== context.spaceId)
+      )
+        throw new ClientError("FORBIDDEN", "Speech settlement requires the owning account context");
+      await tx.$executeRaw`UPDATE speech_costs SET "providerRequestId" = ${providerRequestId},
+        "updatedAt" = now() WHERE id = ${id}`;
+    }),
+  );
+}
+
+/**
+ * The backup for a live call whose process died before it settled. A row that never learned a
+ * provider session id never opened one, so it settles at zero units. Otherwise the call ran for
+ * at most `maxSeconds` since it was admitted, which is what it is charged. A row settled
+ * meanwhile is left alone.
+ */
+export async function settleOrphanedLiveSpeech(
+  prisma: Pick<PrismaClient, "$transaction" | "speechCost">,
+  id: string,
+  maxSeconds: number,
+  now = new Date(),
+) {
+  const row = await runAsSystem("Find an unsettled live speech reservation", () =>
+    prisma.speechCost.findUnique({
+      where: { id },
+      select: { state: true, model: true, unit: true, providerRequestId: true, createdAt: true },
+    }),
+  );
+  if (row?.state !== "pending") return;
+  const elapsed = Math.max(0, (now.getTime() - row.createdAt.getTime()) / 1000);
+  const units = row.providerRequestId === null ? 0 : Math.min(maxSeconds, elapsed);
+  await settleSpeech(
+    prisma,
+    id,
+    { model: row.model, unit: row.unit as VoiceUsage["unit"], units },
+    row.providerRequestId ?? undefined,
   );
 }
 

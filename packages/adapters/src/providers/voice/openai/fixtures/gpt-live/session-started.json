@@ -1,0 +1,20 @@
+{
+  "source": "documented example, design-wire.md section 2.3 (session.started with session id)",
+  "message": {
+    "type": "session.started",
+    "event_id": "ev1",
+    "session": {
+      "id": "live_123",
+      "expires_at": 1788307200,
+      "status": "active"
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "session.ready"
+      }
+    ],
+    "providerSessionId": "live_123"
+  }
+}

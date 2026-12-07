@@ -58,22 +58,25 @@ export function promptDataConsent(
   });
 }
 
-/** Pin disclosure and its grant to the same Space as the pending speech request. */
-export async function ensureVoiceConsent(
+type ConsentUse = "voice" | "live";
+
+async function ensureConsent(
+  use: ConsentUse,
   spaceId: string | null,
   scope?: SettingsScope,
   signal?: AbortSignal,
 ) {
   signal?.throwIfAborted();
-  const key = JSON.stringify([spaceId, scope]);
+  // Each use is reviewed and granted on its own, so one grant never stands in for the other.
+  const key = JSON.stringify([use, spaceId, scope]);
   if ((allowedUntil.get(key) ?? 0) > Date.now()) return;
   const generation = consentGeneration;
   const client = createSpaceRpc(spaceId);
   await ensureAiDataConsent({
-    uses: ["voice"],
+    uses: [use],
     status: () =>
       client.aiConsent.status(
-        { uses: ["voice"], ...(scope ? { settingsScope: scope } : {}) },
+        { uses: [use], ...(scope ? { settingsScope: scope } : {}) },
         { signal },
       ),
     prompt: async (recipient, privacyUrl) => {
@@ -85,8 +88,22 @@ export async function ensureVoiceConsent(
       signal?.throwIfAborted();
       return client.aiConsent.allow({ ...input, ...(scope ? { settingsScope: scope } : {}) });
     },
-    coalesceKey: JSON.stringify([spaceId, scope, signal ? ++requestSerial : null]),
+    coalesceKey: JSON.stringify([use, spaceId, scope, signal ? ++requestSerial : null]),
   });
   signal?.throwIfAborted();
   if (generation === consentGeneration) allowedUntil.set(key, Date.now() + CONSENT_CACHE_MS);
+}
+
+/** Pin disclosure and its grant to the same Space as the pending speech request. */
+export function ensureVoiceConsent(
+  spaceId: string | null,
+  scope?: SettingsScope,
+  signal?: AbortSignal,
+) {
+  return ensureConsent("voice", spaceId, scope, signal);
+}
+
+/** A live call streams the caller's voice to the provider: its own disclosure, reviewed once per Space. */
+export function ensureLiveVoiceConsent(spaceId: string | null, signal?: AbortSignal) {
+  return ensureConsent("live", spaceId, undefined, signal);
 }

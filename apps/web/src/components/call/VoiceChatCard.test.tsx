@@ -74,6 +74,67 @@ describe("VoiceChatCard", () => {
     expect(opened.querySelector('[data-message-id="user-1"]')).not.toBeNull();
   });
 
+  function renderGroup(live: VoiceChatGroup) {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    act(() => root?.render(<VoiceChatCard group={live} revealMessageId="marker-live" />));
+    return container;
+  }
+
+  function liveGroup(turns: number): VoiceChatGroup {
+    const liveMarker = {
+      id: "marker-live",
+      role: "bot",
+      blocks: [
+        {
+          kind: "voice_call" as const,
+          title: "Booked a flight",
+          farewell: "Talk soon",
+          transcript: Array.from({ length: turns }, (_, index) => ({
+            role: index % 2 === 0 ? ("user" as const) : ("bot" as const),
+            text: `turn ${index + 1}`,
+            at: new Date(Date.UTC(2026, 8, 20, 0, 0, index)).toISOString(),
+          })),
+        },
+      ],
+    };
+    return {
+      kind: "voiceChat",
+      key: "call:live-1",
+      callId: "live-1",
+      messages: [liveMarker],
+      marker: liveMarker,
+    };
+  }
+
+  it("shows the turns a live call saved on its marker, in the order they were said", () => {
+    const opened = renderGroup(liveGroup(3));
+    const lines = [...opened.querySelectorAll("p[data-message-id]")].map(
+      (line) => line.textContent,
+    );
+    expect(lines).toEqual(["turn 1", "turn 2", "turn 3"]);
+  });
+
+  it("keeps the saved turns next to the messages posted in the thread", () => {
+    const live = liveGroup(2);
+    const posted = {
+      id: "bot-9",
+      role: "bot",
+      blocks: [{ kind: "text" as const, text: "Posted reply" }],
+    };
+    const opened = renderGroup({ ...live, messages: [posted, ...live.messages] });
+    expect(opened.querySelector('[data-message-id="bot-9"]')?.textContent).toBe("Posted reply");
+    expect(opened.textContent).toContain("turn 1");
+    expect(opened.textContent).toContain("turn 2");
+  });
+
+  it("shows no more than the bound a marker is saved with", () => {
+    const opened = renderGroup(liveGroup(210));
+    expect(opened.querySelectorAll("p[data-message-id]")).toHaveLength(200);
+  });
+
   it("shows the bot's missed call with a way to call back", () => {
     const onCallBack = vi.fn();
     const missed: VoiceChatGroup = {

@@ -1,0 +1,21 @@
+{
+  "source": "documented example, design-wire.md section 2.4 (session.input_transcript.delta)",
+  "message": {
+    "type": "session.input_transcript.delta",
+    "event_id": "ev2",
+    "delta": "What is",
+    "start_ms": 1000,
+    "end_ms": 1200
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "transcript",
+        "role": "user",
+        "itemId": "user-1",
+        "text": "What is",
+        "final": false
+      }
+    ]
+  }
+}

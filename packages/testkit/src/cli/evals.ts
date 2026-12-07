@@ -176,6 +176,18 @@ async function main() {
       workingDiffHash: workingDiffHash(),
       readConnection,
     });
+  if (values.suite === "live-voice") {
+    const { runLiveVoiceSuite } = await import("../evals/suites/live-voice.js");
+    return runLiveVoiceSuite(values, {
+      codeRevision: codeRevision(),
+      workingDiffHash: workingDiffHash(),
+      readConnection,
+      runtime: async (observer) => {
+        const { PiAgentRuntime } = await import("../../../adapters/src/runtime/pi/pi-runtime.ts");
+        return new PiAgentRuntime({ modelCallObserver: observer });
+      },
+    });
+  }
   if (values["cases-file"] && values.suite !== "tool-choice" && values.suite !== "recall")
     throw new Error("--cases-file adds tool-choice, recall or approval cases only");
   const replyMode = ReplyModeSchema.safeParse(values["reply-mode"] ?? "chat");
@@ -260,7 +272,9 @@ async function main() {
     },
   };
   if (!Object.hasOwn(suites, values.suite!))
-    throw new Error(`Unknown suite; use ${[...Object.keys(suites), "approval"].join(", ")}`);
+    throw new Error(
+      `Unknown suite; use ${[...Object.keys(suites), "approval", "live-voice"].join(", ")}`,
+    );
   const suite = suites[values.suite!]!;
   const suiteJudge = suite.judge;
   const extraCases = values["cases-file"]

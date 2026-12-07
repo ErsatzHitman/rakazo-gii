@@ -1,0 +1,21 @@
+{
+  "source": "inferred from documented shapes, design-wire.md section 3: fatal classification stays adapter side",
+  "message": {
+    "type": "error",
+    "error": {
+      "type": "invalid_request_error",
+      "code": "model_not_found",
+      "message": "The model does not exist."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "error",
+        "fatal": true,
+        "code": "model_unavailable",
+        "message": "The model does not exist."
+      }
+    ]
+  }
+}

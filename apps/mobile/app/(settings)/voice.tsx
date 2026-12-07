@@ -23,6 +23,7 @@ import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { LiveCallSwitch } from "../../components/calls/live-call-switch";
 import { DisclosureRow } from "../../components/models/model-connection-fields";
 import { VoiceModelConnectionActions } from "../../components/models/voice-model-connection-actions";
 import { NativeActionButton } from "../../components/native/native-action-button";
@@ -925,6 +926,7 @@ export default function VoiceSettings() {
         ) : null}
         {deviceSettings ? (
           <View style={styles.group}>
+            <LiveCallSwitch />
             <View style={styles.groupRow}>
               <View style={styles.rowCopy}>
                 <Text style={styles.cardTitle}>{t`Call sounds`}</Text>

@@ -14,7 +14,17 @@ import {
   ScriptedVoiceProvider,
 } from "../providers/voice/scripted/scripted-voice.js";
 import { XaiVoiceProvider } from "../providers/voice/xai/xai-voice.js";
-import { createVoiceProvider, isVoiceProviderId, listVoiceCatalog } from "./voice-factory.js";
+import {
+  createLiveVoiceProvider,
+  createVoiceProvider,
+  isVoiceProviderId,
+  listLiveCatalog,
+  listVoiceCatalog,
+  liveDeploymentModelSupported,
+  liveVoiceCatalog,
+  liveVoiceSupported,
+  pickLiveTransport,
+} from "./voice-factory.js";
 import { MAX_VOICE_JSON_BYTES, VoiceProviderUnavailableError } from "./voice-http.js";
 
 const ctx = {
@@ -881,5 +891,59 @@ describe("ScriptedVoiceProvider", () => {
         ctx,
       ),
     ).resolves.toEqual({ text: SCRIPTED_TRANSCRIPT });
+  });
+});
+
+describe("live voice factory", () => {
+  it("picks the first of the model's transports that the client also offered", () => {
+    expect(pickLiveTransport("openai", "gpt-live-1.1", ["websocket", "webrtc"])).toBe("webrtc");
+    expect(pickLiveTransport("openai", "gpt-live-1.1", ["websocket"])).toBe("websocket");
+    expect(pickLiveTransport("openai", "gpt-realtime-2.1-mini", ["webrtc", "websocket"])).toBe(
+      "websocket",
+    );
+  });
+
+  it("picks nothing when the client offers no transport the model runs, or the model is unknown", () => {
+    expect(pickLiveTransport("openai", "gpt-realtime-2.1", ["webrtc"])).toBeUndefined();
+    expect(pickLiveTransport("openai", "no-such-model", ["webrtc", "websocket"])).toBeUndefined();
+    expect(pickLiveTransport("no-such-provider", "gpt-live-1.1", ["webrtc"])).toBeUndefined();
+  });
+
+  it("lists the live catalog without the scripted provider unless the runtime is scripted", () => {
+    process.env.AGENT_RUNTIME = "pi";
+    expect(listLiveCatalog().map((entry) => entry.id)).toEqual(["openai"]);
+    process.env.AGENT_RUNTIME = "scripted";
+    expect(listLiveCatalog().map((entry) => entry.id)).toEqual(["openai", "scripted"]);
+  });
+
+  it("serves the catalog of a provider and none for one that holds no live calls", () => {
+    expect(liveVoiceCatalog("openai")?.models.map((model) => model.id)).toEqual([
+      "gpt-live-1.1",
+      "gpt-realtime-2.1-mini",
+      "gpt-realtime-2.1",
+    ]);
+    expect(liveVoiceCatalog("elevenlabs")).toBeUndefined();
+  });
+
+  it("builds a live provider for a known id and rejects an unknown one", () => {
+    expect(createLiveVoiceProvider("openai").describe("gpt-live-1.1").id).toBe("openai");
+    expect(() => createLiveVoiceProvider("no-such-provider")).toThrow(
+      "Unknown live voice provider",
+    );
+    process.env.AGENT_RUNTIME = "pi";
+    expect(() => createLiveVoiceProvider("scripted")).toThrow("Unknown live voice provider");
+  });
+
+  it("checks a voice against the model it is used with", () => {
+    expect(liveVoiceSupported("openai", "gpt-live-1.1", "bossa")).toBe(true);
+    expect(liveVoiceSupported("openai", "gpt-realtime-2.1-mini", "bossa")).toBe(false);
+    expect(liveVoiceSupported("openai", "gpt-realtime-2.1-mini", "marin")).toBe(true);
+    expect(liveVoiceSupported("openai", "no-such-model", "marin")).toBe(false);
+  });
+
+  it("supports a deployment model only when the catalog lists it", () => {
+    expect(liveDeploymentModelSupported("openai", "gpt-live-1.1")).toBe(true);
+    expect(liveDeploymentModelSupported("openai", "gpt-4o-mini-tts")).toBe(false);
+    expect(liveDeploymentModelSupported("cartesia", "gpt-live-1.1")).toBe(false);
   });
 });

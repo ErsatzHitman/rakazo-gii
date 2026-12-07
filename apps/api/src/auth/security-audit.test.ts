@@ -85,6 +85,24 @@ describe("procedureSecurityEvent", () => {
     ).toMatchObject({ type: "approval.decided", metadata: { decision: "deny", kind: "mcp" } });
   });
 
+  it("records a live voice call by its bot, never its offer, ticket or call", () => {
+    const input = {
+      botId: "bot-1",
+      callId: "call-1",
+      sessionId: "session-1",
+      offerSdp: "v=0 a=ice-pwd:fakeicepassword",
+      ticket: "fake-ticket",
+    };
+    for (const [procedure, type] of [
+      ["start", "voice.live.started"],
+      ["end", "voice.live.ended"],
+    ] as const) {
+      const event = procedureSecurityEvent(["voice", "live", procedure], input, actor);
+      expect(event).toMatchObject({ type, metadata: { botId: "bot-1" } });
+      expect(JSON.stringify(event)).not.toMatch(/fakeicepassword|fake-ticket|call-1|session-1/);
+    }
+  });
+
   it("ignores procedures that change nothing security-relevant", () => {
     expect(procedureSecurityEvent(["threads", "send"], { text: "hello" }, actor)).toBeUndefined();
   });

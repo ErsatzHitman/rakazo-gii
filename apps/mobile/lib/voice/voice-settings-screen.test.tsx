@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   typed: {} as Record<string, (value: string) => void>,
   t: (text: string) => text,
 }));
+vi.mock("../../components/calls/live-call-switch", () => ({ LiveCallSwitch: () => null }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void) => {

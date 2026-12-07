@@ -24,7 +24,7 @@ import {
   SandboxUnresponsiveError,
 } from "@rakazo/adapter-kit";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { CHIEF_KIND, runAsSystem, runAsTenant } from "@rakazo/db";
+import { CHIEF_KIND, runAsSystem, runAsTenant, settleOrphanedLiveSpeech } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { expireApprovalCard } from "../../approvals/approval-expiry.js";
 import { expireTaughtSkillTeaching } from "../../bots/teaching-session.js";
@@ -149,6 +149,8 @@ export function createBackgroundJobHandlers(deps: {
     deps.prisma.computer.findUnique({ where: { id: computerId }, select: OWNER });
   const thread = ({ threadId }: { threadId: string }) =>
     deps.prisma.thread.findUnique({ where: { id: threadId }, select: OWNER });
+  const speechCost = ({ speechCostId }: { speechCostId: string }) =>
+    deps.prisma.speechCost.findUnique({ where: { id: speechCostId }, select: OWNER });
   const taskCallback = ({ taskId }: { taskId: string }) =>
     deps.prisma.taskCallback.findUnique({ where: { taskId }, select: OWNER });
   const skill = ({ skillId }: { skillId: string }) =>
@@ -329,6 +331,10 @@ export function createBackgroundJobHandlers(deps: {
     }),
     "call.expire": asOwner(thread, async (payload) => {
       await settleCallRequest(deps, { ...payload, from: ["ringing"], status: "missed" });
+    }),
+    // Metering only: the worker cannot hang up the call, which stays the client's idempotent end.
+    "live.settle": asOwner(speechCost, async ({ speechCostId, maxSeconds }) => {
+      await settleOrphanedLiveSpeech(deps.prisma, speechCostId, maxSeconds);
     }),
     "cloud_agent.poll": asOwner(cloudAgent, async (payload) => {
       await pollCloudAgent(

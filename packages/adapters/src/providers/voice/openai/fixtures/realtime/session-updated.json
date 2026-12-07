@@ -1,0 +1,15 @@
+{
+  "source": "documented example, design-wire.md section 3 (session.updated)",
+  "message": {
+    "type": "session.updated",
+    "event_id": "e1",
+    "session": {}
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "session.ready"
+      }
+    ]
+  }
+}

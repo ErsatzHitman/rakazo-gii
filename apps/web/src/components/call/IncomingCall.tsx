@@ -14,6 +14,7 @@ import {
   startCall,
   useCallSession,
 } from "../../lib/calls/call-session";
+import type { LiveCallStart } from "../../lib/calls/live/live-availability";
 import { rpc, selectedSpaceId } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { useEventListener } from "../../lib/use-event-listener";
@@ -66,10 +67,13 @@ function startRingtone(): () => void {
 export function IncomingCall({
   bots,
   transcribe,
+  live,
   onAnswered,
 }: {
   bots: readonly Pick<Bot, "id" | "name" | "color" | "avatarSet" | "incomingCall">[];
   transcribe?: boolean;
+  /** Present when the server offers a live call; the answered call then goes live. */
+  live?: LiveCallStart;
   onAnswered: (botId: string) => void;
 }) {
   const { t } = useLingui();
@@ -186,6 +190,7 @@ export function IncomingCall({
         botAvatarSet: bot.avatarSet,
         transcribe,
         autoLanguage,
+        live,
         answered: { callId: call.callId, opening: answered.opening },
       });
       onAnswered(bot.id);

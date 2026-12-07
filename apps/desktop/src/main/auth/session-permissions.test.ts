@@ -194,6 +194,25 @@ describe("desktop session permissions", () => {
     expect(policy.check(permission as Parameters<CheckHandler>[1])).toBe(false);
   });
 
+  it("lets live voice use the microphone and nothing else", () => {
+    const policy = policyFixture();
+    expect(policy.request("media", { mediaTypes: ["audio"] })).toBe(true);
+    expect(policy.check("media", { mediaType: "audio" })).toBe(true);
+
+    expect(policy.request("media", { mediaTypes: ["video"] })).toBe(false);
+    expect(policy.check("media", { mediaType: "video" })).toBe(false);
+    expect(policy.request("display-capture")).toBe(false);
+    expect(policy.check("display-capture")).toBe(false);
+    expect(policy.request("speaker-selection")).toBe(false);
+    expect(policy.check("speaker-selection")).toBe(false);
+
+    expect(policy.request("media", { isMainFrame: false })).toBe(false);
+    expect(policy.check("media", { isMainFrame: false })).toBe(false);
+    const pageApp = { ...policy.contents } as WebContents;
+    expect(policy.request("media", {}, pageApp)).toBe(false);
+    expect(policy.check("media", {}, pageApp)).toBe(false);
+  });
+
   it("handles origin-only notification checks without allowing other capabilities", () => {
     const policy = policyFixture();
     const details = {

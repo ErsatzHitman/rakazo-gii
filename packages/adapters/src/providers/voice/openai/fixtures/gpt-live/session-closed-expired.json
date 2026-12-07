@@ -1,0 +1,18 @@
+{
+  "source": "documented example, design-wire.md section 2.4 (close reason expired)",
+  "message": {
+    "type": "session.closed",
+    "reason": "expired"
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "session.closed",
+        "reason": "limit",
+        "usage": {
+          "seconds": 7
+        }
+      }
+    ]
+  }
+}

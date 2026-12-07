@@ -1123,6 +1123,8 @@ export interface BackgroundJobPayloads {
   "approval.expire": { runId: string; effectId: string };
   /** The bot's call rang out: mark it missed if nobody answered. */
   "call.expire": { threadId: string; callId: string };
+  /** Settles the metering of a live voice call whose process never did; metering only. */
+  "live.settle": { speechCostId: string; userId: string; spaceId: string; maxSeconds: number };
   "history.compact": { threadId: string; userId?: string };
   /** Summarize the thread's conversation log; `userId` is the member whose turn asked, who pays. */
   "optchat.summarize": { threadId: string; userId?: string };

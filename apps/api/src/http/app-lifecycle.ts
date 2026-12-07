@@ -1,10 +1,10 @@
-import type { UserDeviceHub } from "@rakazo/adapters";
+import type { UpgradeListener } from "./upgrade-router.js";
 
 export interface AppLifecycle {
   awaitIdle?: () => Promise<void>;
   backgroundFailures?: () => Array<{ name: string; count: number }>;
-  /** Node `upgrade` listener for desktop device sockets; absent when the feature is off. */
-  handleUpgrade?: UserDeviceHub["handleUpgrade"];
+  /** Node `upgrade` listener for the sockets this process serves (desktop devices, live relay); absent when none is on. */
+  handleUpgrade?: UpgradeListener;
   /**
    * Stops this process. With `letRunsFinish`, the runs it is executing first end their turn, for
    * up to RUN_DRAIN_MS, while it claims nothing new; otherwise, or when a later stop arrives

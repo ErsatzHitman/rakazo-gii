@@ -4,6 +4,7 @@ import {
   cloudAgentForActor,
   cloudAgentsEnabled,
   cloudAgentsForActor,
+  liveVoiceCatalog,
   modelAiRecipient,
   resolveMemberMainModel,
   selectConfiguredModel,
@@ -31,7 +32,7 @@ import { includedVoice, voiceCredentialServer } from "../calls/voice.js";
 import { getPageRevisionRecipient } from "../content/page-revisions.js";
 import type { RouterDeps } from "../router.js";
 import { resolveThreadTarget } from "../threads/thread-target.js";
-import { deploymentVoiceRecipients } from "../voice/deployment-consent.js";
+import { deploymentLiveRecipient, deploymentVoiceRecipients } from "../voice/deployment-consent.js";
 
 type SelectedModel = ReturnType<typeof selectConfiguredModel>;
 
@@ -270,6 +271,22 @@ export async function aiConsentStatus(
       );
     }
   }
+  // Live calls are asked for only when the query names them: a turn-based call never prompts.
+  if (uses.includes("live")) {
+    const credential = await findDefaultVoiceCredential(deps.prisma, actor, query.settingsScope);
+    if (credential && liveVoiceCatalog(credential.provider)) {
+      const server = await voiceCredentialServer(deps, actor, credential);
+      add(
+        aiRecipient({
+          provider: credential.provider,
+          use: "live",
+          ...(server?.endpoint ? { baseUrl: server.endpoint } : {}),
+        }),
+      );
+    } else if (deps.env.deploymentVoice?.live) {
+      add(deploymentLiveRecipient(deps.env.deploymentVoice.live));
+    }
+  }
   if (memory)
     add(
       aiRecipient({
@@ -333,6 +350,14 @@ export async function allowAiConsent(
     pageId: input.pageId,
   });
   const known = new Set(current.recipients.map((recipient) => recipient.key));
+  // A live call's recipient is listed only on request, and allowing it is the same act.
+  if (!input.pageId && input.keys.some((key) => !known.has(key))) {
+    const live = await aiConsentStatus(deps, actor, {
+      settingsScope: input.settingsScope,
+      uses: ["live"],
+    });
+    for (const recipient of live.recipients) known.add(recipient.key);
+  }
   if (
     input.scope !== current.scope ||
     input.version !== current.version ||

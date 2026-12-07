@@ -1,0 +1,20 @@
+{
+  "source": "documented example, design-wire.md section 3 (response.function_call_arguments.done for stop_work)",
+  "message": {
+    "type": "response.function_call_arguments.done",
+    "call_id": "call_2",
+    "name": "stop_work",
+    "arguments": "{}",
+    "item_id": "item_f2"
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "task.requested",
+        "taskId": "call_2",
+        "kind": "stop",
+        "text": ""
+      }
+    ]
+  }
+}

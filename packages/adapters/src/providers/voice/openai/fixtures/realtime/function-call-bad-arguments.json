@@ -1,0 +1,20 @@
+{
+  "source": "inferred from documented shapes, design-wire.md section 3: unparsable arguments still surface so the server can answer unclear",
+  "message": {
+    "type": "response.function_call_arguments.done",
+    "call_id": "call_3",
+    "name": "delegate",
+    "arguments": "{not json",
+    "item_id": "item_f3"
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "task.requested",
+        "taskId": "call_3",
+        "kind": "request",
+        "text": ""
+      }
+    ]
+  }
+}

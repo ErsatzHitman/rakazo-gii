@@ -45,6 +45,7 @@ import { useModelOAuthSignIn } from "../../lib/models/use-model-oauth-signin";
 import { useSpaceQueries } from "../../lib/query/query";
 import { useBoundSpaceId, useSpaceRpc } from "../../lib/query/space-rpc";
 import { errorText } from "../../lib/query/user-error";
+import { LiveVoiceSetting } from "./LiveVoiceSetting";
 import { VoiceModelConnectionActions } from "./voice-model-connection-actions";
 
 export function VoiceSettingsOverlay({
@@ -919,6 +920,7 @@ export function VoiceSettingsOverlay({
               }
             />
           ) : null}
+          {scope === "account" ? <LiveVoiceSetting scope={scope} /> : null}
         </SettingsGroup>
       ) : null}
     </div>

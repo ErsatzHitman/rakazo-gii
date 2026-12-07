@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "apple"],
+  "android": {
+    "modules": ["com.rakazo.voicestream.RakazoVoiceStreamModule"]
+  },
+  "apple": {
+    "modules": ["RakazoVoiceStreamModule"]
+  }
+}

@@ -3,6 +3,7 @@ import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { VoiceChatGroup } from "@rakazo/core";
 import {
   callRequestBlock,
+  mergeCallTranscript,
   speechFromBlocks,
   voiceChatDuration,
   voiceChatSummary,
@@ -65,13 +66,14 @@ export function VoiceChatCard({
           : duration;
   const summary = missed || ringing ? (request?.reason ?? "") : voiceChatSummary(group);
   // The opening was spoken, not posted: show it as the call's first bot turn.
-  const transcript = [
+  const posted = [
     ...(request && !missed && !ringing && request.opening
       ? [{ id: `${group.key}:opening`, role: "bot", text: request.opening }]
       : []),
     ...group.messages.map((message) => ({
       id: message.id,
       role: message.role,
+      at: message.createdAt,
       // The request and the marker are the card's own lines, never transcript turns.
       text:
         message === group.marker || callRequestBlock(message.blocks)
@@ -79,6 +81,11 @@ export function VoiceChatCard({
           : speechFromBlocks(message.blocks).trim(),
     })),
   ];
+  const transcript = group.marker?.blocks.some(
+    (block) => block.kind === "voice_call" && block.transcript?.length,
+  )
+    ? withPersistedTurns(posted, group)
+    : posted;
   const expandable = transcript.some((line) => line.text);
   const Icon = !request ? Phone : missed ? PhoneMissed : PhoneIncoming;
   return (
@@ -165,4 +172,32 @@ export function VoiceChatCard({
       </Collapsible>
     </BuiCard>
   );
+}
+
+type PostedLine = { id: string; role: string; text: string; at?: string };
+
+/** A live call keeps its final turns on the marker; they join the posted lines in the order spoken. */
+function withPersistedTurns(posted: PostedLine[], group: VoiceChatGroup): PostedLine[] {
+  const turns = posted.filter((line) => line.text);
+  const taken = new Set<string>();
+  const merged = mergeCallTranscript(
+    turns.map((line) => ({
+      role: line.role === "user" ? "user" : "bot",
+      text: line.text,
+      at: line.at,
+    })),
+    group.marker,
+  ).map((line, index) => {
+    // Posted lines keep their message ids, which the thread scrolls to; marker turns get their own.
+    const own = turns.find(
+      (turn) =>
+        !taken.has(turn.id) &&
+        turn.text === line.text &&
+        (turn.role === "user") === (line.role === "user"),
+    );
+    if (own) taken.add(own.id);
+    return { id: own?.id ?? `${group.key}:turn:${index}`, role: line.role, text: line.text };
+  });
+  // Lines without text stay as anchors for a jump to their message.
+  return [...posted.filter((line) => !line.text), ...merged];
 }

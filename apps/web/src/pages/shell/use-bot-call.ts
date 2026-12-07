@@ -1,5 +1,6 @@
 import type { Bot, VoiceStatus } from "@rakazo/contracts";
 import { setCallMinimized, startCall, useCallSession } from "../../lib/calls/call-session";
+import { liveCallStart } from "../../lib/calls/live/live-availability";
 
 /** The call in progress, and calling a bot from the chat. */
 export function useBotCall({
@@ -25,6 +26,7 @@ export function useBotCall({
       botColor: bot.color,
       botAvatarSet: bot.avatarSet,
       transcribe: voiceStatus ? Boolean(voiceStatus.transcribe) : undefined,
+      live: liveCallStart(voiceStatus),
     });
   }
   /** Returns to the call with this bot when there is one, or starts it. */

@@ -1,0 +1,19 @@
+{
+  "source": "documented example, design-wire.md section 3 (error event, rate_limit_exceeded)",
+  "message": {
+    "type": "error",
+    "error": {
+      "type": "rate_limit_error",
+      "code": "rate_limit_exceeded",
+      "message": "Slow down."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "notice",
+        "code": "rate_limited"
+      }
+    ]
+  }
+}

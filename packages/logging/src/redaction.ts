@@ -22,6 +22,21 @@ const REDACT_KEYS = new Set([
   "query",
   "rawheaders",
   "headers",
+  // Live voice: a relay ticket is a credential, and what is said or heard is content.
+  "ticket",
+  "relayticket",
+  "sdp",
+  "offersdp",
+  "answersdp",
+  "audio",
+  "pcm",
+  "delta",
+  "captions",
+  "utterance",
+  "narration",
+  "commentary",
+  "instructions",
+  "request",
 ]);
 // One list for structured keys, quoted fields and free-text assignments.
 const SECRET_NAMES = [
@@ -32,6 +47,7 @@ const SECRET_NAMES = [
   "cookie",
   "credential",
   "api[_-]?key",
+  "ice[_-]?pwd",
 ].join("|");
 const SECRET_KEY = new RegExp(SECRET_NAMES);
 const SECRET_WORD = new RegExp(`${SECRET_NAMES}|email`, "i");

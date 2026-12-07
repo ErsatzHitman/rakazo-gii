@@ -127,6 +127,8 @@ describe("foreground AI consent", () => {
     expect(aiDataUsesForProcedure("threads/send")).toEqual(["model", "memory"]);
     expect(aiDataUsesForProcedure("threads/sendWithRoutines")).toEqual(["model", "memory"]);
     expect(aiDataUsesForProcedure("voice/prepare")).toEqual(["voice"]);
+    expect(aiDataUsesForProcedure("voice/live/start")).toEqual(["live"]);
+    expect(aiDataUsesForProcedure("voice/live/end")).toEqual([]);
     expect(
       aiDataUsesForProcedure("routines/update", { routineId: "routine", active: false }),
     ).toEqual([]);

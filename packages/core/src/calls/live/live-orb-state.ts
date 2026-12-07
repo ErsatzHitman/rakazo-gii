@@ -1,4 +1,3 @@
-// Stub from ws1-foundation; owner replaces the body and keeps every signature.
 export type LiveWork = "idle" | "working" | "awaiting";
 export type LiveOrbState =
   | "connecting"

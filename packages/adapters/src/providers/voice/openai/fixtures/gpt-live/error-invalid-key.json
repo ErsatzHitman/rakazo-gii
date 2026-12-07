@@ -1,0 +1,22 @@
+{
+  "source": "documented example, design-wire.md section 2.4 (error event with a machine-readable code)",
+  "message": {
+    "type": "error",
+    "event_id": "ev7",
+    "error": {
+      "type": "authentication_error",
+      "code": "invalid_api_key",
+      "message": "Incorrect API key provided."
+    }
+  },
+  "expect": {
+    "events": [
+      {
+        "type": "error",
+        "fatal": true,
+        "code": "auth",
+        "message": "Incorrect API key provided."
+      }
+    ]
+  }
+}
