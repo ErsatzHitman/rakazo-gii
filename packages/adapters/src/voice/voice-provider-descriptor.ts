@@ -1,4 +1,4 @@
-import type { VoiceProvider, VoiceUsage } from "@rakazo/adapter-kit";
+import type { LiveVoiceProvider, VoiceProvider, VoiceUsage } from "@rakazo/adapter-kit";
 import type { VoiceCatalogEntry } from "@rakazo/contracts";
 
 export interface VoiceProviderOptions {
@@ -14,6 +14,11 @@ export interface VoiceConnectionFields {
   sttApiKey?: string;
   ttsModel?: string;
   sttModel?: string;
+}
+
+/** The live speech-to-speech side of a provider; its models are listed in `catalog.live`. */
+export interface LiveVoiceDefinition {
+  create(options: VoiceProviderOptions): LiveVoiceProvider;
 }
 
 /** One voice provider: everything the factory, the catalog Settings reads, and tests read about it. */
@@ -35,4 +40,6 @@ export interface VoiceProviderDefinition {
   /** The unit this transcription model reliably reports and a deployment policy can price. */
   transcriptionUsageUnit?(model: string): VoiceUsage["unit"] | undefined;
   create(options: VoiceProviderOptions): VoiceProvider;
+  /** Present exactly when `catalog.live` is. */
+  live?: LiveVoiceDefinition;
 }

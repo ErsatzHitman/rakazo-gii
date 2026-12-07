@@ -5,6 +5,7 @@ import {
   AnalyticsSurface,
   ModelSignInCancelReason,
 } from "../account/analytics.js";
+import { liveVoiceRpc } from "../calls/live-voice-rpc.js";
 import { Id, ThinkingLevelSchema } from "../ids.js";
 import { SettingsScopeSchema, settingsScopeInput } from "../settings-scope.js";
 import { DeploymentModelSettingsSchema, DeploymentModelUpdateSchema } from "./deployment-model.js";
@@ -197,6 +198,7 @@ export const modelsRpc = {
     },
   },
   voice: {
+    live: liveVoiceRpc,
     catalog: oc.output(z.array(VoiceCatalogEntrySchema)),
     status: oc.input(settingsScopeInput.optional()).output(VoiceStatusSchema),
     credentials: oc.input(settingsScopeInput.optional()).output(z.array(VoiceCredentialSchema)),

@@ -34,6 +34,8 @@ export const SECURITY_EVENT_TYPES = [
   "space.member.removed",
   "space.member.left",
   "organization.invitation.sent",
+  "voice.live.started",
+  "voice.live.ended",
   "egress.refused",
   "rate_limit.hit",
 ] as const;

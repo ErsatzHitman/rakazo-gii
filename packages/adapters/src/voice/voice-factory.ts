@@ -1,5 +1,5 @@
-import type { VoiceProvider, VoiceUsage } from "@rakazo/adapter-kit";
-import type { VoiceCatalogEntry } from "@rakazo/contracts";
+import type { LiveVoiceProvider, VoiceProvider, VoiceUsage } from "@rakazo/adapter-kit";
+import type { LiveTransportKind, LiveVoiceCatalog, VoiceCatalogEntry } from "@rakazo/contracts";
 import type { VoiceConnectionFields, VoiceProviderOptions } from "./voice-provider-descriptor.js";
 import type { VoiceProviderId } from "./voice-providers.js";
 import { knownVoiceProvider, voiceProviders } from "./voice-providers.js";
@@ -29,6 +29,65 @@ export function createVoiceProvider(
   if (isVoiceProviderId(kind)) return voiceProviders[kind].create(options);
   throw new Error(
     `Unknown voice provider "${kind}". Use ${Object.keys(voiceProviders).filter(isVoiceProviderId).join(" | ")}.`,
+  );
+}
+
+/** A provider this server can run that holds live calls, or undefined. */
+function liveProvider(id: string) {
+  const definition = knownVoiceProvider(id);
+  return definition?.live && definition.catalog.live && (definition.available?.() ?? true)
+    ? { definition, live: definition.live, catalog: definition.catalog.live }
+    : undefined;
+}
+
+/** Providers that can hold a live call and that Settings offers, in the voice catalog's order. */
+export function listLiveCatalog(
+  options: VoiceProviderOptions = {},
+): Array<{ id: string } & LiveVoiceCatalog> {
+  return Object.keys(voiceProviders).flatMap((id) => {
+    const provider = liveProvider(id);
+    return provider && (provider.definition.listed?.(options) ?? true)
+      ? [{ id, ...provider.catalog }]
+      : [];
+  });
+}
+
+export function liveVoiceCatalog(id: string): LiveVoiceCatalog | undefined {
+  return liveProvider(id)?.catalog;
+}
+
+export function createLiveVoiceProvider(
+  kind: string,
+  options: VoiceProviderOptions = {},
+): LiveVoiceProvider {
+  const provider = liveProvider(kind);
+  if (!provider) throw new Error(`Unknown live voice provider "${kind}".`);
+  return provider.live.create(options);
+}
+
+export function liveModelEntry(
+  provider: string,
+  model: string,
+): LiveVoiceCatalog["models"][number] | undefined {
+  return liveVoiceCatalog(provider)?.models.find((entry) => entry.id === model);
+}
+
+export function liveVoiceSupported(provider: string, model: string, voiceId: string): boolean {
+  return !!liveModelEntry(provider, model)?.voices.some((voice) => voice.id === voiceId);
+}
+
+export function liveDeploymentModelSupported(provider: string, model: string): boolean {
+  return !!liveModelEntry(provider, model);
+}
+
+/** First of the model's transports (provider preference order) that the client also offered; undefined = turn-based. */
+export function pickLiveTransport(
+  provider: string,
+  model: string,
+  offered: readonly LiveTransportKind[],
+): LiveTransportKind | undefined {
+  return liveModelEntry(provider, model)?.transports.find((transport) =>
+    offered.includes(transport),
   );
 }
 

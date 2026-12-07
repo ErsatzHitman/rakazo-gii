@@ -764,6 +764,22 @@ export function accountRoutes(ctx: RouterContext) {
       prepare: authed.voice.prepare.handler(async ({ context, input }) =>
         prepareVoice(deps, context.actor, { ...input, signal: context.signal }),
       ),
+      // Placeholder until the live voice service lands.
+      live: {
+        start: authed.voice.live.start.handler(async () => ({
+          available: false as const,
+          reason: "off" as const,
+        })),
+        end: authed.voice.live.end.handler(async () => {
+          throw new ClientError("NOT_FOUND", "Live voice is unavailable");
+        }),
+        events: authed.voice.live.events.handler(async () => {
+          throw new ClientError("NOT_FOUND", "Live voice is unavailable");
+        }),
+        setOptIn: authed.voice.live.setOptIn.handler(async ({ context, input }) =>
+          effectiveVoiceStatus(deps, context.actor, input.scope),
+        ),
+      },
     },
   };
 }

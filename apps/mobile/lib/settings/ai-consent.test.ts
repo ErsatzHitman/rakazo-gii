@@ -7,7 +7,7 @@ import { i18n } from "@lingui/core";
 import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import type { AiRecipient } from "@rakazo/contracts";
 import { resetI18nForTests } from "../i18n/i18n";
-import { promptAiConsent, promptPageRevisionConsent } from "./ai-consent";
+import { aiDataDisclosure, promptAiConsent, promptPageRevisionConsent } from "./ai-consent";
 
 /** A catalog message in the active language, looked up as the compiled macro does. */
 function t(message: string, values?: Record<string, string>) {
@@ -54,6 +54,21 @@ describe("mobile AI consent prompt", () => {
     expect(shown.buttons.map((button) => button.text)).toEqual([t("Not now"), t("Allow")]);
     shown.buttons[1]?.onPress?.();
     await expect(pending).resolves.toBe(true);
+  });
+
+  it("discloses live voice in full and in one line, without an em dash", () => {
+    void promptAiConsent({ ...recipient, use: "live" });
+    const summary = currentAlert().message;
+    const disclosure = aiDataDisclosure("live");
+    expect(summary).toBe(
+      t("Your voice streams live during a call, with the text your bot reads back."),
+    );
+    expect(disclosure).toBe(
+      t(
+        "Your voice is streamed live to the provider during a call, along with the text your bot reads back.",
+      ),
+    );
+    expect(summary + disclosure).not.toContain("—");
   });
 
   it("settles a refusal once when Android also dismisses the alert", async () => {

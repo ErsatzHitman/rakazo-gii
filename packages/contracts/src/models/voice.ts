@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { LiveVoiceCatalogSchema, LiveVoiceStatusSchema } from "../calls/live-voice.js";
 import { Id } from "../ids.js";
 
 export const MAX_TRANSCRIPTION_VOCABULARY_LENGTH = 500;
@@ -31,6 +32,8 @@ export const VoiceCatalogEntrySchema = z.object({
   speechModels: z.boolean().optional(),
   /** A voice id can be typed, because a model's voices may be missing from its listing. */
   freeformVoice: z.boolean().optional(),
+  /** The provider can hold a live speech-to-speech call; absent = turn-based only. */
+  live: LiveVoiceCatalogSchema.optional(),
 });
 export type VoiceCatalogEntry = z.infer<typeof VoiceCatalogEntrySchema>;
 
@@ -75,5 +78,7 @@ export const VoiceStatusSchema = z.object({
   transcribe: z.boolean(),
   provider: z.string().nullable(),
   voiceId: z.string(),
+  /** Absent on an older server and when the selected provider and model cannot go live. */
+  live: LiveVoiceStatusSchema.optional(),
 });
 export type VoiceStatus = z.infer<typeof VoiceStatusSchema>;

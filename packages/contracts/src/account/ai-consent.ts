@@ -3,7 +3,7 @@ import { SettingsScopeSchema } from "../settings-scope.js";
 
 export const AI_DISCLOSURE_VERSION = "2026-11-12";
 export const AI_PRIVACY_URL = "https://rakazo.com/privacy/";
-export const AiDataUseSchema = z.enum(["model", "voice", "memory"]);
+export const AiDataUseSchema = z.enum(["model", "voice", "memory", "live"]);
 export type AiDataUse = z.infer<typeof AiDataUseSchema>;
 export const AiConsentQuerySchema = z
   .object({

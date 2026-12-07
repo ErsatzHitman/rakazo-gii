@@ -6,7 +6,7 @@ import {
   OneTimeCodeTarget,
 } from "../bots/bot-secrets.js";
 import { FEEDBACK_KINDS } from "../bots/builtin-tools.js";
-import { Id, ThinkingLevelSchema } from "../ids.js";
+import { Id, IsoDate, ThinkingLevelSchema } from "../ids.js";
 import { AgentImportSetupItemSchema } from "../integrations/agent-import-setup.js";
 import { McpTransportSchema } from "../integrations/mcp.js";
 import { McpAppCspSchema } from "../integrations/mcp-app.js";
@@ -247,6 +247,17 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     farewell: z.string(),
     /** Connected time the caller's client measured; absent when the bot hung up. */
     durationSeconds: z.number().int().nonnegative().optional(),
+    /** Final turns of a live call, written once at hang-up. Absent for a turn-based call. */
+    transcript: z
+      .array(
+        z.object({
+          role: z.enum(["user", "bot"]),
+          text: z.string().max(4096),
+          at: IsoDate,
+        }),
+      )
+      .max(200)
+      .optional(),
   }),
   z.object({
     /** The bot is calling the user; the card tracks the call from ringing to its outcome. */

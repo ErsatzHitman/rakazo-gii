@@ -9,7 +9,9 @@ import type {
   VoiceTranscribeRequest,
   VoiceVerifyResult,
 } from "@rakazo/adapter-kit";
+import type { LiveVoiceCatalog } from "@rakazo/contracts";
 import type { VoiceProviderDefinition } from "../../../voice/voice-provider-descriptor.js";
+import { ScriptedLiveProvider } from "./scripted-live.js";
 
 export const SCRIPTED_VOICE_ID = "alloy-test";
 export const SCRIPTED_TRANSCRIPT = "hello from the test microphone";
@@ -55,6 +57,20 @@ export class ScriptedVoiceProvider implements VoiceProvider {
   }
 }
 
+export const SCRIPTED_LIVE_CATALOG: LiveVoiceCatalog = {
+  models: [
+    {
+      id: "scripted-live",
+      label: "Scripted live",
+      default: true,
+      transports: ["webrtc", "websocket"],
+      voices: [{ id: SCRIPTED_VOICE_ID, label: "Scripted" }],
+      defaultVoiceId: SCRIPTED_VOICE_ID,
+      billing: "seconds",
+    },
+  ],
+};
+
 export function scriptedVoiceEnabled() {
   return process.env.AGENT_RUNTIME === "scripted";
 }
@@ -64,7 +80,9 @@ export const scriptedVoice: VoiceProviderDefinition = {
     name: "Scripted",
     description: "Deterministic fixture for tests. No billed speech.",
     transcribe: true,
+    live: SCRIPTED_LIVE_CATALOG,
   },
   available: scriptedVoiceEnabled,
   create: () => new ScriptedVoiceProvider(),
+  live: { create: () => new ScriptedLiveProvider() },
 };

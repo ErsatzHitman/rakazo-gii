@@ -12,6 +12,8 @@ export function aiDataDisclosure(use: AiDataUse): string {
       return t`Your recordings are sent for transcription, and text you play is sent to generate speech.`;
     case "memory":
       return t`Conversations, names, memories, searches and bot and Space IDs are sent to store and recall context.`;
+    case "live":
+      return t`Your voice is streamed live to the provider during a call, along with the text your bot reads back.`;
   }
 }
 
@@ -24,6 +26,8 @@ function consentSummary(use: AiDataUse): string {
       return t`Your recordings and the text you play are sent for transcription and speech.`;
     case "memory":
       return t`Conversations, names and searches are sent to store and recall context.`;
+    case "live":
+      return t`Your voice streams live during a call, with the text your bot reads back.`;
   }
 }
 
