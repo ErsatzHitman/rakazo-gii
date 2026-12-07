@@ -119,6 +119,7 @@ import { mountUserDeviceRoutes } from "./auth/user-devices.js";
 import { createBillingService } from "./billing/billing.js";
 import { mountBillingRoutes } from "./billing/billing-webhook.js";
 import { mountBotAccess, prepareMcpAuthorization } from "./bot-access/public-api-routes.js";
+import { createLiveVoice, upgradeListener } from "./calls/live/live-service.js";
 import { createSpeechSummarizer } from "./calls/speech-summary.js";
 import { mountVoiceHttpRoutes } from "./calls/voice.js";
 import { homeRetentionSweep } from "./computers/home-retention.js";
@@ -741,6 +742,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     },
     env: routerEnv(env),
   };
+  const liveVoice = createLiveVoice({ deps: routerDeps, realtime, jobs, env });
   const router = createRouter(routerDeps);
   const app = new Hono();
   app.onError(handleHttpError);
@@ -959,7 +961,7 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     runtime,
     awaitIdle: inMemoryJobs ? () => inMemoryJobs.awaitIdle() : undefined,
     backgroundFailures: inMemoryJobs ? () => inMemoryJobs.failureCounts() : undefined,
-    handleUpgrade: userDeviceHub?.handleUpgrade,
+    handleUpgrade: upgradeListener({ devices: userDeviceHub?.handleUpgrade, live: liveVoice, env }),
     stop: (options = {}) => {
       if (!options.letRunsFinish) runDrain.end();
       stopped ??= (async () => {
@@ -981,13 +983,11 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
         await stopHomeRetention?.();
         await stopOrganizationDeletions();
         await reconciler?.stop();
-        await oauthTokenUpgrade;
-        await mcpArgsMove;
+        await Promise.all([oauthTokenUpgrade, mcpArgsMove]);
         await runsStopped;
         await messagingRuntime?.stop();
         await requestsSettled;
-        await botEmail?.drain?.();
-        await email?.drain?.();
+        await Promise.all([botEmail?.drain?.(), email?.drain?.(), liveVoice?.stop()]);
         await closeServerFoundation(foundation, { jobs, connectors });
         await bestEffort("close database pool", created.pool?.end());
         await bestEffort("close job database pool", ownedJobPool?.end());

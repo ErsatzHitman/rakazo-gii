@@ -14,7 +14,6 @@ import type {
 } from "@rakazo/adapter-kit";
 import { LiveVoiceError } from "@rakazo/adapter-kit";
 import { abortableDelay } from "@rakazo/core";
-import { deferred } from "@rakazo/core/test-async";
 import { bestEffort } from "@rakazo/logging";
 import type { LivePeer } from "../../../voice/live/live-peer.test-support.js";
 import { LiveEventQueue } from "../../../voice/live/realtime-wire/event-queue.js";
@@ -206,9 +205,9 @@ export class ScriptedLiveSession implements LiveSession, LivePeer {
     if (this.closedWith !== undefined) {
       return Promise.reject(new LiveVoiceError("closed", "The live session is closed."));
     }
-    const waiter = deferred<LiveCommand>();
-    this.waiters.push({ predicate, resolve: waiter.resolve, reject: waiter.reject });
-    return waiter.promise;
+    return new Promise<LiveCommand>((resolve, reject) => {
+      this.waiters.push({ predicate, resolve, reject });
+    });
   }
 
   userSpeaks(itemId: string, text: string): void {

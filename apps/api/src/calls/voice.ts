@@ -49,6 +49,7 @@ import type { DeploymentVoice } from "../voice/deployment-config.js";
 import { hasDeploymentVoiceConsent } from "../voice/deployment-consent.js";
 import { voiceHttpError } from "../voice/http-errors.js";
 import { TRANSCRIBE, withSpeechCost } from "../voice/operator-cost.js";
+import type { LiveVoiceService } from "./live/live-service.js";
 import type { SpeechSummarizer } from "./speech-summary.js";
 import { voiceLinkOf } from "./voice-model-connection.js";
 
@@ -57,6 +58,8 @@ export interface VoiceDeps {
   secrets: SecretStore;
   /** The instance flag (`MCP_ALLOW_PRIVATE_ENDPOINT`). */
   env?: { mcpAllowPrivateEndpoint?: boolean; deploymentVoice?: DeploymentVoice };
+  /** Present only when this deployment runs live calls. */
+  liveVoice?: Pick<LiveVoiceService, "availability">;
   /** Set only when `VOICE_SUMMARY_MIN_CHARS` turns spoken summaries on. */
   speechSummary?: { summarize: SpeechSummarizer; minChars: number };
 }
@@ -255,8 +258,23 @@ export async function includedVoice(
   };
 }
 
+/** Adds what a live call would use, when this deployment can hold one. Reads no key. */
+export async function withLiveStatus(
+  deps: VoiceDeps,
+  actor: Actor,
+  scope: SettingsScope | undefined,
+  status: VoiceStatus,
+): Promise<VoiceStatus> {
+  const live = await deps.liveVoice?.availability(actor, scope);
+  return live ? { ...status, live } : status;
+}
+
 /** Status must not decrypt a user's saved connection just to advertise capabilities. */
 export async function effectiveVoiceStatus(deps: VoiceDeps, actor: Actor, scope?: SettingsScope) {
+  return withLiveStatus(deps, actor, scope, await baseVoiceStatus(deps, actor, scope));
+}
+
+async function baseVoiceStatus(deps: VoiceDeps, actor: Actor, scope?: SettingsScope) {
   const cred = await findDefaultVoiceCredential(deps.prisma, actor, scope);
   if (cred) return toVoiceStatus(cred);
   const included = await includedVoice(deps, actor, scope);

@@ -73,6 +73,7 @@ import {
   voiceContext,
   voiceCredentialServer,
   voiceProviderFor,
+  withLiveStatus,
   withVoiceConnection,
 } from "../calls/voice.js";
 import { accountVoiceCatalog, voiceCredentialLink } from "../calls/voice-model-connection.js";
@@ -84,6 +85,7 @@ import {
 import type { RouterDeps } from "../router.js";
 import type { RouterContext } from "./context.js";
 import { HEARTBEAT, meDto, mergeStreams, withHeartbeats } from "./shared.js";
+import { voiceLiveRoutes } from "./voice-live.js";
 
 const ROSTER_CHANGED = Symbol("roster changed");
 const ORGANIZATIONS_CHANGED = Symbol("organizations changed");
@@ -721,7 +723,7 @@ export function accountRoutes(ctx: RouterContext) {
             { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
           ),
         );
-        return toVoiceStatus(cred);
+        return withLiveStatus(deps, context.actor, input.scope, toVoiceStatus(cred));
       }),
       setSpeechModel: authed.voice.setSpeechModel.handler(async ({ context, input }) =>
         updateVoiceSpeechModel(deps, context.actor, { ...input, signal: context.signal }),
@@ -764,22 +766,7 @@ export function accountRoutes(ctx: RouterContext) {
       prepare: authed.voice.prepare.handler(async ({ context, input }) =>
         prepareVoice(deps, context.actor, { ...input, signal: context.signal }),
       ),
-      // Placeholder until the live voice service lands.
-      live: {
-        start: authed.voice.live.start.handler(async () => ({
-          available: false as const,
-          reason: "off" as const,
-        })),
-        end: authed.voice.live.end.handler(async () => {
-          throw new ClientError("NOT_FOUND", "Live voice is unavailable");
-        }),
-        events: authed.voice.live.events.handler(async () => {
-          throw new ClientError("NOT_FOUND", "Live voice is unavailable");
-        }),
-        setOptIn: authed.voice.live.setOptIn.handler(async ({ context, input }) =>
-          effectiveVoiceStatus(deps, context.actor, input.scope),
-        ),
-      },
+      live: voiceLiveRoutes(ctx),
     },
   };
 }
