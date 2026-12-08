@@ -12,6 +12,7 @@ import {
   createThreadMessageInTransaction,
   isUniqueViolation,
   storedMessageBlocks,
+  THREAD_LOCK_TRANSACTION_OPTIONS,
 } from "@rakazo/db";
 import { HANG_UP_PROMPT } from "../bots/hidden-turns.prompt.js";
 import type { RouterDeps } from "../router.js";
@@ -160,7 +161,45 @@ export async function stashCallTranscript(
       payload: { messageId: message.id, role: "bot", blocks, callId: input.callId },
     });
     return created.seq;
-  });
+  }, THREAD_LOCK_TRANSACTION_OPTIONS);
+  if (eventSeq !== undefined) await deps.events.notify(threadId, eventSeq);
+}
+
+/**
+ * Adds a session's turns to a marker that was filed without them: another instance's hang-up won
+ * the race, or the hang-up of a resumed call was filed before its session closed. Turns an earlier
+ * session stashed and the marker did not take over join it first, and the stash goes. A marker
+ * that already ends with the session's last turn is left alone, so repeating this changes nothing.
+ */
+export async function attachCallTranscript(
+  deps: RouterDeps,
+  actor: Actor,
+  target: { botId: string; threadId: string },
+  input: { callId: string; transcript: readonly CallTranscriptEntry[] },
+): Promise<void> {
+  const last = input.transcript.at(-1);
+  if (!last) return;
+  const { threadId } = target;
+  const eventSeq = await deps.prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
+    const marker = await findCard(tx, threadId, callMarkerClientNonce(input.callId), input.callId);
+    if (!marker) return undefined;
+    const stash = await findCard(tx, threadId, callStashClientNonce(input.callId), input.callId);
+    const filed = marker.card.transcript ?? [];
+    const lastFiled = filed.at(-1);
+    const alreadyFiled =
+      lastFiled?.role === last.role && lastFiled.text === last.text && lastFiled.at === last.at;
+    if (alreadyFiled && !stash) return undefined;
+    const earlier = mergeTranscripts(stash?.card.transcript, filed);
+    const eventSeq = await rewriteCard(tx, actor, target, marker, {
+      ...marker.card,
+      transcript: alreadyFiled ? earlier : mergeTranscripts(earlier, input.transcript),
+    });
+    if (eventSeq !== undefined && stash) {
+      await tx.message.delete({ where: { id: stash.message.id } });
+    }
+    return eventSeq;
+  }, THREAD_LOCK_TRANSACTION_OPTIONS);
   if (eventSeq !== undefined) await deps.events.notify(threadId, eventSeq);
 }
 
@@ -273,7 +312,7 @@ export async function endCall(
         },
       });
       return { runId: run.id, eventSeq: ended.seq };
-    })
+    }, THREAD_LOCK_TRANSACTION_OPTIONS)
     .catch((error) => {
       if (!isUniqueViolation(error)) throw error;
       return null;

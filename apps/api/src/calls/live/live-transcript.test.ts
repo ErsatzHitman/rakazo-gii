@@ -80,8 +80,17 @@ describe("endLiveCall", () => {
     blocks: [{ kind: "voice_call", callId: "call-1", title: "", farewell: "", ...block }],
   });
 
-  function fixture(options: { userSpoke?: boolean; existing?: ReturnType<typeof marker> } = {}) {
-    const { userSpoke = true, existing } = options;
+  const stash = (block: Record<string, unknown> = {}) => ({ ...marker(block), id: "stash-1" });
+  const earlierTurns = [{ role: "user" as const, text: "earlier", at: "2030-01-01T00:00:00.000Z" }];
+
+  function fixture(
+    options: {
+      userSpoke?: boolean;
+      existing?: ReturnType<typeof marker>;
+      stashed?: ReturnType<typeof stash>;
+    } = {},
+  ) {
+    const { userSpoke = true, existing, stashed } = options;
     const created: Array<{ blocks: unknown }> = [];
     const events: Array<{ type: string; payload: Record<string, unknown> }> = [];
     const tx = {
@@ -89,20 +98,24 @@ describe("endLiveCall", () => {
       $executeRaw: vi.fn(async () => 0),
       thread: { update: vi.fn().mockResolvedValue({ nextMessageSeq: 3, nextEventSeq: 5 }) },
       message: {
-        findUnique: vi
-          .fn()
-          .mockImplementation(async ({ where }) =>
-            where.threadId_clientNonce.clientNonce === callMarkerClientNonce("call-1")
-              ? (existing ?? null)
-              : null,
-          ),
+        findUnique: vi.fn().mockImplementation(async ({ where }) => {
+          const nonce = where.threadId_clientNonce.clientNonce;
+          if (nonce === callMarkerClientNonce("call-1")) return existing ?? null;
+          return nonce === "call:call-1:stash" ? (stashed ?? null) : null;
+        }),
         findFirst: vi.fn().mockResolvedValue(userSpoke ? { id: "utterance-1" } : null),
         create: vi.fn(async ({ data }: { data: { blocks: unknown } }) => {
           if (existing) throw Object.assign(new Error("unique"), { code: "P2002" });
           created.push({ blocks: data.blocks });
           return { id: "message-1" };
         }),
-        update: vi.fn().mockResolvedValue({}),
+        update: vi.fn(async ({ data }: { data: { clientNonce?: string } }) => {
+          if (existing && data.clientNonce === callMarkerClientNonce("call-1")) {
+            throw Object.assign(new Error("unique"), { code: "P2002" });
+          }
+          return {};
+        }),
+        delete: vi.fn().mockResolvedValue({}),
       },
       event: {
         create: vi.fn(
@@ -127,7 +140,9 @@ describe("endLiveCall", () => {
       events: { notify },
       jobs: { enqueue: vi.fn().mockResolvedValue(undefined) },
     } as unknown as RouterDeps;
-    const transcript = new TranscriptRecorder();
+    const transcript = new TranscriptRecorder({
+      now: () => Date.parse("2030-01-01T00:01:00.000Z"),
+    });
     transcript.final("user", "u1", "hello");
     transcript.final("assistant", "a1", "hi");
     return { deps, tx, created, events, notify, transcript };
@@ -182,11 +197,38 @@ describe("endLiveCall", () => {
     expect(notify).toHaveBeenCalledWith("thread-1", 4);
   });
 
-  it("leaves a marker that already has a transcript alone", async () => {
-    const { deps, tx, notify, transcript } = fixture({
-      existing: marker({
-        transcript: [{ role: "user", text: "earlier", at: "2030-01-01T00:00:00.000Z" }],
-      }),
+  it("adds a resumed session's turns after those the hang-up already took from the stash", async () => {
+    const { deps, tx, transcript } = fixture({ existing: marker({ transcript: earlierTurns }) });
+
+    await endLiveCall(deps, actor, target, { callId: "call-1", recorder: transcript });
+
+    const written = tx.message.update.mock.calls.at(-1)?.[0] as {
+      data: { blocks: Array<{ transcript?: unknown[] }> };
+    };
+    expect(written.data.blocks[0]?.transcript).toEqual([...earlierTurns, ...transcript.entries()]);
+  });
+
+  it("folds a stash the marker could not take over into the marker, and removes it", async () => {
+    const { deps, tx, transcript } = fixture({
+      existing: marker(),
+      stashed: stash({ transcript: earlierTurns }),
+    });
+
+    await endLiveCall(deps, actor, target, { callId: "call-1", recorder: transcript });
+
+    const written = tx.message.update.mock.calls.at(-1)?.[0] as {
+      where: { id: string };
+      data: { blocks: Array<{ transcript?: unknown[] }> };
+    };
+    expect(written.where).toEqual({ id: "marker-1" });
+    expect(written.data.blocks[0]?.transcript).toEqual([...earlierTurns, ...transcript.entries()]);
+    expect(tx.message.delete).toHaveBeenCalledWith({ where: { id: "stash-1" } });
+  });
+
+  it("leaves a marker that already ends with the session's last turn alone", async () => {
+    const { transcript } = fixture();
+    const { deps, tx, notify } = fixture({
+      existing: marker({ transcript: transcript.entries() }),
     });
 
     await endLiveCall(deps, actor, target, { callId: "call-1", recorder: transcript });
