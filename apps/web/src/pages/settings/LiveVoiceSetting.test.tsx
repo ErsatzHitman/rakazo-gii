@@ -97,7 +97,10 @@ it("shows the switch for the caller's own key, and saves it and reads the status
   expect(toggle?.getAttribute("aria-checked")).toBe("false");
 
   await act(async () => toggle?.click());
-  expect(client.voice.live.setOptIn.mock.calls[0]?.[0]).toEqual({ enabled: true });
+  expect(client.voice.live.setOptIn.mock.calls[0]?.[0]).toEqual({
+    scope: "account",
+    enabled: true,
+  });
   // The switch shows the new choice and is held while it saves.
   expect(toggle?.getAttribute("aria-checked")).toBe("true");
   expect(toggle?.disabled).toBe(true);

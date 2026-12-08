@@ -1,5 +1,4 @@
 import type { LiveSession } from "@rakazo/adapter-kit";
-import { narrationItem } from "@rakazo/adapters";
 import type { Actor, ThreadSnapshot } from "@rakazo/contracts";
 import type { LiveThreadState, VoiceUpdate } from "@rakazo/core";
 import {
@@ -32,6 +31,8 @@ export interface NarrationPumpOptions {
   now?: () => number;
   /** The voice model was just told something the person did not say. */
   onInjected(): void;
+  /** The bot hung up this call from its own run: its farewell was just said, and the call may close. */
+  onFarewell(): void;
   /** What the thread asks of the call changed. Also called once for the thread as the call found it. */
   onState(state: LiveThreadState): void;
   snapshot?: typeof threadSnapshot;
@@ -106,6 +107,10 @@ export class NarrationPump {
         for await (const event of deps.events.follow(target.threadId, this.cursor, signal)) {
           handled += 1;
           this.cursor = Math.max(this.cursor, event.seq);
+          if (event.type === "thread.call.ended") {
+            await this.hangUp(event.payload);
+            continue;
+          }
           if (!isThreadSnapshotEvent(event) || !this.current) continue;
           const next: ThreadSnapshot | null = reduceThreadSnapshot(this.current, event);
           if (!next || next === this.current) continue;
@@ -151,7 +156,7 @@ export class NarrationPump {
     }).filter((update) => !held || update.kind === "screen");
     if (held) for (const update of updates) this.ledger.add(update.key);
     for (const update of updates) {
-      await this.inject({ type: "task.progress", text: narrationItem(update.kind, update.text) });
+      await this.inject({ type: "task.progress", text: update.text });
       if (update.speak) this.queue.offer(update);
     }
     if (updates.length > 0) this.wake.wake();
@@ -174,8 +179,16 @@ export class NarrationPump {
     await this.inject({
       type: "task.say",
       kind: update.kind,
-      text: narrationItem(update.kind, update.text),
+      text: update.text,
     });
+  }
+
+  /** The bot ended the call from its run: the model says the goodbye, then the call closes after it. */
+  private async hangUp(payload: Record<string, unknown>): Promise<void> {
+    if (payload.callId !== this.options.callId) return;
+    const farewell = typeof payload.farewell === "string" ? payload.farewell.trim() : "";
+    if (farewell) await this.inject({ type: "task.say", kind: "result", text: farewell });
+    this.options.onFarewell();
   }
 
   private async inject(command: Parameters<LiveSession["send"]>[0]): Promise<void> {

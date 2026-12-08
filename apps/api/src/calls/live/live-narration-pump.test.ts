@@ -80,6 +80,7 @@ function setup(initial: ThreadSnapshot = snapshotOf("running")) {
   const send = vi.fn(async (_command: unknown) => undefined);
   const states: LiveThreadState[] = [];
   const onInjected = vi.fn();
+  const onFarewell = vi.fn();
   const pump = new NarrationPump({
     deps: { events: { follow: feed.follow } } as unknown as RouterDeps,
     actor,
@@ -88,6 +89,7 @@ function setup(initial: ThreadSnapshot = snapshotOf("running")) {
     session: { send },
     signal: abort.signal,
     onInjected,
+    onFarewell,
     onState: (state) => states.push(state),
     snapshot: vi.fn(async () => initial),
   });
@@ -107,7 +109,19 @@ function setup(initial: ThreadSnapshot = snapshotOf("running")) {
       ([command]: unknown[]) => (command as { type: string }).type === "task.progress",
     );
   const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
-  return { pump, feed, abort, send, states, onInjected, settled, spoken, progressed, tick };
+  return {
+    pump,
+    feed,
+    abort,
+    send,
+    states,
+    onInjected,
+    onFarewell,
+    settled,
+    spoken,
+    progressed,
+    tick,
+  };
 }
 
 describe("NarrationPump", () => {
@@ -126,12 +140,11 @@ describe("NarrationPump", () => {
     await tick();
 
     expect(spoken()).toEqual([
-      expect.objectContaining({
-        kind: "result",
-        text: expect.stringContaining("Pricing starts at ten dollars."),
-      }),
+      { type: "task.say", kind: "result", text: "Pricing starts at ten dollars." },
     ]);
-    expect(progressed()).toHaveLength(1);
+    expect(progressed().map(([command]) => command)).toEqual([
+      { type: "task.progress", text: "Pricing starts at ten dollars." },
+    ]);
     expect(onInjected).toHaveBeenCalledTimes(2);
 
     await tick(60_000);
@@ -243,6 +256,38 @@ describe("NarrationPump", () => {
       { type: "task.say", kind: "screen", text: expect.stringContaining("needs you on screen") },
     ]);
     expect(JSON.stringify(send.mock.calls)).not.toMatch(/424242|Finished|working/);
+  });
+
+  it("says the farewell of a hang-up from this call, then lets the call close", async () => {
+    const { feed, spoken, onFarewell, tick } = setup();
+    await tick();
+
+    feed.push({
+      type: "thread.call.ended",
+      seq: 6,
+      runId: "run-1",
+      payload: { callId: "call-1", farewell: "Booked, talk soon!" },
+    });
+    await tick();
+
+    expect(spoken()).toEqual([{ type: "task.say", kind: "result", text: "Booked, talk soon!" }]);
+    expect(onFarewell).toHaveBeenCalledOnce();
+  });
+
+  it("ignores the hang-up of another call", async () => {
+    const { feed, spoken, onFarewell, tick } = setup();
+    await tick();
+
+    feed.push({
+      type: "thread.call.ended",
+      seq: 6,
+      runId: "run-1",
+      payload: { callId: "call-2", farewell: "Bye!" },
+    });
+    await tick();
+
+    expect(spoken()).toEqual([]);
+    expect(onFarewell).not.toHaveBeenCalled();
   });
 
   it("goes on from its cursor when the stream drops after delivering, without repeating", async () => {

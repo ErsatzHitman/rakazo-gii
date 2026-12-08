@@ -117,6 +117,7 @@ function setup(
   );
   const stop = vi.fn(async (..._args: unknown[]) => undefined);
   const hangUp = vi.fn(async (..._args: unknown[]) => ({}));
+  const stash = vi.fn(async (..._args: unknown[]) => undefined);
   const stillAuthorized = vi.fn(options.stillAuthorized ?? (async () => true));
   const deps = {
     prisma: {},
@@ -139,6 +140,7 @@ function setup(
       resolveTarget: async () => target,
       threadOps: { snapshot, send, stop } as never,
       hangUp: hangUp as never,
+      stashTranscript: stash as never,
     },
   );
   const ended = orchestrator.run();
@@ -164,6 +166,7 @@ function setup(
     send,
     stop,
     hangUp,
+    stash,
     stillAuthorized,
     ended,
     tick,
@@ -287,8 +290,8 @@ describe("live orchestrator", () => {
     it("turns the seventh request in a minute away as busy", async () => {
       const t = setup();
       await t.tick();
-      t.session.userSpeaks("u1", "do some things");
       for (let index = 1; index <= 7; index += 1) {
+        t.session.userSpeaks(`u${index}`, `do thing ${index}`);
         t.session.delegate(`task-${index}`, `thing ${index}`);
         await t.tick(100);
       }
@@ -317,6 +320,29 @@ describe("live orchestrator", () => {
 
       expect(t.send).toHaveBeenCalledOnce();
       expect(t.send.mock.calls[0]?.[2]).toMatchObject({ text: "look into pricing" });
+    });
+
+    it("hands a delegate the request and the few turns before it, not the whole call", async () => {
+      const t = setup();
+      await t.tick();
+      for (const [index, chatter] of ["one", "two", "three", "four", "five"].entries()) {
+        t.session.userSpeaks(`c${index}`, `chatter ${chatter}`);
+      }
+      t.session.userSpeaks("u1", "email Dana that I am late");
+      t.session.userSpeaks("later", "and one more thing");
+
+      t.session.emit({
+        type: "task.requested",
+        taskId: "task-1",
+        kind: "request",
+        text: "email Dana",
+        userItemId: "u1",
+      });
+      await t.tick();
+
+      expect(t.send.mock.calls[0]?.[2]).toMatchObject({
+        text: "chatter four chatter five email Dana that I am late",
+      });
     });
   });
 
@@ -479,6 +505,34 @@ describe("live orchestrator", () => {
         expect(t.hangUp).not.toHaveBeenCalled();
       },
     );
+
+    it("keeps what was said in the thread when the call ends in a way the client may resume", async () => {
+      const t = setup();
+      await t.tick();
+      t.session.userSpeaks("u1", "just chatting");
+      t.emit({ type: "transcript", role: "assistant", itemId: "a1", text: "Sure.", final: true });
+      await t.tick();
+
+      await t.orchestrator.close("server_shutdown");
+
+      expect(t.stash).toHaveBeenCalledOnce();
+      expect(t.stash.mock.calls[0]?.[3]).toEqual({
+        callId: "call-1",
+        transcript: [
+          expect.objectContaining({ role: "user", text: "just chatting" }),
+          expect.objectContaining({ role: "bot", text: "Sure." }),
+        ],
+      });
+    });
+
+    it("keeps nothing in the thread when the call is over for good", async () => {
+      const t = setup();
+      await t.tick();
+
+      await t.orchestrator.close("hangup");
+
+      expect(t.stash).not.toHaveBeenCalled();
+    });
 
     it("keeps the finished transcript for the hang-up", async () => {
       const t = setup();

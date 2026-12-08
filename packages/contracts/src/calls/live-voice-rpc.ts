@@ -64,7 +64,7 @@ export type LiveStartResult = z.infer<typeof LiveStartResultSchema>;
  */
 export const liveVoiceRpc = {
   start: oc.input(LiveStartInputSchema).output(LiveStartResultSchema),
-  /** The single hang-up path for a live call. Idempotent, also for a dead session; files the marker. */
+  /** The single hang-up path for a live call. Idempotent, also for a dead session; files the marker unless `abandon`. */
   end: oc
     .input(
       z.object({
@@ -77,6 +77,8 @@ export const liveVoiceRpc = {
           .nonnegative()
           .max(7 * 24 * 3600)
           .optional(),
+        /** The client gave up on this session but the call goes on: close it without the hang-up. */
+        abandon: z.boolean().optional(),
       }),
     )
     .output(z.object({ ok: z.literal(true) })),

@@ -1,10 +1,17 @@
 import { settleCallRequest, wakeRun } from "@rakazo/adapters";
-import type { Actor } from "@rakazo/contracts";
-import { CALL_CLIENT_NONCE_PREFIX, callClientNonce } from "@rakazo/core";
+import type { Actor, MessageBlock } from "@rakazo/contracts";
+import {
+  CALL_CLIENT_NONCE_PREFIX,
+  CALL_TRANSCRIPT_MAX_ENTRIES,
+  callClientNonce,
+} from "@rakazo/core";
+import type { Prisma } from "@rakazo/db";
 import {
   appendEventInTransaction,
+  changeMessageBlocks,
   createThreadMessageInTransaction,
   isUniqueViolation,
+  storedMessageBlocks,
 } from "@rakazo/db";
 import { HANG_UP_PROMPT } from "../bots/hidden-turns.prompt.js";
 import type { RouterDeps } from "../router.js";
@@ -23,11 +30,146 @@ export function callMarkerClientNonce(callId: string): string {
   return `${CALL_CLIENT_NONCE_PREFIX}${callId}:marker`;
 }
 
+type CallCard = Extract<MessageBlock, { kind: "voice_call" }>;
+
+/** The message that holds a live call's turns while its session is over and the call is not. */
+function callStashClientNonce(callId: string): string {
+  return `${CALL_CLIENT_NONCE_PREFIX}${callId}:stash`;
+}
+
+/** A call's turns in the order spoken, the newest `CALL_TRANSCRIPT_MAX_ENTRIES` kept. */
+function mergeTranscripts(
+  earlier: readonly CallTranscriptEntry[] | undefined,
+  later: readonly CallTranscriptEntry[] | undefined,
+): CallTranscriptEntry[] {
+  return [...(earlier ?? []), ...(later ?? [])]
+    .slice(-CALL_TRANSCRIPT_MAX_ENTRIES)
+    .map(({ role, text, at }) => ({ role, text, at }));
+}
+
+async function findCard(
+  tx: Prisma.TransactionClient,
+  threadId: string,
+  clientNonce: string,
+  callId: string,
+) {
+  const message = await tx.message.findUnique({
+    where: { threadId_clientNonce: { threadId, clientNonce } },
+    select: { id: true, blocks: true },
+  });
+  if (!message) return undefined;
+  const card = storedMessageBlocks(message).find(
+    (block): block is CallCard => block.kind === "voice_call" && block.callId === callId,
+  );
+  return card ? { message, card } : undefined;
+}
+
+async function hasUserUtterance(tx: Prisma.TransactionClient, threadId: string, callId: string) {
+  const utterance = await tx.message.findFirst({
+    where: {
+      threadId,
+      role: "user",
+      clientNonce: { startsWith: `${CALL_CLIENT_NONCE_PREFIX}${callId}:` },
+    },
+    select: { id: true },
+  });
+  return utterance !== null;
+}
+
+/** Replaces a call card with `card` (and renames its message when asked) and tells the thread. */
+async function rewriteCard(
+  tx: Prisma.TransactionClient,
+  actor: Actor,
+  target: { botId: string; threadId: string },
+  marker: NonNullable<Awaited<ReturnType<typeof findCard>>>,
+  card: CallCard,
+  clientNonce?: string,
+): Promise<number | undefined> {
+  const changed = changeMessageBlocks(marker.message, (block) =>
+    block === marker.card ? card : block,
+  );
+  if (!changed) return undefined;
+  await tx.message.update({
+    where: { id: marker.message.id },
+    data: { blocks: changed.stored, ...(clientNonce ? { clientNonce } : {}) },
+  });
+  const event = await appendEventInTransaction(tx, {
+    spaceId: actor.spaceId,
+    threadId: target.threadId,
+    botId: target.botId,
+    type: "thread.message.updated",
+    payload: {
+      messageId: marker.message.id,
+      role: "bot",
+      blocks: changed.blocks,
+      callId: marker.card.callId,
+    },
+  });
+  return event.seq;
+}
+
+/**
+ * Keeps what a live call said so far when its session ends and the client may resume it. The
+ * turns go on a card of their own in the thread, without the hang-up (no wrap-up turn, no
+ * `thread.call.ended`), and the call's real end turns that card into the marker and adds its own
+ * turns after these. Another instance may run the resumed session, so they wait in the thread,
+ * not in memory. A call that never reached a delegate, or that already hung up, keeps nothing.
+ */
+export async function stashCallTranscript(
+  deps: RouterDeps,
+  actor: Actor,
+  target: { botId: string; threadId: string },
+  input: { callId: string; transcript: readonly CallTranscriptEntry[] },
+): Promise<void> {
+  if (input.transcript.length === 0) return;
+  const { botId, threadId } = target;
+  const eventSeq = await deps.prisma.$transaction(async (tx) => {
+    // Match endCall and clearThread: thread first, then messages.
+    await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
+    if (!(await hasUserUtterance(tx, threadId, input.callId))) return undefined;
+    const marker = await findCard(tx, threadId, callMarkerClientNonce(input.callId), input.callId);
+    if (marker) return undefined;
+    const earlier = await findCard(tx, threadId, callStashClientNonce(input.callId), input.callId);
+    if (earlier) {
+      return rewriteCard(tx, actor, target, earlier, {
+        ...earlier.card,
+        transcript: mergeTranscripts(earlier.card.transcript, input.transcript),
+      });
+    }
+    const blocks = [
+      {
+        kind: "voice_call" as const,
+        callId: input.callId,
+        title: "",
+        farewell: "",
+        transcript: mergeTranscripts(undefined, input.transcript),
+      },
+    ];
+    const message = await createThreadMessageInTransaction(tx, {
+      threadId,
+      role: "bot",
+      botId,
+      blocks,
+      clientNonce: callStashClientNonce(input.callId),
+    });
+    const created = await appendEventInTransaction(tx, {
+      spaceId: actor.spaceId,
+      threadId,
+      botId,
+      type: "thread.message.created",
+      payload: { messageId: message.id, role: "bot", blocks, callId: input.callId },
+    });
+    return created.seq;
+  });
+  if (eventSeq !== undefined) await deps.events.notify(threadId, eventSeq);
+}
+
 /**
  * Files a call's hang-up: its card closes, and the bot gets one turn to say what it did. Safe to
  * repeat: the marker's nonce is unique per call, so a second hang-up, concurrent or not, changes
- * nothing. A call that produced no user message leaves no marker and queues no turn. `runId` is
- * set only when this call filed the hang-up.
+ * nothing. Turns an earlier session of the call stashed (`stashCallTranscript`) become the marker
+ * and keep their place before this hang-up's. A call that produced no user message leaves no
+ * marker and queues no turn. `runId` is set only when this call filed the hang-up.
  */
 export async function endCall(
   deps: RouterDeps,
@@ -47,47 +189,51 @@ export async function endCall(
     from: ["answered"],
     ...(input.durationSeconds === undefined ? {} : { durationSeconds: input.durationSeconds }),
   });
-  const blocks = [
-    {
-      kind: "voice_call" as const,
-      callId: input.callId,
-      title: "",
-      farewell: "",
-      ...(input.durationSeconds === undefined ? {} : { durationSeconds: input.durationSeconds }),
-      ...(input.transcript?.length
-        ? { transcript: input.transcript.map(({ role, text, at }) => ({ role, text, at })) }
-        : {}),
-    },
-  ];
   const committed = await deps.prisma
     .$transaction(async (tx) => {
+      // Match stashCallTranscript and clearThread: thread first, then messages.
+      await tx.$queryRaw`SELECT id FROM threads WHERE id = ${threadId} FOR UPDATE`;
       // A late provider hang-up is harmless when the call never produced a
       // user utterance; do not create a phantom marker or follow-up run.
-      const userUtterance = await tx.message.findFirst({
-        where: {
-          threadId,
-          role: "user",
-          clientNonce: { startsWith: `${CALL_CLIENT_NONCE_PREFIX}${input.callId}:` },
-        },
-        select: { id: true },
-      });
-      if (!userUtterance) return null;
+      if (!(await hasUserUtterance(tx, threadId, input.callId))) return null;
       // The marker's deterministic nonce is the idempotency key: the unique
       // (threadId, clientNonce) index rejects a second hang-up, concurrent or not.
-      const message = await createThreadMessageInTransaction(tx, {
+      const earlier = await findCard(
+        tx,
         threadId,
-        role: "bot",
-        botId,
-        blocks,
-        clientNonce: callMarkerClientNonce(input.callId),
-      });
-      await appendEventInTransaction(tx, {
-        spaceId: actor.spaceId,
-        threadId,
-        botId,
-        type: "thread.message.created",
-        payload: { messageId: message.id, role: "bot", blocks, callId: input.callId },
-      });
+        callStashClientNonce(input.callId),
+        input.callId,
+      );
+      const transcript = mergeTranscripts(earlier?.card.transcript, input.transcript);
+      const card: CallCard = {
+        kind: "voice_call",
+        callId: input.callId,
+        title: earlier?.card.title ?? "",
+        farewell: earlier?.card.farewell ?? "",
+        ...(input.durationSeconds === undefined ? {} : { durationSeconds: input.durationSeconds }),
+        ...(transcript.length > 0 ? { transcript } : {}),
+      };
+      let messageId: string;
+      if (earlier) {
+        messageId = earlier.message.id;
+        await rewriteCard(tx, actor, target, earlier, card, callMarkerClientNonce(input.callId));
+      } else {
+        const message = await createThreadMessageInTransaction(tx, {
+          threadId,
+          role: "bot",
+          botId,
+          blocks: [card],
+          clientNonce: callMarkerClientNonce(input.callId),
+        });
+        messageId = message.id;
+        await appendEventInTransaction(tx, {
+          spaceId: actor.spaceId,
+          threadId,
+          botId,
+          type: "thread.message.created",
+          payload: { messageId, role: "bot", blocks: [card], callId: input.callId },
+        });
+      }
       const task = await tx.task.create({
         data: {
           spaceId: actor.spaceId,
@@ -123,7 +269,7 @@ export async function endCall(
           callId: input.callId,
           title: "",
           farewell: "",
-          messageId: message.id,
+          messageId,
         },
       });
       return { runId: run.id, eventSeq: ended.seq };

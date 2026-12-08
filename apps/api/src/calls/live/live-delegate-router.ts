@@ -22,6 +22,16 @@ import {
   LIVE_STOPS_PER_MINUTE,
 } from "./live-limits.js";
 
+/** The statuses after which the orchestrator drops the turns the delegate took. */
+const TURNS_USED: ReadonlySet<DelegateStatus> = new Set([
+  "started",
+  "steered",
+  "answered",
+  "stopped",
+  "nothing_to_stop",
+  "needs_screen",
+]);
+
 export type BotThreadTarget = Extract<ThreadTarget, { kind: "bot" }>;
 
 /** The thread operations a delegate uses; tests hand in their own. */
@@ -88,9 +98,15 @@ export class DelegateRouter {
   }
 
   handle(request: DelegateRequest): Promise<DelegateResult> {
-    const result = this.tail.then(() =>
-      request.kind === "stop" ? this.stop() : this.request(request),
-    );
+    const result = this.tail.then(async () => {
+      const heard = this.userFinalsSinceInjection;
+      const done = await (request.kind === "stop" ? this.stop() : this.request(request));
+      // The turns a delegate used are gone: the next one needs something the person says anew.
+      if (TURNS_USED.has(done.status)) {
+        this.userFinalsSinceInjection = Math.max(0, this.userFinalsSinceInjection - heard);
+      }
+      return done;
+    });
     this.tail = result.then(
       () => undefined,
       () => undefined,

@@ -357,6 +357,41 @@ describe("a live call that cannot start", () => {
   });
 });
 
+describe("a session that will not carry the call", () => {
+  it("is closed on the server without hanging the call up when the media path fails", async () => {
+    const { server, peers, kit, connect } = setup();
+    peers.failAfterExchange = new Error("did not connect");
+
+    await expect(connect()).rejects.toThrow("did not connect");
+    expect(kit.host.failed).toHaveBeenCalledOnce();
+    expect(server.end).toHaveBeenCalledExactlyOnceWith({
+      botId: "bot-1",
+      callId: "call-1",
+      sessionId: "session-1",
+      abandon: true,
+    });
+  });
+
+  it("is closed the same way when the resumed session is lost again", async () => {
+    const { server, kit, connected } = setup();
+    const handle = await connected();
+    handle.open(false);
+    server.streams[0]?.push({ type: "ended", reason: "provider_error" });
+    await vi.waitFor(() => expect(server.streams).toHaveLength(2));
+    server.streams[1]?.push(ready);
+    await vi.waitFor(() => expect(kit.patches).toContainEqual({ live: "live" }));
+
+    server.streams[1]?.push({ type: "ended", reason: "provider_closed" });
+    await vi.waitFor(() => expect(kit.host.failed).toHaveBeenCalledOnce());
+    expect(server.end).toHaveBeenCalledExactlyOnceWith({
+      botId: "bot-1",
+      callId: "call-1",
+      sessionId: "session-2",
+      abandon: true,
+    });
+  });
+});
+
 describe("a call that is over while it connects", () => {
   it("ignores late results once the call is not current, and closes the peer", async () => {
     const { server, peers, kit, connect } = setup();

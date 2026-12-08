@@ -9,6 +9,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import { SESSION_RECHECK_MS } from "../../routes/shared.js";
 import { resolveThreadTarget } from "../../threads/thread-target.js";
 import { LIVE_BLOCK_SECONDS } from "../../voice/live-metering.js";
+import { stashCallTranscript } from "../end-call.js";
 import type { BotThreadTarget, DelegateThreadOps } from "./live-delegate-router.js";
 import { DelegateRouter } from "./live-delegate-router.js";
 import type { LiveTimer } from "./live-limits.js";
@@ -28,6 +29,7 @@ export interface LiveOrchestratorParts {
   resolveTarget?: typeof resolveThreadTarget;
   threadOps?: Partial<DelegateThreadOps>;
   hangUp?: typeof endLiveCall;
+  stashTranscript?: typeof stashCallTranscript;
 }
 
 export function createLiveOrchestrator(
@@ -39,6 +41,8 @@ export function createLiveOrchestrator(
 
 /** A client item id is at most this long on the wire. */
 const CLIENT_ITEM_ID_MAX = 128;
+/** A delegate hears the turn the model acted on and this many before it; older talk is the call's own. */
+const DELEGATE_TURNS = 3;
 /** Playback generations remembered for mapping a client's playback report back to an item. */
 const REMEMBERED_GENERATIONS = 16;
 
@@ -195,6 +199,7 @@ class SessionOrchestrator implements LiveOrchestrator {
       signal: this.over.signal,
       now: this.now,
       onInjected: () => this.router?.noteInjection(),
+      onFarewell: () => this.armFarewell(),
       onState: (state) => this.onThreadState(state),
       ...(this.parts.threadOps?.snapshot ? { snapshot: this.parts.threadOps.snapshot } : {}),
     });
@@ -320,7 +325,7 @@ class SessionOrchestrator implements LiveOrchestrator {
     // The model can call before the transcript of what it heard has landed.
     if (event.kind === "request" && event.userItemId) await this.userFinal(event.userItemId);
     if (this.reason !== undefined) return;
-    const taken = [...this.turns];
+    const taken = this.takeRecentTurns(event.kind === "request" ? event.userItemId : undefined);
     let result: DelegateResult;
     try {
       result = await router.handle({
@@ -346,6 +351,18 @@ class SessionOrchestrator implements LiveOrchestrator {
       this.options.session.send({ type: "task.ack", taskId: event.taskId, result }),
     );
     if (["started", "steered", "answered"].includes(result.status)) this.pump?.noteDelegateAck();
+  }
+
+  /**
+   * The turns the request is about: the one the model acted on (the latest when it named none) and
+   * the few before it. Older talk was never handed over and is forgotten, so a request after a long
+   * chat is not buried under it.
+   */
+  private takeRecentTurns(userItemId: string | undefined): Array<{ itemId: string; text: string }> {
+    const at = userItemId ? this.turns.findIndex((turn) => turn.itemId === userItemId) : -1;
+    const end = at === -1 ? this.turns.length : at + 1;
+    this.turns = this.turns.slice(Math.max(0, end - DELEGATE_TURNS));
+    return this.turns.slice(0, Math.min(end, DELEGATE_TURNS));
   }
 
   /** Turns a delegate used are not offered to the next one; those it stored in the thread are not kept twice. */
@@ -480,9 +497,20 @@ class SessionOrchestrator implements LiveOrchestrator {
           this.asActor(() => meter.settle(usage, seconds)),
         );
       }
-      // A call the client may resume is not over: its hang-up waits for the call's real end.
-      if (this.target && !liveEndRetryable(reason)) {
-        const target = this.target;
+      const target = this.target;
+      // A call the client may resume is not over: its hang-up waits for the call's real end, and
+      // what was said so far waits in the thread for whichever instance runs the resumed session.
+      if (target && liveEndRetryable(reason)) {
+        await bestEffort(
+          "keep the live call's turns for its resume",
+          this.asActor(() =>
+            (this.parts.stashTranscript ?? stashCallTranscript)(deps, actor, target, {
+              callId: plan.callId,
+              transcript: this.recorder.entries(),
+            }),
+          ),
+        );
+      } else if (target) {
         await bestEffort(
           "file the live call hang-up",
           this.asActor(() =>

@@ -44,6 +44,8 @@ export class FakeLivePeerFactory implements LivePeerFactory {
   opens: { offerSdp: string; dataChannelLabel?: string }[] = [];
   /** Hold the next open until this settles. */
   gate: Deferred | undefined;
+  /** Fail the next open once the server has answered, as a media path that never connects does. */
+  failAfterExchange: Error | undefined;
 
   async open(input: Parameters<LivePeerFactory["open"]>[0]) {
     await this.gate?.promise;
@@ -51,6 +53,7 @@ export class FakeLivePeerFactory implements LivePeerFactory {
     const offerSdp = `v=0 offer ${this.opens.length + 1}`;
     this.opens.push({ offerSdp, dataChannelLabel: input.dataChannelLabel });
     await input.exchange(offerSdp);
+    if (this.failAfterExchange) throw this.failAfterExchange;
     const peer = new FakeLivePeer();
     this.peers.push(peer);
     return peer;

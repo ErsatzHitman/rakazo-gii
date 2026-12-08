@@ -135,6 +135,14 @@ export async function connectLiveCall(
     host.failed();
   }
 
+  /** The call goes on without this session: close it on the server without hanging the call up. */
+  function abandon(sessionId: string) {
+    void bestEffort(
+      "abandon live session",
+      deps.rpc.end({ botId, callId, sessionId, abandon: true }),
+    );
+  }
+
   function onEnded(reason: LiveEndReason) {
     if (stale()) return;
     loss?.abort();
@@ -164,6 +172,7 @@ export async function connectLiveCall(
     const previous = session;
     if (stale() || !previous) return;
     if (resumed) {
+      abandon(previous.sessionId);
       fail();
       return;
     }
@@ -246,12 +255,15 @@ export async function connectLiveCall(
       events?.abort();
       next?.peer.close();
       if (session === next) session = null;
-      // A call hung up while connecting must not leave its session running on the server.
-      if (startedSessionId && stale()) {
-        void bestEffort(
-          "end aborted live session",
-          deps.rpc.end({ botId, callId, sessionId: startedSessionId }),
-        );
+      // A session that will not carry the call must not keep running on the server.
+      if (startedSessionId) {
+        if (!stale()) abandon(startedSessionId);
+        else {
+          void bestEffort(
+            "end aborted live session",
+            deps.rpc.end({ botId, callId, sessionId: startedSessionId }),
+          );
+        }
       }
       throw error;
     }

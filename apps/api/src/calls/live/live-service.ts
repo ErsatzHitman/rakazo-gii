@@ -74,6 +74,13 @@ import type {
 import type { LiveTarget, LiveUnavailableReason } from "./live-target.js";
 import { choicePrice, choiceTransports, chooseLive, resolveLiveTarget } from "./live-target.js";
 
+/** What a call closes with when another process asks it to end. Abandoned is retryable: no hang-up is filed. */
+const LIVE_FANOUT_END_REASON = {
+  user: "hangup",
+  superseded: "superseded",
+  abandoned: "provider_closed",
+} as const satisfies Record<string, LiveEndReason>;
+
 /** Calls a member may start in a minute, across their devices. */
 const START_LIMIT_PER_MINUTE = 6;
 /** Events waiting to be published for one call; past this the live captions simply skip ahead. */
@@ -270,6 +277,7 @@ export class LiveVoiceService {
       ...(input.language ? { language: input.language } : {}),
       resumed: input.resumeOf !== undefined,
     };
+    if (input.resumeOf) await this.abandon(actor.userId, input.resumeOf, input.callId);
     const maxSeconds = target.limits.maxSessionSeconds;
     if (target.transport === "websocket") {
       try {
@@ -419,7 +427,7 @@ export class LiveVoiceService {
         if (message.sessionId !== plan.sessionId && message.sessionId !== "*") return;
         void bestEffort(
           "end a live call on request",
-          handle.close(message.reason === "superseded" ? "superseded" : "hangup"),
+          handle.close(LIVE_FANOUT_END_REASON[message.reason]),
         );
       });
       if (target.price)
@@ -553,17 +561,50 @@ export class LiveVoiceService {
   }
 
   /**
+   * Closes one of this member's calls that this process runs, without filing its hang-up: the
+   * call goes on in a new session (a resume) or turn-based. The retryable reason is what keeps the
+   * orchestrator from filing it.
+   */
+  private async abandon(userId: string, sessionId: string, callId: string): Promise<void> {
+    const own = this.registry.get(sessionId);
+    if (own) {
+      if (own.plan.userId === userId && own.plan.callId === callId)
+        await own.close("provider_closed");
+      return;
+    }
+    await bestEffort(
+      "ask another process to close a live call",
+      publishFanout(this.options.realtime, userId, {
+        v: 1,
+        type: "end",
+        reason: "abandoned",
+        sessionId,
+      }),
+    );
+  }
+
+  /**
    * The single hang-up. This process's own call is ended in full; any other is asked to end over
    * the member's topic, and the hang-up is filed here as well so it stays correct if that
    * process died. Filing is idempotent, so both may.
    */
   async end(
     actor: Actor,
-    input: { botId: string; callId: string; sessionId: string; durationSeconds?: number },
+    input: {
+      botId: string;
+      callId: string;
+      sessionId: string;
+      durationSeconds?: number;
+      abandon?: boolean;
+    },
   ): Promise<void> {
     const thread = await resolveThreadTarget(this.deps.prisma, actor, { botId: input.botId });
     if (thread.kind !== "bot") throw new IsolationError();
     await assertTeachingSendAllowed(this.deps.prisma, actor.spaceId, thread.botId);
+    if (input.abandon) {
+      await this.abandon(actor.userId, input.sessionId, input.callId);
+      return;
+    }
     const file = () =>
       endCall(
         this.deps,

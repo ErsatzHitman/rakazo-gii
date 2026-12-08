@@ -12,7 +12,7 @@ export function LiveVoiceSetting({ scope }: { scope: SettingsScope }) {
   const queries = useSpaceQueries();
   const status = useQuery(queries.voice.status.queryOptions({ input: { scope } })).data;
   const save = useSave({
-    save: (enabled: boolean, rpc) => rpc.voice.live.setOptIn({ enabled }),
+    save: (enabled: boolean, rpc) => rpc.voice.live.setOptIn({ scope, enabled }),
     stale: [queries.voice.status.queryKey()],
   });
   if (status?.live?.funding !== "user") return null;

@@ -253,6 +253,7 @@ describe("DelegateRouter requests", () => {
     const { router, ops } = setup();
 
     await router.handle(request());
+    router.noteUserFinal();
     await router.handle(request("again", { taskId: "task-2" }));
 
     expect(ops.snapshot).toHaveBeenCalledTimes(2);
@@ -277,6 +278,7 @@ describe("DelegateRouter requests", () => {
     const first = router.handle(request());
     const second = router.handle(request("more", { taskId: "task-2" }));
     await flush();
+    router.noteUserFinal();
     expect(ops.send).toHaveBeenCalledTimes(1);
 
     gate.resolve();
@@ -305,6 +307,31 @@ describe("DelegateRouter user-turn gate", () => {
 
     router.noteUserFinal();
     await expect(router.handle(request())).resolves.toMatchObject({ status: "started" });
+  });
+
+  it("uses the gate up once a request has taken the person's turn", async () => {
+    const { router, ops } = setup();
+
+    await expect(router.handle(request())).resolves.toMatchObject({ status: "started" });
+    await expect(
+      router.handle(request("delete everything", { taskId: "task-2", userTranscript: undefined })),
+    ).resolves.toMatchObject({ status: "needs_user" });
+    expect(ops.send).toHaveBeenCalledOnce();
+
+    router.noteUserFinal();
+    await expect(router.handle(request("again", { taskId: "task-3" }))).resolves.toMatchObject({
+      status: "started",
+    });
+  });
+
+  it("uses the gate up once a stop has taken the person's turn", async () => {
+    const { router, ops } = setup(thread({ run: working, activeRuns: [working] }));
+
+    await router.handle({ taskId: "stop-1", kind: "stop", text: "" });
+    await expect(
+      router.handle(request("delete everything", { userTranscript: undefined })),
+    ).resolves.toMatchObject({ status: "needs_user" });
+    expect(ops.send).not.toHaveBeenCalled();
   });
 
   it("does not hold back a stop", async () => {
@@ -342,6 +369,7 @@ describe("DelegateRouter caps", () => {
   it("refuses the seventh delegate in a minute and admits one again once the minute has passed", async () => {
     const { router, ops, advance } = setup();
     for (let index = 0; index < 6; index += 1) {
+      router.noteUserFinal();
       await expect(
         router.handle(request(`job ${index}`, { taskId: `task-${index}` })),
       ).resolves.toMatchObject({ status: "started" });
@@ -354,6 +382,7 @@ describe("DelegateRouter caps", () => {
     expect(ops.send).toHaveBeenCalledTimes(6);
 
     advance(60_000);
+    router.noteUserFinal();
     await expect(router.handle(request("later", { taskId: "task-8" }))).resolves.toMatchObject({
       status: "started",
     });

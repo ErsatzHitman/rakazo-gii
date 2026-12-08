@@ -32,7 +32,7 @@ const FanoutMessage = z.discriminatedUnion("type", [
     v: z.literal(1),
     type: z.literal("end"),
     sessionId: z.string().min(1),
-    reason: z.enum(["user", "superseded"]),
+    reason: z.enum(["user", "superseded", "abandoned"]),
   }),
   z.object({ v: z.literal(1), type: z.literal("sync"), sessionId: z.string().min(1) }),
 ]);

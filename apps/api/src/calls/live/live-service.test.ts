@@ -448,6 +448,19 @@ describe("running a call over the relay", () => {
     await orchestrators[1]!.close("hangup");
     await second.done;
   });
+
+  it("closes a call as resumable when another process asks it to abandon", async () => {
+    const { service, realtime, orchestrators } = setup();
+    const { done } = await attached(service, "call-1");
+    await vi.waitFor(() => expect(orchestrators).toHaveLength(1));
+    await realtime.publish(
+      liveVoiceTopic("user-1"),
+      JSON.stringify({ v: 1, type: "end", reason: "abandoned", sessionId: "*" }),
+    );
+    await vi.waitFor(() => expect(orchestrators[0]!.close).toHaveBeenCalledWith("provider_closed"));
+    await orchestrators[0]!.close("hangup");
+    await done;
+  });
 });
 
 describe("hanging up", () => {
@@ -474,6 +487,44 @@ describe("hanging up", () => {
       { v: 1, type: "end", reason: "user", sessionId: "elsewhere" },
     ]);
     expect(endCall).toHaveBeenCalledOnce();
+  });
+
+  it("closes an abandoned session as one the client may resume, without filing the hang-up", async () => {
+    const { service, orchestrators } = setup();
+    const result = await start(service, { transports: ["webrtc"], offerSdp: OFFER });
+    const { sessionId } = result as { sessionId: string };
+    await service.end(actor, { botId: "bot-1", callId: "call-1", sessionId, abandon: true });
+    expect(orchestrators[0]!.close).toHaveBeenCalledWith("provider_closed");
+    expect(endCall).not.toHaveBeenCalled();
+  });
+
+  it("asks another process to close an abandoned call without filing the hang-up", async () => {
+    const { service, realtime } = setup();
+    const heard: string[] = [];
+    await realtime.subscribe(liveVoiceTopic("user-1"), (payload) => heard.push(payload));
+    await service.end(actor, {
+      botId: "bot-1",
+      callId: "call-9",
+      sessionId: "elsewhere",
+      abandon: true,
+    });
+    expect(heard.map((payload) => JSON.parse(payload))).toEqual([
+      { v: 1, type: "end", reason: "abandoned", sessionId: "elsewhere" },
+    ]);
+    expect(endCall).not.toHaveBeenCalled();
+  });
+
+  it("continues a call that resumes: the session it replaces closes without filing the hang-up", async () => {
+    const { service, orchestrators } = setup();
+    const first = await start(service, { transports: ["webrtc"], offerSdp: OFFER });
+    await start(service, {
+      transports: ["webrtc"],
+      offerSdp: OFFER,
+      resumeOf: (first as { sessionId: string }).sessionId,
+    });
+    expect(orchestrators[0]!.close).toHaveBeenNthCalledWith(1, "provider_closed");
+    expect(orchestrators[1]!.close).not.toHaveBeenCalled();
+    expect(endCall).not.toHaveBeenCalled();
   });
 
   it("is refused for a bot that is not the caller's", async () => {
