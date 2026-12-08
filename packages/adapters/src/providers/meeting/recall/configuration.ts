@@ -26,7 +26,7 @@ export async function configuredRecallMeeting(source: NodeJS.ProcessEnv) {
       const clientSecret = source[clientSecretVar]?.trim();
       if (!clientId && !clientSecret) return [];
       if (!clientId || !clientSecret) {
-        throw new Error("The meeting calendar needs an OAuth client ID and secret");
+        throw new Error(`${clientIdVar} and ${clientSecretVar} must be set together`);
       }
       return [{ platform, clientId, clientSecret }];
     },

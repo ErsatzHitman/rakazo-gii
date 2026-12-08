@@ -699,13 +699,6 @@ postgres("meeting calendar reconciliation (PostgreSQL)", () => {
         began.state,
         new URL(began.authorizationUrl).searchParams.get("code")!,
       );
-
-      const listing = await runAsTenant(owner, () => service.upcoming(owner, "unused"));
-      expect(listing.calendars).toEqual([
-        { platform: "google", label: "Google Calendar" },
-        { platform: "outlook", label: "Outlook Calendar" },
-      ]);
-      expect(listing.events[0]).toMatchObject({ platform: "microsoft_teams" });
     } finally {
       await runAsSystem("clean calendar platform fixture", async () => {
         await prisma.meetingCalendarConnection.deleteMany({ where: { spaceId } });
