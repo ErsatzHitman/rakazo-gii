@@ -21,13 +21,12 @@ export async function configuredRecallMeeting(source: NodeJS.ProcessEnv) {
 
   const clients = (Object.keys(calendarPlatforms) as MeetingCalendarPlatform[]).flatMap(
     (platform) => {
-      const { clientIdVar, clientSecretVar } = calendarPlatforms[platform];
-      const clientId = source[clientIdVar]?.trim();
-      const clientSecret = source[clientSecretVar]?.trim();
+      const { client, clientSettings } = calendarPlatforms[platform];
+      const registered = client(source);
+      const clientId = registered.id?.trim();
+      const clientSecret = registered.secret?.trim();
       if (!clientId && !clientSecret) return [];
-      if (!clientId || !clientSecret) {
-        throw new Error(`${clientIdVar} and ${clientSecretVar} must be set together`);
-      }
+      if (!clientId || !clientSecret) throw new Error(`${clientSettings} must be set together`);
       return [{ platform, clientId, clientSecret }];
     },
   );
