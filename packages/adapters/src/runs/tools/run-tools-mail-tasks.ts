@@ -1,8 +1,7 @@
 import { MAIL_BODY_MAX } from "@rakazo/adapter-kit";
 import type { ActionApprovalRule } from "@rakazo/core";
 import { deadlineSignal } from "@rakazo/core";
-import { listApprovalRules, recordUsage } from "@rakazo/db";
-import { mailTaskChecker } from "../../mail-tasks/mail-task-check.js";
+import { listApprovalRules } from "@rakazo/db";
 import { mailTaskHandle } from "../../mail-tasks/mail-task-handle.js";
 import type { RoundMessage } from "../../mail-tasks/mail-task-record.js";
 import { recordMailTaskRound } from "../../mail-tasks/mail-task-record.js";
@@ -28,10 +27,11 @@ import {
 import type { RunContext } from "../assembly/run-context.js";
 import { argsError } from "../turn/tool-args.js";
 import { refusal } from "../turn/tool-refusal.js";
+import { mailTaskChecker } from "./run-mail-task-checker.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { notesEnv } from "./run-tools-office.js";
 
-/** Bounds the independent check, so a slow decision model never holds the briefing back. */
+/** Bounds the independent check, so a slow check model never holds the briefing back. */
 const CHECK_DEADLINE_MS = 90_000;
 /** Mail that came in after the note was read pushes older messages out of a short listing. */
 const LISTING_SLACK = 10;
@@ -95,19 +95,7 @@ async function recordMailTasks(ctx: RunContext, call: ToolCall) {
   if (!inbox) return call.finish(refusal("mail_unavailable", MAIL_TASKS_UNAVAILABLE));
 
   const operationId = `mail-task-check:${runId}`;
-  const checker = mailTaskChecker(process.env, {
-    onUsage: (event) =>
-      recordUsage(deps.prisma, event, {
-        spaceId: run.spaceId,
-        userId: run.userId,
-        botId: bot.id,
-        runId,
-        parentRunId: runId,
-        operationId,
-        operationKind: "setup",
-        fundingSource: "operator",
-      }),
-  });
+  const checker = await mailTaskChecker(ctx, operationId);
   const reader = new NotesReader(env);
   const [authority, today] = await Promise.all([
     loadNotesAuthority(ctx),

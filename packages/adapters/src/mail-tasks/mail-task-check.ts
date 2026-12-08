@@ -1,12 +1,7 @@
-import type {
-  AdapterContext,
-  DecisionProvider,
-  DecisionProviderOptions,
-  DecisionResult,
-} from "@rakazo/adapter-kit";
+import type { AdapterContext, DecisionProvider, DecisionResult } from "@rakazo/adapter-kit";
 import { DecisionProviderError } from "@rakazo/adapter-kit";
 import { mapConcurrent } from "@rakazo/core";
-import { configuredDecisionModel, passConfidenceFloor } from "../approvals/decision-models.js";
+import { passConfidenceFloor } from "../approvals/decision-models.js";
 import type { DecisionCalibration } from "../approvals/model-descriptor.js";
 import { MAIL_TASK_KIND_QUESTIONS, MAIL_TASK_QUESTIONS } from "./mail-task-check.prompt.js";
 
@@ -31,25 +26,6 @@ export type MailTaskChecker = {
 
 const CHECK_CONCURRENCY = 4;
 const MAX_TASKS = 4;
-
-/** Only a decision model the deployment itself configured; the owner's mail never goes to another. */
-export function mailTaskChecker(
-  env: NodeJS.ProcessEnv,
-  options: Pick<DecisionProviderOptions, "onUsage" | "callObserver">,
-): MailTaskChecker | undefined {
-  const descriptor = configuredDecisionModel(env);
-  const apiKey = descriptor?.deploymentApiKey(env);
-  if (!descriptor || !apiKey) return undefined;
-  return {
-    provider: descriptor.create({
-      ...options,
-      apiKey,
-      ...(descriptor.dataRetentionControl ? { zeroDataRetention: true } : {}),
-    }),
-    model: descriptor.id,
-    calibration: descriptor.calibration,
-  };
-}
 
 function expectationFrom(result: DecisionResult, floor: number): MailTaskCheckResult {
   const count = result.answers.tasks;

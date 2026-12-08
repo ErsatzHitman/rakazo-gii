@@ -3,7 +3,7 @@ import { DecisionProviderError } from "@rakazo/adapter-kit";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import type { MailForCheck, MailTaskChecker } from "./mail-task-check.js";
-import { checkMailTasks, mailTaskChecker } from "./mail-task-check.js";
+import { checkMailTasks } from "./mail-task-check.js";
 
 const context: AdapterContext = {
   operationId: "op",
@@ -115,20 +115,5 @@ describe("checkMailTasks", () => {
     expect(decide).toHaveBeenCalledTimes(4);
     for (const gate of gates) gate.resolve();
     expect((await done).size).toBe(6);
-  });
-});
-
-describe("mailTaskChecker", () => {
-  it("is absent without a configured decision key", () => {
-    expect(mailTaskChecker({}, {})).toBeUndefined();
-  });
-
-  it.each([
-    ["TYPESAFE_API_KEY", "jev-1.14"],
-    ["OPENROUTER_API_KEY", "typesafe/jev-1.14"],
-  ])("is built from %s", (variable, model) => {
-    const checker = mailTaskChecker({ [variable]: "fake-key" }, {});
-    expect(checker?.model).toBe(model);
-    expect(checker?.calibration).toEqual(calibration);
   });
 });

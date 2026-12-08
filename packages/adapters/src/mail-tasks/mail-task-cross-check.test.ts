@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MailTaskCheckResult, MailTaskExpectation, MailTaskKind } from "./mail-task-check.js";
 import type { MailClaim } from "./mail-task-cross-check.js";
-import { crossCheckMail, settles } from "./mail-task-cross-check.js";
+import { crossCheckMail } from "./mail-task-cross-check.js";
 
 const checked = (
   tasks: number,
@@ -62,13 +62,5 @@ describe("crossCheckMail", () => {
     expect(
       crossCheckMail(claim(["meeting"]), checked(2, ["meeting", "follow_up"])).missingKinds,
     ).toEqual(["follow_up"]);
-  });
-
-  it("holds only a missing verdict", () => {
-    expect(
-      (["agreed", "extra", "missing", "unresolved", "unchecked"] as const).filter(
-        (verdict) => !settles(verdict),
-      ),
-    ).toEqual(["missing"]);
   });
 });

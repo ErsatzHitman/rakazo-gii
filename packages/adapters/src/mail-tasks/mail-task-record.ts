@@ -10,7 +10,7 @@ import type {
 } from "./mail-task-check.js";
 import { checkMailTasks } from "./mail-task-check.js";
 import type { ClaimedTask, MailTaskVerdict } from "./mail-task-cross-check.js";
-import { crossCheckMail, settles } from "./mail-task-cross-check.js";
+import { crossCheckMail } from "./mail-task-cross-check.js";
 import {
   MAIL_TASKS_LOOK_AGAIN,
   MAIL_TASKS_NOT_RECORDED,
@@ -55,9 +55,9 @@ function commitment(message: RoundMessage, task: ClaimedTask): NoteEntry {
 /**
  * One call of record_mail_tasks. The text checked is `inbox`, read by the system, never text the
  * model passes. A first call judges every message (one the model left out claims no tasks); a call
- * with messages marked `recheck` judges only those. A message settles when the independent check
- * agrees, finds the model found more, or cannot judge it; a message where the check expects more is
- * held until the model has looked again, and what is still short after that is recorded and flagged.
+ * with messages marked `recheck` judges only those. Every call records the tasks it lists, so
+ * nothing found is lost if the model never looks again. A message where the check expects more is
+ * marked missing and the model is asked to re-read it; what is still short after that is flagged.
  */
 export async function recordMailTaskRound(input: {
   inbox: readonly RoundMessage[];
@@ -86,7 +86,7 @@ export async function recordMailTaskRound(input: {
     const claim = claimed.get(message.id);
     const check = checks.get(message.id) ?? { status: "unchecked", reason: "not_configured" };
     const { verdict, expected, missingKinds } = crossCheckMail(claim, check);
-    const tasks = settles(verdict) ? (claim?.tasks ?? []) : [];
+    const tasks = claim?.tasks ?? [];
     entries.push(...tasks.map((task) => ({ message: index, entry: commitment(message, task) })));
     return {
       id: message.id,

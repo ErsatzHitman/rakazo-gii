@@ -84,7 +84,7 @@ const round = (
 };
 
 describe("recordMailTaskRound", () => {
-  it("records what both checks agree on, holds a message the check expects more of, and counts an omitted one", async () => {
+  it("records what each message was listed with, marks a message the check expects more of as missing, and counts an omitted one", async () => {
     const { recorded, run } = round({
       inbox: [mail("a"), mail("b"), mail("c")],
       claims: [
@@ -106,7 +106,7 @@ describe("recordMailTaskRound", () => {
     const result = await run();
     expect(result.messages).toEqual([
       { id: "a", verdict: "agreed", recorded: 2 },
-      { id: "b", verdict: "missing", recorded: 0, expected: 2, missingKinds: ["deadline"] },
+      { id: "b", verdict: "missing", recorded: 1, expected: 2, missingKinds: ["deadline"] },
       { id: "c", verdict: "missing", recorded: 0, expected: 1, missingKinds: ["follow_up"] },
     ]);
     expect(result.note).toContain("recheck");
@@ -130,8 +130,26 @@ describe("recordMailTaskRound", () => {
           due: "2026-12-12",
           thread: "thread-a",
         },
+        expect.objectContaining({ to: "Ana", what: "Reply to Bo", thread: "thread-b" }),
       ],
     ]);
+  });
+
+  it("records the re-read list of a missing message", async () => {
+    const reply = task("Reply to Bo", "follow_up");
+    const pay = task("Pay Bo", "deadline");
+    const checker = checkerExpecting({ a: { tasks: "2", yes: ["follow_up", "deadline"] } });
+    const first = round({ inbox: [mail("a")], claims: [{ id: "a", tasks: [reply] }], checker });
+    expect((await first.run()).messages).toEqual([
+      { id: "a", verdict: "missing", recorded: 1, expected: 2, missingKinds: ["deadline"] },
+    ]);
+
+    const again = round({
+      inbox: [mail("a")],
+      claims: [{ id: "a", tasks: [reply, pay], recheck: true }],
+      checker,
+    });
+    expect((await again.run()).messages).toEqual([{ id: "a", verdict: "agreed", recorded: 2 }]);
   });
 
   it("judges only the messages marked recheck, records what is still short and flags it", async () => {
@@ -143,21 +161,21 @@ describe("recordMailTaskRound", () => {
           tasks: [task("Reply to Bo", "follow_up"), task("Pay Bo", "deadline")],
           recheck: true,
         },
-        { id: "b", tasks: [], recheck: true },
+        { id: "b", tasks: [task("Call Cy", "follow_up")], recheck: true },
       ],
       checker: checkerExpecting({
         a: { tasks: "2", yes: ["follow_up", "deadline"] },
-        b: { tasks: "1", yes: ["deadline"] },
+        b: { tasks: "2", yes: ["follow_up", "deadline"] },
       }),
     });
     const result = await run();
     expect(result.messages).toEqual([
       { id: "a", verdict: "agreed", recorded: 2 },
-      { id: "b", verdict: "unresolved", recorded: 0, expected: 1, missingKinds: ["deadline"] },
+      { id: "b", verdict: "unresolved", recorded: 1, expected: 2, missingKinds: ["deadline"] },
     ]);
     expect(result.note).toContain("unresolved");
     expect(result.note).not.toContain("recheck set");
-    expect(recorded).toHaveLength(1);
+    expect(recorded.flat()).toHaveLength(3);
   });
 
   it("records the tasks of a message the check could not judge, and none for an empty list", async () => {

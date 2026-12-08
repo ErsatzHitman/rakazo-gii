@@ -1,6 +1,6 @@
-import type { AgentRuntimeEvent, AutoReviewProvider } from "@rakazo/adapter-kit";
+import type { AgentRuntimeEvent, AutoReviewProvider, DecisionProvider } from "@rakazo/adapter-kit";
 import { recordUsage } from "@rakazo/db";
-import type { AutoReviewChecker } from "../../approvals/auto-review.js";
+import type { AutoReviewChecker, LlmAutoReviewOptions } from "../../approvals/auto-review.js";
 import {
   autoReviewTimeoutMs,
   includedReviewChecker,
@@ -11,6 +11,7 @@ import { createAutoReviewProvider } from "../../approvals/auto-review-factory.js
 import { CheckerConnectionUnavailableError } from "../../approvals/auto-review-failures.js";
 import { DecisionAutoReviewProvider } from "../../approvals/decision-auto-review.js";
 import { decisionModel } from "../../approvals/decision-models.js";
+import type { DecisionModelDescriptor } from "../../approvals/model-descriptor.js";
 import { operatorReviewObserver } from "../../approvals/operator-review-usage.js";
 import { DataRetentionRefusedError } from "../../models/endpoints/data-retention.js";
 import {
@@ -27,28 +28,44 @@ export async function includedAutoReviewChecker(
   return includedReviewChecker(await modelCreditBillingEnabled(deps));
 }
 
-/** The Auto Review provider that judges a run's action with one checker choice. */
-export async function autoReviewCheckerProvider(
+type CheckerScope = {
+  runId: string;
+  spaceId: string;
+  userId: string;
+  botId: string;
+  threadId: string;
+  /** Names the checker's usage records. */
+  operationId: string;
+};
+type CheckerSetup = {
+  memberChecker: boolean;
+  registerSecrets: (values: string[]) => void;
+  /** Keep requests to a decision model on hosts that retain no prompts, where it has the control. */
+  zeroDataRetention?: boolean;
+};
+
+/** A checker choice resolved to a connection that can answer, by the protocol its model speaks. */
+export type ResolvedChecker =
+  | {
+      protocol: "verifier";
+      kind: "jev" | "scripted";
+      callObserver: ReturnType<typeof operatorReviewObserver> | undefined;
+      onUsage:
+        | ((event: Extract<AgentRuntimeEvent, { type: "usage" }>) => Promise<unknown>)
+        | undefined;
+    }
+  | { protocol: "decisions"; descriptor: DecisionModelDescriptor; provider: DecisionProvider }
+  | { protocol: "chat"; llm: LlmAutoReviewOptions };
+
+/** Finds the connection, funding and usage recording for one checker choice. */
+export async function resolveChecker(
   deps: ExecutorDeps,
-  scope: {
-    runId: string;
-    spaceId: string;
-    userId: string;
-    botId: string;
-    threadId: string;
-    /** Names the reviewed action on the review's usage records. */
-    operationId: string;
-  },
-  options: {
-    injectedReview?: AutoReviewProvider;
-    memberChecker: boolean;
-    registerSecrets: (values: string[]) => void;
-  },
+  scope: CheckerScope,
+  options: CheckerSetup,
   checker: AutoReviewChecker,
-): Promise<AutoReviewProvider> {
+): Promise<ResolvedChecker> {
   const { runId, spaceId, userId, botId, threadId, operationId } = scope;
-  const { injectedReview, memberChecker, registerSecrets } = options;
-  if (injectedReview) return injectedReview;
+  const { memberChecker, registerSecrets } = options;
   const deploymentChoice = !memberChecker && !checker.credentialId && !checker.creditOfferingId;
   const kind =
     memberChecker || (checker.provider !== "jev" && checker.provider !== "scripted")
@@ -100,10 +117,12 @@ export async function autoReviewCheckerProvider(
       fundingSource: operatorFunded ? "operator" : "customer",
     });
   if (kind === "jev" || kind === "scripted") {
-    return createAutoReviewProvider(kind, {
+    return {
+      protocol: "verifier",
+      kind,
       callObserver: operatorObserver,
       onUsage: operatorFunded ? undefined : onUsage,
-    });
+    };
   }
   if (
     (memberChecker || checker.credentialId) &&
@@ -138,19 +157,22 @@ export async function autoReviewCheckerProvider(
     throw new DataRetentionRefusedError("Selected checker cannot restrict data retention");
   }
   if (decision)
-    return new DecisionAutoReviewProvider({
+    return {
+      protocol: "decisions",
+      descriptor: decision,
       provider: decision.create({
         apiKey: deploymentKey ?? judgeKey?.apiKey ?? "",
-        ...(judgeKey?.zeroDataRetention ? { zeroDataRetention: true } : {}),
+        ...(judgeKey?.zeroDataRetention ||
+        (options.zeroDataRetention && decision.dataRetentionControl)
+          ? { zeroDataRetention: true }
+          : {}),
         callObserver,
         onUsage: operatorFunded ? undefined : onUsage,
       }),
-      providerId: checker.provider,
-      model: checker.model,
-      calibration: decision.calibration,
-    });
+    };
   if (!judgeKey) throw new CheckerConnectionUnavailableError();
-  return createAutoReviewProvider("llm", {
+  return {
+    protocol: "chat",
     llm: {
       onUsage,
       runtime: deps.runtime,
@@ -185,5 +207,29 @@ export async function autoReviewCheckerProvider(
       threadId,
       timeoutMs: autoReviewTimeoutMs(),
     },
-  });
+  };
+}
+
+/** The Auto Review provider that judges a run's action with one checker choice. */
+export async function autoReviewCheckerProvider(
+  deps: ExecutorDeps,
+  scope: CheckerScope,
+  options: CheckerSetup & { injectedReview?: AutoReviewProvider },
+  checker: AutoReviewChecker,
+): Promise<AutoReviewProvider> {
+  if (options.injectedReview) return options.injectedReview;
+  const resolved = await resolveChecker(deps, scope, options, checker);
+  if (resolved.protocol === "verifier")
+    return createAutoReviewProvider(resolved.kind, {
+      callObserver: resolved.callObserver,
+      onUsage: resolved.onUsage,
+    });
+  if (resolved.protocol === "decisions")
+    return new DecisionAutoReviewProvider({
+      provider: resolved.provider,
+      providerId: checker.provider,
+      model: checker.model,
+      calibration: resolved.descriptor.calibration,
+    });
+  return createAutoReviewProvider("llm", { llm: resolved.llm });
 }

@@ -6,7 +6,7 @@ export type MailTaskVerdict = "agreed" | "extra" | "missing" | "unresolved" | "u
 
 /**
  * Compares what the model extracted with what the decision model expects. A shortfall the model
- * has already been asked to re-read is `unresolved`: it is recorded and flagged, not held again.
+ * has already been asked to re-read is `unresolved`: it is flagged, not asked about again.
  */
 export function crossCheckMail(
   claim: MailClaim | undefined,
@@ -24,9 +24,4 @@ export function crossCheckMail(
     if (claimed.length > expected.tasks) return { verdict: "extra", expected, missingKinds };
   }
   return { verdict: claim?.recheck ? "unresolved" : "missing", expected, missingKinds };
-}
-
-/** Whether the message's tasks may be recorded now; `missing` waits for the model to re-read it. */
-export function settles(verdict: MailTaskVerdict): boolean {
-  return verdict !== "missing";
 }
