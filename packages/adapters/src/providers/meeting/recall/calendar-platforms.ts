@@ -10,9 +10,10 @@ interface CalendarPlatformDescriptor {
   redeemScope?: string;
   /** Token errors that mean this sign-in is spent, so the person should start it again. */
   rejections: readonly string[];
-  /** Environment variables holding the OAuth client the operator registered. */
-  clientIdVar: string;
-  clientSecretVar: string;
+  /** The OAuth client the operator registered, read by name so the settings scan finds it. */
+  client: (env: NodeJS.ProcessEnv) => { id?: string; secret?: string };
+  /** The two settings, named in the error when only one is set. */
+  clientSettings: string;
 }
 
 const outlookScope = "offline_access openid email https://graph.microsoft.com/Calendars.Read";
@@ -26,8 +27,11 @@ export const calendarPlatforms: Record<MeetingCalendarPlatform, CalendarPlatform
       "https://www.googleapis.com/auth/calendar.events.readonly https://www.googleapis.com/auth/userinfo.email",
     authorizeParams: { access_type: "offline", prompt: "consent" },
     rejections: ["invalid_grant", "access_denied"],
-    clientIdVar: "MEETING_CALENDAR_CLIENT_ID",
-    clientSecretVar: "MEETING_CALENDAR_CLIENT_SECRET",
+    client: (env) => ({
+      id: env.MEETING_CALENDAR_CLIENT_ID,
+      secret: env.MEETING_CALENDAR_CLIENT_SECRET,
+    }),
+    clientSettings: "MEETING_CALENDAR_CLIENT_ID and MEETING_CALENDAR_CLIENT_SECRET",
   },
   outlook: {
     recallPlatform: "microsoft_outlook",
@@ -37,7 +41,10 @@ export const calendarPlatforms: Record<MeetingCalendarPlatform, CalendarPlatform
     authorizeParams: { response_mode: "query" },
     redeemScope: outlookScope,
     rejections: ["invalid_grant", "interaction_required", "consent_required", "access_denied"],
-    clientIdVar: "MEETING_CALENDAR_OUTLOOK_CLIENT_ID",
-    clientSecretVar: "MEETING_CALENDAR_OUTLOOK_CLIENT_SECRET",
+    client: (env) => ({
+      id: env.MEETING_CALENDAR_OUTLOOK_CLIENT_ID,
+      secret: env.MEETING_CALENDAR_OUTLOOK_CLIENT_SECRET,
+    }),
+    clientSettings: "MEETING_CALENDAR_OUTLOOK_CLIENT_ID and MEETING_CALENDAR_OUTLOOK_CLIENT_SECRET",
   },
 };
