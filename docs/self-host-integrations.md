@@ -12,7 +12,7 @@ restart both.
 | `WEB_PROVIDER` | Search configuration                                                                                                                                                                 | Page reading      |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
 | `keyless-http` | Default. No key required.                                                                                                                                                            | Local Readability |
-| `parallel`     | [Parallel MCP](https://docs.parallel.ai/integrations/mcp/quickstart) in Fast mode. Set `PARALLEL_API_KEY` for account rate limits and billing. Anonymous requests have lower limits. | Parallel          |
+| `parallel`     | [Parallel Search MCP](https://docs.parallel.ai/integrations/mcp/search-mcp) at `https://search.parallel.ai/mcp`, Fast mode. Set `PARALLEL_API_KEY` for account limits.               | Parallel          |
 | `keenable`     | [Keenable MCP](https://docs.keenable.ai). Set `KEENABLE_API_KEY` for higher limits.                                                                                                  | Keenable          |
 | `brave`        | [Brave LLM Context](https://api-dashboard.search.brave.com/documentation/services/llm-context). Set `WEB_SEARCH_API_KEY` to a Brave key.                                             | Local Readability |
 | `exa`          | [Exa Search](https://exa.ai/docs/reference/search). Set `WEB_SEARCH_API_KEY` to an Exa key.                                                                                          | Local Readability |
@@ -22,6 +22,9 @@ restart both.
 The selected service receives search queries. When Parallel or Keenable also reads pages,
 it receives the requested URLs. Provider errors are returned to the bot, and bots keep
 their own disabled-tool settings. Remove `WEB_PROVIDER` to restore the default.
+
+Parallel session IDs are an HMAC of internal IDs keyed by `ENCRYPTION_KEY`, so rotating that
+secret resets them.
 
 ## Self-hosted memory
 
