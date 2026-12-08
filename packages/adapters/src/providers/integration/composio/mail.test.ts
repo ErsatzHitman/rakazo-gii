@@ -246,6 +246,22 @@ describe("the last day of inbox mail", () => {
     expect(second).not.toHaveProperty("thread");
   });
 
+  it("leaves no markup behind when a tag hides inside another", async () => {
+    const content = "Hi <scr<script></script>ipt>alert(1)</script> and <<!-- x -->!-- note -->";
+    const proxy = vi.fn(async (_request: Request) => ({
+      status: 200,
+      data: { value: [inboxMessage("a", { body: { contentType: "html", content } })] },
+    }));
+    const answer = await executeConnectedInbox(
+      proxy,
+      outlook,
+      { sinceMs: day, total: 5, bodies: true },
+      now,
+    );
+    if (answer.status !== "ok") throw new Error("expected ok");
+    expect(answer.messages[0]?.body).not.toMatch(/<script|<!--/iu);
+  });
+
   it("leaves body and thread off a listing that did not ask for them", async () => {
     const { result } = read([
       inboxMessage("a", { body: { content: "Full body" }, conversationId: "conv-1" }),

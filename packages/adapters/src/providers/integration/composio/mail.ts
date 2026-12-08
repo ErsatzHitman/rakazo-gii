@@ -147,15 +147,24 @@ const LINE_END_TAG = /<br\s*\/?>|<\/(?:p|div|tr|li|h[1-6])\s*>/giu;
 const MARKUP =
   /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<\/?[A-Za-z][A-Za-z0-9]*(?:\s[^>]*)?\/?>/giu;
 
+/** Markup removed until none is left, so a tag hidden inside another cannot survive one pass. */
+function withoutMarkup(value: string): string {
+  let text = value;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(MARKUP, "");
+  } while (text !== previous);
+  return text;
+}
+
 /**
  * A body as plain text: markup and control characters other than line breaks removed, runs of
  * spaces and blank lines collapsed, cut to the body limit. Graph is asked for text already, so
  * markup is only stripped where a mailbox answers in HTML anyway.
  */
 const plainBody = (value: string) =>
-  value
-    .replace(LINE_END_TAG, "\n")
-    .replace(MARKUP, "")
+  withoutMarkup(value.replace(LINE_END_TAG, "\n"))
     .replace(/\r\n?/gu, "\n")
     .replace(/[^\P{Cc}\n]/gu, " ")
     .replace(/[^\S\n]+/gu, " ")
