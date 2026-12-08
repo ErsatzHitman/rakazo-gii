@@ -461,4 +461,24 @@ describePostgres("the morning briefing at its time (PostgreSQL)", () => {
     });
     await expect(scheduleRoutineRetry(executorDeps(), other.run, error)).resolves.toBe(false);
   });
+
+  it("does not retry a briefing that already recorded mail tasks, which a retry would list twice", async () => {
+    const routine = await briefing({ nextRunAt: new Date(Date.now() + 20 * HOUR) });
+    const { run } = await failedRun(
+      routine.id,
+      MORNING_BRIEFING_PROMPT + briefingTaskText(briefingNote(facts("Event"))),
+    );
+    await appendEvent(system, {
+      spaceId: owner.spaceId,
+      threadId: owner.threadId,
+      botId: owner.botId,
+      runId: run.id,
+      type: "agent.tool.called",
+      payload: { name: "record_mail_tasks" },
+    });
+    await expect(
+      scheduleRoutineRetry(executorDeps(), run, new TransientModelError("busy")),
+    ).resolves.toBe(false);
+    await system.routine.delete({ where: { id: routine.id } });
+  });
 });

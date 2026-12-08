@@ -92,9 +92,14 @@ separate decision model reads the same email and says how many tasks it expects 
 When the two disagree, the assistant is asked to read that email again, and anything still
 unsettled is mentioned in the briefing as possibly holding more tasks. If no decision model is
 configured, the tasks are recorded after the assistant's own pass alone. The decision model is
-the deployment's own, set up as in [included action checks](included-action-checks.md); your
-email is never sent to a decision model the deployment did not configure. Without a connected mailbox, or when others can
-read the Space, the briefing reads no mail and records nothing.
+the deployment's own, set up as in [included action checks](included-action-checks.md), so a
+deployment that has a key for it there also sends the text of recent email (up to 4,000
+characters each) to that model for this check, with zero data retention where the host offers it.
+Your email is never sent to a decision model the deployment did not configure. When the check
+cannot judge a message, or the notes cannot hold a task, or more than 20 messages arrived in the
+day, the briefing says so briefly. Existing briefings keep the time they already have. Without a
+connected mailbox, or when others can read the Space, the briefing reads no mail and records
+nothing.
 
 ## Test, pause and review
 

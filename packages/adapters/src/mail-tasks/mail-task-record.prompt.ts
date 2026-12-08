@@ -6,6 +6,15 @@ export const MAIL_TASKS_LOOK_AGAIN =
 export const MAIL_TASKS_UNRESOLVED =
   "Messages marked unresolved are recorded, but may hold more tasks than you found. Mention them briefly under Needs you.";
 
+export const MAIL_TASKS_UNCHECKED =
+  "Messages marked unchecked are recorded from your reading alone, because the independent check could not judge them. Say so briefly under Needs you.";
+
+export const MAIL_TASKS_NOT_RECORDED =
+  "A message with notRecorded had tasks the notes could not hold, so they are not on the task list. Say so briefly under Needs you.";
+
+export const MAIL_TASKS_OLDER_MAIL =
+  "Older mail from the last 24 hours was not read for tasks. Say so briefly under Needs you.";
+
 export const MAIL_TASKS_UNKNOWN_MESSAGE = "No message with this id is in the briefing note.";
 
 export const MAIL_TASKS_UNAVAILABLE =

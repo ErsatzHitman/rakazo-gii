@@ -1,8 +1,10 @@
 import type { AdapterContext, DecisionProvider } from "@rakazo/adapter-kit";
+import { DecisionProviderError } from "@rakazo/adapter-kit";
 import { describe, expect, it, vi } from "vitest";
+import { MAX_ENTRIES_PER_RECORD } from "../office-notes/office-notes-store.js";
 import type { MailTaskChecker } from "./mail-task-check.js";
 import type { RoundMessage } from "./mail-task-record.js";
-import { RECORD_BATCH, recordMailTaskRound } from "./mail-task-record.js";
+import { recordMailTaskRound } from "./mail-task-record.js";
 
 const context: AdapterContext = {
   operationId: "op",
@@ -57,9 +59,15 @@ function checkerExpecting(
   };
 }
 
-const round = (input: Partial<Parameters<typeof recordMailTaskRound>[0]>) => {
+const round = (
+  input: Partial<Parameters<typeof recordMailTaskRound>[0]>,
+  refuses: (entry: unknown) => boolean = () => false,
+) => {
   const recorded: unknown[][] = [];
-  const record = vi.fn(async (entries: unknown[]) => void recorded.push(entries));
+  const record = vi.fn(async (entries: unknown[]) => {
+    recorded.push(entries);
+    return entries.map((entry) => !refuses(entry));
+  });
   return {
     recorded,
     record,
@@ -185,6 +193,47 @@ describe("recordMailTaskRound", () => {
     expect(recorded).toEqual([]);
   });
 
+  it("counts tasks the notes refused as not recorded, so the briefing can say so", async () => {
+    const { run } = round(
+      {
+        inbox: [mail("a"), mail("b")],
+        claims: [
+          { id: "a", tasks: [task("Reply to Bo", "follow_up"), task("Pay Bo", "deadline")] },
+          { id: "b", tasks: [task("Call Cy", "follow_up")] },
+        ],
+      },
+      (entry) => (entry as { what: string }).what === "Pay Bo",
+    );
+    const result = await run();
+    expect(result.messages).toEqual([
+      { id: "a", verdict: "unchecked", recorded: 1, notRecorded: 1 },
+      { id: "b", verdict: "unchecked", recorded: 1 },
+    ]);
+    expect(result.note).toContain("notRecorded");
+  });
+
+  it("says a configured check could not judge a message, and that older mail was not read", async () => {
+    const failing: MailTaskChecker = {
+      provider: {
+        decide: async () => {
+          throw new DecisionProviderError("unavailable");
+        },
+      },
+      model: "fake-model",
+      calibration: { confidenceScale: "linear", minPassProbability: 0.75 },
+    };
+    const { run } = round({
+      inbox: [mail("a")],
+      claims: [{ id: "a", tasks: [task("Reply to Bo", "follow_up")] }],
+      checker: failing,
+      olderMail: true,
+    });
+    const result = await run();
+    expect(result.messages).toEqual([{ id: "a", verdict: "unchecked", recorded: 1 }]);
+    expect(result.note).toContain("unchecked");
+    expect(result.note).toContain("Older mail");
+  });
+
   it("records in batches the notes store accepts", async () => {
     const tasks = Array.from({ length: 8 }, (_, index) => task(`Task ${index}`, "other"));
     const { recorded, run } = round({
@@ -195,6 +244,9 @@ describe("recordMailTaskRound", () => {
       ],
     });
     await run();
-    expect(recorded.map((batch) => batch.length)).toEqual([RECORD_BATCH, 16 - RECORD_BATCH]);
+    expect(recorded.map((batch) => batch.length)).toEqual([
+      MAX_ENTRIES_PER_RECORD,
+      16 - MAX_ENTRIES_PER_RECORD,
+    ]);
   });
 });
