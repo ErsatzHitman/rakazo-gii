@@ -1,4 +1,5 @@
 import type { ConnectorTool } from "@rakazo/adapter-kit";
+import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { describe, expect, it, vi } from "vitest";
 import {
   assertConnectorToolArgs,
@@ -656,6 +657,12 @@ describe("lazy tool catalog", () => {
     expect(() =>
       parseConnectorToolArgs(schema, coerceToolArgs(schema, args) as Record<string, unknown>),
     ).toThrow(/invalid/i);
+  });
+
+  it("reads a long run of digits that is not a number in linear time", () => {
+    const schema = { type: "object", properties: { ratio: { type: "number" } } };
+    const ratio = `${"0".repeat(100_000)}x`;
+    expectLinearTime(() => coerceToolArgs(schema, { ratio }));
   });
 
   it("stops coercing a self-referencing union after a bounded number of steps", () => {
