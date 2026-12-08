@@ -3604,6 +3604,7 @@ model MeetingCalendarAuthorization {
   botId     String?
   expiresAt DateTime
   sessionId String?
+  platform  String?
 
   @@unique([spaceId, userId])
   @@map("meeting_calendar_authorizations")

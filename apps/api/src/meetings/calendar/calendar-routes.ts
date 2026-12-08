@@ -49,7 +49,13 @@ export function meetingCalendarRoutes(ctx: RouterContext) {
       }),
       upcoming: authed.meetingCalendar.upcoming.handler(async ({ context: { actor }, input }) => {
         if (!deps.meetingCalendar)
-          return { available: false, connected: false, calendarLabel: "", events: [] };
+          return {
+            available: false,
+            connected: false,
+            calendars: [],
+            calendarLabel: "",
+            events: [],
+          };
         await repos.getBot(actor, input.botId);
         return deps.meetingCalendar.upcoming(actor, input.botId);
       }),
@@ -60,8 +66,8 @@ export function meetingCalendarRoutes(ctx: RouterContext) {
             actor,
             input.client,
             input.client === "desktop"
-              ? { loopbackPort: input.loopbackPort, sessionId }
-              : { botId: input.botId },
+              ? { loopbackPort: input.loopbackPort, sessionId, platform: input.platform }
+              : { botId: input.botId, platform: input.platform },
           );
         },
       ),

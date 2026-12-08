@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import type { MeetingCalendarPlatform } from "@rakazo/contracts";
 import { showCalendarStatusRetry } from "@rakazo/core";
 import type { MeetingCalendarAction } from "@rakazo/i18n/meeting";
 import {
@@ -36,7 +37,10 @@ import { errorDetails } from "../../../lib/query/user-error";
 import { useEventListener } from "../../../lib/use-event-listener";
 
 type Selection = { eventId: string; action: MeetingCalendarAction };
-type Action = Selection | { action: "connect" | "disconnect" };
+type Action =
+  | Selection
+  | { action: "connect"; platform: MeetingCalendarPlatform }
+  | { action: "disconnect" };
 
 export function MeetingCalendar({
   botId,
@@ -66,7 +70,7 @@ export function MeetingCalendar({
           const controller = new AbortController();
           connect.current = controller;
           try {
-            return await connectMeetingCalendar(rpc, botId, controller.signal);
+            return await connectMeetingCalendar(rpc, botId, input.platform, controller.signal);
           } finally {
             if (connect.current === controller) connect.current = undefined;
           }
@@ -229,14 +233,18 @@ export function MeetingCalendar({
                   meetings your bot joins.
                 </Trans>
               </p>
-              <Button
-                className="self-start"
-                size="sm"
-                disabled={save.pending}
-                onClick={() => save.run({ action: "connect" })}
-              >
-                <Trans>Connect {list.data.calendarLabel}</Trans>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                {list.data.calendars.map((calendar) => (
+                  <Button
+                    key={calendar.platform}
+                    size="sm"
+                    disabled={save.pending}
+                    onClick={() => save.run({ action: "connect", platform: calendar.platform })}
+                  >
+                    <Trans>Connect {calendar.label}</Trans>
+                  </Button>
+                ))}
+              </div>
             </>
           )}
         </div>

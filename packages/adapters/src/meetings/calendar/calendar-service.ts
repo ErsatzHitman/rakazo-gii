@@ -7,7 +7,7 @@ import type {
 } from "@rakazo/adapter-kit";
 import { MeetingCalendarScheduleRejected, RetryJobLaterError } from "@rakazo/adapter-kit";
 import type { Actor, MeetingCalendarUpcoming } from "@rakazo/contracts";
-import { ClientError, deadlineSignal } from "@rakazo/core";
+import { ClientError, deadlineSignal, meetingCalendarChoices } from "@rakazo/core";
 import type { HeldLease, Prisma, PrismaClient } from "@rakazo/db";
 import { assertLeaseHeld, LeaseHeldError, runAsSystem, withLease } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
@@ -80,8 +80,9 @@ export class MeetingCalendarService {
   async upcoming(actor: Owner, botId: string): Promise<MeetingCalendarUpcoming> {
     const { provider, prisma } = this.options;
     if (!this.available(actor.spaceId)) {
-      return { available: false, connected: false, calendarLabel: "", events: [] };
+      return { available: false, connected: false, calendars: [], calendarLabel: "", events: [] };
     }
+    const calendars = meetingCalendarChoices(provider.platforms);
     const connection = await this.connection(actor);
     const calendar = {
       available: true,
@@ -90,7 +91,8 @@ export class MeetingCalendarService {
         connection && !connection.externalCalendarId && !connection.disconnecting,
       ),
       disconnecting: connection?.disconnecting ?? false,
-      calendarLabel: provider.calendarLabel,
+      calendars,
+      calendarLabel: calendars[0]?.label ?? "", // compat-shim(after v0.16.0): older mobile builds
     };
     if (!connection?.externalCalendarId || connection.disconnecting)
       return { ...calendar, events: [] };

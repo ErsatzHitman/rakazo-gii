@@ -1,3 +1,5 @@
+import type { MeetingCalendarPlatform } from "@rakazo/contracts";
+import { calendarPlatforms } from "./calendar-platforms.js";
 import { RecallMeetingProvider, verifyRecallSignature } from "./recall-meeting.js";
 
 export async function configuredRecallMeeting(source: NodeJS.ProcessEnv) {
@@ -17,12 +19,19 @@ export async function configuredRecallMeeting(source: NodeJS.ProcessEnv) {
   const origin = `https://${region}.recall.ai`;
   const meeting = new RecallMeetingProvider({ origin, apiKey, verification: { secret, prefix } });
 
-  const oauthClientId = source.MEETING_CALENDAR_CLIENT_ID?.trim();
-  const oauthClientSecret = source.MEETING_CALENDAR_CLIENT_SECRET?.trim();
-  if (!oauthClientId && !oauthClientSecret) return { meeting };
-  if (!oauthClientId || !oauthClientSecret) {
-    throw new Error("The meeting calendar needs an OAuth client ID and secret");
-  }
+  const clients = (Object.keys(calendarPlatforms) as MeetingCalendarPlatform[]).flatMap(
+    (platform) => {
+      const { clientIdVar, clientSecretVar } = calendarPlatforms[platform];
+      const clientId = source[clientIdVar]?.trim();
+      const clientSecret = source[clientSecretVar]?.trim();
+      if (!clientId && !clientSecret) return [];
+      if (!clientId || !clientSecret) {
+        throw new Error("The meeting calendar needs an OAuth client ID and secret");
+      }
+      return [{ platform, clientId, clientSecret }];
+    },
+  );
+  if (!clients.length) return { meeting };
   const calendarSecret = source.MEETING_CALENDAR_WEBHOOK_SECRET?.trim() || secret;
   if (!calendarSecret.startsWith("whsec_")) {
     throw new Error("The meeting calendar needs a webhook signing secret");
@@ -31,8 +40,7 @@ export async function configuredRecallMeeting(source: NodeJS.ProcessEnv) {
   const calendar = new RecallCalendarProvider({
     baseUrl: origin,
     apiKey,
-    oauthClientId,
-    oauthClientSecret,
+    clients,
     verify: (body, headers) =>
       verifyRecallSignature({ secret: calendarSecret, prefix }, body, headers),
   });

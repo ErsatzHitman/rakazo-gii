@@ -612,4 +612,107 @@ postgres("meeting calendar reconciliation (PostgreSQL)", () => {
       await pool.end();
     }
   });
+
+  it("connects the calendar platform the sign-in started with", async () => {
+    const { prisma, pool } = createDb(process.env.DATABASE_URL!);
+    const org = randomUUID();
+    const spaceId = randomUUID();
+    const owner = { spaceId, userId: randomUUID() };
+    const now = new Date("2026-11-18T10:00:00Z");
+    const emulator = new RecallCalendarEmulator(now);
+    const resolved = async () => {};
+    const jobs: JobPublisher = {
+      enqueue: vi.fn(resolved),
+      enqueueIn: vi.fn(resolved),
+      enqueueManyIn: vi.fn(resolved),
+      cancel: vi.fn(resolved),
+      cancelIn: vi.fn(resolved),
+      close: vi.fn(resolved),
+    };
+    const options = {
+      prisma,
+      jobs,
+      webOrigin: "https://rakazo.example.test",
+      oauthStateKey: "offline-fixture-key",
+      enabled: (space: string) => space === spaceId,
+      buildJoin: (input: MeetingJoinRequest) => Promise.resolve(input),
+      publish: vi.fn(resolved),
+      now: () => now,
+    };
+    const service = new MeetingCalendarService({ ...options, provider: emulator.provider });
+    try {
+      await runAsSystem("seed calendar platform fixture", async () => {
+        await prisma.organization.create({
+          data: { id: org, name: "Calendar test", slug: org, createdAt: now },
+        });
+        await prisma.space.create({
+          data: { id: spaceId, name: "Calendar test", organizationId: org },
+        });
+        await prisma.user.create({
+          data: {
+            id: owner.userId,
+            name: "Calendar fixture",
+            email: `${owner.userId}@rakazo.test`,
+          },
+        });
+        await prisma.member.create({
+          data: {
+            id: randomUUID(),
+            organizationId: org,
+            userId: owner.userId,
+            role: "member",
+            createdAt: now,
+          },
+        });
+        await prisma.spaceMember.create({
+          data: {
+            id: randomUUID(),
+            organizationId: org,
+            spaceId,
+            userId: owner.userId,
+            role: "member",
+            createdAt: now,
+          },
+        });
+      });
+
+      const onlyGoogle = new MeetingCalendarService({
+        ...options,
+        provider: Object.create(emulator.provider, { platforms: { value: ["google"] } }),
+      });
+      await expect(
+        runAsTenant(owner, () =>
+          onlyGoogle.authorization.begin(owner, "web", { platform: "outlook" }),
+        ),
+      ).rejects.toMatchObject({ kind: "BAD_REQUEST" });
+
+      const began = await runAsTenant(owner, () =>
+        service.authorization.begin(owner, "web", { platform: "outlook" }),
+      );
+      await expect(
+        runAsSystem("read the pending authorization", () =>
+          prisma.meetingCalendarAuthorization.findUniqueOrThrow({ where: { id: began.state } }),
+        ),
+      ).resolves.toMatchObject({ platform: "outlook" });
+      await service.authorization.completeFromBrowser(
+        owner.userId,
+        began.state,
+        new URL(began.authorizationUrl).searchParams.get("code")!,
+      );
+
+      const listing = await runAsTenant(owner, () => service.upcoming(owner, "unused"));
+      expect(listing.calendars).toEqual([
+        { platform: "google", label: "Google Calendar" },
+        { platform: "outlook", label: "Outlook Calendar" },
+      ]);
+      expect(listing.events[0]).toMatchObject({ platform: "microsoft_teams" });
+    } finally {
+      await runAsSystem("clean calendar platform fixture", async () => {
+        await prisma.meetingCalendarConnection.deleteMany({ where: { spaceId } });
+        await prisma.organization.deleteMany({ where: { id: org } });
+        await prisma.user.deleteMany({ where: { id: owner.userId } });
+      });
+      await pool.end();
+    }
+  });
 });

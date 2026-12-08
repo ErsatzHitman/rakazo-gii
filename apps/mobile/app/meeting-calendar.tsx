@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { RpcOutput } from "@rakazo/contracts";
+import type { MeetingCalendarPlatform, RpcOutput } from "@rakazo/contracts";
 import {
   MeetingCalendarOAuthErrorSchema,
   MOBILE_MEETING_CALENDAR_CALLBACK_URL,
@@ -24,7 +24,10 @@ import { useScreenHeader } from "../lib/navigation/screen-header";
 import { rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 
-type Action = { kind: "connect" | "disconnect" } | { kind: MeetingCalendarAction; eventId: string };
+type Action =
+  | { kind: "connect"; platform: MeetingCalendarPlatform }
+  | { kind: "disconnect" }
+  | { kind: MeetingCalendarAction; eventId: string };
 type UpcomingEvent = RpcOutput<"meetingCalendar/upcoming">["events"][number];
 
 export default function MeetingCalendarScreen() {
@@ -44,7 +47,11 @@ export default function MeetingCalendarScreen() {
     save: async (action: Action, send) => {
       switch (action.kind) {
         case "connect": {
-          const started = await send("meetingCalendar/begin", { botId, client: "mobile" });
+          const started = await send("meetingCalendar/begin", {
+            botId,
+            client: "mobile",
+            platform: action.platform,
+          });
           const { openAuthSessionAsync } = await import("expo-web-browser");
           const result = await openAuthSessionAsync(
             started.authorizationUrl,
@@ -147,12 +154,15 @@ export default function MeetingCalendarScreen() {
         <SettingsGroup
           footer={t`Connecting shares calendar access with the meeting service. You choose which meetings your bot joins.`}
         >
-          <SettingsRow
-            title={t`Connect ${data.calendarLabel}`}
-            chevron="right"
-            disabled={save.pending}
-            onPress={() => save.run({ kind: "connect" })}
-          />
+          {data.calendars.map((calendar) => (
+            <SettingsRow
+              key={calendar.platform}
+              title={t`Connect ${calendar.label}`}
+              chevron="right"
+              disabled={save.pending}
+              onPress={() => save.run({ kind: "connect", platform: calendar.platform })}
+            />
+          ))}
         </SettingsGroup>
       ) : (
         <>

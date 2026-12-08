@@ -1,15 +1,26 @@
 import type { MeetingCalendarEvent } from "@rakazo/adapter-kit";
+import {
+  MeetingCalendarConnectRejected,
+  MeetingCalendarConnectUnavailable,
+} from "@rakazo/adapter-kit";
+import type { MeetingCalendarPlatform } from "@rakazo/contracts";
 import { describe, expect, it } from "vitest";
 import { RecallCalendarEmulator } from "./calendar-emulator.js";
+import { RecallCalendarProvider } from "./calendar-provider.js";
 
 const now = new Date("2026-11-18T10:00:00Z");
 const signal = new AbortController().signal;
 
-async function connect(emulator: RecallCalendarEmulator, connectionId: string) {
+async function connect(
+  emulator: RecallCalendarEmulator,
+  connectionId: string,
+  platform: MeetingCalendarPlatform = "google",
+) {
   const redirectUri = "https://rakazo.example.test/api/meetings/calendar/oauth/callback";
   const { provider } = emulator;
   const authorizationUrl = new URL(
     provider.authorizationUrl({
+      platform,
       state: "calendar-state",
       challenge: "calendar-challenge",
       redirectUri,
@@ -20,7 +31,7 @@ async function connect(emulator: RecallCalendarEmulator, connectionId: string) {
   if (!code) throw new Error("Emulator did not return an OAuth code.");
   return (
     await provider.connect(
-      { connectionRef: connectionId, code, redirectUri, verifier: "calendar-verifier" },
+      { platform, connectionRef: connectionId, code, redirectUri, verifier: "calendar-verifier" },
       signal,
     )
   ).calendarId;
@@ -111,6 +122,68 @@ describe("calendar provider over its offline HTTP protocol", () => {
     expect(
       emulator.provider.verifyChange(body.replace(calendarId, "different"), headers),
     ).toBeNull();
+  });
+});
+
+describe("Outlook calendars", () => {
+  it("normalizes Graph events and keeps the Teams link", async () => {
+    const emulator = new RecallCalendarEmulator(now);
+    const calendarId = await connect(emulator, "calendar-outlook", "outlook");
+    const events = await eventsFor(emulator, calendarId);
+    expect(events.map(({ title, seriesId }) => ({ title, seriesId }))).toEqual([
+      { title: "Design review", seriesId: "design-review" },
+      { title: "Launch planning", seriesId: null },
+      { title: "Design review", seriesId: "design-review" },
+    ]);
+    expect(events[0]?.meetingUrl).toContain("teams.microsoft.com");
+
+    emulator.revision(events[0]!.id, {
+      raw: { subject: "Design review", responseStatus: { response: "declined" } },
+    });
+    expect(await emulator.provider.getEvent(events[0]!.id, signal)).toMatchObject({
+      declined: true,
+    });
+    emulator.revision(events[1]!.id, { raw: { subject: "Launch planning", isCancelled: true } });
+    expect(await emulator.provider.getEvent(events[1]!.id, signal)).toMatchObject({
+      cancelled: true,
+    });
+  });
+
+  it("asks Microsoft for the calendar scope and treats a consent request as a spent sign-in", async () => {
+    const tokenRequests: URLSearchParams[] = [];
+    const provider = (platform: MeetingCalendarPlatform) =>
+      new RecallCalendarProvider({
+        baseUrl: "https://meeting-provider.example.test",
+        apiKey: "offline-calendar-api-key",
+        clients: [{ platform, clientId: "client", clientSecret: "secret" }],
+        verify: () => true,
+        fetch: async (_input, init) => {
+          tokenRequests.push(new URLSearchParams(String(init?.body)));
+          return Response.json({ error: "interaction_required" }, { status: 400 });
+        },
+      });
+    const redirectUri = "https://rakazo.example.test/api/meetings/calendar/oauth/callback";
+    const outlook = provider("outlook");
+
+    const url = new URL(
+      outlook.authorizationUrl({ platform: "outlook", state: "s", challenge: "c", redirectUri }),
+    );
+    expect(url.hostname).toBe("login.microsoftonline.com");
+    expect(url.searchParams.get("scope")).toContain("Calendars.Read");
+    expect(url.searchParams.has("prompt")).toBe(false);
+
+    const connect = (calendar: RecallCalendarProvider, platform: MeetingCalendarPlatform) =>
+      calendar.connect(
+        { platform, connectionRef: "ref", code: "code", verifier: "verifier", redirectUri },
+        signal,
+      );
+    await expect(connect(outlook, "outlook")).rejects.toBeInstanceOf(
+      MeetingCalendarConnectRejected,
+    );
+    expect(tokenRequests[0]?.get("scope")).toContain("Calendars.Read");
+    await expect(connect(provider("google"), "google")).rejects.toBeInstanceOf(
+      MeetingCalendarConnectUnavailable,
+    );
   });
 });
 

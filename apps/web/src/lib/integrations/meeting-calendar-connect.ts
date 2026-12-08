@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import type { MeetingCalendarPlatform } from "@rakazo/contracts";
 import {
   DESKTOP_MEETING_CALENDAR_DENIED,
   DESKTOP_MEETING_CALENDAR_FAILED,
@@ -8,10 +9,19 @@ import { deadlineSignal, withAbort } from "@rakazo/core";
 import { desktopBridge } from "../platform/desktop";
 import type { RpcClient } from "../query/rpc";
 
-export async function connectMeetingCalendar(rpc: RpcClient, botId: string, signal: AbortSignal) {
+export async function connectMeetingCalendar(
+  rpc: RpcClient,
+  botId: string,
+  platform: MeetingCalendarPlatform,
+  signal: AbortSignal,
+) {
   const desktop = desktopBridge();
   if (!desktop) {
-    const { authorizationUrl } = await rpc.meetingCalendar.begin({ botId, client: "web" });
+    const { authorizationUrl } = await rpc.meetingCalendar.begin({
+      botId,
+      client: "web",
+      platform,
+    });
     if (!signal.aborted) window.location.assign(authorizationUrl);
     return;
   }
@@ -21,7 +31,12 @@ export async function connectMeetingCalendar(rpc: RpcClient, botId: string, sign
     throw new Error(t`Update Rakazo to connect your calendar from the desktop app.`);
   const value = crypto.getRandomValues(new Uint16Array(1))[0]!;
   const loopbackPort = 49_152 + (value % 16_384);
-  const started = await rpc.meetingCalendar.begin({ botId, client: "desktop", loopbackPort });
+  const started = await rpc.meetingCalendar.begin({
+    botId,
+    client: "desktop",
+    platform,
+    loopbackPort,
+  });
   signal.throwIfAborted();
   const deadline = deadlineSignal(10 * 60_000, signal);
   let release: (() => void) | undefined;

@@ -1,3 +1,4 @@
+import type { MeetingCalendarPlatform } from "@rakazo/contracts";
 import type { MeetingJoinRequest } from "./meetings.js";
 
 export interface MeetingCalendarEvent {
@@ -34,10 +35,17 @@ export class MeetingCalendarScheduleRejected extends Error {}
 
 export interface MeetingCalendarProvider {
   readonly id: string;
-  readonly calendarLabel: string;
-  authorizationUrl(input: { state: string; challenge: string; redirectUri: string }): string;
+  /** The calendar platforms the operator has configured, in display order. */
+  readonly platforms: readonly MeetingCalendarPlatform[];
+  authorizationUrl(input: {
+    platform: MeetingCalendarPlatform;
+    state: string;
+    challenge: string;
+    redirectUri: string;
+  }): string;
   connect(
     input: {
+      platform: MeetingCalendarPlatform;
       connectionRef: string;
       code: string;
       verifier: string;

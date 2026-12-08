@@ -13,6 +13,9 @@ export const MOBILE_MEETING_CALENDAR_CALLBACK_URL = "rakazo://meeting-calendar-o
 export const MeetingCalendarOAuthErrorSchema = z.enum(["denied", "unavailable", "failed"]);
 export type MeetingCalendarOAuthError = z.infer<typeof MeetingCalendarOAuthErrorSchema>;
 
+export const MeetingCalendarPlatformSchema = z.enum(["google", "outlook"]);
+export type MeetingCalendarPlatform = z.infer<typeof MeetingCalendarPlatformSchema>;
+
 const bot = z.object({ botId: z.string().min(1).max(128) });
 const event = bot.extend({ eventId: z.string().min(1).max(256) });
 const MeetingCalendarOccurrenceSchema = z.object({
@@ -32,6 +35,8 @@ const MeetingCalendarUpcomingSchema = z.object({
   connected: z.boolean(),
   connecting: z.boolean().optional(),
   disconnecting: z.boolean().optional(),
+  calendars: z.array(z.object({ platform: MeetingCalendarPlatformSchema, label: z.string() })),
+  // compat-shim(after v0.16.0): older mobile builds read this single label.
   calendarLabel: z.string(),
   events: z.array(MeetingCalendarOccurrenceSchema),
 });
@@ -44,9 +49,14 @@ export const meetingCalendarRpc = {
     begin: oc
       .input(
         z.discriminatedUnion("client", [
-          bot.extend({ client: z.enum(["web", "mobile"]) }),
+          bot.extend({
+            client: z.enum(["web", "mobile"]),
+            // compat-shim(after v0.16.0): older mobile builds omit the platform.
+            platform: MeetingCalendarPlatformSchema.optional(),
+          }),
           bot.extend({
             client: z.literal("desktop"),
+            platform: MeetingCalendarPlatformSchema.optional(),
             loopbackPort: z.number().int().min(49_152).max(65_535),
           }),
         ]),

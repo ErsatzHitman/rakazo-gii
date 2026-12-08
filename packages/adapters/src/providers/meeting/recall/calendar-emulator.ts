@@ -8,6 +8,10 @@ const dayMs = 24 * 60 * 60_000;
 const secret = `whsec_${Buffer.from("calendar-emulator-secret").toString("base64")}`;
 const signatureConfig = { prefix: "webhook", secret } as const;
 const oauthCode = "offline-calendar-code";
+const oauthHosts = new Set(["https://oauth2.googleapis.com", "https://login.microsoftonline.com"]);
+const googleClient = { id: "offline-calendar-client", secret: "offline-calendar-secret" };
+const outlookClient = { id: "offline-outlook-client", secret: "offline-outlook-secret" };
+const outlookTeamsLink = "https://teams.microsoft.com/meet/4238579016235";
 
 type CalendarState = "connecting" | "connected" | "disconnected";
 type CalendarFixture = {
@@ -25,10 +29,15 @@ interface FakeEvent {
   end_time: string;
   meeting_url: string;
   raw: {
-    summary: string;
+    summary?: string;
     recurringEventId?: string;
     status?: string;
     attendees?: Array<{ self: boolean; responseStatus: string }>;
+    // Microsoft Graph spells the same facts differently.
+    subject?: string;
+    seriesMasterId?: string;
+    isCancelled?: boolean;
+    responseStatus?: { response: string };
   };
 }
 
@@ -50,7 +59,7 @@ export class RecallCalendarEmulator {
   constructor(now = new Date(), providerId = "emulator") {
     const fetch: typeof globalThis.fetch = async (input, init) => {
       const request = new Request(input, init);
-      if (new URL(request.url).origin === "https://oauth2.googleapis.com") {
+      if (oauthHosts.has(new URL(request.url).origin)) {
         const code = new URLSearchParams(await request.text()).get("code");
         const status = this.nextExchangeStatus;
         this.nextExchangeStatus = undefined;
@@ -65,6 +74,7 @@ export class RecallCalendarEmulator {
     this.provider = new (class extends RecallCalendarProvider {
       override readonly id = providerId;
       override authorizationUrl({ state, redirectUri }: { state: string; redirectUri: string }) {
+        // Either platform signs in to the same offline code.
         const url = new URL(redirectUri);
         url.searchParams.set("state", state);
         url.searchParams.set("code", oauthCode);
@@ -73,8 +83,10 @@ export class RecallCalendarEmulator {
     })({
       baseUrl: origin,
       apiKey: "offline-calendar-api-key",
-      oauthClientId: "offline-calendar-client",
-      oauthClientSecret: "offline-calendar-secret",
+      clients: [
+        { platform: "google", clientId: googleClient.id, clientSecret: googleClient.secret },
+        { platform: "outlook", clientId: outlookClient.id, clientSecret: outlookClient.secret },
+      ],
       fetch,
       verify: (body, headers) => verifyRecallSignature(signatureConfig, body, headers),
     });
@@ -171,33 +183,50 @@ export class RecallCalendarEmulator {
     if (api !== "api" || version !== "v2") return new Response(null, { status: 404 });
     if (resource === "calendars") {
       if (!id && request.method === "POST") {
+        const credentials = (client: { id: string; secret: string }) => ({
+          oauth_client_id: z.literal(client.id),
+          oauth_client_secret: z.literal(client.secret),
+          oauth_refresh_token: z.literal("offline-refresh"),
+          metadata: z.object({ rakazoConnectionRef: z.string().min(1) }),
+        });
         const body = z
-          .object({
-            platform: z.literal("google_calendar"),
-            oauth_client_id: z.literal("offline-calendar-client"),
-            oauth_client_secret: z.literal("offline-calendar-secret"),
-            oauth_refresh_token: z.literal("offline-refresh"),
-            metadata: z.object({ rakazoConnectionRef: z.string().min(1) }),
-          })
+          .discriminatedUnion("platform", [
+            z.object({ platform: z.literal("google_calendar"), ...credentials(googleClient) }),
+            z.object({ platform: z.literal("microsoft_outlook"), ...credentials(outlookClient) }),
+          ])
           .parse(await request.json());
         const calendarId = body.metadata.rakazoConnectionRef.split(".", 1)[0]!;
+        const designLink =
+          body.platform === "microsoft_outlook"
+            ? outlookTeamsLink
+            : "https://meet.google.com/abc-defg-hij";
         const events = [
           this.event(
             calendarId,
             now,
             1,
             "Design review",
-            "https://meet.google.com/abc-defg-hij",
+            designLink,
             "design-review",
+            body.platform,
           ),
-          this.event(calendarId, now, 2, "Launch planning", "https://zoom.us/j/12345678901"),
+          this.event(
+            calendarId,
+            now,
+            2,
+            "Launch planning",
+            "https://zoom.us/j/12345678901",
+            undefined,
+            body.platform,
+          ),
           this.event(
             calendarId,
             now,
             8,
             "Design review",
-            "https://meet.google.com/abc-defg-hij",
+            designLink,
             "design-review",
+            body.platform,
           ),
         ];
         this.calendars.set(calendarId, events);
@@ -309,7 +338,8 @@ export class RecallCalendarEmulator {
     daysAhead: number,
     title: string,
     link: string,
-    series?: string,
+    series: string | undefined,
+    platform: "google_calendar" | "microsoft_outlook",
   ): FakeEvent {
     const starts = new Date(now.getTime() + daysAhead * dayMs);
     starts.setUTCHours(16, 0, 0, 0);
@@ -320,7 +350,15 @@ export class RecallCalendarEmulator {
       start_time: starts.toISOString(),
       end_time: new Date(starts.getTime() + 30 * 60_000).toISOString(),
       meeting_url: link,
-      raw: { summary: title, recurringEventId: series, status: "confirmed" },
+      raw:
+        platform === "microsoft_outlook"
+          ? {
+              subject: title,
+              seriesMasterId: series,
+              isCancelled: false,
+              responseStatus: { response: "accepted" },
+            }
+          : { summary: title, recurringEventId: series, status: "confirmed" },
     };
   }
 }

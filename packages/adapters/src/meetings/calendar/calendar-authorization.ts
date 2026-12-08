@@ -4,10 +4,11 @@ import {
   MeetingCalendarConnectRejected,
   MeetingCalendarConnectUnavailable,
 } from "@rakazo/adapter-kit";
-import type { Actor } from "@rakazo/contracts";
+import type { Actor, MeetingCalendarPlatform } from "@rakazo/contracts";
 import {
   DESKTOP_MEETING_CALENDAR_LAUNCH_PATH,
   MEETING_CALENDAR_CALLBACK_PATH,
+  MeetingCalendarPlatformSchema,
 } from "@rakazo/contracts";
 import { ClientError, deadlineSignal } from "@rakazo/core";
 import { assertLeaseHeld, runAsSystem, runAsTenant, withLease } from "@rakazo/db";
@@ -50,11 +51,14 @@ export class CalendarAuthorization {
       botId?: string;
       loopbackPort?: number;
       sessionId?: string;
+      platform?: MeetingCalendarPlatform;
     },
   ) {
     if (!this.options.enabled(spaceId))
       throw new ClientError("FORBIDDEN", "Calendar scheduling is unavailable in this Space.");
     const { prisma, webOrigin } = this.options;
+    const platform = this.configuredPlatform(options?.platform ?? null);
+    if (!platform) throw new ClientError("BAD_REQUEST", "This calendar is not available.");
     if (
       await prisma.meetingCalendarConnection.findFirst({
         where: { spaceId, userId, provider: this.options.provider.id },
@@ -84,6 +88,7 @@ export class CalendarAuthorization {
       expiresAt: new Date(this.now().getTime() + OAUTH_SESSION_MS),
       sessionId: client === "desktop" ? options?.sessionId : null,
       botId: client === "web" ? (options?.botId ?? null) : null,
+      platform,
     };
     await prisma.meetingCalendarAuthorization.upsert({
       where: { spaceId_userId: { spaceId, userId } },
@@ -91,7 +96,9 @@ export class CalendarAuthorization {
       update: authorization,
     });
 
-    if (!loopback) return { state, authorizationUrl: this.providerAuthorizationUrl(state) };
+    if (!loopback) {
+      return { state, authorizationUrl: this.providerAuthorizationUrl(state, platform) };
+    }
     // The native app's existing browser-auth bridge listens on this loopback
     // address. The provider still gets the deployment's registered HTTPS URI.
     const launch = new URL(DESKTOP_MEETING_CALENDAR_LAUNCH_PATH, webOrigin);
@@ -101,17 +108,22 @@ export class CalendarAuthorization {
   }
 
   async launchDesktop(state: string) {
-    return (await this.desktopHandoff(state)) ? this.providerAuthorizationUrl(state) : null;
+    const authorization = await this.desktopAuthorization(state);
+    return authorization ? this.providerAuthorizationUrl(state, authorization.platform) : null;
   }
 
   async desktopHandoff(state: string) {
+    return (await this.desktopAuthorization(state))?.loopback ?? null;
+  }
+
+  private async desktopAuthorization(state: string) {
     const loopback = this.desktopLoopback(state);
     if (!loopback) return null;
-    const valid = await runAsSystem("verify calendar desktop sign-in handoff", async () => {
+    const platform = await runAsSystem("verify calendar desktop sign-in handoff", async () => {
       const auth = await this.options.prisma.meetingCalendarAuthorization.findFirst({
         where: { id: state, expiresAt: { gt: this.now() }, sessionId: { not: null } },
       });
-      if (!auth?.sessionId || !this.options.enabled(auth.spaceId)) return false;
+      if (!auth?.sessionId || !this.options.enabled(auth.spaceId)) return null;
       const [session, member] = await Promise.all([
         this.options.prisma.session.findFirst({
           where: { id: auth.sessionId, userId: auth.userId, expiresAt: { gt: this.now() } },
@@ -127,9 +139,9 @@ export class CalendarAuthorization {
           select: { id: true },
         }),
       ]);
-      return Boolean(session && member);
+      return session && member ? this.configuredPlatform(auth.platform) : null;
     });
-    return valid ? loopback : null;
+    return platform ? { loopback, platform } : null;
   }
 
   async completeFromBrowser(userId: string, state: string, code: string) {
@@ -168,20 +180,24 @@ export class CalendarAuthorization {
       `meeting-calendar:${connectionId}`,
       { ttlMs: 30_000, signal: deadlineSignal(CONNECT_TIMEOUT_MS) },
       async (lease) => {
-        await prisma.$transaction(async (tx) => {
+        const platform = await prisma.$transaction(async (tx) => {
           await assertLeaseHeld(tx, lease);
           if (this.desktopLoopback(state) && !sessionId) {
             throw new ClientError("BAD_REQUEST", "Start the calendar sign-in again.");
           }
-          const consumed = await tx.meetingCalendarAuthorization.deleteMany({
-            where: {
-              ...scope,
-              id: state,
-              expiresAt: { gt: this.now() },
-              sessionId: this.desktopLoopback(state) ? sessionId : null,
-            },
+          const where = {
+            ...scope,
+            id: state,
+            expiresAt: { gt: this.now() },
+            sessionId: this.desktopLoopback(state) ? sessionId : null,
+          };
+          const authorization = await tx.meetingCalendarAuthorization.findFirst({
+            where,
+            select: { platform: true },
           });
-          if (!consumed.count) {
+          const consumed = await tx.meetingCalendarAuthorization.deleteMany({ where });
+          const platform = this.configuredPlatform(authorization?.platform ?? null);
+          if (!consumed.count || !platform) {
             throw new ClientError("BAD_REQUEST", "Start the calendar sign-in again.");
           }
           if (await tx.meetingCalendarConnection.findUnique({ where: { spaceId_userId: scope } })) {
@@ -204,11 +220,13 @@ export class CalendarAuthorization {
             data: { ...scope, id: connectionId, provider: provider.id, createdAt: this.now() },
           });
           await this.options.jobs.enqueueIn(tx, backup);
+          return platform;
         });
 
         const { calendarId } = await provider
           .connect(
             {
+              platform,
               connectionRef: signCalendarConnectionRef(this.options.oauthStateKey, connectionId),
               code,
               verifier: this.verifier(state),
@@ -262,9 +280,18 @@ export class CalendarAuthorization {
     await bestEffort("reconcile newly connected calendar", this.scheduler.run(backup));
   }
 
-  private providerAuthorizationUrl(state: string) {
+  /** A row written before platforms existed has none, and meant the first one. */
+  private configuredPlatform(stored: string | null) {
+    const { platforms } = this.options.provider;
+    const platform =
+      stored === null ? platforms[0] : MeetingCalendarPlatformSchema.safeParse(stored).data;
+    return platform && platforms.includes(platform) ? platform : null;
+  }
+
+  private providerAuthorizationUrl(state: string, platform: MeetingCalendarPlatform) {
     const challenge = createHash("sha256").update(this.verifier(state)).digest("base64url");
     return this.options.provider.authorizationUrl({
+      platform,
       state,
       challenge,
       redirectUri: this.redirectUri(this.options.webOrigin),
