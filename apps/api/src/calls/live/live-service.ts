@@ -122,18 +122,26 @@ function openFailure(error: unknown): unknown {
 
 /**
  * Events for a client that reads them over the RPC stream, in order and bounded. A client that
- * starts following after the call became ready would never hear it, so `replay` repeats it.
+ * starts following after the call became ready would never hear it, nor who is speaking, so
+ * `replay` repeats both.
  */
 function fanoutSink(realtime: RealtimeFanout, plan: LivePlan): LiveClientSink & { replay(): void } {
   let tail: Promise<void> = Promise.resolve();
   let pending = 0;
   let ready = false;
+  const speaking = { user: false, assistant: false };
   const sink: LiveClientSink & { replay(): void } = {
     emit(event) {
       const parsed = LiveClientEventSchema.safeParse(event);
       if (!parsed.success || pending >= MAX_PENDING_PUBLISHES) return;
       if (parsed.data.type === "ready") ready = true;
-      if (parsed.data.type === "ended") ready = false;
+      if (parsed.data.type === "speaking") speaking[parsed.data.who] = parsed.data.speaking;
+      if (parsed.data.type === "interrupted") speaking.assistant = false;
+      if (parsed.data.type === "ended") {
+        ready = false;
+        speaking.user = false;
+        speaking.assistant = false;
+      }
       pending += 1;
       tail = tail
         .then(() =>
@@ -154,7 +162,11 @@ function fanoutSink(realtime: RealtimeFanout, plan: LivePlan): LiveClientSink & 
     audio() {},
     flush() {},
     replay() {
-      if (ready) sink.emit({ type: "ready" });
+      if (!ready) return;
+      sink.emit({ type: "ready" });
+      for (const who of ["user", "assistant"] as const) {
+        if (speaking[who]) sink.emit({ type: "speaking", who, speaking: true });
+      }
     },
   };
   return sink;
