@@ -10,6 +10,7 @@ import {
   MeetingCalendarScheduleRejected,
   RetryJobLaterError,
 } from "@rakazo/adapter-kit";
+import type { MeetingCalendarPlatform } from "@rakazo/contracts";
 import {
   cancelResponseBody,
   parseRetryAfter,
@@ -17,6 +18,7 @@ import {
   sliceWellFormed,
 } from "@rakazo/core";
 import { z } from "zod";
+import { calendarPlatforms } from "./calendar-platforms.js";
 import { buildRecallBotConfig } from "./recall-meeting.js";
 
 const calendarSchema = z.object({
@@ -30,11 +32,18 @@ const calendarSchema = z.object({
   ),
 });
 
+// One shape tolerates every platform's event, so nothing branches on which one sent it:
+// Google uses summary, recurringEventId, status and attendees; Microsoft Graph uses
+// subject, seriesMasterId, isCancelled and a top-level responseStatus.
 const rawEvent = z
   .object({
     summary: z.string().optional(),
+    subject: z.string().optional(),
     recurringEventId: z.string().optional(),
+    seriesMasterId: z.string().optional(),
     status: z.string().optional(),
+    isCancelled: z.boolean().optional(),
+    responseStatus: z.object({ response: z.string().optional() }).optional().catch(undefined),
     attendees: z
       .array(z.object({ self: z.boolean().optional(), responseStatus: z.string().optional() }))
       .optional(),
@@ -97,51 +106,59 @@ function toEvent(row: z.output<typeof eventSchema>): MeetingCalendarEvent {
   return {
     id: row.id,
     calendarId: row.calendar_id,
-    seriesId: row.raw?.recurringEventId ?? null,
-    title: sliceWellFormed(row.raw?.summary?.trim() ?? "", 300),
+    seriesId: row.raw?.recurringEventId ?? row.raw?.seriesMasterId ?? null,
+    title: sliceWellFormed((row.raw?.summary ?? row.raw?.subject)?.trim() ?? "", 300),
     startsAt: row.start_time,
     endsAt: row.end_time,
     meetingUrl: row.meeting_url ?? null,
-    cancelled: row.is_deleted || row.raw?.status === "cancelled",
+    cancelled: row.is_deleted || row.raw?.status === "cancelled" || row.raw?.isCancelled === true,
     declined:
-      row.raw?.attendees?.some((person) => person.self && person.responseStatus === "declined") ??
-      false,
+      row.raw?.responseStatus?.response === "declined" ||
+      (row.raw?.attendees?.some((person) => person.self && person.responseStatus === "declined") ??
+        false),
   };
 }
 
 export interface RecallCalendarOptions {
   baseUrl: string;
   apiKey: string;
-  oauthClientId: string;
-  oauthClientSecret: string;
+  clients: readonly { platform: MeetingCalendarPlatform; clientId: string; clientSecret: string }[];
   verify: (body: string, headers: Headers) => boolean;
   fetch?: typeof globalThis.fetch;
 }
 
+interface ConfiguredPlatform {
+  descriptor: (typeof calendarPlatforms)[MeetingCalendarPlatform];
+  client: RecallCalendarOptions["clients"][number];
+}
+
 export class RecallCalendarProvider implements MeetingCalendarProvider {
   readonly id: string = "recall";
-  readonly calendarLabel = "Google Calendar";
+  readonly platforms: readonly MeetingCalendarPlatform[];
 
-  constructor(private readonly options: RecallCalendarOptions) {}
+  constructor(private readonly options: RecallCalendarOptions) {
+    this.platforms = options.clients.map(({ platform }) => platform);
+  }
 
   authorizationUrl({
+    platform,
     state,
     challenge,
     redirectUri,
   }: {
+    platform: MeetingCalendarPlatform;
     state: string;
     challenge: string;
     redirectUri: string;
   }): string {
-    const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
+    const { descriptor, client } = this.platform(platform);
+    const url = new URL(descriptor.authorizeUrl);
     url.search = new URLSearchParams({
-      client_id: this.options.oauthClientId,
+      client_id: client.clientId,
       redirect_uri: redirectUri,
       response_type: "code",
-      scope:
-        "https://www.googleapis.com/auth/calendar.events.readonly https://www.googleapis.com/auth/userinfo.email",
-      access_type: "offline",
-      prompt: "consent",
+      scope: descriptor.scope,
+      ...descriptor.authorizeParams,
       state,
       code_challenge: challenge,
       code_challenge_method: "S256",
@@ -151,11 +168,13 @@ export class RecallCalendarProvider implements MeetingCalendarProvider {
 
   async connect(
     {
+      platform,
       connectionRef,
       code,
       verifier,
       redirectUri,
     }: {
+      platform: MeetingCalendarPlatform;
       connectionRef: string;
       code: string;
       verifier: string;
@@ -163,14 +182,16 @@ export class RecallCalendarProvider implements MeetingCalendarProvider {
     },
     signal: AbortSignal,
   ): Promise<{ calendarId: string }> {
-    const refreshToken = await this.redeem(code, verifier, redirectUri, signal);
+    const configured = this.platform(platform);
+    const { descriptor, client } = configured;
+    const refreshToken = await this.redeem(configured, code, verifier, redirectUri, signal);
     const calendar = await this.request("/api/v2/calendars/", signal, {
       method: "POST",
       body: {
         metadata: { rakazoConnectionRef: connectionRef },
-        platform: "google_calendar",
-        oauth_client_id: this.options.oauthClientId,
-        oauth_client_secret: this.options.oauthClientSecret,
+        platform: descriptor.recallPlatform,
+        oauth_client_id: client.clientId,
+        oauth_client_secret: client.clientSecret,
         oauth_refresh_token: refreshToken,
       },
       calendarCreation: true,
@@ -200,7 +221,6 @@ export class RecallCalendarProvider implements MeetingCalendarProvider {
   async findConnection(connectionRef: string, createdSince: Date, signal: AbortSignal) {
     const url = new URL("/api/v2/calendars/", this.options.baseUrl);
     url.searchParams.set("created_at__gte", createdSince.toISOString());
-    url.searchParams.set("platform", "google_calendar");
     const pageSchema = z.object({ results: z.array(calendarSchema), next: z.string().nullish() });
     const seen = new Set<string>();
     let next: URL | null = url;
@@ -222,18 +242,31 @@ export class RecallCalendarProvider implements MeetingCalendarProvider {
     return null;
   }
 
-  private async redeem(code: string, verifier: string, redirectUri: string, signal: AbortSignal) {
+  private platform(platform: MeetingCalendarPlatform): ConfiguredPlatform {
+    const client = this.options.clients.find((candidate) => candidate.platform === platform);
+    if (!client) throw new Error("This calendar platform is not configured.");
+    return { descriptor: calendarPlatforms[platform], client };
+  }
+
+  private async redeem(
+    { descriptor, client }: ConfiguredPlatform,
+    code: string,
+    verifier: string,
+    redirectUri: string,
+    signal: AbortSignal,
+  ) {
     try {
-      const response = await (this.options.fetch ?? fetch)("https://oauth2.googleapis.com/token", {
+      const response = await (this.options.fetch ?? fetch)(descriptor.tokenUrl, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
           code,
           code_verifier: verifier,
-          client_id: this.options.oauthClientId,
-          client_secret: this.options.oauthClientSecret,
+          client_id: client.clientId,
+          client_secret: client.clientSecret,
           redirect_uri: redirectUri,
           grant_type: "authorization_code",
+          ...(descriptor.redeemScope ? { scope: descriptor.redeemScope } : {}),
         }),
         redirect: "error",
         signal,
@@ -242,7 +275,7 @@ export class RecallCalendarProvider implements MeetingCalendarProvider {
         const refused = z
           .object({ error: z.string() })
           .parse(await readBoundedJsonResponse<unknown>(response, 64 * 1024, signal));
-        if (refused.error === "invalid_grant" || refused.error === "access_denied") {
+        if (descriptor.rejections.includes(refused.error)) {
           throw new MeetingCalendarConnectRejected(
             "Could not authorize the calendar. Start sign-in again.",
           );

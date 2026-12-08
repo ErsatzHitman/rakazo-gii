@@ -19,6 +19,6 @@ Everyone in the Space can open the shared text file in **Artifacts**, filtered b
 
 ## Schedule a bot from your calendar
 
-If **Auto-join** is available under **Meetings**, connect Google Calendar and select a meeting or its recurring series. Admit the bot if the meeting platform prompts you.
+If **Auto-join** is available under **Meetings**, connect your calendar and select a meeting or its recurring series. Admit the bot if the meeting platform prompts you.
 
 For your own deployment, see [Meeting bot setup](./self-host-meetings.md).
