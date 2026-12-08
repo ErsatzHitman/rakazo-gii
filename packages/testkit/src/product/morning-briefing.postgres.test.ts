@@ -79,11 +79,11 @@ describeBriefing("the morning briefing switch", () => {
     ]);
     const [row, ...others] = await owner.rows();
     expect(others).toEqual([]);
-    expect(first).toEqual({ available: true, enabled: true, time: "8:00 AM", routineId: row?.id });
+    expect(first).toEqual({ available: true, enabled: true, time: "7:30 AM", routineId: row?.id });
     expect(second).toEqual(first);
     expect(row).toMatchObject({
       name: "Morning briefing",
-      crons: ["0 8 * * *"],
+      crons: ["30 7 * * *"],
       timezone: "Europe/Berlin",
       active: true,
       inChat: false,
@@ -129,7 +129,7 @@ describeBriefing("the morning briefing switch", () => {
       expect.objectContaining({ id: row?.id, active: true, accountFailures: 0 }),
     ]);
 
-    for (const crons of [["0 8 * * 1-5"], ["30 7 * * *"], ["0 8 * * *", "0 12 * * *"]]) {
+    for (const crons of [["0 8 * * 1-5"], ["45 7 * * *"], ["0 8 * * *", "0 12 * * *"]]) {
       await asSystem(handles.prisma).routine.update({ where: { id: row!.id }, data: { crons } });
       await expect(owner.get()).resolves.toMatchObject({ enabled: true, time: null });
     }
@@ -148,7 +148,7 @@ describeBriefing("the morning briefing switch", () => {
     expect(after?.crons).toEqual(["0 18 * * *"]);
     expect(after?.nextRunAt?.getTime()).not.toBe(before?.nextRunAt?.getTime());
 
-    await expect(owner.set({ enabled: true, time: "7:30 AM" })).rejects.toThrow(
+    await expect(owner.set({ enabled: true, time: "7:45 AM" })).rejects.toThrow(
       "Choose one of the offered times.",
     );
     await expect(owner.rows()).resolves.toEqual([
@@ -171,7 +171,7 @@ describeBriefing("the morning briefing switch", () => {
 
     await owner.call("preferences/update", { timezone: "America/New_York" });
     await expect(owner.rows()).resolves.toEqual([
-      expect.objectContaining({ timezone: "America/New_York", crons: ["0 8 * * *"] }),
+      expect.objectContaining({ timezone: "America/New_York", crons: ["30 7 * * *"] }),
     ]);
   });
 

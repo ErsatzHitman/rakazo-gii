@@ -207,6 +207,15 @@ describe("the office note tools", () => {
     expect(offered({ officeNotes: true, messagingChannelRun: true })).not.toContain("update_notes");
   });
 
+  it("offers record_mail_tasks only to a briefing run that may keep notes", () => {
+    expect(offered({ officeNotes: true })).not.toContain("record_mail_tasks");
+    expect(offered({ mailTasks: true })).not.toContain("record_mail_tasks");
+    expect(offered({ officeNotes: true, mailTasks: true })).toContain("record_mail_tasks");
+    expect(
+      offered({ officeNotes: true, mailTasks: true, disabledBuiltinTools: ["update_notes"] }),
+    ).not.toContain("record_mail_tasks");
+  });
+
   it("blames the switch for the other notes tool too, not the Space", () => {
     const reasons = unavailableBuiltinToolReasons(
       { groupId: null, trigger: "user", disabledBuiltinTools: ["update_notes"] },

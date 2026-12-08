@@ -48,9 +48,21 @@ const confidenceAt: Record<DecisionCalibration["confidenceScale"], (p: number) =
   linear: (p) => 2 * p - 1,
 };
 
+export function confidenceFromProbability(calibration: DecisionCalibration, p: number): number {
+  // Rounded so a model reporting exactly the floor (0.32 for p 0.66) is not lost to float error.
+  return Math.round(confidenceAt[calibration.confidenceScale](p) * 1e9) / 1e9;
+}
+
+/**
+ * A general chat model asked for its odds in JSON, not one trained to state them, so it must be
+ * surer than the purpose-built decision models above before an answer counts.
+ */
+export const CHAT_MODEL_CALIBRATION: DecisionCalibration = {
+  confidenceScale: "linear",
+  minPassProbability: 0.8,
+};
+
 /** The model's own confidence that matches its pass probability floor, so the gate compares like with like. */
 export function passConfidenceFloor(calibration: DecisionCalibration): number {
-  const floor = confidenceAt[calibration.confidenceScale](calibration.minPassProbability);
-  // Rounded so a model reporting exactly the floor (0.32 for p 0.66) is not lost to float error.
-  return Math.round(floor * 1e9) / 1e9;
+  return confidenceFromProbability(calibration, calibration.minPassProbability);
 }

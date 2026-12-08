@@ -10,6 +10,7 @@ import type {
   MailMessage,
   MailResponse,
 } from "@rakazo/adapter-kit";
+import { MAIL_BODY_MAX } from "@rakazo/adapter-kit";
 import { mapConcurrent } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import * as z from "zod";
@@ -51,6 +52,8 @@ const graphInbox = z.object({
       importance: text,
       bodyPreview: text,
       inferenceClassification: text,
+      conversationId: text,
+      body: z.object({ content: text }).nullish(),
     }),
   ),
 });
@@ -139,9 +142,41 @@ const plainPreview = (value: string | null | undefined) =>
     .trim()
     .slice(0, PREVIEW_MAX);
 
+/** Tags that end a line, then every other tag, comment, script and style block. */
+const LINE_END_TAG = /<br\s*\/?>|<\/(?:p|div|tr|li|h[1-6])\s*>/giu;
+const MARKUP =
+  /<!--[\s\S]*?-->|<(script|style)\b[\s\S]*?<\/\1\s*>|<\/?[A-Za-z][A-Za-z0-9]*(?:\s[^>]*)?\/?>/giu;
+
+/** Markup removed until none is left, so a tag hidden inside another cannot survive one pass. */
+function withoutMarkup(value: string): string {
+  let text = value;
+  let previous: string;
+  do {
+    previous = text;
+    text = text.replace(MARKUP, "");
+  } while (text !== previous);
+  return text;
+}
+
+/**
+ * A body as plain text: markup and control characters other than line breaks removed, runs of
+ * spaces and blank lines collapsed, cut to the body limit. Graph is asked for text already, so
+ * markup is only stripped where a mailbox answers in HTML anyway.
+ */
+const plainBody = (value: string) =>
+  withoutMarkup(value.replace(LINE_END_TAG, "\n"))
+    .replace(/\r\n?/gu, "\n")
+    .replace(/[^\P{Cc}\n]/gu, " ")
+    .replace(/[^\S\n]+/gu, " ")
+    .replace(/ ?\n ?/gu, "\n")
+    .replace(/\n{3,}/gu, "\n\n")
+    .trim()
+    .slice(0, MAIL_BODY_MAX);
+
 /**
  * The newest inbox messages since a time, read from Graph: sender, subject, a short preview and
- * the mailbox's own importance and focused signals. Never a body or attachment.
+ * the mailbox's own importance and focused signals. A plain-text body and conversation id come
+ * only when the lookup asks for bodies. Never an attachment.
  */
 export async function executeConnectedInbox(
   proxy: Proxy,
@@ -155,14 +190,18 @@ export async function executeConnectedInbox(
     method: "GET",
     endpoint: `${graphUrl}/me/mailFolders/inbox/messages`,
     parameters: [
+      ...(lookup.bodies
+        ? [{ in: "header" as const, name: "Prefer", value: 'outlook.body-content-type="text"' }]
+        : []),
       { in: "query", name: "$filter", value: `receivedDateTime ge ${since}` },
       { in: "query", name: "$orderby", value: "receivedDateTime desc" },
       { in: "query", name: "$top", value: lookup.total + 1 },
       {
         in: "query",
         name: "$select",
-        value:
-          "id,subject,from,receivedDateTime,isRead,importance,bodyPreview,inferenceClassification",
+        value: `id,subject,from,receivedDateTime,isRead,importance,bodyPreview,inferenceClassification${
+          lookup.bodies ? ",body,conversationId" : ""
+        }`,
       },
     ],
   });
@@ -185,6 +224,12 @@ export async function executeConnectedInbox(
         unread: message.isRead === false,
         important: message.importance?.toLowerCase() === "high",
         focused: message.inferenceClassification?.toLowerCase() === "focused",
+        ...(lookup.bodies
+          ? {
+              body: plainBody(message.body?.content ?? ""),
+              ...(message.conversationId ? { thread: message.conversationId } : {}),
+            }
+          : {}),
       },
     ];
   });

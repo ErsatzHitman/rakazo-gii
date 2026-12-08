@@ -49,6 +49,7 @@ import {
   vaultCardUseOf,
   vaultLoginUseOf,
 } from "../../secrets/vault/vault-card-use.js";
+import { MAIL_TASKS_TOOL } from "../../tools/builtin-mail-tasks.tool-definition.js";
 import { SPECIALIST_WRITE_TOOL_NAMES } from "../../tools/builtin-specialists.tool-definition.js";
 import {
   isFleetApprovalTool,
@@ -589,6 +590,9 @@ export async function prepareToolRequest(
     request.ignoresAllowRules = prepared.held;
     request.effectRequest = prepared.effect;
   }
+  // The tasks come from the owner's mail, and the effect row is not encrypted: keep only a count.
+  if (name === MAIL_TASKS_TOOL)
+    request.effectRequest = { messages: Array.isArray(args.messages) ? args.messages.length : 0 };
   if (name === "save_page") {
     const refused = await holdSharedPageSave(ctx, request);
     if (refused) return refused;

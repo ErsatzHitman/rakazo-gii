@@ -26,6 +26,10 @@ export function officeNotesUnavailableReason(name: string): string {
   return `${name} is not available in this run. Notes are kept only in your own chat and routines, and only when nobody else can read the Space or its organization.`;
 }
 
+export function mailTasksUnavailableReason(name: string): string {
+  return `${name} is only available in the owner's morning briefing.`;
+}
+
 export function routineRunToolUnavailableReason(name: string): string {
   return `${name} is not available in routine runs.`;
 }

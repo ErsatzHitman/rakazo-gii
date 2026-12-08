@@ -3,8 +3,8 @@ import { isScheduledResultRun, stuckWorkStatusMessages } from "@rakazo/core";
 import { MORNING_BRIEFING } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import {
-  BRIEFING_TOOL_SCOPE,
   checkBriefingScrub,
+  hasBriefingScope,
   isBriefingRun,
 } from "../morning-briefing/briefing-run.js";
 import type { ExecutorDeps } from "../runs/executor/executor-deps.js";
@@ -61,8 +61,7 @@ export function isOwnerOnlyRun(run: RunRef & { clientNonce?: string | null }): b
   return (
     isPrepRun(run) ||
     isBriefingRun(run) ||
-    (isScheduledResultRun(run) &&
-      (scopeIs(run, PREP_TOOL_SCOPE) || scopeIs(run, BRIEFING_TOOL_SCOPE)))
+    (isScheduledResultRun(run) && (scopeIs(run, PREP_TOOL_SCOPE) || hasBriefingScope(run)))
   );
 }
 

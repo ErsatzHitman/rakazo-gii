@@ -1198,13 +1198,14 @@ it("classifies schedule_update like schedule_create", () => {
 });
 
 it("never asks about the Chief's notes and offers no rule for the one that writes", () => {
-  for (const name of ["look_up_notes", "update_notes"]) {
+  for (const name of ["look_up_notes", "update_notes", "record_mail_tasks"]) {
     expect(toolRequiresApproval(name, false)).toBe(false);
     expect(toolResultTaintsRun(name)).toBe(false);
   }
   const names = approvalRuleChoices([]).map((choice) => choice.matchValue);
   expect(names).toContain("look_up_notes");
   expect(names).not.toContain("update_notes");
+  expect(names).not.toContain("record_mail_tasks");
 });
 
 it("requires human confirmation to approve an agent connection", () => {

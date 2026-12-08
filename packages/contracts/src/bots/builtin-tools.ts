@@ -81,6 +81,7 @@ export const BUILTIN_TOOL_NAMES = [
   "recall_memory",
   "look_up_notes",
   "update_notes",
+  "record_mail_tasks",
   "forget_memory",
   "reflect_memory",
   "task_catalog",

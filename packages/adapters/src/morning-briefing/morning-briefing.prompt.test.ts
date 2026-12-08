@@ -12,6 +12,7 @@ import {
 } from "./morning-briefing.prompt.js";
 
 const message = (index: number) => ({
+  id: `handle${index}`,
   from: `Ana (ana${index}@example.test)`,
   subject: `Subject ${index}`,
   preview: "x".repeat(400),

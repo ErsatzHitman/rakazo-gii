@@ -43,6 +43,7 @@ import {
   pinnedModelCredentialError,
 } from "../../models/model-selection.js";
 import { modelAcceptsImageInput } from "../../models/model-vision.js";
+import { isBriefingRun } from "../../morning-briefing/briefing-run.js";
 import { officeNotesAccess } from "../../office-notes/office-notes-access.js";
 import { paymentWalletConnected } from "../../payments/payment-wallets.js";
 import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.js";
@@ -759,6 +760,7 @@ export async function selectRunTools(
   const builtins = [
     ...selectBuiltinToolsForRun({
       officeNotes: officeNotes.allowed,
+      mailTasks: officeNotes.allowed && isBriefingRun(run),
       ticketBoardEnabled,
       // A call rings the bot's own person in its own app chat, and only once they set up a voice
       // provider; other members of a shared Space reach it by message for now.

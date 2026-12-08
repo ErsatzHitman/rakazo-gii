@@ -5,6 +5,7 @@ import { personalCalendarTools } from "../personal-calendar/personal-calendar.to
 import { computerTools } from "./builtin-computer.tool-definition.js";
 import { conversationTools } from "./builtin-conversation.tool-definition.js";
 import { fleetTools } from "./builtin-fleet.tool-definition.js";
+import { mailTaskTools } from "./builtin-mail-tasks.tool-definition.js";
 import { memoryTools } from "./builtin-memory.tool-definition.js";
 import { officeTools } from "./builtin-office.tool-definition.js";
 import { optchatTools } from "./builtin-optchat.tool-definition.js";
@@ -30,6 +31,7 @@ export const builtinAgentTools: ConnectorTool[] = [
   ...serviceTools,
   ...memoryTools,
   ...officeTools,
+  ...mailTaskTools,
   ...optchatTools,
   ...workTools,
   ...wakeTools,

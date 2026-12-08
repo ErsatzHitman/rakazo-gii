@@ -75,6 +75,32 @@ Runs when the bot receives a message in Slack. Needs [Slack connected](./messagi
 > `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes that window. Always allow on a
 > tool such as shell or the browser lets outside text use it freely.
 
+## Morning briefing
+
+The morning briefing is a routine on the assistant's profile that runs every day at 7:30 AM by
+default, in your time zone, and you can pick another time. It reads today's calendar and the
+last day of your inbox, then posts one briefing in your chat.
+
+It also turns your mail into tasks. For each message it records every separate action as an open
+commitment in the assistant's notes, with its due date and its time when the message gives
+them: an email with a 10 AM meeting, a deadline to prepare for it and a follow-up becomes three
+tasks. These commitments are marked as seen from mail, not confirmed by you, and the next
+briefing lists them as they fall due.
+
+Each email is read twice. The assistant's model extracts and records the tasks, and a second model
+reads the same email and says how many tasks it expects and which kinds. The second model is the
+approval model you chose in **Settings → Models → Approval model** (shown when Approvals are set to
+Auto), or the one the deployment names for approvals, so it can be a model on your own cloud.
+Choosing a different model from the assistant's keeps the two reads independent. With no approval
+model chosen, your email is sent to no second model and tasks are recorded after the assistant's own
+pass alone. When the two reads disagree, the assistant is asked to read that email again for tasks it
+missed, and anything still short is mentioned in the briefing as possibly holding more tasks. The
+check sends the text of recent email (up to 4,000 characters each) to the model you chose and to no
+other. When the check cannot judge a message, or the notes cannot hold a task, or more than 20
+messages arrived in the day, the briefing says so briefly. Existing briefings keep the time they already have. Without a
+connected mailbox, or when others can read the Space, the briefing reads no mail and records
+nothing.
+
 ## Test, pause and review
 
 - **Test run** runs a saved routine now.

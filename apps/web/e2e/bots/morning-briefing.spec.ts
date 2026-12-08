@@ -23,7 +23,7 @@ test("the Chief's panel turns the morning briefing on, keeps its time, and turns
   await briefingSwitch.click();
   await expect(briefingSwitch).toBeChecked();
   await expect(briefingSwitch).toBeEnabled();
-  await expect(time).toHaveText("8:00 AM");
+  await expect(time).toHaveText("7:30 AM");
   await captureScreenshot(page, testInfo, "morning-briefing");
 
   await chooseOption(time, "7:00 AM");

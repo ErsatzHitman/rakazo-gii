@@ -58,6 +58,7 @@ import {
 } from "../../routines/routine-watch.js";
 import { userTimeZone } from "../../routines/user-time-zone.js";
 import { runToolScope } from "../../specialists/specialist-run-tools.js";
+import { MAIL_TASKS_TOOL } from "../../tools/builtin-mail-tasks.tool-definition.js";
 import { listAgentSkillRecords } from "../../tools/skill-tools.js";
 import type { ExecutorDeps } from "../executor/executor-deps.js";
 import { notifyRun } from "../lifecycle/run-notifications.js";
@@ -86,8 +87,9 @@ function routineNextRunIsNear(nextRunAt: Date | null, retryAt: number): boolean 
 /**
  * Queue one later retry of a routine run that a transient model error stopped before it posted
  * a message or called a tool. Effects are keyed to their run, so a retry after either could
- * repeat them. A morning briefing may have called tools: its scope holds only reads, which
- * repeat harmlessly. Returns whether a retry was queued.
+ * repeat them. A morning briefing may have called tools: they are reads, which repeat harmlessly,
+ * except recording mail tasks, which a retry would word differently and list twice. Returns
+ * whether a retry was queued.
  */
 export async function scheduleRoutineRetry(
   deps: ExecutorDeps,
@@ -111,16 +113,23 @@ export async function scheduleRoutineRetry(
   }
   try {
     const retryAt = Date.now() + ROUTINE_RETRY_DELAY_MS;
-    const [routine, toolCalls, botMessages] = await Promise.all([
+    const [routine, toolEvents, botMessages] = await Promise.all([
       deps.prisma.routine.findUnique({
         where: { id: run.routineId },
         select: { nextRunAt: true, taskKey: true, builtin: true },
       }),
-      deps.prisma.event.count({ where: { runId: run.id, type: "agent.tool.called" } }),
+      // Payloads are sealed in storage, so the tool names are read, not filtered on.
+      deps.prisma.event.findMany({
+        where: { runId: run.id, type: "agent.tool.called" },
+        select: { payload: true },
+      }),
       deps.prisma.message.count({
         where: { threadId: run.threadId, runId: run.id, role: "bot" },
       }),
     ]);
+    const recordedTasks = toolEvents.some(
+      ({ payload }) => (payload as { name?: unknown } | null)?.name === MAIL_TASKS_TOOL,
+    );
     // A meeting preparation is not tried again 12 minutes on: the delivery check covers it now.
     const readOnlyBriefing =
       routine?.builtin === MORNING_BRIEFING &&
@@ -128,7 +137,7 @@ export async function scheduleRoutineRetry(
     if (
       !routine ||
       isPrepKey(routine.taskKey) ||
-      (toolCalls > 0 && !readOnlyBriefing) ||
+      (toolEvents.length > 0 && !(readOnlyBriefing && !recordedTasks)) ||
       botMessages > 0
     )
       return false;

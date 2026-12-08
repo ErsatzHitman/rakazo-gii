@@ -32,7 +32,7 @@ import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
  * configured, the run was offered the tool, neither note tool is turned off, and the run is the
  * Chief's own, for its owner, in a private Space.
  */
-async function notesEnv(ctx: RunContext, tool: string): Promise<NotesEnv | undefined> {
+export async function notesEnv(ctx: RunContext, tool: string): Promise<NotesEnv | undefined> {
   const { deps, run, bot, thread } = ctx;
   const disabled = disabledBuiltinToolSet(bot.disabledBuiltinTools);
   if (

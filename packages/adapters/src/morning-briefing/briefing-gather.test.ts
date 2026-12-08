@@ -7,6 +7,7 @@ import type { CalendarEvent } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
+import { mailTaskHandle } from "../mail-tasks/mail-task-handle.js";
 import { gatherBriefingFacts } from "./briefing-gather.js";
 import { BRIEFING_NOTE_START } from "./morning-briefing.prompt.js";
 
@@ -186,7 +187,12 @@ function setup(options: Setup = {}) {
         status: string;
         events: Array<{ title: string; start: string; meeting: boolean }>;
       };
-      mail: { status: string; unread: number; messages: Array<{ from: string }>; more: boolean };
+      mail: {
+        status: string;
+        unread: number;
+        messages: Array<{ from: string; id: string; preview?: string; body?: string }>;
+        more: boolean;
+      };
     };
   };
   return { run, calendar, mail, watchLookup };
@@ -209,9 +215,26 @@ describe("what is read just before the morning briefing", () => {
     expect(note.shared).toBeUndefined();
     expect(mail).toHaveBeenCalledWith(
       expect.anything(),
-      { sinceMs: 24 * 3_600_000, total: 20 },
+      { sinceMs: 24 * 3_600_000, total: 20, bodies: true },
       expect.anything(),
     );
+  });
+
+  it("gives each message a short id and its body in place of the preview when the mailbox sent one", async () => {
+    const [withBody, withoutBody] = inbox.status === "ok" ? inbox.messages : [];
+    const { run } = setup({
+      mail: async () => ({
+        status: "ok",
+        more: false,
+        messages: [{ ...withBody!, body: "Meet at 10.\n\nBring the deck." }, withoutBody!],
+      }),
+    });
+    const [first, second] = (await run()).mail.messages;
+    expect(first).toMatchObject({ id: mailTaskHandle("m1"), body: "Meet at 10. Bring the deck." });
+    expect(first?.preview).toBeUndefined();
+    expect(second).toMatchObject({ id: mailTaskHandle("m2"), preview: "" });
+    expect(second?.body).toBeUndefined();
+    expect(first?.id).toHaveLength(10);
   });
 
   it("says preparation is scheduled when the owner's watch covers the calendar that was read", async () => {

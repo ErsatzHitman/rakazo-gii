@@ -14,17 +14,30 @@ import { scopeIs } from "../specialists/specialist-run-tools.js";
 import { BRIEFING_NOTE_START, withoutBriefingNote } from "./morning-briefing.prompt.js";
 
 /**
- * The tools a briefing run may use: reads of memory, notes and the scratchpad. It cannot send,
- * schedule, browse or change anything, and nobody is there to answer a question, so the outside
- * text in its note cannot make it act. It differs from the preparation scope, so the two runs
- * tell apart by their scope.
+ * The tools a briefing run may use: reads of memory, notes and the scratchpad, and recording the
+ * tasks its mail asks of the owner as notes marked seen. It cannot send, schedule, browse or change
+ * anything else, and nobody is there to answer a question, so the outside text in its note cannot
+ * make it act. It differs from the preparation scope, so the two runs tell apart by their scope.
  */
 export const BRIEFING_TOOL_SCOPE: readonly string[] = [
   "recall_memory",
   "reflect_memory",
   "look_up_notes",
   "scratchpad_list",
+  "record_mail_tasks",
 ];
+
+/** compat-shim(after v0.16.0): the scope runs stored before briefings recorded mail tasks. */
+const PREVIOUS_BRIEFING_TOOL_SCOPE: readonly string[] = [
+  "recall_memory",
+  "reflect_memory",
+  "look_up_notes",
+  "scratchpad_list",
+];
+
+/** Whether the run carries the briefing scope, the previous one included. */
+export const hasBriefingScope = (run: Pick<RunRef, "id" | "specialistToolScope">): boolean =>
+  scopeIs(run, BRIEFING_TOOL_SCOPE) || scopeIs(run, PREVIOUS_BRIEFING_TOOL_SCOPE);
 
 /** The line the owner reads when a briefing run finished with nothing posted. Never event or mail text. */
 export const BRIEFING_FALLBACK_TEXT = "I could not put together your morning briefing today.";
@@ -37,7 +50,7 @@ export const briefingFallbackNonce = (routineId: string, lastRunAt: Date) =>
 
 /** A briefing run carries exactly the briefing tool scope, also after its routine was deleted. */
 export function isBriefingRun(run: RunRef): boolean {
-  return run.trigger === "routine" && scopeIs(run, BRIEFING_TOOL_SCOPE);
+  return run.trigger === "routine" && hasBriefingScope(run);
 }
 
 const scrubBriefingNotes = (

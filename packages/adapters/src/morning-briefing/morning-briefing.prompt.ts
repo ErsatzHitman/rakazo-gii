@@ -1,3 +1,4 @@
+import { MAIL_BODY_MAX } from "@rakazo/adapter-kit";
 import { plain } from "../meeting-prep/meeting-prep.prompt.js";
 import { NO_RESPONSE } from "../runs/assembly/silent-reply.js";
 
@@ -20,6 +21,8 @@ export const BRIEFING_INSTRUCTIONS = `${BRIEFING_TASK_START} A note after these 
 
 Nobody is available to answer questions, so never ask any. Always post one briefing, even on a quiet day: never reply ${NO_RESPONSE}. Each briefing stands alone: restate the day in full even when an earlier one covered the same.
 
+When mail is ok, read every message before you write, then call record_mail_tasks once with all of them by id, an empty list for a message with nothing to do. Each separate action a message asks of the owner (a meeting to attend, something to prepare or send by a date, a reply or follow-up) is its own task, with its due date and its time when stated. If the result asks you to look again, re-read those messages and call it once more with recheck. Recorded tasks are open commitments, so look up commitments after recording and do not report them again as new mail.
+
 Add what you know, using only these reads: look_up_notes (commitments due on or before the note's date, and find for the people in today's meetings), recall_memory and reflect_memory for the owner's priorities and what is pending, scratchpad_list for open items.
 
 Keep it to what can be read in a minute, skipping any part with nothing to say:
@@ -29,7 +32,7 @@ Today: the schedule in time order, with times. Flag overlaps, back-to-back meeti
 Open commitments: due today.
 Also: other mail worth a glance, in one line.
 
-Mention an item (a message, a commitment, an open item) only if the owner can review, use, decide or unblock something because of it, and leave out the rest. Judge importance from the sender, the subject, the preview and what you know of the owner's people and priorities, not from flags alone. Say only what the note, your notes and your memory support. Report only what could not be read: for a source whose status is denied, unavailable, blocked or timeout, add one short line saying which. Say nothing about no_account or unsupported, and claim nothing about a source that was not read: never call the inbox clear unless mail is ok or none. When the note says the Space is shared, say once, in one line, that mail and commitments are left out because others can read this chat, unless an earlier briefing in this chat said it. If the day is clear and nothing is waiting, say so in two or three lines. You cannot send, reply, accept, decline or change anything, so only suggest.`;
+Mention an item (a message, a commitment, an open item) only if the owner can review, use, decide or unblock something because of it, and leave out the rest. Judge importance from the sender, the subject, the text and what you know of the owner's people and priorities, not from flags alone. Say only what the note, your notes and your memory support. Report only what could not be read: for a source whose status is denied, unavailable, blocked or timeout, add one short line saying which. Say nothing about no_account or unsupported, and claim nothing about a source that was not read: never call the inbox clear unless mail is ok or none. When the note says the Space is shared, say once, in one line, that mail and commitments are left out because others can read this chat, unless an earlier briefing in this chat said it. If the day is clear and nothing is waiting, say so in two or three lines. You cannot send, reply, accept, decline or change anything, so only suggest.`;
 
 /** `no_account`, `unsupported` and `skipped` are not faults: the briefing stays silent about them. */
 export type BriefingSourceStatus =
@@ -66,9 +69,13 @@ export type BriefingNoteFacts = {
     status: BriefingSourceStatus;
     unread: number;
     messages: Array<{
+      /** The short handle record_mail_tasks takes (see mailTaskHandle). */
+      id: string;
       from: string;
       subject: string;
       preview: string;
+      /** The plain-text body, when the mailbox gave one; it stands in for the preview. */
+      body?: string;
       receivedAt: string;
       unread: boolean;
       important: boolean;
@@ -84,7 +91,7 @@ const MAX_EVENTS = 25;
 const MAX_MESSAGES = 20;
 const PREVIEW_MAX = 200;
 
-/** The note appended to the task: bounded outside text as JSON, with no full bodies, links or addresses of guests. */
+/** The note appended to the task: bounded outside text as JSON, with no links or addresses of guests. */
 export function briefingNote(facts: BriefingNoteFacts): string {
   const cleaned = {
     today: facts.today,
@@ -106,9 +113,12 @@ export function briefingNote(facts: BriefingNoteFacts): string {
       status: facts.mail.status,
       unread: facts.mail.unread,
       messages: facts.mail.messages.slice(0, MAX_MESSAGES).map((message) => ({
+        id: message.id,
         from: plain(message.from, 200) ?? "",
         subject: plain(message.subject, 120) ?? "",
-        preview: plain(message.preview, PREVIEW_MAX) ?? "",
+        ...(message.body
+          ? { body: plain(message.body, MAIL_BODY_MAX) ?? "" }
+          : { preview: plain(message.preview, PREVIEW_MAX) ?? "" }),
         receivedAt: message.receivedAt,
         unread: message.unread,
         important: message.important,

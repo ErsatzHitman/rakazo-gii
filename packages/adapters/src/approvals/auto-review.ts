@@ -98,6 +98,15 @@ export function resolveAutoReviewProviderKind(
   return "llm";
 }
 
+/** The approval model the operator named outright, not one the deployment merely falls back to. */
+export function namedAutoReviewChecker(
+  env: NodeJS.ProcessEnv = process.env,
+): AutoReviewChecker | undefined {
+  const provider = env.RAKAZO_AUTO_REVIEW_PROVIDER?.trim();
+  const model = env.RAKAZO_AUTO_REVIEW_MODEL?.trim();
+  return provider && model && !isVerifierKind(provider) ? { provider, model } : undefined;
+}
+
 /**
  * Prefer explicit env overrides, then local models, then PI_DEFAULT_*.
  * Returns null only when there is no model id to try.
@@ -117,13 +126,14 @@ export function resolveAutoReviewChecker(
     return { provider: SCRIPTED_AUTO_REVIEW_PROVIDER, model: "scripted" };
   }
 
-  const overrideProvider = env.RAKAZO_AUTO_REVIEW_PROVIDER?.trim();
-  const overrideModel = env.RAKAZO_AUTO_REVIEW_MODEL?.trim();
-  if (overrideProvider && overrideModel && !isVerifierKind(overrideProvider)) {
-    return { provider: overrideProvider, model: overrideModel };
-  }
+  const named = namedAutoReviewChecker(env);
+  if (named) return named;
 
-  if (included && !overrideProvider && !overrideModel) {
+  if (
+    included &&
+    !env.RAKAZO_AUTO_REVIEW_PROVIDER?.trim() &&
+    !env.RAKAZO_AUTO_REVIEW_MODEL?.trim()
+  ) {
     const model = includedDecisionModel(env);
     if (model) return { provider: model.provider, model: model.id };
   }
@@ -465,6 +475,115 @@ function hasRepeatedTopLevelKey(json: string): boolean {
   return false;
 }
 
+export type JudgeReply = { text: string } | { failure: "timed_out" | "failed" | "no_reply" };
+
+/**
+ * One tool-less model call on a checker connection, bounded by `timeoutSignal`. The reply is the
+ * model's text, or why there is none; a failure is logged once, with secrets removed.
+ */
+export async function runJudgeModel(
+  input: LlmAutoReviewOptions & {
+    prompt: string;
+    instructions: string;
+    /** Names the call on the run's usage and in the failure log. */
+    purpose: string;
+    signal?: AbortSignal;
+    timeoutSignal: AbortSignal;
+  },
+): Promise<JudgeReply> {
+  const { timeoutSignal } = input;
+  const modelLabel = `${input.checker.provider}/${input.checker.model}`;
+  const timeoutMs = input.timeoutMs ?? autoReviewTimeoutMs();
+  const signal = input.signal ? AbortSignal.any([input.signal, timeoutSignal]) : timeoutSignal;
+  let text = "";
+  let failed = false;
+  try {
+    for await (const event of input.runtime.run(
+      {
+        botId: input.botId,
+        threadId: input.threadId,
+        runId: `${input.runId}:${input.purpose}`,
+        usageOperationKind: "setup",
+        onUsage: async (event) => {
+          await input.onUsage?.(event);
+        },
+        prompt: input.prompt,
+        instructions: input.instructions,
+        history: [],
+        tools: [],
+        model: {
+          provider: input.checker.provider,
+          id: input.checker.model,
+          apiKey: input.oauth ? undefined : input.apiKey,
+          accountId: input.accountId,
+          gatewayId: input.gatewayId,
+          projectId: input.projectId,
+          region: input.region,
+          zeroDataRetention: input.zeroDataRetention,
+          baseUrl: input.baseUrl,
+          headers: input.headers,
+          allowPrivateEndpoint: input.allowPrivateEndpoint,
+          cacheCapabilities: input.cacheCapabilities,
+          contextWindow: input.contextWindow,
+          maxTokens: input.maxTokens,
+          reasoning: input.reasoning,
+          thinkingLevel: input.checker.thinkingLevel ?? null,
+          oauth: input.oauth,
+          callObserver: input.callObserver,
+          billing: input.billing,
+        },
+      },
+      {
+        operationId: `${input.purpose}:${input.runId}`,
+        traceId: `${input.purpose}:${input.runId}`,
+        spaceId: input.spaceId,
+        userId: input.userId,
+        signal,
+      },
+    )) {
+      if (event.type === "usage" && !event.accounted) await input.onUsage?.(event);
+      if (
+        event.type === "text" &&
+        /^(?:I hit a problem:|Unknown model )/i.test(event.text.trim())
+      ) {
+        failed = true;
+      }
+      if (event.type === "done" && event.text) {
+        const body = event.text.trim();
+        if (/^(?:I hit a problem:|Unknown model )/i.test(body)) failed = true;
+        else text = body;
+      }
+    }
+  } catch (error) {
+    const timedOut =
+      timeoutSignal.aborted ||
+      (input.signal?.aborted === true &&
+        (input.signal.reason instanceof DOMException || input.signal.reason instanceof Error) &&
+        input.signal.reason.name === "TimeoutError");
+    const secrets = secretValuesToRedact({
+      kind: "openai_compatible",
+      baseUrl: input.baseUrl ?? "",
+      apiKey: input.apiKey,
+      headers: input.headers,
+    });
+    const detail = timedOut
+      ? timeoutSignal.aborted
+        ? `timed out after ${timeoutMs}ms`
+        : "timed out (parent deadline)"
+      : `failed: ${truncateReviewText(
+          redactSecrets(
+            error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+            secrets,
+          ),
+          200,
+        )}`;
+    // biome-ignore lint/suspicious/noConsole: Emit one sanitized checker diagnostic.
+    console.warn(`[${input.purpose}] checker ${redactSecrets(modelLabel, secrets)} ${detail}`);
+    return { failure: timedOut ? "timed_out" : "failed" };
+  }
+  return failed || !text ? { failure: "no_reply" } : { text };
+}
+
 export async function runAutoReviewJudge(
   input: LlmAutoReviewOptions & {
     prompt: string;
@@ -472,105 +591,26 @@ export async function runAutoReviewJudge(
   },
 ): Promise<AutoReviewJudgeResult> {
   const modelLabel = `${input.checker.provider}/${input.checker.model}`;
-  const timeoutMs = input.timeoutMs ?? autoReviewTimeoutMs();
-  const timeoutSignal = AbortSignal.timeout(timeoutMs);
-  const signal = input.signal ? AbortSignal.any([input.signal, timeoutSignal]) : timeoutSignal;
+  const timeoutSignal = AbortSignal.timeout(input.timeoutMs ?? autoReviewTimeoutMs());
   for (let attempt = 0; ; attempt++) {
-    let text = "";
-    let failed = false;
-    try {
-      for await (const event of input.runtime.run(
-        {
-          botId: input.botId,
-          threadId: input.threadId,
-          runId: `${input.runId}:auto-review`,
-          usageOperationKind: "setup",
-          onUsage: async (event) => {
-            await input.onUsage?.(event);
-          },
-          prompt: input.prompt,
-          instructions: autoReviewInstructions(),
-          history: [],
-          tools: [],
-          model: {
-            provider: input.checker.provider,
-            id: input.checker.model,
-            apiKey: input.oauth ? undefined : input.apiKey,
-            accountId: input.accountId,
-            gatewayId: input.gatewayId,
-            projectId: input.projectId,
-            region: input.region,
-            zeroDataRetention: input.zeroDataRetention,
-            baseUrl: input.baseUrl,
-            headers: input.headers,
-            allowPrivateEndpoint: input.allowPrivateEndpoint,
-            cacheCapabilities: input.cacheCapabilities,
-            contextWindow: input.contextWindow,
-            maxTokens: input.maxTokens,
-            reasoning: input.reasoning,
-            thinkingLevel: input.checker.thinkingLevel ?? null,
-            oauth: input.oauth,
-            callObserver: input.callObserver,
-            billing: input.billing,
-          },
-        },
-        {
-          operationId: `auto-review:${input.runId}`,
-          traceId: `auto-review:${input.runId}`,
-          spaceId: input.spaceId,
-          userId: input.userId,
-          signal,
-        },
-      )) {
-        if (event.type === "usage" && !event.accounted) await input.onUsage?.(event);
-        if (
-          event.type === "text" &&
-          /^(?:I hit a problem:|Unknown model )/i.test(event.text.trim())
-        ) {
-          failed = true;
-        }
-        if (event.type === "done" && event.text) {
-          const body = event.text.trim();
-          if (/^(?:I hit a problem:|Unknown model )/i.test(body)) failed = true;
-          else text = body;
-        }
-      }
-    } catch (error) {
-      const timedOut =
-        timeoutSignal.aborted ||
-        (input.signal?.aborted === true &&
-          (input.signal.reason instanceof DOMException || input.signal.reason instanceof Error) &&
-          input.signal.reason.name === "TimeoutError");
-      const secrets = secretValuesToRedact({
-        kind: "openai_compatible",
-        baseUrl: input.baseUrl ?? "",
-        apiKey: input.apiKey,
-        headers: input.headers,
-      });
-      const detail = timedOut
-        ? timeoutSignal.aborted
-          ? `timed out after ${timeoutMs}ms`
-          : "timed out (parent deadline)"
-        : `failed: ${truncateReviewText(
-            redactSecrets(
-              error instanceof Error ? `${error.name}: ${error.message}` : String(error),
-              secrets,
-            ),
-            200,
-          )}`;
-      // biome-ignore lint/suspicious/noConsole: Emit one sanitized checker diagnostic.
-      console.warn(`[auto-review] checker ${redactSecrets(modelLabel, secrets)} ${detail}`);
+    const reply = await runJudgeModel({
+      ...input,
+      instructions: autoReviewInstructions(),
+      purpose: "auto-review",
+      timeoutSignal,
+    });
+    if ("failure" in reply) {
       return {
         decision: "error",
         model: modelLabel,
-        reason: timedOut ? "Checker timed out." : "Checker failed.",
+        reason: {
+          timed_out: "Checker timed out.",
+          failed: "Checker failed.",
+          no_reply: "Checker returned no decision.",
+        }[reply.failure],
       };
     }
-
-    if (failed || !text) {
-      return { decision: "error", model: modelLabel, reason: "Checker returned no decision." };
-    }
-    const parsed = parseAutoReviewJudgeText(text);
+    const parsed = parseAutoReviewJudgeText(reply.text);
     // An unreadable verdict gets one more try before the owner is asked.
     if (parsed.decision === "error" && attempt === 0) continue;
     return {

@@ -14,6 +14,7 @@ import {
 } from "@rakazo/core";
 import { listApprovalRules } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import { mailTaskHandle } from "../mail-tasks/mail-task-handle.js";
 import { isMeeting } from "../meeting-prep/prep-eligibility.js";
 import type { PrepGatherDeps } from "../meeting-prep/prep-gather.js";
 import { reconcilePrepTasks } from "../meeting-prep/prep-reconcile.js";
@@ -35,8 +36,9 @@ import { briefingNote } from "./morning-briefing.prompt.js";
 
 /** One deadline for everything read at fire time; a slow provider never holds the briefing back. */
 export const BRIEFING_GATHER_DEADLINE_MS = 20_000;
-const MAIL_WINDOW_MS = 24 * 3_600_000;
-const MAIL_TOTAL = 20;
+/** The inbox a briefing reads, and the one record_mail_tasks reads again to check the tasks against. */
+export const BRIEFING_MAIL_WINDOW_MS = 24 * 3_600_000;
+export const BRIEFING_MAIL_TOTAL = 20;
 const MAX_CALENDAR_ACCOUNTS = 3;
 
 export type BriefingGatherDeps = PrepGatherDeps & Pick<TaskDeps, "jobs" | "events">;
@@ -67,6 +69,7 @@ type CalendarAccount = {
   connection: ConnectedConnector;
   provider: NonNullable<ManagedConnectorProvider["calendarProvider"]>;
 };
+type Connectors = { managed(id: string): ManagedConnectorProvider | undefined } | undefined;
 
 const emptyCalendar = (status: BriefingSourceStatus): Calendar => ({ status, events: [] });
 const emptyMail = (status: BriefingSourceStatus): Mail => ({
@@ -145,13 +148,33 @@ function calendarFacts(
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
+function calendarAccountsOf(
+  connectors: Connectors,
+  ctx: Pick<AdapterContext, "connectedConnections">,
+): CalendarAccount[] {
+  return (ctx.connectedConnections ?? [])
+    .flatMap((connection) => {
+      const provider = connectors?.managed(connection.connectorId)?.calendarProvider;
+      return !connection.organizationId && provider?.supportsCalendar(connection)
+        ? [{ connection, provider }]
+        : [];
+    })
+    .slice(0, MAX_CALENDAR_ACCOUNTS);
+}
+
+/** The mailbox a briefing reads: the first calendar account's when it has mail, else the only one. */
+export const briefingMailAccount = (
+  connectors: Connectors,
+  ctx: Pick<AdapterContext, "connectedConnections">,
+) => mailAccountFor(connectors, ctx, calendarAccountsOf(connectors, ctx)[0]?.connection.id);
+
 async function readMail(
   deps: BriefingGatherDeps,
   ctx: AdapterContext,
   rules: ActionApprovalRule[],
   calendarAccounts: readonly CalendarAccount[],
 ): Promise<Mail> {
-  const account = mailAccountFor(deps.connectors, ctx, calendarAccounts[0]?.connection.id);
+  const account = briefingMailAccount(deps.connectors, ctx);
   if (!account) {
     // A calendar app that has no readable mail is a missing capability, not a fault.
     const calendarHasMail = calendarAccounts.some(({ connection }) =>
@@ -164,16 +187,18 @@ async function readMail(
     const response = await withAbort(
       account.provider.recentInbox(
         account.connection,
-        { sinceMs: MAIL_WINDOW_MS, total: MAIL_TOTAL },
+        { sinceMs: BRIEFING_MAIL_WINDOW_MS, total: BRIEFING_MAIL_TOTAL, bodies: true },
         ctx,
       ),
       ctx.signal,
     );
     if (response.status !== "ok") return emptyMail(response.status);
     const messages = response.messages.map((message) => ({
+      id: mailTaskHandle(message.id),
       from: message.fromName ? `${message.fromName} (${message.fromAddress})` : message.fromAddress,
       subject: message.subject,
       preview: message.preview,
+      ...(message.body ? { body: message.body } : {}),
       receivedAt: message.receivedAt,
       unread: message.unread,
       important: message.important,
@@ -213,14 +238,7 @@ async function readBriefing(
     ...context,
     signal: deadlineSignal(deps.deadlineMs ?? BRIEFING_GATHER_DEADLINE_MS),
   };
-  const accounts: CalendarAccount[] = (ctx.connectedConnections ?? [])
-    .flatMap((connection) => {
-      const provider = deps.connectors?.managed(connection.connectorId)?.calendarProvider;
-      return !connection.organizationId && provider?.supportsCalendar(connection)
-        ? [{ connection, provider }]
-        : [];
-    })
-    .slice(0, MAX_CALENDAR_ACCOUNTS);
+  const accounts = calendarAccountsOf(deps.connectors, ctx);
   const window = { from: day.from.toISOString(), to: day.to.toISOString() };
   const calendarRefused = watchToolRefusal({
     toolName: CALENDAR_WATCH_TOOL,

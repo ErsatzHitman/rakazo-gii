@@ -1,5 +1,5 @@
 import type { ConnectedConnector } from "@rakazo/adapter-kit";
-import { createAdapterContext } from "@rakazo/adapter-kit";
+import { createAdapterContext, MAIL_BODY_MAX } from "@rakazo/adapter-kit";
 import { deferred } from "@rakazo/core/test-async";
 import { describe, expect, it, vi } from "vitest";
 import { connectedMailProvider, executeConnectedInbox, executeConnectedMail } from "./mail.js";
@@ -196,6 +196,80 @@ describe("the last day of inbox mail", () => {
     expect(answer.messages[0]?.preview).toHaveLength(200);
     expect(answer.messages[0]?.preview).not.toContain("<");
     expect(answer.messages[1]).toMatchObject({ unread: false, important: false, focused: false });
+  });
+
+  it("asks for plain-text bodies and the conversation only when bodies are wanted", async () => {
+    const proxy = vi.fn(async (_request: Request) => ({ status: 200, data: { value: [] } }));
+    await executeConnectedInbox(proxy, outlook, { sinceMs: day, total: 2, bodies: true }, now);
+    const request = proxy.mock.calls[0]![0];
+    expect(request.parameters).toContainEqual({
+      in: "header",
+      name: "Prefer",
+      value: 'outlook.body-content-type="text"',
+    });
+    const select = request.parameters?.find(({ name }) => name === "$select")?.value;
+    expect(String(select).split(",")).toEqual(expect.arrayContaining(["body", "conversationId"]));
+
+    const plain = read([inboxMessage("a")]);
+    await plain.result;
+    expect(
+      plain.proxy.mock.calls[0]![0].parameters?.some(({ in: place }) => place === "header"),
+    ).toBe(false);
+  });
+
+  it("maps a body to cleaned plain text cut to the limit, with its conversation as the thread", async () => {
+    const content = `<style>p{color:red}</style><p>Meet at 10 AM</p>
+
+
+<p>Send <b>slides</b></p>${"x".repeat(MAIL_BODY_MAX)}`;
+    const proxy = vi.fn(async (_request: Request) => ({
+      status: 200,
+      data: {
+        value: [
+          inboxMessage("a", { body: { contentType: "html", content }, conversationId: "conv-1" }),
+          inboxMessage("b"),
+        ],
+      },
+    }));
+    const answer = await executeConnectedInbox(
+      proxy,
+      outlook,
+      { sinceMs: day, total: 5, bodies: true },
+      now,
+    );
+    if (answer.status !== "ok") throw new Error("expected ok");
+    const [first, second] = answer.messages;
+    expect(first?.thread).toBe("conv-1");
+    expect(first?.body).toHaveLength(MAIL_BODY_MAX);
+    expect(first?.body?.startsWith("Meet at 10 AM\n\nSend slides\nxxx")).toBe(true);
+    expect(second).toMatchObject({ body: "" });
+    expect(second).not.toHaveProperty("thread");
+  });
+
+  it("leaves no markup behind when a tag hides inside another", async () => {
+    const content = "Hi <scr<script></script>ipt>alert(1)</script> and <<!-- x -->!-- note -->";
+    const proxy = vi.fn(async (_request: Request) => ({
+      status: 200,
+      data: { value: [inboxMessage("a", { body: { contentType: "html", content } })] },
+    }));
+    const answer = await executeConnectedInbox(
+      proxy,
+      outlook,
+      { sinceMs: day, total: 5, bodies: true },
+      now,
+    );
+    if (answer.status !== "ok") throw new Error("expected ok");
+    expect(answer.messages[0]?.body).not.toMatch(/<script|<!--/iu);
+  });
+
+  it("leaves body and thread off a listing that did not ask for them", async () => {
+    const { result } = read([
+      inboxMessage("a", { body: { content: "Full body" }, conversationId: "conv-1" }),
+    ]);
+    const answer = await result;
+    if (answer.status !== "ok") throw new Error("expected ok");
+    expect(answer.messages[0]).not.toHaveProperty("body");
+    expect(answer.messages[0]).not.toHaveProperty("thread");
   });
 
   it("separates a refused account from an unusable answer", async () => {

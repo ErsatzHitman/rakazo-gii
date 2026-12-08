@@ -35,6 +35,7 @@ import { feedbackTools } from "./run-tools-feedback.js";
 import { fileTools } from "./run-tools-files.js";
 import { fleetTools } from "./run-tools-fleet.js";
 import { cloudAgentTool, connectorTool, integrationTools } from "./run-tools-integrations.js";
+import { mailTaskHandlers } from "./run-tools-mail-tasks.js";
 import { memoryTools } from "./run-tools-memory.js";
 import { messagingTools } from "./run-tools-messaging.js";
 import { officeTools } from "./run-tools-office.js";
@@ -67,6 +68,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(pageTools),
   ...Object.entries(memoryTools),
   ...Object.entries(officeTools),
+  ...Object.entries(mailTaskHandlers),
   ...Object.entries(optchatTools),
   [
     READ_MEETING_TRANSCRIPT,
