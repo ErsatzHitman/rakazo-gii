@@ -20,10 +20,12 @@ import {
   isUniqueViolation,
   JsonColumnMismatchError,
   MORNING_BRIEFING,
+  readJsonColumn,
   SpaceDeletionInProgressError,
   spaceTakesWork,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
+import * as z from "zod";
 import { SCRUB_RECHECK_MS } from "../../meeting-prep/note-scrub.js";
 import { PREP_TOOL_SCOPE, prepFirstLook } from "../../meeting-prep/prep-delivery.js";
 import { gatherPrepFacts } from "../../meeting-prep/prep-gather.js";
@@ -113,31 +115,25 @@ export async function scheduleRoutineRetry(
   }
   try {
     const retryAt = Date.now() + ROUTINE_RETRY_DELAY_MS;
-    const [routine, toolEvents, botMessages] = await Promise.all([
+    const [routine, toolCalls, botMessages] = await Promise.all([
       deps.prisma.routine.findUnique({
         where: { id: run.routineId },
         select: { nextRunAt: true, taskKey: true, builtin: true },
       }),
-      // Payloads are sealed in storage, so the tool names are read, not filtered on.
-      deps.prisma.event.findMany({
-        where: { runId: run.id, type: "agent.tool.called" },
-        select: { payload: true },
-      }),
+      deps.prisma.event.count({ where: { runId: run.id, type: "agent.tool.called" } }),
       deps.prisma.message.count({
         where: { threadId: run.threadId, runId: run.id, role: "bot" },
       }),
     ]);
-    const recordedTasks = toolEvents.some(
-      ({ payload }) => (payload as { name?: unknown } | null)?.name === MAIL_TASKS_TOOL,
-    );
     // A meeting preparation is not tried again 12 minutes on: the delivery check covers it now.
     const readOnlyBriefing =
       routine?.builtin === MORNING_BRIEFING &&
-      isBriefingRun({ ...run, specialistToolScope: run.specialistToolScope ?? null });
+      isBriefingRun({ ...run, specialistToolScope: run.specialistToolScope ?? null }) &&
+      !(toolCalls > 0 && (await recordedMailTasks(deps, run.id)));
     if (
       !routine ||
       isPrepKey(routine.taskKey) ||
-      (toolEvents.length > 0 && !(readOnlyBriefing && !recordedTasks)) ||
+      (toolCalls > 0 && !readOnlyBriefing) ||
       botMessages > 0
     )
       return false;
@@ -148,6 +144,25 @@ export async function scheduleRoutineRetry(
     getLogger().error("routine retry schedule", scheduleError);
     return false;
   }
+}
+
+const ToolCalledPayload = z.object({ name: z.string() });
+
+/** Whether a run recorded mail tasks. Payloads are sealed in storage, so names are read, not filtered on. */
+async function recordedMailTasks(deps: ExecutorDeps, runId: string): Promise<boolean> {
+  const calls = await deps.prisma.event.findMany({
+    where: { runId, type: "agent.tool.called" },
+    select: { id: true, payload: true },
+  });
+  return calls.some(
+    ({ id, payload }) =>
+      readJsonColumn(
+        ToolCalledPayload,
+        payload,
+        { table: "events", column: "payload", id },
+        "reject",
+      ).name === MAIL_TASKS_TOOL,
+  );
 }
 
 async function notifyFailedRoutineRun(
