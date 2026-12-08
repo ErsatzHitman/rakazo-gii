@@ -190,7 +190,8 @@ describe("relay frames over a real socket", () => {
     await attached.promise;
     client.sendText({ type: "bye" });
     expect(await client.closed).toMatchObject({ code: 1000 });
-    expect(closed).toHaveBeenCalledOnce();
+    // The call is told once the server's own socket has closed, which can land after the client's.
+    await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
   });
 
   it.each([

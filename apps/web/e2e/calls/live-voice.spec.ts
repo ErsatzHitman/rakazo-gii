@@ -135,8 +135,11 @@ test("work started by voice runs in the chat and the hang-up keeps the transcrip
 
   await call.getByRole("button", { name: "Hang up" }).click();
   await expect(call).toBeHidden();
-  const card = page.getByTestId("voice-chat-card");
-  await expect(card).toBeVisible();
+  // The helper's card sits between the caller's request and the hang-up, so the call shows as two
+  // cards: the request in the first and the hang-up with the spoken turns in the last.
+  const cards = page.getByTestId("voice-chat-card");
+  await expect(cards).toHaveCount(2);
+  const card = cards.last();
   await card.getByRole("button").first().click();
   await expect(card.getByText("What would you like to work on?")).toBeVisible();
   await captureScreenshot(page, testInfo, "live-call-transcript-card");
