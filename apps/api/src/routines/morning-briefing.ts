@@ -23,7 +23,7 @@ import type { RouterContext } from "../routes/context.js";
 import { actorOwnsChief, ensureCalendarWatch } from "./app-watch.js";
 import { routineNextRunAt, routineRowData } from "./routines.js";
 
-const DEFAULT_TIME = "8:00 AM";
+const DEFAULT_TIME = "7:30 AM";
 
 type BriefingDeps = Pick<RouterContext, "deps" | "repos">;
 type BriefingRow = {

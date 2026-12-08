@@ -79,6 +79,7 @@ export function defaultCronPreset(): CronPreset {
 export const ROUTINE_SCHEDULE_TIMES = [
   "6:00 AM",
   "7:00 AM",
+  "7:30 AM",
   "8:00 AM",
   "9:00 AM",
   "12:00 PM",

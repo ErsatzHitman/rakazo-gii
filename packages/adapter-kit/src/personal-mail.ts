@@ -27,20 +27,29 @@ export type MailResponse =
   | { status: "ok"; messages: MailMessage[] }
   | { status: "denied" | "unavailable" };
 
+/** The most body characters one listed message carries. */
+export const MAIL_BODY_MAX = 4000;
+
 export type InboxLookup = {
   /** Messages received longer ago than this many milliseconds are left out. */
   sinceMs: number;
   total: number;
+  /** Also read each message's plain-text body and conversation id, for reading tasks out of mail. */
+  bodies?: boolean;
 };
 
-/** One inbox message as listed: sender and subject, a short preview, and the mailbox's own signals. */
+/** One inbox message as listed: sender and subject, a short preview, the mailbox's own signals, and a body only when asked for. */
 export type InboxMessage = {
   id: string;
   fromName?: string;
   fromAddress: string;
   subject: string;
-  /** The start of the body, plain text and cut short: the only message text an inbox listing carries. */
+  /** The start of the body, plain text and cut short. */
   preview: string;
+  /** The body as plain text, cut to `MAIL_BODY_MAX` characters. Present only when the lookup asked for bodies. */
+  body?: string;
+  /** The provider's conversation id, shared by the messages of one thread. Present only when the lookup asked for bodies. */
+  thread?: string;
   receivedAt: string;
   unread: boolean;
   /** The sender marked it important. */

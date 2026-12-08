@@ -75,6 +75,27 @@ Runs when the bot receives a message in Slack. Needs [Slack connected](./messagi
 > `UNATTENDED_APPROVAL_EXPIRE_AFTER_MS` changes that window. Always allow on a
 > tool such as shell or the browser lets outside text use it freely.
 
+## Morning briefing
+
+The morning briefing is a routine on the assistant's profile that runs every day at 7:30 AM by
+default, in your time zone, and you can pick another time. It reads today's calendar and the
+last day of your inbox, then posts one briefing in your chat.
+
+It also turns your mail into tasks. For each message it records every separate action as an open
+commitment in the assistant's notes, with its due date and its time when the message gives
+them: an email with a 10 AM meeting, a deadline to prepare for it and a follow-up becomes three
+tasks. These commitments are marked as seen from mail, not confirmed by you, and the next
+briefing lists them as they fall due.
+
+Two checks run before a task is recorded. The assistant's model extracts the tasks, and a
+separate decision model reads the same email and says how many tasks it expects and which kinds.
+When the two disagree, the assistant is asked to read that email again, and anything still
+unsettled is mentioned in the briefing as possibly holding more tasks. If no decision model is
+configured, the tasks are recorded after the assistant's own pass alone. The decision model is
+the deployment's own, set up as in [included action checks](included-action-checks.md); your
+email is never sent to a decision model the deployment did not configure. Without a connected mailbox, or when others can
+read the Space, the briefing reads no mail and records nothing.
+
 ## Test, pause and review
 
 - **Test run** runs a saved routine now.

@@ -26,6 +26,8 @@ const APPROVAL_EXEMPT_TOOLS = new Set([
   // holds a bulk forget for the owner's card. Neither can wait on a card in an unattended run.
   "look_up_notes",
   "update_notes",
+  // The unattended briefing records the tasks its mail asks of the owner, as seen commitments only.
+  "record_mail_tasks",
   "request_takeover",
   "request_secret",
   "generate_secret",
@@ -330,6 +332,8 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   // taints the run in its handler, as recall_memory does.
   "look_up_notes",
   "update_notes",
+  // Its result holds only message ids, counts and fixed guidance.
+  "record_mail_tasks",
   "render_plot",
   "request_secret",
   "save_memory",
@@ -910,9 +914,10 @@ export type ApprovalRuleChoice = { matchKind: "tool"; matchValue: string; label:
 
 /**
  * Built-ins no rule can govern. update_notes stores a redacted request, so a rule that made it ask
- * would show a card whose approval could not replay the call.
+ * would show a card whose approval could not replay the call. record_mail_tasks does too, and only
+ * an unattended briefing calls it, which nobody is there to answer.
  */
-const RULELESS_BUILTIN_TOOLS = new Set(["update_notes"]);
+const RULELESS_BUILTIN_TOOLS = new Set(["update_notes", "record_mail_tasks"]);
 
 /**
  * What the rule picker lists: every built-in tool that has no rule yet, by name. Apps are left out:

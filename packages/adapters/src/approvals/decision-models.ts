@@ -36,6 +36,11 @@ export function includedDecisionModel(env: NodeJS.ProcessEnv = process.env) {
   return defaults.length === 1 ? defaults[0] : undefined;
 }
 
+/** The included model when there is one, else the first decision model the deployment has a key for. */
+export function configuredDecisionModel(env: NodeJS.ProcessEnv = process.env) {
+  return includedDecisionModel(env) ?? models.find((model) => model.deploymentApiKey(env));
+}
+
 export function decisionInputCost(
   pricing: Pick<DecisionModelDescriptor, "inputUsdPerMillion">,
   tokens: number,

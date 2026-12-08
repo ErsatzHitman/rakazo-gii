@@ -12,6 +12,7 @@ import { filterImageReturningComputerTools } from "../../models/model-vision.js"
 import { OFFICE_NOTE_TOOL_NAMES } from "../../office-notes/office-notes-access.js";
 import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { shellDescription } from "../../tools/builtin-computer.tool-definition.js";
+import { MAIL_TASKS_TOOL } from "../../tools/builtin-mail-tasks.tool-definition.js";
 import { searchHistoryThisChat } from "../../tools/builtin-memory.tool-definition.js";
 import {
   DATE_TOOL,
@@ -34,6 +35,7 @@ import {
   createdRunToolUnavailableReason,
   disabledBuiltinToolUnavailableReason,
   groupMessageBotUnavailableReason,
+  mailTasksUnavailableReason,
   officeNotesUnavailableReason,
   routineRunToolUnavailableReason,
 } from "./run-tool-selection.prompt.js";
@@ -211,6 +213,8 @@ export function selectBuiltinToolsForRun(options: {
   userComputerScreen?: boolean;
   /** The Chief's notes on people, meetings and commitments (see officeNotesAccess). */
   officeNotes?: boolean;
+  /** A morning briefing run that may record the tasks its mail asks of the owner (needs officeNotes). */
+  mailTasks?: boolean;
   /** The bot has an email address and this run is its owner's own, outside any group or channel. */
   emailInbox?: boolean;
   /** This server receives email and the bot has no address yet. */
@@ -276,6 +280,11 @@ export function selectBuiltinToolsForRun(options: {
       (emailClaimOffered || tool.name !== "claim_email_address") &&
       (!OFFICE_NOTE_TOOL_NAMES.has(tool.name) ||
         (options.officeNotes && !options.messagingChannelRun && !officeNotesTurnedOff(disabled))) &&
+      (tool.name !== MAIL_TASKS_TOOL ||
+        (options.mailTasks &&
+          options.officeNotes &&
+          !options.messagingChannelRun &&
+          !officeNotesTurnedOff(disabled))) &&
       (options.userComputer || tool.name !== "user_computer_shell") &&
       (options.userComputer || options.userComputerScreen || tool.name !== "user_computer_list") &&
       (options.userComputerScreen || !USER_COMPUTER_SCREEN_TOOLS.has(tool.name)) &&
@@ -367,6 +376,8 @@ export function unavailableBuiltinToolReasons(
       reasons[name] = routineRunToolUnavailableReason(name);
     } else if (OFFICE_NOTE_TOOL_NAMES.has(name)) {
       reasons[name] = officeNotesUnavailableReason(name);
+    } else if (name === MAIL_TASKS_TOOL) {
+      reasons[name] = mailTasksUnavailableReason(name);
     }
   }
   return reasons;

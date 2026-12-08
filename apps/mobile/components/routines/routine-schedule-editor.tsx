@@ -6,22 +6,14 @@ import {
   cronFromPreset,
   cronIntervalAmounts,
   localizedClock,
+  ROUTINE_SCHEDULE_TIMES,
 } from "@rakazo/core";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import { SettingsGroup, SettingsInputRow } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
 
 const UNITS: CronUnit[] = ["minutes", "hours", "days"];
-const TIMES = [
-  "6:00 AM",
-  "7:00 AM",
-  "8:00 AM",
-  "9:00 AM",
-  "12:00 PM",
-  "3:00 PM",
-  "6:00 PM",
-  "9:00 PM",
-];
+const TIMES: readonly string[] = ROUTINE_SCHEDULE_TIMES;
 const TIMED: CronFreq[] = ["Every day", "Weekdays", "Every week", "Every month"];
 const REMOVE = "remove";
 

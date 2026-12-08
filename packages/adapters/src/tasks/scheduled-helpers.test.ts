@@ -97,6 +97,18 @@ describe("a scheduled run's recognized scope", () => {
     },
   );
 
+  it("still recognizes a briefing stored with the scope from before it recorded mail tasks", () => {
+    const previous = ["recall_memory", "reflect_memory", "look_up_notes", "scratchpad_list"];
+    expect(isBriefingRun(stored(previous))).toBe(true);
+    expect(
+      isOwnerOnlyRun({
+        ...stored(previous),
+        trigger: "helper_result",
+        clientNonce: SCHEDULED_RESULT,
+      }),
+    ).toBe(true);
+  });
+
   it("keeps the follow-up of a briefing or preparation owner-only, and a chat one not", () => {
     const report = (specialistToolScope: unknown, clientNonce: string) => ({
       id: "run",
