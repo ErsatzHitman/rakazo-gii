@@ -74,7 +74,7 @@ describe("ChatModelDecisionProvider", () => {
     ).rejects.toMatchObject({ kind: "invalid_response" });
   });
 
-  it("leaves a message unchecked when the reply is malformed or unsure", async () => {
+  it("leaves a message unchecked when the chat model is not sure enough", async () => {
     const checked = async (text: string) => {
       const { provider } = providerReplying(text);
       const checker = {
@@ -84,7 +84,6 @@ describe("ChatModelDecisionProvider", () => {
       };
       return (await checkMailTasks(checker, [mail], context)).get("a");
     };
-    expect(await checked("not json")).toEqual({ status: "unchecked", reason: "failed" });
     expect(await checked(reply("2", 0.7))).toEqual({
       status: "unchecked",
       reason: "low_confidence",

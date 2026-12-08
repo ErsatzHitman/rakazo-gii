@@ -1,7 +1,7 @@
 /** What record_mail_tasks tells the model beyond its tool definition. */
 
 export const MAIL_TASKS_LOOK_AGAIN =
-  "A message marked missing is recorded with the tasks you listed, but the independent check expects more, so it may hold more. Re-read those messages, then call record_mail_tasks once more with only them, every task each holds (tasks already recorded are not duplicated), and recheck set.";
+  "A message marked missing is recorded with the tasks you listed, but the independent check expects more, so it may hold more. Re-read those messages, then call record_mail_tasks once more with only them, every task each holds, repeating each task you already listed in exactly the same words, due date and time so it is not recorded twice, and recheck set.";
 
 export const MAIL_TASKS_UNRESOLVED =
   "Messages marked unresolved are recorded as you listed them, but may hold more tasks than you found. Mention them briefly under Needs you.";

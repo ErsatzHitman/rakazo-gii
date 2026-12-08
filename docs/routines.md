@@ -87,17 +87,17 @@ them: an email with a 10 AM meeting, a deadline to prepare for it and a follow-u
 tasks. These commitments are marked as seen from mail, not confirmed by you, and the next
 briefing lists them as they fall due.
 
-Two reads of each email. The assistant's model extracts and records the tasks, and a
-second model reads the same email and says how many tasks it expects and which kinds. The second
-model is the approval model you chose in **Settings → Models → Approval model**, or the one the
-deployment names for approvals, so it can be a model on your own cloud. Choosing a different model
-from the assistant's keeps the two reads independent. With no approval model chosen, your email is
-sent to no second model and tasks are recorded after the assistant's own pass alone. When the two reads disagree,
-the assistant is asked to read that email again for tasks it missed, and anything still short is mentioned in the
-briefing as possibly holding more tasks. The check sends the text of recent email (up to 4,000
-characters each) to the model you chose and to no other. When the check
-cannot judge a message, or the notes cannot hold a task, or more than 20 messages arrived in the
-day, the briefing says so briefly. Existing briefings keep the time they already have. Without a
+Each email is read twice. The assistant's model extracts and records the tasks, and a second model
+reads the same email and says how many tasks it expects and which kinds. The second model is the
+approval model you chose in **Settings → Models → Approval model** (shown when Approvals are set to
+Auto), or the one the deployment names for approvals, so it can be a model on your own cloud.
+Choosing a different model from the assistant's keeps the two reads independent. With no approval
+model chosen, your email is sent to no second model and tasks are recorded after the assistant's own
+pass alone. When the two reads disagree, the assistant is asked to read that email again for tasks it
+missed, and anything still short is mentioned in the briefing as possibly holding more tasks. The
+check sends the text of recent email (up to 4,000 characters each) to the model you chose and to no
+other. When the check cannot judge a message, or the notes cannot hold a task, or more than 20
+messages arrived in the day, the briefing says so briefly. Existing briefings keep the time they already have. Without a
 connected mailbox, or when others can read the Space, the briefing reads no mail and records
 nothing.
 

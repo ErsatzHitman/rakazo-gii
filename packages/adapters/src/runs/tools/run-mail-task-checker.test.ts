@@ -43,7 +43,7 @@ it("has no check model when none was chosen, whatever decision keys the deployme
 });
 
 it("reads mail with the approval model the deployment named, as a chat model", async () => {
-  vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "azure");
+  vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "fake-cloud");
   vi.stubEnv("RAKAZO_AUTO_REVIEW_MODEL", "fake-deployment");
   const run = vi.fn(async function* (_request: AgentRunRequest) {
     yield {
@@ -68,7 +68,7 @@ it("reads mail with the approval model the deployment named, as a chat model", a
     },
   );
   expect(run.mock.calls[0]![0].model).toMatchObject({
-    provider: "azure",
+    provider: "fake-cloud",
     id: "fake-deployment",
     apiKey: "fixture-model-key",
   });
