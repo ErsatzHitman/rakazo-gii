@@ -47,6 +47,7 @@ it.skipIf(!testDatabase)(
       ).toMatchObject({ ownerUserId: null });
       expect(await prisma.session.count()).toBe(0);
       expect(owner.emailVerified).toBe(true);
+      expect(owner.name).toBe("");
       const memberships = await prisma.spaceMember.count({ where: { userId: owner.id } });
       expect(memberships).toBeGreaterThan(0);
       await prisma.user.update({ where: { id: owner.id }, data: { emailVerified: false } });

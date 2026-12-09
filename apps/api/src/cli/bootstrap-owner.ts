@@ -53,7 +53,8 @@ async function bootstrap() {
       await prisma.user.create({
         data: {
           id: userId,
-          name: "Account",
+          // Sign-up stores an unnamed person as "", so nothing greets them by a placeholder.
+          name: "",
           email,
           emailVerified: true,
           accounts: {
