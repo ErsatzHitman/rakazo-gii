@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { mountAuthCapabilities } from "./auth-capabilities.js";
 
-it("tells clients when this server takes no new accounts", async () => {
+async function capabilities(registrationOpen: boolean) {
   const app = new Hono();
   mountAuthCapabilities(app, {
     env: {
@@ -11,7 +11,7 @@ it("tells clients when this server takes no new accounts", async () => {
       passkeyAndroidCertFingerprints: [],
     } as never,
     auth: {
-      registrationOpen: () => false,
+      registrationOpen: () => registrationOpen,
       ssoAvailability: () => undefined,
       emailCodeSignIn: false,
       passkeyRpId: null,
@@ -19,6 +19,13 @@ it("tells clients when this server takes no new accounts", async () => {
     email: undefined,
     billing: undefined,
   });
-  const response = await app.request("/api/auth/capabilities");
-  expect(await response.json()).toMatchObject({ registrationOpen: false });
+  return (await app.request("/api/auth/capabilities")).json();
+}
+
+it("tells clients when this server takes no new accounts", async () => {
+  expect(await capabilities(false)).toMatchObject({ registrationOpen: false });
+});
+
+it("leaves an open server's registration unstated so clients keep the answer cached", async () => {
+  expect(await capabilities(true)).not.toHaveProperty("registrationOpen");
 });

@@ -23,6 +23,7 @@ export function mountAuthCapabilities(
   },
 ) {
   app.get("/api/auth/capabilities", (c) => {
+    const registrationOpen = auth.registrationOpen(c.req.raw.headers);
     return c.json({
       sso: env.oidc
         ? { name: env.oidc.name, availability: auth.ssoAvailability() ?? "checking" }
@@ -33,7 +34,9 @@ export function mountAuthCapabilities(
       resetUrl:
         env.passwordAuth !== false && email ? new URL("/reset-password", env.webOrigin).href : null,
       emailCode: auth.emailCodeSignIn,
-      registrationOpen: auth.registrationOpen(c.req.raw.headers),
+      // Clients re-read capabilities whenever this is present, so an open server leaves it
+      // out unless, as on the desktop stack, the answer can change.
+      registrationOpen: registrationOpen && !env.desktopStackToken ? undefined : registrationOpen,
       billing: Boolean(billing),
       passkeyRpId: auth.passkeyRpId,
       nativePasskeys: nativePasskeys(env, auth.passkeyRpId),
