@@ -28,6 +28,7 @@ import { errorText } from "../api/user-error";
 import { hapticImpact, hapticSuccess } from "../native/haptics";
 import { reportMobileError } from "../platform/monitoring";
 import type { DictationGiveUp } from "../voice/dictation";
+import { speechAccessHint } from "../voice/speech-access";
 import type { VoiceClip } from "../voice/voice-clip";
 import { ExpectedTurnFailure } from "../voice/voice-clip";
 import { MAX_TURN_FAILURES, productionDeps } from "./call-deps";
@@ -583,9 +584,7 @@ async function openMic(): Promise<void> {
     if (!canTranscribe) {
       micOpen = false;
       set({
-        caption: autoLanguage
-          ? autoLanguageNeedsTranscription()
-          : t`Allow speech recognition in Settings, or connect a voice provider that transcribes.`,
+        caption: autoLanguage ? autoLanguageNeedsTranscription() : speechAccessHint(),
       });
       return;
     }
