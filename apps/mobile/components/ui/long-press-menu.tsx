@@ -1,8 +1,8 @@
 import type { MenuComponentProps, MenuComponentRef } from "@expo/ui/community/menu";
 import { MenuView } from "@expo/ui/community/menu";
 import type { ReactNode } from "react";
-import { useRef } from "react";
-import { Platform } from "react-native";
+import { useRef, useState } from "react";
+import { Platform, View } from "react-native";
 
 type LongPressMenuProps = Omit<MenuComponentProps, "children" | "shouldOpenOnLongPress"> & {
   /** Pass `onLongPress` to the row's own pressable. */
@@ -16,10 +16,20 @@ type LongPressMenuProps = Omit<MenuComponentProps, "children" | "shouldOpenOnLon
  */
 export function LongPressMenu({ children, ...props }: LongPressMenuProps) {
   const menu = useRef<MenuComponentRef>(null);
-  const onLongPress = Platform.OS === "android" ? () => menu.current?.show() : undefined;
+  const [width, setWidth] = useState<number>();
+  if (Platform.OS !== "android") {
+    return (
+      <MenuView ref={menu} shouldOpenOnLongPress {...props}>
+        {children(undefined)}
+      </MenuView>
+    );
+  }
+  // The Android menu sizes what it wraps to its content, so a row would end at its text.
   return (
-    <MenuView ref={menu} shouldOpenOnLongPress {...props}>
-      {children(onLongPress)}
-    </MenuView>
+    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      <MenuView ref={menu} shouldOpenOnLongPress {...props}>
+        <View style={{ width }}>{children(() => menu.current?.show())}</View>
+      </MenuView>
+    </View>
   );
 }
