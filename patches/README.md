@@ -29,6 +29,15 @@ utterance's `onError` and clears its callbacks. Drop once expo-speech reports a
 rejected `speak` through `onError` itself — check a speak with an unknown voice
 identifier calls `onError`.
 
+The same patch fixes Android voice listing. Once the speech engine's process is
+killed (the system reclaims an idle Google TTS), the module's `TextToSpeech`
+stays unbound for good, so every `getAvailableVoicesAsync` rejected ("getVoices
+failed: not bound to TTS engine") and bot settings showed "Could not load
+voices" until the app restarted. The patch connects a new instance when that
+happens, and no longer replays finished `speak` and `getVoices` requests on a
+re-init. Drop once expo-speech rebinds itself — kill the engine process with the
+app open and check the voice list still loads.
+
 ## `fflate@0.8.3.patch`
 
 Streaming `Deflate` (which `ZipDeflate` uses for account exports): on the first
