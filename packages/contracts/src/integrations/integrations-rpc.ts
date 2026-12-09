@@ -1,6 +1,6 @@
 import { oc } from "@orpc/contract";
 import * as z from "zod";
-import { Id } from "../ids.js";
+import { hasNoNulByte, Id, NO_NUL_MESSAGE } from "../ids.js";
 import { botId } from "../rpc/inputs.js";
 import { settingsScopeInput } from "../settings-scope.js";
 import {
@@ -71,6 +71,14 @@ const McpServerAccessInput = z.object({
 const approvalRuleWriteInput = settingsScopeInput.extend({
   /** When supplied, edit only if this copy still applies in the same Space. */
   expectedTarget: EffectiveApprovalTargetSchema.optional(),
+});
+
+const AppPermissionToolSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  /** The provider's own read-only hint; the name decides when it is absent. */
+  readOnly: z.boolean().optional(),
+  approvalKey: z.string().optional(),
 });
 
 const ConnectionBeginInput = z.object({
@@ -184,6 +192,8 @@ export const integrationsRpc = {
       remove: oc.input(z.object({ id: Id })).output(z.object({ ok: z.literal(true) })),
       /** Launch the server once (installing a stdio package if needed), list its tools, close it. */
       test: oc.input(z.object({ id: Id })).output(McpServerSchema),
+      /** The server's tools, listed as `test` does, to set each one's approval. */
+      tools: oc.input(z.object({ id: Id })).output(z.array(AppPermissionToolSchema)),
       /** Which agents can use the server: all of them, or only `botIds`. */
       agents: oc
         .input(z.object({ id: Id }).merge(McpServerAccessInput))
@@ -260,17 +270,9 @@ export const integrationsRpc = {
       .input(z.object({ connectorId: z.string(), provider: z.string(), enabled: z.boolean() }))
       .output(z.object({ enabled: z.boolean() })),
     /** Tools the connected provider exposes. Read-only; no per-tool allowlist yet. */
-    tools: oc.input(z.object({ connectorId: z.string(), provider: z.string() })).output(
-      z.array(
-        z.object({
-          name: z.string(),
-          description: z.string(),
-          /** The provider's own read-only hint; the name decides when it is absent. */
-          readOnly: z.boolean().optional(),
-          approvalKey: z.string().optional(),
-        }),
-      ),
-    ),
+    tools: oc
+      .input(z.object({ connectorId: z.string(), provider: z.string() }))
+      .output(z.array(AppPermissionToolSchema)),
   },
   /** External messaging surface: link state, group channels, agent connections. */
   messaging: {
@@ -350,7 +352,7 @@ export const integrationsRpc = {
       .input(z.object({ url: z.string().min(1).max(8192) }))
       .output(z.object({ site: z.string() })),
     remove: oc
-      .input(z.object({ site: z.string().min(1).max(253) }))
+      .input(z.object({ site: z.string().min(1).max(253).refine(hasNoNulByte, NO_NUL_MESSAGE) }))
       .output(z.object({ ok: z.literal(true) })),
   },
   autoReview: {
