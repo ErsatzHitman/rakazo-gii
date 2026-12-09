@@ -15,7 +15,7 @@ import {
 } from "@rakazo/core";
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -73,6 +73,13 @@ import { useScreenHeader } from "../lib/navigation/screen-header";
 import { useAppForeground } from "../lib/platform/app-foreground";
 
 export default function Computer() {
+  const { botId } = useLocalSearchParams<{ botId?: string }>();
+  // Only a hand-typed link opens this without a bot, and there is no computer to show for it.
+  if (!botId) return <Redirect href="/" />;
+  return <ComputerScreen botId={botId} />;
+}
+
+function ComputerScreen({ botId }: { botId: string }) {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -80,7 +87,7 @@ export default function Computer() {
   const windowSize = useWindowDimensions();
   const stacked = stacksAtTextScale(windowSize.fontScale);
   const folds = useFoldRegions();
-  const { botId, name: nameParam } = useLocalSearchParams<{ botId?: string; name?: string }>();
+  const { name: nameParam } = useLocalSearchParams<{ name?: string }>();
   const name = displayName(nameParam, t`Bot`);
   const foreground = useAppForeground();
   const {
