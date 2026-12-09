@@ -296,7 +296,7 @@ export class HonchoMemoryProvider implements SemanticMemoryProvider {
       }));
     // An existing user peer is read through Honcho's own representation and never written to.
     const userPeerId = this.settings.userPeerId?.trim();
-    if (userPeerId) {
+    if (userPeerId && request.includeExternal !== false) {
       perspectives.push({
         peerId: userPeerId,
         entity: userPeerId,
@@ -369,7 +369,17 @@ export class HonchoMemoryProvider implements SemanticMemoryProvider {
       const normalized = normalizeMemory(result.value);
       if (seen.has(normalized)) continue;
       seen.add(normalized);
-      results.push({ memory: result.value, score: 1, provenance: "honcho", entity });
+      results.push(
+        entity === userPeerId
+          ? {
+              memory: result.value,
+              score: 1,
+              provenance: "another app via honcho",
+              entity,
+              external: true,
+            }
+          : { memory: result.value, score: 1, provenance: "honcho", entity },
+      );
     }
     return { ok: true, value: [...results, ...cited].slice(0, request.limit) };
   }

@@ -406,8 +406,9 @@ describe("existing Honcho user peer", () => {
           {
             memory: "Prefers short morning briefings.",
             score: 1,
-            provenance: "honcho",
+            provenance: "another app via honcho",
             entity: "user-alex",
+            external: true,
           },
         ],
       });
@@ -423,6 +424,30 @@ describe("existing Honcho user peer", () => {
       expect(searched).not.toContain("user-alex");
     },
   );
+
+  it("leaves the user peer unread when external memory is excluded", async () => {
+    const fetchMock = honchoFetch(
+      { "rakazo-shared": "NO_RELEVANT_MEMORY", "bot-bot-1": "A bot fact" },
+      ["existing-app"],
+      ["user-alex"],
+    );
+    const recalled = await provider(fetchMock, settings).recall(
+      {
+        query: "plan my morning",
+        scope: "isolated",
+        botId: "bot-1",
+        limit: 5,
+        includeExternal: false,
+      },
+      context,
+    );
+
+    expect(recalled).toEqual({
+      ok: true,
+      value: [{ memory: "A bot fact", score: 1, provenance: "honcho", entity: "bot-bot-1" }],
+    });
+    expect(calls(fetchMock).some((call) => call.path.includes("/user-alex/"))).toBe(false);
+  });
 
   it("refuses to forget the user peer's facts", async () => {
     const fetchMock = honchoFetch({}, ["existing-app"], ["user-alex"]);
