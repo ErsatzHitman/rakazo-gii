@@ -13,7 +13,16 @@ import { secretAnswerErrorText, vaultPolicyLabels } from "@rakazo/i18n/vault";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import type { TextInputInstance, TextInputProps } from "react-native";
-import { Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+  Alert,
+  Modal,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import type { MobileBot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -171,9 +180,20 @@ export function VaultItemEditor({
       ? draftChange
       : loginSave.save && { ...draftChange, ...loginSave.save };
   const editable = !submitting && !closing;
-  // A save in flight keeps the sheet open, so its failure is still shown here.
+  const form = JSON.stringify([draft, policy, access, otp, alsoOn]);
+  const [untouched] = useState(form);
+  // A save in flight keeps the sheet open, so its failure is still shown here. Back and Esc come
+  // through here too, so typed text is never dropped without asking.
   const cancel = () => {
-    if (!submitting) close();
+    if (submitting) return;
+    if (form === untouched) {
+      close();
+      return;
+    }
+    Alert.alert(t`Discard changes?`, undefined, [
+      { text: t`Cancel`, style: "cancel" },
+      { text: t`Discard`, style: "destructive", onPress: close },
+    ]);
   };
 
   async function dismiss() {
