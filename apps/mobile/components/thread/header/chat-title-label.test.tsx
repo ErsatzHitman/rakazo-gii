@@ -23,10 +23,13 @@ vi.mock("react-native-reanimated", () => ({
   FadeOut: { duration: (fade: number) => ({ fade }) },
 }));
 vi.mock("../../../lib/native/native-controls", () => ({ HEADER_TITLE_MAX_FONT_SCALE: 1.35 }));
+const platform = vi.hoisted(() => ({ OS: "ios" }));
+vi.mock("react-native", () => ({ Platform: platform }));
 
 let root: Root;
 let container: HTMLDivElement;
 beforeEach(() => {
+  platform.OS = "ios";
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
   root = createRoot(container);
@@ -59,5 +62,14 @@ it("changes a known name in place, without a fade", () => {
   expect(shown()?.hasAttribute("data-fade-out")).toBe(false);
   render("Helper 2");
   expect(shown()?.textContent).toBe("Helper 2");
+  expect(shown()?.hasAttribute("data-fade")).toBe(false);
+});
+
+it("swaps the placeholder for the name without a fade on Android", () => {
+  platform.OS = "android";
+  render("Bot", true);
+  expect(shown()?.hasAttribute("data-fade-out")).toBe(false);
+  render("Helper");
+  expect(shown()?.textContent).toBe("Helper");
   expect(shown()?.hasAttribute("data-fade")).toBe(false);
 });
