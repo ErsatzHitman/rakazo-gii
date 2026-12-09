@@ -315,6 +315,17 @@ describe("mobile thread subscription", () => {
     ).rejects.toThrow("rpc threads/subscribe failed (200)");
   });
 
+  it("rejects with the server's status when the stream answers with an error event", async () => {
+    const frame = `event: error\ndata: ${JSON.stringify({ json: { defined: false, code: "NOT_FOUND", status: 404, message: "Not Found" } })}\n\n`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(frame, { status: 200 })),
+    );
+    await expect(
+      subscribeIncomingCallEvents(vi.fn(), new AbortController().signal),
+    ).rejects.toMatchObject({ status: 404, code: "NOT_FOUND" });
+  });
+
   it("cancels unsuccessful HTTP bodies without replacing the status error", async () => {
     const cancel = vi.fn(async () => {
       throw new Error("cancel failed");
