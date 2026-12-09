@@ -9,6 +9,7 @@ import {
   pageReply,
   resolveComposerSendPlan,
 } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { useNavigation, useRouter } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ import { hapticImpact, hapticSuccess } from "../../native/haptics";
 import { chatSettingsRoute } from "../../navigation/chat-settings-route";
 import { cancelFocusPrompt } from "../../notifications/focus-prompt";
 import { resumeLiveNotifications } from "../../notifications/live-notifications";
+import { registerPushTokenInContext } from "../../notifications/push";
 import { startWorkActivity } from "../../notifications/work-activity";
 import { takePageReply } from "../../pages/pages";
 import type { ThreadListScroll } from "../scroll/thread-list-scroll";
@@ -213,6 +215,9 @@ export function useThreadSend({
     setReplyQuote(null);
     replyPage.current = null;
     setAttachmentNotice(null);
+    if (plan.shouldSend && botsRef.current.find((bot) => bot.id === botTarget)?.notifyOnFinish) {
+      void bestEffort("ask for notification permission", registerPushTokenInContext());
+    }
     followOwnSend();
     await deliver(attempt);
   }

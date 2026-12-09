@@ -53,7 +53,7 @@ import * as session from "../api/session";
 import { restoreSessionToken } from "../api/session";
 import { signOut } from "../auth/api-auth";
 import { resumeLiveNotifications, stopLiveNotifications } from "./live-notifications.js";
-import { registerPushToken } from "./push";
+import { registerPushToken, registerPushTokenInContext } from "./push";
 
 const settled = <T>(promise: Promise<T>) =>
   Promise.race([promise, new Promise((done) => setTimeout(done, 100, "still waiting"))]);
@@ -135,6 +135,34 @@ describe("push registration on Android", () => {
     await registerPushToken();
 
     expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringMatching(/notifications\/registerPush$/),
+      expect.anything(),
+    );
+  });
+
+  it("does not prompt at session start while the user has not chosen", async () => {
+    Platform.OS = "android";
+    vi.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: false } as never);
+
+    await registerPushToken();
+
+    expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalledWith(
+      expect.stringMatching(/notifications\/registerPush$/),
+      expect.anything(),
+    );
+  });
+
+  it("asks once per session when a send needs notifications, then registers", async () => {
+    Platform.OS = "android";
+    vi.mocked(Notifications.getPermissionsAsync).mockResolvedValue({ granted: false } as never);
+    permission.resolve({ granted: true });
+
+    await registerPushTokenInContext();
+    await registerPushTokenInContext();
+
+    expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith(
       expect.stringMatching(/notifications\/registerPush$/),
       expect.anything(),

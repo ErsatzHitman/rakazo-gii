@@ -8,6 +8,7 @@ import { Alert } from "react-native";
 import { expect, it, vi } from "vitest";
 import { rpc } from "../../api/api";
 import { hapticImpact, hapticSuccess } from "../../native/haptics";
+import { registerPushTokenInContext } from "../../notifications/push";
 import { startWorkActivity } from "../../notifications/work-activity";
 import * as feedbackModule from "./thread-feedback";
 
@@ -32,6 +33,7 @@ vi.mock("../../api/api", () => ({
 vi.mock("../../notifications/live-notifications", () => ({
   resumeLiveNotifications: async () => undefined,
 }));
+vi.mock("../../notifications/push", () => ({ registerPushTokenInContext: vi.fn() }));
 vi.mock("../../notifications/focus-prompt", () => ({ cancelFocusPrompt: () => undefined }));
 vi.mock("./unsent-sends", () => ({ prepareUnsentSends: async () => undefined }));
 vi.mock("../../api/session", () => ({
@@ -60,7 +62,7 @@ const said = (id: string, text: string) => ({
 });
 
 /** The chat's sender with `messages` loaded, a composer holding what replies add to it. */
-async function chat(messages: object[]) {
+async function chat(messages: object[], bots: object[] = []) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const payloads: unknown[] = [];
   let sender!: Sender;
@@ -91,7 +93,7 @@ async function chat(messages: object[]) {
         setAttachmentNotice: () => undefined,
         importingShare: { current: false },
       },
-      botsRef: { current: [] },
+      botsRef: { current: bots },
       activeBotId: { current: "bot-1" },
       activeGroupId: { current: undefined },
       isCurrentTarget: () => true,
@@ -180,6 +182,32 @@ it("taps only valid sends and confirms delivery only for the visible chat", asyn
     navigation.focused = true;
     await act(async () => view.root.unmount());
     subscription.mockRestore();
+  }
+});
+
+it("asks for notification permission when a message goes to a chat that notifies", async () => {
+  const view = await chat([], [{ id: "bot-1", notifyOnFinish: true }]);
+  vi.mocked(registerPushTokenInContext).mockClear();
+  try {
+    await act(async () => view.sender().send());
+    expect(registerPushTokenInContext).not.toHaveBeenCalled();
+    view.sender().composerRef.current?.addReply("Hello");
+    await act(async () => view.sender().send());
+    expect(registerPushTokenInContext).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => view.root.unmount());
+  }
+});
+
+it("does not ask for notification permission when the chat does not notify", async () => {
+  const view = await chat([], [{ id: "bot-1", notifyOnFinish: false }]);
+  vi.mocked(registerPushTokenInContext).mockClear();
+  try {
+    view.sender().composerRef.current?.addReply("Hello");
+    await act(async () => view.sender().send());
+    expect(registerPushTokenInContext).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => view.root.unmount());
   }
 });
 

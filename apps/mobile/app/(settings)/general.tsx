@@ -214,7 +214,7 @@ export default function General() {
         if (settings.liveConnection && !(await canPostPromotedNotifications())) {
           await openPromotedNotificationSettings();
         }
-        await registerPushToken();
+        await registerPushToken({ askPermission: true });
       },
       onError: (cause) => setNotificationError(errorText(cause, t`Could not update notifications`)),
     });

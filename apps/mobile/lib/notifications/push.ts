@@ -8,17 +8,21 @@ import { currentApiBase, rpc, selectedSpaceId } from "../api/api";
 import { currentSessionGeneration, loadSessionToken } from "../api/session";
 import { resumeLiveNotifications } from "./live-notifications";
 
-async function notificationsAllowed() {
+async function notificationsAllowed(askPermission: boolean) {
   // On iOS getPermissionsAsync holds Expo's shared native queue until the system answers,
   // which can take minutes after a restart, and SecureStore waits behind it. The request
-  // does not hold the queue and only prompts while the user hasn't chosen yet.
+  // does not hold the queue and only prompts while the user hasn't chosen yet. iOS cannot
+  // read the answer without that wait, so it always requests.
   if (Platform.OS === "ios") return (await Notifications.requestPermissionsAsync()).granted;
   const existing = await Notifications.getPermissionsAsync();
-  return existing.granted || (await Notifications.requestPermissionsAsync()).granted;
+  return (
+    existing.granted || (askPermission && (await Notifications.requestPermissionsAsync()).granted)
+  );
 }
 
-export async function registerPushToken() {
-  if (!(await notificationsAllowed())) return;
+/** Without `askPermission`, Android registers only when notifications are already allowed. */
+export async function registerPushToken({ askPermission = false } = {}) {
+  if (!(await notificationsAllowed(askPermission))) return;
   try {
     const projectId = Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
     if (!projectId) return;
@@ -57,6 +61,15 @@ export async function registerPushToken() {
     // Expo Go without an EAS project id and Android builds without a Firebase config
     // cannot mint an Expo push token.
   }
+}
+
+let askedGeneration = -1;
+/** Asks once per session, when the user sends to a chat that notifies when it finishes. */
+export async function registerPushTokenInContext() {
+  const generation = currentSessionGeneration();
+  if (askedGeneration === generation) return;
+  askedGeneration = generation;
+  await registerPushToken({ askPermission: true });
 }
 
 export async function unregisterPushToken() {
