@@ -432,6 +432,9 @@ export function optchatSummarizeJobKey(threadId: string): string {
 /** Tries of one thread's summarizing job: a pass is paid model calls, so a few ride out an outage. */
 export const OPTCHAT_SUMMARIZE_MAX_ATTEMPTS = 4;
 
+/** How long the backup waits to look again while another pass holds the thread's summary lease. */
+export const OPTCHAT_SUMMARIZE_HELD_RETRY_MS = 60_000;
+
 /**
  * Backup for keeping one thread's conversation log summarized. The work starts directly after the
  * message or reply that needs it, so the job is due once that pass has had its time; a pass that

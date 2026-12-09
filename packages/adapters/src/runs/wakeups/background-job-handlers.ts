@@ -17,7 +17,9 @@ import type {
 import {
   memoryRetainTurnJob,
   memoryRetainTurnRecoveryJobKey,
+  OPTCHAT_SUMMARIZE_HELD_RETRY_MS,
   officeNotesTidyJob,
+  optchatSummarizeJob,
   RetryJobLaterError,
   SandboxRateLimitError,
   SandboxUnavailableError,
@@ -413,11 +415,20 @@ export function createBackgroundJobHandlers(deps: {
         payload.threadId,
         payload.userId ? { requesterId: payload.userId } : {},
       );
-      // Another process holding the thread, or a pass cut short, leaves work for the job's retry.
-      if (
-        outcome.status === "held" ||
-        (outcome.status === "ran" && !outcome.complete && !outcome.failed)
-      )
+      // Another pass holding the thread is the normal case, not a failure: it does the work and
+      // cancels the backup, or ends short and leaves this one to look again.
+      if (outcome.status === "held") {
+        await deps.jobs.enqueue(
+          optchatSummarizeJob(
+            payload.threadId,
+            payload.userId,
+            new Date(Date.now() + OPTCHAT_SUMMARIZE_HELD_RETRY_MS),
+          ),
+        );
+        return;
+      }
+      // A pass cut short leaves work for the job's retry.
+      if (outcome.status === "ran" && !outcome.complete && !outcome.failed)
         throw new Error("The conversation log is not fully summarized yet");
     }),
     "memory.purge-history": asOwner(

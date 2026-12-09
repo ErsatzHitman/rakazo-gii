@@ -194,7 +194,31 @@ describe("createBackgroundJobHandlers", () => {
     );
   });
 
-  it("fails the summarizing job when another process holds the thread or a pass was cut short, so it retries", async () => {
+  it("ends the summarizing job cleanly and looks again later while another pass holds the thread", async () => {
+    const enqueue = vi.fn(async (_job: BackgroundJob) => undefined);
+    const handlers = createBackgroundJobHandlers({
+      executor: { resolveModel: vi.fn() } as unknown as ReturnType<typeof createRunExecutor>,
+      prisma: { thread: owned() } as unknown as PrismaClient,
+      runtime: {} as unknown as AgentRuntime,
+      jobs: { enqueue } as unknown as JobPublisher & JobQueueOrder,
+    } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
+
+    vi.mocked(summarizeThreadLog).mockResolvedValueOnce({ status: "held" });
+    await expect(
+      handlers["optchat.summarize"]({ threadId: "thread-1", userId: "user-1" }),
+    ).resolves.toBeUndefined();
+
+    expect(enqueue).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        name: "optchat.summarize",
+        payload: { threadId: "thread-1", userId: "user-1" },
+        replaceKey: "optchat.summarize:thread-1",
+      }),
+    );
+    expect(enqueue.mock.calls[0]?.[0].availableAt?.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("fails the summarizing job when a pass was cut short, so it retries", async () => {
     const handlers = createBackgroundJobHandlers({
       executor: { resolveModel: vi.fn() } as unknown as ReturnType<typeof createRunExecutor>,
       prisma: { thread: owned() } as unknown as PrismaClient,
@@ -203,8 +227,6 @@ describe("createBackgroundJobHandlers", () => {
     } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
     const cutShort = { status: "ran" as const, built: 3, failed: 0, complete: false };
 
-    vi.mocked(summarizeThreadLog).mockResolvedValueOnce({ status: "held" });
-    await expect(handlers["optchat.summarize"]({ threadId: "thread-1" })).rejects.toThrow();
     vi.mocked(summarizeThreadLog).mockResolvedValueOnce(cutShort);
     await expect(handlers["optchat.summarize"]({ threadId: "thread-1" })).rejects.toThrow();
     // A node a model call could not write is not retried in a loop of paid calls.
