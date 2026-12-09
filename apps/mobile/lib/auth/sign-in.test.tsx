@@ -10,6 +10,7 @@ import SignIn from "../../app/sign-in";
 import { rpc } from "../api/api";
 import type * as Endpoint from "../api/endpoint";
 import { loadSessionToken } from "../api/session";
+import { errorText } from "../api/user-error";
 import type { NativeActionButtonProps } from "../native/native-controls";
 import { confirmUnsentSendLoss } from "../thread/send/unsent-send-warning";
 import {
@@ -50,7 +51,13 @@ vi.mock("react-native", () => {
     ),
     View: Container,
     ScrollView: Container,
-    Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+    Text: ({
+      children,
+      accessibilityRole,
+    }: {
+      children: ReactNode;
+      accessibilityRole?: string;
+    }) => <span role={accessibilityRole === "alert" ? "alert" : undefined}>{children}</span>,
     TextInput: ({
       accessibilityLabel,
       placeholder,
@@ -469,6 +476,16 @@ it("verifies the code even if a password was typed while it was sent", async () 
   await type(input("Code")!, "123456");
   expect(signInWithCode).toHaveBeenCalledWith("ada@example.test", "123456", undefined);
   expect(signIn).not.toHaveBeenCalled();
+});
+
+it("announces a failed password sign-in as an alert", async () => {
+  vi.mocked(signIn).mockRejectedValueOnce(new Error("Invalid email or password"));
+  vi.mocked(errorText).mockReturnValueOnce("Invalid email or password");
+  await render();
+  await type(input("Email")!, "ada@example.test");
+  await type(input("Password")!, "example-password");
+  await press("Sign in");
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("Invalid email or password");
 });
 
 it("keeps the password form without code sign-in", async () => {
