@@ -293,10 +293,7 @@ export async function chooseFocus(
     const entry = matchAppCatalog(catalog, slug);
     return entry ? [appConnectCard(entry)] : [];
   });
-  if (!cards.length) {
-    await post(deps, target, [{ kind: "text", text: "What would you like to work on first?" }]);
-    return;
-  }
+  if (!cards.length) return;
   const cardNames = cards
     .map((card) => (card.kind === "app_connect" ? card.name : ""))
     .filter(Boolean);

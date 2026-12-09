@@ -59,10 +59,8 @@ describe("onboarding connection suggestions", () => {
     expect(posted.flatMap((message) => message.blocks)).not.toContainEqual(
       expect.objectContaining({ kind: "app_connect" }),
     );
-    expect(posted.length).toBeGreaterThan(0);
-    // The reply to the user's pick is read; suggestions after the catalog wait stay unread.
-    expect(posted[0]?.markUnread).toBe(false);
-    expect(posted.slice(1).every((message) => message.markUnread === true)).toBe(true);
+    // Only the acknowledgement of the user's pick: it is read, and the focus question is not asked again.
+    expect(posted).toEqual([expect.objectContaining({ markUnread: false })]);
     expect(deps.prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), budget);
   });
   it("uses the available connector and omits unavailable apps", async () => {
@@ -77,6 +75,9 @@ describe("onboarding connection suggestions", () => {
     ).toEqual([
       expect.objectContaining({ connectorId: "pipedream", provider: "slack", name: "Slack" }),
     ]);
+    // The reply to the user's pick is read; suggestions after the catalog wait stay unread.
+    expect(posted[0]?.markUnread).toBe(false);
+    expect(posted.slice(1).every((message) => message.markUnread === true)).toBe(true);
   });
 });
 
