@@ -39,6 +39,8 @@ const WEB_ORIGIN = "http://127.0.0.1:5180";
 /** Flows to run, in order. */
 const FLOWS = [
   "screenshots",
+  // Reuses the signed-in app the screenshots flow leaves behind.
+  "unknown-link",
   "notification-demo",
   // Needs the signed-in app the notification demo leaves behind; restores English itself.
   "ui-locale-zh-tw",
