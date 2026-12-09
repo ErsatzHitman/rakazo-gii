@@ -1,0 +1,17 @@
+diff --git a/Libraries/Alert/Alert.js b/Libraries/Alert/Alert.js
+index 4130ec5114389a888e00b0a8afaf29077684fe16..3c32f8f98183d9bdb8eb4681bb3d7f118ceefd6b 100644
+--- a/Libraries/Alert/Alert.js
++++ b/Libraries/Alert/Alert.js
+@@ -117,9 +117,11 @@ class Alert {
+ 
+       const config: DialogOptions = {
+         title: title || '',
+-        message: message || '',
+         cancelable: false,
+       };
++      if (message) {
++        config.message = message;
++      }
+ 
+       if (options && options.cancelable) {
+         config.cancelable = options.cancelable;
