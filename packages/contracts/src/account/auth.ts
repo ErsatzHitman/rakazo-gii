@@ -54,7 +54,7 @@ export const authCapabilitiesSchema = z.object({
   resetUrl: z.string().url().nullable(),
   // Older servers omit this field; clients treat omission as unavailable.
   emailCode: z.boolean().optional(),
-  /** Whether this request may create an account on the app-managed local stack. Omitted by other servers. */
+  /** Whether this request may create an account. Omitted by older servers. */
   registrationOpen: z.boolean().optional(),
   billing: z.boolean().optional(),
   /** WebAuthn relying party ID; null or omitted when this server does not offer passkeys. */
