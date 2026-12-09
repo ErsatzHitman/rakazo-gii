@@ -101,6 +101,8 @@ type ThreadComposerProps = {
   attachFrom: (source: string) => void;
   send: () => Promise<void>;
   startVoiceCall: () => Promise<void>;
+  /** Set while the bot replies: an empty composer offers Stop where Call would be. */
+  stop?: { onPress: () => void; pending: boolean };
   onSlashAction: (action: SlashActionId) => void;
   /** The composer holds no text: the last of it was deleted or sent. */
   onEmptied?: () => void;
@@ -126,6 +128,7 @@ export function ThreadComposer({
   attachFrom,
   send,
   startVoiceCall,
+  stop,
   onSlashAction,
   onEmptied,
   model,
@@ -927,7 +930,28 @@ export function ThreadComposer({
                   </View>
                 </Pressable>
               )}
-              {!canSend && botId && !onCall ? (
+              {!canSend && stop && !onCall ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t`Stop`}
+                  disabled={stop.pending}
+                  hitSlop={pillHitSlop}
+                  onPress={stop.onPress}
+                  style={{ marginBottom: pillInset, opacity: stop.pending ? 0.5 : 1 }}
+                >
+                  <GlassSurface
+                    style={composerPillStyle}
+                    fallbackStyle={{ backgroundColor: tokens.muted }}
+                  >
+                    <NativeSymbol
+                      ios="stop.fill"
+                      android="stop"
+                      size={13}
+                      color={tokens.foreground}
+                    />
+                  </GlassSurface>
+                </Pressable>
+              ) : !canSend && botId && !onCall ? (
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t`Call`}

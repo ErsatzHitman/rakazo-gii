@@ -2,6 +2,8 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { AgentSkillCatalogEntry } from "@rakazo/contracts";
 import {
+  ACTIVE_RUN_STATUSES,
+  activeThreadRuns,
   buildComposerMentionOptions,
   chatUserBubbleColors,
   isRunWorking,
@@ -17,11 +19,12 @@ import { cronLabels } from "@rakazo/i18n/cron";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
-import { I18nManager, Platform, useWindowDimensions, View } from "react-native";
+import { Alert, I18nManager, Platform, useWindowDimensions, View } from "react-native";
 import { KeyboardAvoidingView, useKeyboardContext } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLiveStream } from "../../lib/api/roster-signals";
+import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
@@ -36,7 +39,7 @@ import { NewestPageCards } from "../../lib/pages/page-card";
 import { useChatOnScreen } from "../../lib/pages/page-card-detail";
 import { useDeviceCalendar } from "../../lib/personal-calendar/use-device-calendar";
 import { useAppForeground } from "../../lib/platform/app-foreground";
-import { rpcQuery } from "../../lib/query/query";
+import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import {
   THREAD_HEADER_PILL_BOTTOM_INSET,
@@ -241,7 +244,16 @@ export function Thread({
     (message) => message.id.startsWith("progress:") && liveMessageComposing(message.blocks),
   );
   const activityLine = liveActivityLine(snap?.messages ?? []);
-  const workingRoutine = workingRoutineName(snap?.activeRuns ?? (snap?.run ? [snap.run] : []));
+  const replying =
+    snap?.botId === botId &&
+    activeThreadRuns(snap).some((run) =>
+      ACTIVE_RUN_STATUSES.some((active) => active === run.status),
+    );
+  const workingRoutine = workingRoutineName(activeThreadRuns(snap));
+  const stopReply = useSave({
+    save: (stoppedBotId: string, send) => send("threads/stop", { botId: stoppedBotId }),
+    onFailed: (failure) => Alert.alert(t`Could not stop`, errorText(failure, t`Try again.`)),
+  });
   const userBubble = useMemo(
     () => (titleBot ? chatUserBubbleColors(titleBot.color, titleBot.id) : undefined),
     [titleBot?.color, titleBot?.id],
@@ -589,6 +601,11 @@ export function Thread({
               attachFrom={attachments.attachFrom}
               send={composer.send}
               startVoiceCall={startVoiceCall}
+              stop={
+                botId && replying
+                  ? { onPress: () => stopReply.run(botId), pending: stopReply.pending }
+                  : undefined
+              }
               onSlashAction={composer.runSlashAction}
               onEmptied={composer.composerEmptied}
               model={composerModel}
