@@ -15,7 +15,7 @@ import {
 } from "@rakazo/core";
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -74,9 +74,17 @@ import { useAppForeground } from "../lib/platform/app-foreground";
 
 export default function Computer() {
   const { botId } = useLocalSearchParams<{ botId?: string }>();
-  // Only a hand-typed link opens this without a bot, and there is no computer to show for it.
-  if (!botId) return <Redirect href="/" />;
+  if (!botId) return <LeaveComputer />;
   return <ComputerScreen botId={botId} />;
+}
+
+/** Only a hand-typed link opens this without a bot: go back to the chat beneath it, never a second one. */
+function LeaveComputer() {
+  const router = useRouter();
+  useEffect(() => {
+    router.dismissTo("/");
+  }, [router]);
+  return null;
 }
 
 function ComputerScreen({ botId }: { botId: string }) {
