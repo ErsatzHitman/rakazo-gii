@@ -37,6 +37,7 @@ import {
   routineTestRunNonce,
   routineTestTarget,
 } from "../routines/routines.js";
+import { renderThreadChartImage } from "../threads/thread-chart-image.js";
 import {
   createThreadRunClassifier,
   loadMessagePage,
@@ -129,6 +130,12 @@ export function threadsRoutes(ctx: RouterContext) {
           input.includePeerRuns,
           input.includePeerReceipts,
         );
+      }),
+      chartImage: authed.threads.chartImage.handler(async ({ context, input }) => {
+        const target = await resolveThreadTarget(deps.prisma, context.actor, input, {
+          includeArchived: true,
+        });
+        return renderThreadChartImage(deps.prisma, target.threadId, input);
       }),
       subscribe: authed.threads.subscribe.handler(async function* ({ context, input }) {
         const target = await resolveThreadTarget(deps.prisma, context.actor, input);

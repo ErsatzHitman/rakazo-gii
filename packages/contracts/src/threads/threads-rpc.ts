@@ -53,6 +53,22 @@ export const threadsRpc = {
         }),
       )
       .output(ThreadMessagePageSchema),
+    /** A chart block of a message drawn as a PNG, for clients that cannot run Observable Plot. */
+    chartImage: oc
+      .input(
+        threadTarget.safeExtend({
+          messageId: Id,
+          /** The block's position in the message's blocks, as the message page lists them. */
+          blockIndex: z.number().int().nonnegative(),
+        }),
+      )
+      .output(
+        z.object({
+          pngBase64: z.string(),
+          width: z.number().int().positive(),
+          height: z.number().int().positive(),
+        }),
+      ),
     subscribe: oc
       .input(threadTarget.safeExtend({ cursor: z.number().int().min(-1) }))
       .output(eventIterator(ProductEventSchema)),

@@ -64,6 +64,7 @@ import { MessageMentions } from "../messages/bot-mention";
 import { MessageCaption } from "../messages/message-caption";
 import { NativeSymbol } from "../native/native-symbol";
 import { AskBlock } from "./ask-block";
+import { ChartCard } from "./chart-card";
 import { McpAppCard } from "./mcp-app-card";
 import type { MessageRowActions } from "./message-row";
 import { PeerReceiptLine } from "./peer-receipt-line";
@@ -155,6 +156,7 @@ function isOwnCardBlock(block: MessageBlock): boolean {
   return (
     isSpecialMessageBlock(block) ||
     block.kind === "page" ||
+    block.kind === "chart" ||
     block.kind === "app" ||
     block.kind === "feedback_receipt" ||
     block.kind === "tool_question"
@@ -176,8 +178,29 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
   const firstContent = pieces.findIndex(pieceShowsSender);
   const content = pieces.map((blocks, index) => {
     const first = blocks[0]!;
+    const bubble = (
+      <MessageBubbleContent
+        {...props}
+        key={`content-${index}`}
+        hideSenderLabel={props.hideSenderLabel || index !== firstContent}
+        message={{ ...message, blocks }}
+        onAnswer={(_, ...answer) => props.onAnswer(message, ...answer)}
+      />
+    );
     if (first.kind === "page")
       return <PageCard key={`page-${index}`} block={first} messageId={message.id} />;
+    if (first.kind === "chart")
+      return (
+        <ChartCard
+          key={`chart-${index}`}
+          block={first}
+          blockIndex={message.blocks.indexOf(first)}
+          messageId={message.id}
+          target={props.groupId ? { groupId: props.groupId } : { botId: props.botId }}
+          actionProps={props.actionProps}
+          fallback={bubble}
+        />
+      );
     if (first.kind === "feedback_receipt")
       return (
         <FeedbackReceiptCard key={first.reportId} block={first} actionProps={props.actionProps} />
@@ -218,13 +241,7 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
         }
       />
     ) : (
-      <MessageBubbleContent
-        {...props}
-        key={`content-${index}`}
-        hideSenderLabel={props.hideSenderLabel || index !== firstContent}
-        message={{ ...message, blocks }}
-        onAnswer={(_, ...answer) => props.onAnswer(message, ...answer)}
-      />
+      bubble
     );
   });
   return content.length === 1 ? (
