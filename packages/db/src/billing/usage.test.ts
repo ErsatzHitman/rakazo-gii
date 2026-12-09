@@ -86,6 +86,29 @@ describe("usage ledger", () => {
       skipDuplicates: true,
     });
   });
+  it("records no cost for a call on a flat-rate subscription, whatever the catalog prices it at", async () => {
+    const createMany = vi.fn(async (_args: { data: Prisma.UsageRecordCreateManyInput[] }) => ({
+      count: 1,
+    }));
+    await recordUsage(
+      client(createMany),
+      {
+        type: "usage",
+        provider: "fixture",
+        model: "test",
+        inputTokens: 60,
+        outputTokens: 30,
+        costUsd: 0.05,
+        costSource: "pi-catalog-estimate",
+        billing: "subscription",
+      },
+      { spaceId: "space-fixture", userId: "user-fixture" },
+    );
+    expect(createMany.mock.calls[0]?.[0].data[0]).toMatchObject({
+      costUsd: 0,
+      costSource: "subscription",
+    });
+  });
   it("keeps unknown usage null and never invents a foreground run for background work", async () => {
     const createMany = vi.fn(async (_args: { data: Prisma.UsageRecordCreateManyInput[] }) => ({
       count: 1,

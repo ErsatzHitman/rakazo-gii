@@ -26,6 +26,8 @@ export async function recordUsage(
   attribution: UsageAttribution,
   reconcile = false,
 ) {
+  // A flat-rate subscription charges nothing per call, so a catalog price would read as spend.
+  const flatRate = event.billing === "subscription";
   const observation = {
     providerRequestId: event.providerRequestId ?? null,
     inputTokens: event.inputTokens,
@@ -35,8 +37,8 @@ export async function recordUsage(
     cacheWrite1hTokens: event.cacheWrite1hTokens ?? null,
     reasoningTokens: event.reasoningTokens ?? null,
     totalTokens: event.totalTokens ?? null,
-    costUsd: event.costUsd ?? null,
-    costSource: event.costSource ?? null,
+    costUsd: flatRate ? 0 : (event.costUsd ?? null),
+    costSource: flatRate ? "subscription" : (event.costSource ?? null),
     pricingVersion: event.pricingVersion ?? null,
     pricingSnapshot: event.pricingSnapshot
       ? JSON.parse(JSON.stringify(event.pricingSnapshot))
