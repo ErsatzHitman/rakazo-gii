@@ -1,0 +1,26 @@
+appId: com.rakazo.app
+name: Unknown link
+tags:
+  - android
+---
+# A link to a screen the app does not have, such as one from a newer server, returns to
+# the start screen instead of the router's developer page, without stacking a second one.
+- launchApp
+- extendedWaitUntil:
+    visible: "Message .*"
+    timeout: 30000
+- openLink: "rakazo:///no-such-screen"
+- extendedWaitUntil:
+    visible: "Message .*"
+    timeout: 10000
+- assertNotVisible: "Unmatched Route"
+- assertNotVisible: "Navigate up"
+
+# The same link on a cold start.
+- stopApp
+- openLink: "rakazo:///no-such-screen"
+- extendedWaitUntil:
+    visible: "Message .*"
+    timeout: 30000
+- assertNotVisible: "Unmatched Route"
+- assertNotVisible: "Navigate up"
