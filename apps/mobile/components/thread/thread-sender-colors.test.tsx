@@ -232,11 +232,12 @@ it("keeps the bot name when opening a computer without a sender label", () => {
 it.each(["text", "image"] as const)(
   "shows another person's %s message as received with their name",
   (kind) => {
+    const botColor = botColors[0];
     const render = (authorName?: string, hideSenderLabel = false) =>
       renderToStaticMarkup(
         <Bubble
           botId="bot-a"
-          bots={[]}
+          bots={[{ id: "bot-a", color: botColor } as MobileBot]}
           showBotSenderName={false}
           hideSenderLabel={hideSenderLabel}
           authorName={authorName}
@@ -265,6 +266,7 @@ it.each(["text", "image"] as const)(
     const mine = render();
     expect(mine).not.toContain("Ana");
     expect(mine).not.toContain(`background-color:${darkTokens.muted}`);
+    expect(mine).not.toContain(`background-color:${botColor}`);
     // An inline image of one's own carries no bubble at all.
     if (kind === "text") expect(mine).toContain(`background-color:${darkTokens.chatUser}`);
   },

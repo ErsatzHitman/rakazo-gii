@@ -3,8 +3,6 @@ import { isModelRequiredSendError } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Alert, Image, Platform, Pressable, Text, View } from "react-native";
 import { dimOnPress } from "../../lib/appearance/press";
-import type { UserBubble } from "../../lib/messages/user-bubble";
-import { withUserBubble } from "../../lib/messages/user-bubble";
 import { openModelSettings } from "../../lib/models/model-settings";
 import { showIOSActionSheet } from "../../lib/native/ios-action-sheet";
 import { useMobileTokens } from "../../lib/native/native";
@@ -15,17 +13,15 @@ export function FailedSendBubble({
   onRetry,
   onDelete,
   needsModel,
-  userBubble,
 }: {
   attempt: SendAttempt;
   onRetry: () => void;
   onDelete: () => void;
   /** Whether the account still has no model; unknown keeps the saved send error. */
   needsModel?: boolean;
-  userBubble?: UserBubble;
 }) {
   const { t } = useLingui();
-  const tokens = withUserBubble(useMobileTokens(), userBubble);
+  const tokens = useMobileTokens();
   const { payload, state } = attempt;
   const sending = state === "pending";
   const retryable = state === "failed" || state === "queued";

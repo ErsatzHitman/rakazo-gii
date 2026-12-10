@@ -38,7 +38,6 @@ import { hasQuotableText, messageHasInlineControls } from "../../lib/messages/me
 import { messageRowLayout } from "../../lib/messages/message-row-layout";
 import { canSelectMessage } from "../../lib/messages/message-selection";
 import { selectableTextFromMarkdown } from "../../lib/messages/selectable-text";
-import type { UserBubble } from "../../lib/messages/user-bubble";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { previewMessageText } from "../../lib/thread/thread-message-text";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
@@ -119,7 +118,6 @@ type MessageRowProps = {
   activityColor?: string;
   activityAvatarSet?: BotAvatarSet;
   activityStatus?: MobileBot["status"];
-  userBubble?: UserBubble;
   inGroup?: boolean;
   columnWidth: number;
   enableJump: boolean;
@@ -163,7 +161,6 @@ export const MessageRow = memo(function MessageRow({
   activityColor,
   activityAvatarSet,
   activityStatus,
-  userBubble,
   inGroup = false,
   columnWidth,
   enableJump,
@@ -543,7 +540,6 @@ export const MessageRow = memo(function MessageRow({
                 actionProps={actionProps}
                 doubleTapSurface={Boolean(likeMessage)}
                 onHelperToggle={actions.helperToggle}
-                userBubble={userBubble}
               />
             </ThreadReadOnlyContext.Provider>
           </MessageContextMenu>

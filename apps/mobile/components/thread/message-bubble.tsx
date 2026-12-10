@@ -39,8 +39,6 @@ import {
   splitMessageBlocks,
 } from "../../lib/messages/message-presentation";
 import type { RoutineEventBlock } from "../../lib/messages/routine-event-label";
-import type { UserBubble } from "../../lib/messages/user-bubble";
-import { withUserBubble } from "../../lib/messages/user-bubble";
 import { useResolvedAppearance } from "../../lib/native/native";
 import { PageCard } from "../../lib/pages/page-card";
 import { botDisplayName, speakerColorFor } from "../../lib/thread/thread-message-text";
@@ -235,7 +233,6 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
         members={props.members}
         onOpenBot={props.onOpenBot}
         onHelperToggle={props.onHelperToggle}
-        userBubble={props.userBubble}
         // A saved running card is a background helper's; a live one belongs to this turn.
         stopHelper={
           first.kind === "subagent" && message.botId && !message.id.startsWith("subagent:")
@@ -276,7 +273,6 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   peerExchange,
   actionProps,
   doubleTapSurface = false,
-  userBubble,
 }: {
   onHelperToggle?: MessageRowActions["helperToggle"];
   botId: string;
@@ -309,10 +305,9 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   peerExchange?: PeerExchange;
   actionProps: MessageActionProps;
   doubleTapSurface?: boolean;
-  userBubble?: UserBubble;
 }) {
   const colorScheme = useResolvedAppearance();
-  const tokens = withUserBubble(mobileTokens(), userBubble);
+  const tokens = mobileTokens();
   const { t } = useLingui();
   const outgoing = message.role === "user" && !authorName;
   const showSpeaker = !hideSenderLabel && (showBotSenderName || Boolean(authorName));
@@ -816,7 +811,6 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
           speakerColor={showSpeaker && index === firstContent ? speakerColor : undefined}
           actionProps={actionProps}
           doubleTapSurface={doubleTapSurface}
-          userBubble={userBubble}
         />
       ))}
       {choiceBlocks.map((block, index) => (
@@ -876,7 +870,6 @@ function MessageTextCard({
   speakerColor,
   actionProps,
   doubleTapSurface = false,
-  userBubble,
 }: {
   message: MobileMessage;
   outgoing: boolean;
@@ -884,10 +877,9 @@ function MessageTextCard({
   speakerColor?: string;
   actionProps: MessageActionProps;
   doubleTapSurface?: boolean;
-  userBubble?: UserBubble;
 }) {
   const colorScheme = useResolvedAppearance();
-  const tokens = withUserBubble(mobileTokens(), userBubble);
+  const tokens = mobileTokens();
   const contentText = blockText(message);
   const { t } = useLingui();
   const userMentions = useContext(UserMentionsContext);

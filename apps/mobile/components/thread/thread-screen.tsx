@@ -5,7 +5,6 @@ import {
   ACTIVE_RUN_STATUSES,
   activeThreadRuns,
   buildComposerMentionOptions,
-  chatUserBubbleColors,
   isRunWorking,
   liveActivityLine,
   liveMessageComposing,
@@ -254,10 +253,6 @@ export function Thread({
     save: (stoppedBotId: string, send) => send("threads/stop", { botId: stoppedBotId }),
     onFailed: (failure) => Alert.alert(t`Could not stop`, errorText(failure, t`Try again.`)),
   });
-  const userBubble = useMemo(
-    () => (titleBot ? chatUserBubbleColors(titleBot.color, titleBot.id) : undefined),
-    [titleBot?.color, titleBot?.id],
-  );
 
   const speakFinishedReplyRef = useAutoSpeakReply({
     botId,
@@ -437,7 +432,6 @@ export function Thread({
     bots,
     currentBot,
     currentBotStatus,
-    userBubble,
     columnWidth,
     readSeq: readBoundary?.visit === readVisit.current.visit ? readBoundary.seq : null,
     markedUnreadMessageId,
@@ -486,7 +480,6 @@ export function Thread({
       needsModel={needsModel}
       onRetry={() => composer.retry(attempt)}
       onDelete={() => feedback.discard(attempt)}
-      userBubble={userBubble}
     />
   ));
 

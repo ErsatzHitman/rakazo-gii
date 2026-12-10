@@ -27,7 +27,7 @@ vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../i18n/i18n", () => ({ useDateLocale: () => mocks.locale }));
 vi.mock("./referral", () => ({ rememberReferral: vi.fn() }));
 vi.mock("../settings/settings-sheet", () => ({ openFromSettingsSheet: vi.fn() }));
-vi.mock("../native/native", () => ({ native: {} }));
+vi.mock("../native/native", () => ({ native: {}, useResolvedAppearance: () => "light" }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("expo-web-browser", () => ({ openAuthSessionAsync: mocks.openAuthSessionAsync }));
 const router = vi.hoisted(() => ({ replace: vi.fn(), dismissTo: vi.fn() }));
@@ -81,6 +81,8 @@ vi.mock("../../components/settings/settings-group", () => ({
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
+    Platform: { OS: "android" },
+    View,
     ScrollView: View,
     Alert: { alert: mocks.alert },
     Linking: { openURL: vi.fn() },

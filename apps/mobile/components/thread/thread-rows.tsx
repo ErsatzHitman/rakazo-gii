@@ -18,7 +18,6 @@ import type { ListRenderItemInfo } from "react-native";
 import { StyleSheet, View } from "react-native";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mobile-types";
 import { useUiLocale } from "../../lib/i18n/i18n";
-import type { UserBubble } from "../../lib/messages/user-bubble";
 import { observeLatestMessage } from "../../lib/thread/message-arrivals";
 import { threadHeaderFloats } from "../../lib/thread/scroll/thread-edges";
 import { previewMessageText } from "../../lib/thread/thread-message-text";
@@ -83,7 +82,6 @@ export function useThreadRows({
   bots,
   currentBot,
   currentBotStatus,
-  userBubble,
   columnWidth,
   readSeq,
   markedUnreadMessageId,
@@ -105,7 +103,6 @@ export function useThreadRows({
   bots: MobileBot[];
   currentBot?: MobileBot;
   currentBotStatus?: string;
-  userBubble?: UserBubble;
   columnWidth: number;
   /** What the user had read up to when this visit began. */
   readSeq: number | null;
@@ -223,7 +220,6 @@ export function useThreadRows({
           activityColor={activityBot?.color}
           activityAvatarSet={activityBot?.avatarSet}
           activityStatus={activityStatus}
-          userBubble={userBubble}
           inGroup={inGroup}
           columnWidth={columnWidth}
           enableJump={options?.enableJump ?? false}
@@ -251,7 +247,6 @@ export function useThreadRows({
       groupId,
       currentBot,
       currentBotStatus,
-      userBubble,
       rowActions,
       readOnly,
       onCall,

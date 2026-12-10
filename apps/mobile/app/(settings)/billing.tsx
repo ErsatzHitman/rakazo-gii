@@ -20,13 +20,14 @@ import { formatBillingAmount, formatBillingDate, formatMonthlyPrice } from "@rak
 import { computerUsageDetails, tierComputerDescription } from "@rakazo/i18n/computer-usage";
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, ScrollView, Share, StyleSheet } from "react-native";
+import { Alert, ScrollView, Share, StyleSheet, View } from "react-native";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import {
   SettingsGroup,
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
 import { currentPlan, openBillingPage, planEndsAt } from "../../lib/billing/billing";
@@ -241,28 +242,30 @@ function BillingContent() {
           }
         />
         {currentTier && tierChange ? (
-          <MenuView
-            actions={tiers.flatMap((offer) => {
+          <MenuPickerMenu
+            label={currentTier.name}
+            value={currentTier.tier}
+            disabled={pending}
+            choices={tiers.flatMap((offer) => {
               const cents = tierCents(offer);
               return cents === null
                 ? []
                 : [
                     {
-                      id: offer.tier,
-                      title: `${offer.name} · ${tierPrice(cents)}`,
-                      state: offer.tier === currentTier.tier ? ("on" as const) : ("off" as const),
+                      key: offer.tier,
+                      label: `${offer.name} · ${tierPrice(cents)}`,
                     },
                   ];
             })}
-            onPressAction={({ nativeEvent }) => {
-              const offer = tiers.find((candidate) => candidate.tier === nativeEvent.event);
+            onChange={(tier) => {
+              const offer = tiers.find((candidate) => candidate.tier === tier);
               const cents = offer && tierCents(offer);
               if (offer && cents != null && offer.tier !== currentTier.tier)
                 changeTier(offer, cents);
             }}
           >
-            {tierRow}
-          </MenuView>
+            <View>{tierRow}</View>
+          </MenuPickerMenu>
         ) : (
           tierRow
         )}
