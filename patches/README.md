@@ -71,3 +71,10 @@ for object-storage uploads. Drop when the SDK version supports tar 8.
 Tar 8 extracts from an input or a file. Save the downloaded headers to a temporary
 file while calculating their checksum, extract the file, and remove it before
 installing the headers. Drop when node-gyp supports tar 8.
+
+## `react-native@0.88.1.patch`
+
+On Android, `Alert.alert` always sent `message: ''` for a title-only alert, and
+the native dialog still laid out an empty, padded message panel under the title.
+The patch leaves `message` out when it is empty. Drop when an upstream release
+omits an empty message on Android -- check a title-only alert shows no gap.
