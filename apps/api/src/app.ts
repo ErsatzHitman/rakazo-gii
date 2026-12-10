@@ -264,10 +264,12 @@ async function buildApp(overrides: CreateAppOverrides): Promise<AppHandles> {
     encryptionKey: env.encryptionKey,
   });
   const { prisma, realtime, secrets, analytics, events } = foundation;
-  // The old row can survive an upgrade. It must not gate models, computers, or speech.
-  await prisma.deploymentSettings.updateMany({
-    where: { id: "default", modelCreditsEnabled: true },
-    data: { modelCreditsEnabled: false },
+  // Created at boot so concurrent first sign-ups never race to create it. An upgraded row
+  // must not gate models, computers, or speech on credits.
+  await prisma.deploymentSettings.upsert({
+    where: { id: "default" },
+    create: { id: "default" },
+    update: { modelCreditsEnabled: false },
   });
   const boardEvents = createBoardEvents(realtime);
 
