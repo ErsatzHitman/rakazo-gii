@@ -12,9 +12,9 @@ import {
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
-import { LoadFailure } from "../../components/ui/load-failure";
 import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import { TextFieldDialog } from "../../components/ui/name-dialog";
+import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { spendingSpentSummary } from "../../lib/account/spending-limit";
 import { errorText } from "../../lib/api/user-error";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
@@ -157,12 +157,15 @@ export default function SpendingLimitSettings() {
         contentContainerStyle={[styles.content, stacked && styles.compactContent]}
         contentInsetAdjustmentBehavior="automatic"
       >
-        {loadFailure && !status ? (
-          <LoadFailure
+        {status ? null : loadFailure ? (
+          <ErrorState
             message={errorText(loadFailure, t`Something went wrong. Try again.`)}
             onRetry={reload}
+            inline
           />
-        ) : null}
+        ) : (
+          <SkeletonList rows={1} />
+        )}
         {status ? (
           <SettingsGroup>
             <SettingsRow
@@ -234,6 +237,6 @@ export default function SpendingLimitSettings() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 24 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   compactContent: { paddingHorizontal: 8 },
 });

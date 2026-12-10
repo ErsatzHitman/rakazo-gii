@@ -9,6 +9,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import WalletSettings from "../../app/(settings)/wallet";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const mocks = vi.hoisted(() => ({
   focused: true,
   foreground: true,

@@ -12,6 +12,11 @@ import McpServerRoute from "../../app/(settings)/mcp-server";
 import { rpc } from "../api/api";
 import { formRead, queryClient, rpcQuery } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const back = vi.fn();
 const alert = vi.hoisted(() => vi.fn());
 const navigation = vi.hoisted(() => ({ options: {} as Record<string, unknown> }));

@@ -10,6 +10,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { Fragment, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { MobileMessage } from "../../lib/api/mobile-types";
+import { dimOnPress } from "../../lib/appearance/press";
 import { canSelectMessage } from "../../lib/messages/message-selection";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
@@ -95,7 +96,7 @@ export function VoiceChatCard({
           }
           setOpen((wasOpen) => !wasOpen);
         }}
-        style={styles.header}
+        style={dimOnPress(styles.header)}
       >
         <NativeSymbol ios="waveform" android="pulse-outline" size={16} color={tokens.foreground} />
         <Text style={[styles.title, { color: tokens.foreground }]}>{title}</Text>
@@ -136,6 +137,7 @@ export function VoiceChatCard({
                       onStartSelection(message);
                   }}
                   onLongPress={() => onStartSelection(message)}
+                  style={dimOnPress()}
                 >
                   {turn}
                 </Pressable>
@@ -152,7 +154,7 @@ export function VoiceChatCard({
                 accessibilityLabel={text}
                 accessibilityState={{ checked: selected }}
                 onPress={() => onToggleSelection(message)}
-                style={styles.choosable}
+                style={dimOnPress(styles.choosable)}
               >
                 <NativeSymbol
                   ios={selected ? "checkmark.circle.fill" : "circle"}

@@ -1,14 +1,16 @@
+import { useLingui } from "@lingui/react/macro";
 import type { Specialist } from "@rakazo/contracts";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, FlatList, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet } from "react-native";
 import { SpecialistRow } from "../components/specialists/specialist-row";
-import { LoadFailure } from "../components/ui/load-failure";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { native, useThemedStyles } from "../lib/native/native";
 import { useSpecialists } from "../lib/specialists/use-specialists";
 
 /** The temporary specialists the Chief of Staff has started, newest work first. */
 export default function SpecialistsScreen() {
+  const { t } = useLingui();
   const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const specialists = useSpecialists();
@@ -23,15 +25,19 @@ export default function SpecialistsScreen() {
       renderItem={({ item }) => <SpecialistRow specialist={item} onPress={open} />}
       ListEmptyComponent={
         specialists.error ? (
-          <View style={styles.notice}>
-            <LoadFailure
-              message={errorText(specialists.error)}
-              onRetry={() => void specialists.refetch({ cancelRefetch: false })}
-            />
-          </View>
+          <ErrorState
+            inline
+            message={errorText(specialists.error)}
+            onRetry={() => void specialists.refetch({ cancelRefetch: false })}
+          />
         ) : specialists.isPending ? (
-          <ActivityIndicator style={styles.notice} color={native.secondaryLabel} />
-        ) : undefined
+          <LoadingState />
+        ) : (
+          <EmptyState
+            symbol={{ ios: "person.2", android: "people-outline" }}
+            title={t`No specialists yet`}
+          />
+        )
       }
     />
   );
@@ -40,6 +46,5 @@ export default function SpecialistsScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    notice: { padding: 20 },
   });
 }

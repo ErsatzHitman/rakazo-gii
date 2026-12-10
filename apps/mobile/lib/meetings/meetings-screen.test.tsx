@@ -5,6 +5,18 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 import MeetingsScreen from "../../app/meetings";
 
+// Static markup cannot be pressed, so the failure's retry is recorded like the other actions.
+vi.mock("../../components/ui/screen-state", async () => {
+  const states = await import("../../components/ui/screen-state.test-support");
+  return {
+    ...states,
+    ErrorState: (props: Parameters<typeof states.ErrorState>[0]) => {
+      if (props.onRetry) mocks.actions.set("Retry", props.onRetry);
+      return <states.ErrorState {...props} />;
+    },
+  };
+});
+
 type Meetings = {
   enabled: boolean;
   meetings: {

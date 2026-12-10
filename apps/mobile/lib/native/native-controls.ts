@@ -28,8 +28,12 @@ export type NativeActionButtonProps = {
   prominence?: ActionProminence;
   /** Text actions, without native glass styling. */
   variant?: "text";
-  /** Small native control, without the default filled button minimum height. */
-  size?: "default" | "compact";
+  /**
+   * `compact` is a small native control, without the default filled button minimum height.
+   * `bar` is a button in the top app bar: on Android it sits at the bar's control height
+   * instead of a form button's.
+   */
+  size?: "default" | "compact" | "bar";
   /** Optional latched state; false is regular, true is prominent. */
   selected?: boolean;
   /** Stretch to the container width. Defaults to true for primary and destructive. */

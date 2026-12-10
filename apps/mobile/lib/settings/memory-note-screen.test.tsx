@@ -10,6 +10,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MemoryNoteScreen from "../../app/(settings)/memory-note";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 type AlertButton = { text: string; style?: string; onPress?: () => void };
 
 const mocks = vi.hoisted(() => ({

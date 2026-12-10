@@ -14,10 +14,11 @@ import { webTokensForAppearance } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Platform, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SandboxedHtmlPreview } from "../components/media/sandboxed-html-preview";
 import { NativeActionButton } from "../components/native/native-action-button";
+import { LoadingState } from "../components/ui/screen-state";
 import { currentApiBase } from "../lib/api/api";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { HEADER_CONTROL_SIZE } from "../lib/native/native-controls";
@@ -195,9 +196,8 @@ export default function PageScreen() {
           />
         </View>
       ) : (
-        <View style={styles.center}>
-          <ActivityIndicator color={tokens.mutedForeground} />
-        </View>
+        // The page paints the web palette's background, so the wait does too.
+        <LoadingState style={{ backgroundColor: pageBackground }} />
       )}
       {saving && stateSaver.failed ? (
         <Text

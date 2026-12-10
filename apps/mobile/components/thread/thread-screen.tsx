@@ -426,6 +426,8 @@ export function Thread({
 
   const { liveItems, renderMessageRow, renderItem } = useThreadRows({
     snap,
+    latestMessage,
+    live: focused && !showingSaved && !scroll.showPinnedPage && !scroll.state.detached,
     userId,
     transcript,
     rowActions,

@@ -10,6 +10,11 @@ import SpacesSettings from "../../app/(settings)/spaces";
 import { queryClient } from "../query/query";
 import { registerSettingsSheet } from "../settings/settings-sheet";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const state = vi.hoisted(() => ({
   events: [] as unknown[],
   spaces: [] as { id: string; name: string }[],
@@ -60,7 +65,7 @@ vi.mock("react-native", () => ({
   Text: element("span"),
 }));
 vi.mock("react-native-safe-area-context", () => ({ SafeAreaView: element("div") }));
-vi.mock("../../components/ui/load-failure", () => ({ LoadFailure: () => null }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({
     label,

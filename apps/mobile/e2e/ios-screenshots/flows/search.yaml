@@ -5,15 +5,8 @@ name: Search
     file: ../subflows/sign-in.yaml
     env:
       RAKAZO_ACTIVE_EMAIL: ${RAKAZO_SCREENSHOT_EMAIL}
-- tapOn:
-    id: "home-search-button"
-    optional: true
-- runFlow:
-    when:
-      notVisible:
-        id: "search-sheet-field"
-    commands:
-      - tapOn: "Search"
+- tapOn: "Account"
+- tapOn: "Search"
 # The field opens focused; tapping it again would raise the Paste menu over the results.
 - extendedWaitUntil:
     visible:

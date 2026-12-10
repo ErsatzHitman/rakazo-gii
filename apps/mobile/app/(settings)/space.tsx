@@ -13,7 +13,7 @@ import {
 } from "../../components/settings/approval-settings-rows";
 import { DeleteSpaceGroup } from "../../components/settings/delete-space-group";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { LoadFailure } from "../../components/ui/load-failure";
+import { ErrorState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -132,12 +132,13 @@ export default function SpaceSettings() {
         contentInsetAdjustmentBehavior="automatic"
       >
         {failure && !overrides ? (
-          <LoadFailure
+          <ErrorState
             message={failure}
             onRetry={() => {
               if (change.error) change.reset();
               void queryClient.resetQueries({ queryKey: overridesRead.queryKey });
             }}
+            inline
           />
         ) : shownError ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -184,7 +185,13 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", padding: 20, gap: 24, paddingBottom: 40 },
+    content: {
+      width: "100%",
+      paddingHorizontal: 16,
+      paddingTop: 16,
+      paddingBottom: 32,
+      gap: 28,
+    },
     error: { color: tokens.destructive, fontSize: 14 },
   });
 }

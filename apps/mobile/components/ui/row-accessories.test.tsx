@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 const nativeState = vi.hoisted(() => ({
-  platform: { OS: "android" },
+  platform: { OS: "android" as "android" | "ios" },
   direction: { isRTL: false },
 }));
 
@@ -17,8 +17,16 @@ vi.mock("../../lib/native/native", () => ({
 }));
 
 vi.mock("expo-symbols", () => ({
-  SymbolView: ({ name, fallback }: { name: string; fallback: ReactNode }) =>
-    nativeState.platform.OS === "android" ? fallback : <span data-icon={name} />,
+  SymbolView: ({
+    name,
+    fallback,
+  }: {
+    name: { ios: string; android?: string };
+    fallback: ReactNode;
+  }) => {
+    const symbol = name[nativeState.platform.OS];
+    return symbol ? <span data-icon={symbol} /> : fallback;
+  },
 }));
 
 vi.mock("@react-native-vector-icons/ionicons", () => ({
@@ -33,10 +41,10 @@ import { Chevron } from "./row-accessories";
 
 describe("row disclosure chevron", () => {
   it.each([
-    ["android", false, false, "chevron-forward"],
-    ["android", true, false, "chevron-back"],
-    ["android", false, true, "chevron-down"],
-    ["android", true, true, "chevron-down"],
+    ["android", false, false, "chevron_right"],
+    ["android", true, false, "chevron_left"],
+    ["android", false, true, "expand_more"],
+    ["android", true, true, "expand_more"],
     ["ios", false, false, "chevron.right"],
     ["ios", true, false, "chevron.right"],
     ["ios", true, true, "chevron.down"],

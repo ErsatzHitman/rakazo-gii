@@ -5,14 +5,14 @@ import { AI_PRIVACY_URL } from "@rakazo/contracts";
 import { writeSaved } from "@rakazo/core/query";
 import { useIsFocused } from "expo-router";
 import { useEffect } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet } from "react-native";
+import { Alert, ScrollView, StyleSheet } from "react-native";
 import {
-  SettingsFooter,
   SettingsGroup,
   SettingsRow,
   SettingsSwitch,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -92,11 +92,21 @@ export default function AiDataSharing() {
       contentContainerStyle={[styles.container, stacked && styles.compactContainer]}
       contentInsetAdjustmentBehavior="automatic"
     >
-      {placeholder === "loading" && <ActivityIndicator />}
+      {placeholder === "loading" && <SkeletonList rows={3} />}
       {placeholder === "failed" && (
-        <SettingsFooter>{t`Could not load permissions.`}</SettingsFooter>
+        <ErrorState
+          message={t`Could not load permissions.`}
+          onRetry={() => void refetch()}
+          inline
+        />
       )}
-      {placeholder === "empty" && <SettingsFooter>{t`No AI services configured.`}</SettingsFooter>}
+      {placeholder === "empty" && (
+        <EmptyState
+          symbol={{ ios: "sparkles", android: "sparkles-outline" }}
+          title={t`No AI services configured.`}
+          inline
+        />
+      )}
       {status && (
         <>
           {groupAiRecipients(status.recipients).map(({ use, recipients }) => (

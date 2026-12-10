@@ -3,11 +3,11 @@ import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import type { ViewStyle } from "react-native";
 import { Pressable, Text, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { ComposerModel } from "../../lib/composer/composer-model";
 import { useMobileTokens } from "../../lib/native/native";
 import { ModelMarkIcon } from "../models/model-mark";
 import { NativeSymbol } from "../native/native-symbol";
-
 /** The model, dictation and send: inline beside the text, or a row under it once stacked. */
 export function TrailingControls({ stacked, children }: { stacked: boolean; children: ReactNode }) {
   if (!stacked) return <>{children}</>;
@@ -46,7 +46,7 @@ export function ModelChip({
       accessibilityValue={model.thinking ? { text: model.thinking } : undefined}
       hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
       onPress={model.onPress}
-      style={[
+      style={dimOnPress([
         {
           flexDirection: "row",
           alignItems: "center",
@@ -55,7 +55,7 @@ export function ModelChip({
           flexShrink: 1,
         },
         style,
-      ]}
+      ])}
     >
       <ModelMarkIcon mark={model.mark} size={18} color={tokens.foreground} />
       {full ? (

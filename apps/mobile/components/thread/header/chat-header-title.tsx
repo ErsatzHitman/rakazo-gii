@@ -5,13 +5,13 @@ import { useRouter } from "expo-router";
 import { useSyncExternalStore } from "react";
 import { Pressable } from "react-native";
 import type { MobileBot } from "../../../lib/api/mobile-types";
+import { dimOnPress } from "../../../lib/appearance/press";
 import { useThemedStyles } from "../../../lib/native/native";
 import type { ChatTitleRoute } from "../../../lib/navigation/chat-settings-route";
 import { GlassSurface } from "../../native/glass-surface";
 import { ChatTitleAvatar } from "./chat-title-avatar";
 import { ChatTitleLabel } from "./chat-title-label";
 import { createThreadHeaderStyles } from "./thread-header-styles";
-
 /** What the open conversation shows in its title, once it has loaded its own data. */
 export type ChatTitle = {
   bot: MobileBot | SpaceBot | undefined;
@@ -66,6 +66,7 @@ export function ChatHeaderTitle({ routeKey }: { routeKey: string }) {
       onPress={() => {
         if (opens) router.push(opens);
       }}
+      style={dimOnPress()}
     >
       <GlassSurface style={styles.titleCapsule} fallbackStyle={styles.titleCapsuleFill}>
         <ChatTitleAvatar

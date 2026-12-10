@@ -3,13 +3,13 @@ import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
+import { Alert, View } from "react-native";
 import { GlassIconButton } from "../components/native/glass-icon-button";
-import { NativeActionButton } from "../components/native/native-action-button";
 import { RoutineList } from "../components/routines/routine-list";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { useSideInsets } from "../lib/layout/side-insets";
-import { native, useThemedStyles } from "../lib/native/native";
+import { native } from "../lib/native/native";
 import { iosAtLeast } from "../lib/native/native-controls";
 import { deviceTimeZone } from "../lib/routines/routine";
 import {
@@ -23,7 +23,6 @@ export default function Routines() {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const router = useRouter();
-  const styles = useThemedStyles(createStyles);
   const { botId = "", name } = useLocalSearchParams<{ botId?: string; name?: string }>();
   const { routines, error } = useBotRoutines(botId);
   const [deleting, setDeleting] = useState(false);
@@ -73,6 +72,7 @@ export default function Routines() {
                   accessibilityLabel={t`New routine`}
                   ios="plus"
                   android="add"
+                  color={native.label}
                   onPress={create}
                 />
               ),
@@ -106,49 +106,22 @@ export default function Routines() {
     );
   }
   return (
-    <View style={[styles.empty, sideInsets]}>
+    <View style={[{ flex: 1 }, sideInsets]}>
       {header}
       {routines ? (
-        <>
-          <Text style={styles.message}>{t`Ask this Bot in chat to set up a routine.`}</Text>
-          <NativeActionButton
-            label={t`New routine`}
-            variant="text"
-            prominence="secondary"
-            style={styles.centered}
-            onPress={create}
-          />
-        </>
+        <EmptyState
+          symbol={{ ios: "clock.arrow.circlepath", android: "time-outline" }}
+          title={t`Ask this Bot in chat to set up a routine.`}
+          action={{ label: t`New routine`, onPress: create }}
+        />
       ) : error ? (
-        <>
-          <Text style={styles.message}>{t`Could not load routines`}</Text>
-          <NativeActionButton
-            label={t`Try again`}
-            variant="text"
-            prominence="secondary"
-            style={styles.centered}
-            onPress={() => void loadBotRoutines(botId)}
-          />
-        </>
+        <ErrorState
+          message={t`Could not load routines`}
+          onRetry={() => void loadBotRoutines(botId)}
+        />
       ) : (
-        <ActivityIndicator color={native.secondaryLabel} />
+        <LoadingState />
       )}
     </View>
   );
-}
-
-function createStyles() {
-  return StyleSheet.create({
-    empty: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 32,
-      gap: 8,
-      backgroundColor: native.groupedPage,
-    },
-    message: { color: native.secondaryLabel, fontSize: 17, textAlign: "center" },
-    // The button aligns itself to the start by default.
-    centered: { alignSelf: "center" },
-  });
 }

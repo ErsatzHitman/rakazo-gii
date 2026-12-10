@@ -4,18 +4,11 @@ import { canShareWithOrganization } from "@rakazo/core";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-} from "react-native";
+import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { SettingsGroup, SettingsSwitch } from "../../components/settings/settings-group";
+import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -141,10 +134,16 @@ function SkillEditor({ id }: { id?: string }) {
             />
           </SettingsGroup>
         ) : null}
-        {skill?.organization ? <Text>{t`Organization`}</Text> : null}
+        {skill?.organization ? <Text style={styles.secondary}>{t`Organization`}</Text> : null}
         {loading ? (
-          <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
-        ) : unloaded ? null : (
+          <LoadingState />
+        ) : unloaded ? (
+          <ErrorState
+            message={error ?? t`Could not load skill`}
+            onRetry={() => void skillQuery.refetch()}
+            inline
+          />
+        ) : (
           <TextInput
             value={draft}
             onChangeText={setDraft}
@@ -158,18 +157,10 @@ function SkillEditor({ id }: { id?: string }) {
             style={styles.editor}
           />
         )}
-        {error ? (
+        {error && !unloaded ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
           </Text>
-        ) : null}
-        {unloaded && !loading ? (
-          <NativeActionButton
-            fill={false}
-            label={t`Retry`}
-            onPress={() => void skillQuery.refetch()}
-            prominence="secondary"
-          />
         ) : null}
         {skill && !readOnly ? (
           <NativeActionButton
@@ -188,7 +179,8 @@ function SkillEditor({ id }: { id?: string }) {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 16, gap: 14 },
+    // Grows to the screen so the first load centres in it.
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 14 },
     editor: {
       minHeight: 320,
       borderRadius: 12,
@@ -199,6 +191,7 @@ function createStyles() {
       lineHeight: 20,
       fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
     },
+    secondary: { color: native.secondaryLabel, fontSize: 13 },
     error: { color: mobileTokens().destructive, fontSize: 13 },
   });
 }

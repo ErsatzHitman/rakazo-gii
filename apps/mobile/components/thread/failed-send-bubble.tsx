@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { isModelRequiredSendError } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Alert, Image, Platform, Pressable, Text, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { UserBubble } from "../../lib/messages/user-bubble";
 import { withUserBubble } from "../../lib/messages/user-bubble";
 import { openModelSettings } from "../../lib/models/model-settings";
@@ -9,7 +10,6 @@ import { showIOSActionSheet } from "../../lib/native/ios-action-sheet";
 import { useMobileTokens } from "../../lib/native/native";
 import type { SendAttempt } from "../../lib/thread/send/thread-feedback";
 import { NativeSymbol } from "../native/native-symbol";
-
 export function FailedSendBubble({
   attempt,
   onRetry,
@@ -107,7 +107,7 @@ export function FailedSendBubble({
         attempt.imageConfirmation ? () => showActions(false) : retryable ? onRetry : undefined
       }
       onLongPress={() => showActions()}
-      style={{ alignSelf: "flex-end", maxWidth: "90%", marginTop: 12, gap: 4 }}
+      style={dimOnPress({ alignSelf: "flex-end", maxWidth: "90%", marginTop: 12, gap: 4 })}
     >
       <View
         style={{

@@ -3,10 +3,10 @@ import { MenuView } from "@expo/ui/community/menu";
 import { t } from "@lingui/core/macro";
 import type { NativeStackHeaderItemMenu, NativeStackNavigationOptions } from "expo-router";
 import { Pressable, View } from "react-native";
+import { dimOnPress } from "../../../lib/appearance/press";
 import { useResolvedAppearance } from "../../../lib/native/native";
 import { iosAtLeast } from "../../../lib/native/native-controls";
 import { NativeSymbol } from "../../native/native-symbol";
-
 export type ConversationMenu = {
   label: string;
   actions: readonly MenuAction[];
@@ -87,6 +87,7 @@ export function conversationHeaderRight({
             accessibilityLabel={label}
             hitSlop={8}
             onPress={specialists}
+            style={dimOnPress()}
           >
             <NativeSymbol ios="person.2" android="people-outline" size={21} color={color} />
           </Pressable>

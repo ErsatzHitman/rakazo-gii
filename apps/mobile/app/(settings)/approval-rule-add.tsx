@@ -6,7 +6,7 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { LoadFailure } from "../../components/ui/load-failure";
+import { EmptyState, ErrorState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -96,9 +96,10 @@ export default function AddApprovalRule() {
         keyboardShouldPersistTaps="handled"
       >
         {error && !choices ? (
-          <LoadFailure
+          <ErrorState
             message={error}
             onRetry={() => void queryClient.resetQueries({ queryKey: rulesRead.queryKey })}
+            inline
           />
         ) : error ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -106,7 +107,11 @@ export default function AddApprovalRule() {
           </Text>
         ) : null}
         {choices && visible.length === 0 ? (
-          <Text style={styles.empty}>{t`No matches`}</Text>
+          <EmptyState
+            symbol={{ ios: "magnifyingglass", android: "search-outline" }}
+            title={t`No matches`}
+            inline
+          />
         ) : (
           <SettingsGroup>{visible.map(row)}</SettingsGroup>
         )}
@@ -119,8 +124,13 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", padding: 20, gap: 24, paddingBottom: 40 },
+    content: {
+      width: "100%",
+      paddingHorizontal: 16,
+      paddingTop: 16,
+      paddingBottom: 32,
+      gap: 28,
+    },
     error: { color: tokens.destructive, fontSize: 14 },
-    empty: { color: tokens.mutedForeground, fontSize: 15, textAlign: "center", paddingTop: 24 },
   });
 }

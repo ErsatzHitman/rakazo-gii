@@ -9,7 +9,7 @@ import {
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
-import { LoadFailure } from "../../components/ui/load-failure";
+import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { openExternalUrl } from "../../lib/platform/open-url";
@@ -78,9 +78,15 @@ export default function WalletSettings() {
       contentContainerStyle={[styles.content, stacked && styles.compactContent]}
       contentInsetAdjustmentBehavior="automatic"
     >
-      {loadFailure && !loaded ? (
-        <LoadFailure message={errorText(loadFailure, t`Could not load wallet`)} onRetry={reload} />
-      ) : null}
+      {loaded ? null : loadFailure ? (
+        <ErrorState
+          message={errorText(loadFailure, t`Could not load wallet`)}
+          onRetry={reload}
+          inline
+        />
+      ) : (
+        <SkeletonList rows={1} />
+      )}
       {provider && status ? (
         <SettingsGroup>
           {status.status === "disconnected" ? (
@@ -100,6 +106,7 @@ export default function WalletSettings() {
             <>
               <SettingsRow
                 accessibilityRole="button"
+                chevron="right"
                 disabled={pending}
                 onPress={() => void openExternalUrl(status.verificationUrl)}
                 title={t`Open`}
@@ -133,6 +140,6 @@ export default function WalletSettings() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   compactContent: { paddingHorizontal: 8 },
 });

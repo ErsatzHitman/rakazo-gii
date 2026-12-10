@@ -9,6 +9,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ArtifactDetail from "../../app/artifact";
 import { clearQueries } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 i18n.loadAndActivate({ locale: "en", messages: {} });
 
 const state = vi.hoisted(() => ({

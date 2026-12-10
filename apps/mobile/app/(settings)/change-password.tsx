@@ -150,7 +150,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 20, gap: 12 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 },
     input: {
       minHeight: 48,
       borderRadius: 12,

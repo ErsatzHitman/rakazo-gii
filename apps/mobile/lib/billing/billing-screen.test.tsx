@@ -9,6 +9,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import BillingScreen from "../../app/(settings)/billing";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const mocks = vi.hoisted(() => ({
   selectedSpace: "space-1",
   focused: true,
@@ -22,6 +27,8 @@ vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../i18n/i18n", () => ({ useDateLocale: () => mocks.locale }));
 vi.mock("./referral", () => ({ rememberReferral: vi.fn() }));
 vi.mock("../settings/settings-sheet", () => ({ openFromSettingsSheet: vi.fn() }));
+vi.mock("../native/native", () => ({ native: {} }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("expo-web-browser", () => ({ openAuthSessionAsync: mocks.openAuthSessionAsync }));
 const router = vi.hoisted(() => ({ replace: vi.fn(), dismissTo: vi.fn() }));
 vi.mock("expo-router", () => ({

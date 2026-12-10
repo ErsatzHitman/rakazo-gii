@@ -13,6 +13,11 @@ import Vault from "../../app/(settings)/vault";
 import { resetI18nForTests } from "../i18n/i18n";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 // RFC 6238's test key, written in pieces so it never reads as a saved secret.
 const TEST_KEY = ("GEZDGNBV" + "GY3TQOJQ").repeat(2);
 
@@ -146,9 +151,9 @@ vi.mock("@expo/ui/community/menu", () => ({
       ),
     ),
 }));
-vi.mock("../../components/ui/load-failure", () => ({
-  LoadFailure: ({ message, onRetry }: { message: string; onRetry: () => void }) =>
-    createElement("button", { type: "button", onClick: onRetry }, `${message} Retry`),
+// Above a list read before, a failure reads as the error state does on a first read.
+vi.mock("../../components/ui/load-failure", async () => ({
+  LoadFailure: (await import("../../components/ui/screen-state.test-support")).ErrorState,
 }));
 vi.mock("../../components/vault/vault-tile", () => ({
   VaultTile: ({ children }: { children: ReactNode }) => children,
@@ -380,7 +385,13 @@ const variable = credential({
 
 let root: Root;
 let container: HTMLDivElement;
-const rows = () => [...container.querySelectorAll('[role="row"]')].map((node) => node.textContent);
+// The vault's items. New is a row too, in its own menu above them.
+const rows = () =>
+  [...container.querySelectorAll('[role="row"]')]
+    .filter((node) => !node.closest('[aria-label="New item"]'))
+    .map((node) => node.textContent);
+// The failure on screen, and the Retry offered with it.
+const failure = () => container.querySelector('[role="alert"]')?.textContent;
 const row = (text: string) =>
   [...container.querySelectorAll<HTMLElement>('[role="row"]')].find((node) =>
     node.textContent?.startsWith(text),
@@ -897,7 +908,8 @@ it("offers a retry when the vault fails to load", async () => {
   await render();
   expect(rows()).toEqual([]);
 
-  await act(async () => button("Something went wrong. Try again. Retry")!.click());
+  expect(failure()).toBe("Something went wrong. Try again.");
+  await act(async () => button("Retry")!.click());
   await settle();
   expect(rows()).toHaveLength(2);
 });
@@ -1460,7 +1472,8 @@ it.each([
     expect(container.textContent).toContain("Importing the file again skips them.");
   state.overrides = ["credentials"];
   state.rpc.mockClear();
-  await act(async () => button("Something went wrong. Try again. Retry")!.click());
+  expect(failure()).toBe("Something went wrong. Try again.");
+  await act(async () => button("Retry")!.click());
   await settle();
   expect(state.rpc).toHaveBeenCalledWith("vault/list", { scope: "account" }, expect.anything());
   expect(state.rpc).toHaveBeenCalledWith("spaceSettings/overrides", undefined, expect.anything());

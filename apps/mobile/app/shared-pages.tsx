@@ -1,10 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
+import { EmptyState, SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
-import { useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { usePageReviewSignals } from "../lib/pages/page-review-reads";
@@ -15,7 +15,6 @@ import { ACCOUNT_SETTINGS } from "../lib/query/settings-target";
 export default function SharedPagesScreen() {
   const router = useRouter();
   const { t } = useLingui();
-  const tokens = useMobileTokens();
   const [cursor, setCursor] = useState<string>();
   const list = useScreenQuery(targetRpcQuery(ACCOUNT_SETTINGS, "pageReviews/list", { cursor }));
   usePageReviewSignals();
@@ -24,7 +23,7 @@ export default function SharedPagesScreen() {
   const next = list.isError ? null : list.data?.nextCursor;
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      {list.isPending ? <ActivityIndicator color={tokens.mutedForeground} /> : null}
+      {list.isPending ? <SkeletonList rows={4} /> : null}
       {list.error ? (
         <PageLoadFailure
           error={list.error}
@@ -34,9 +33,10 @@ export default function SharedPagesScreen() {
         />
       ) : null}
       {list.isSuccess && !items.length ? (
-        <Text
-          style={[styles.message, { color: tokens.mutedForeground }]}
-        >{t`No pages shared with you yet.`}</Text>
+        <EmptyState
+          symbol={{ ios: "doc.text", android: "document-text-outline" }}
+          title={t`No pages shared with you yet.`}
+        />
       ) : null}
       <SettingsGroup>
         {items.map(({ id, title }) => (
@@ -67,6 +67,5 @@ export default function SharedPagesScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingVertical: 16, gap: 12 },
-  message: { paddingHorizontal: 20 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
 });

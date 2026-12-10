@@ -12,13 +12,13 @@ import {
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
+import { dimOnPress } from "../../lib/appearance/press";
 import { useThemedStyles } from "../../lib/native/native";
 import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { MenuPicker } from "../ui/menu-picker";
 import { Chevron } from "../ui/row-accessories";
 import { createIntegrationsStyles } from "./integrations-styles";
-
 export function ToolPermissions({
   tools,
   slug,
@@ -119,7 +119,7 @@ export function ToolPermissions({
                   accessibilityRole="button"
                   accessibilityState={{ expanded: open[group] }}
                   onPress={() => setOpen((current) => ({ ...current, [group]: !current[group] }))}
-                  style={styles.toolsToggle}
+                  style={dimOnPress(styles.toolsToggle)}
                 >
                   <Text style={styles.title}>{titles[group]}</Text>
                   <Chevron expanded={open[group]} />

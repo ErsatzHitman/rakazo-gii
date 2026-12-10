@@ -4,6 +4,7 @@ import { useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
+import { dimOnPress } from "../../lib/appearance/press";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
@@ -76,6 +77,7 @@ export function BotUpcomingCard({ botId }: { botId: string }) {
               hitSlop={11}
               disabled={cancel.pending}
               onPress={() => cancel.run(item.id)}
+              style={dimOnPress()}
             >
               <NativeSymbol ios="xmark" android="close" size={18} color={tokens.mutedForeground} />
             </Pressable>
@@ -85,7 +87,7 @@ export function BotUpcomingCard({ botId }: { botId: string }) {
           <Pressable
             accessibilityRole="button"
             onPress={() => setAll(true)}
-            style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}
+            style={dimOnPress({ minHeight: 44, alignItems: "center", justifyContent: "center" })}
           >
             <Text style={{ color: tokens.mutedForeground }}>{t`Show more`}</Text>
           </Pressable>

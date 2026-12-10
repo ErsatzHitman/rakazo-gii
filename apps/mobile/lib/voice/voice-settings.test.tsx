@@ -9,6 +9,11 @@ import VoiceSettings from "../../app/(settings)/voice";
 import { modelConnectionRequest } from "../models/model-connection-request";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const state = vi.hoisted(() => ({
   rpc: vi.fn(),
   load: vi.fn(),

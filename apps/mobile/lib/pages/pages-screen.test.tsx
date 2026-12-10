@@ -6,6 +6,11 @@ import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 type Button = { text: string; onPress?: (value?: string) => void };
 type Summary = {
   id: string;
@@ -212,7 +217,7 @@ it("shows what the server has after a rename, pin or delete whose answer was los
 
   await act(async () => host.menus.get("Launch")!.press("delete"));
   await act(async () => host.alert!.find((each) => each.text === "Delete")!.onPress?.());
-  expect(rows(container)).toEqual(["Pages this bot builds for you appear here."]);
+  expect(container.textContent).toBe("Pages this bot builds for you appear here.");
   host.loseAnswer = false;
   await act(async () => root.unmount());
 });

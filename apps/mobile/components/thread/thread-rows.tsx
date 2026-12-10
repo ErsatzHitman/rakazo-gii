@@ -13,12 +13,13 @@ import {
   unreadDividerMessageId,
   voiceChatHoldsMessage,
 } from "@rakazo/core";
-import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ListRenderItemInfo } from "react-native";
 import { StyleSheet, View } from "react-native";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mobile-types";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import type { UserBubble } from "../../lib/messages/user-bubble";
+import { observeLatestMessage } from "../../lib/thread/message-arrivals";
 import { threadHeaderFloats } from "../../lib/thread/scroll/thread-edges";
 import { previewMessageText } from "../../lib/thread/thread-message-text";
 import type { useThreadTranscript } from "../../lib/thread/thread-transcript";
@@ -68,6 +69,8 @@ export function useLatestRowActions(current: MessageRowActions): MessageRowActio
 /** Renders the chat's message rows and voice call cards for the live list and pinned pages. */
 export function useThreadRows({
   snap,
+  latestMessage,
+  live,
   userId,
   transcript,
   rowActions,
@@ -88,6 +91,8 @@ export function useThreadRows({
   selectedIds,
 }: {
   snap: MobileSnapshot | null;
+  latestMessage: MobileMessage | undefined;
+  live: boolean;
   userId: string;
   transcript: ReturnType<typeof useThreadTranscript>;
   rowActions: MessageRowActions;
@@ -131,6 +136,17 @@ export function useThreadRows({
     );
     return { liveItems: items.reverse(), continuedSenderIds };
   }, [visibleMessages, separatorIds, unreadDividerId]);
+  const latestSeq = snap?.messages.findLast((message) => message.seq !== undefined)?.seq ?? 0;
+  const [arrival, setArrival] = useState(() =>
+    observeLatestMessage(null, snap?.threadId, latestSeq, live),
+  );
+  const next = observeLatestMessage(arrival, snap?.threadId, latestSeq, live);
+  if (next !== arrival) setArrival(next);
+  const enteringId =
+    next.entering !== null && latestMessage?.seq === next.entering ? latestMessage.id : undefined;
+  const didEnter = useCallback((seq: number) => {
+    setArrival((current) => (current.entering === seq ? { ...current, entering: null } : current));
+  }, []);
   const messagesById = useMemo(
     () => new Map((snap?.messages ?? []).map((message) => [message.id, message])),
     [snap?.messages],
@@ -212,6 +228,7 @@ export function useThreadRows({
           columnWidth={columnWidth}
           enableJump={options?.enableJump ?? false}
           index={options?.index ?? 0}
+          onEntrance={!options?.enableJump && message.id === enteringId ? didEnter : undefined}
           selecting={selectedIds !== null}
           selected={selectedIds?.has(message.id) ?? false}
         />
@@ -244,6 +261,8 @@ export function useThreadRows({
       selectedIds,
       separatorIds,
       visibleMessages[0]?.id,
+      enteringId,
+      didEnter,
       unreadDividerId,
       markedUnreadMessageId,
       columnWidth,

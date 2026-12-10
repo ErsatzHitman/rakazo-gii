@@ -360,6 +360,13 @@ pickers and switches. Custom surfaces (thread, composer, avatars, cards) use `St
 tokens from `apps/mobile/lib/appearance/appearance.ts`. System chrome uses `PlatformColor` via
 `lib/native/native.ts`.
 
+A first load, an empty list and a failed load use `components/ui/screen-state.tsx`: `SkeletonList`
+for a list, `LoadingState`, `EmptyState` and `ErrorState`. Pass `inline` when the state sits under
+other content. A screen test replaces that module with `screen-state.test-support`, because
+Vitest cannot load Reanimated. A custom tap target with no row highlight or ripple dims with
+`dimOnPress` from `lib/appearance/press.ts`. Durations and curves come from
+`lib/appearance/motion.ts`, and every animation has a Reduce Motion path.
+
 ## Checking a UI change
 
 1. Look at it in **both themes**, especially fills on fills.
@@ -371,8 +378,9 @@ tokens from `apps/mobile/lib/appearance/appearance.ts`. System chrome uses `Plat
 
 These need a decision from maintainers rather than a code change:
 
-- No elevation or motion tokens. The conventions above describe current usage; tokens would only
-  be worth adding once a second value is needed for the same role.
+- No elevation tokens, and no motion tokens shared across surfaces (mobile keeps its own in
+  `apps/mobile/lib/appearance/motion.ts`). The conventions above describe current usage; tokens
+  would only be worth adding once a second value is needed for the same role.
 - Light-theme `card` and `muted` are darker than `background`, the opposite of dark, where they
   are lighter. Worth a deliberate decision rather than a per-component fix.
 

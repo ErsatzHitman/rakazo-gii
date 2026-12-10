@@ -2,8 +2,8 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Pressable, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { dimOnPress } from "../../lib/appearance/press";
 import { GlassSurface } from "../native/glass-surface";
-
 /** Replaces the composer while messages are being chosen to copy together. */
 export function SelectionBar({
   count,
@@ -40,7 +40,7 @@ export function SelectionBar({
         accessibilityLabel={t`Cancel`}
         hitSlop={8}
         onPress={onCancel}
-        style={{ minHeight: 44, justifyContent: "center" }}
+        style={dimOnPress({ minHeight: 44, justifyContent: "center" })}
       >
         <Text style={{ color: tokens.foreground, fontSize: 17 }}>{t`Cancel`}</Text>
       </Pressable>
@@ -56,7 +56,11 @@ export function SelectionBar({
         disabled={count === 0}
         hitSlop={8}
         onPress={onCopy}
-        style={{ minHeight: 44, justifyContent: "center", opacity: count === 0 ? 0.4 : 1 }}
+        style={dimOnPress({
+          minHeight: 44,
+          justifyContent: "center",
+          opacity: count === 0 ? 0.4 : 1,
+        })}
       >
         <Text style={{ color: tokens.foreground, fontSize: 17, fontWeight: "600" }}>{t`Copy`}</Text>
       </Pressable>

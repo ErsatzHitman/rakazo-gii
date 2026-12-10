@@ -1,9 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
 import { useRouter } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { LoadFailure } from "../../components/ui/load-failure";
+import { ErrorState, Reveal, SkeletonList, useLoadedLate } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -23,6 +24,7 @@ export default function SpacesSettings() {
   const styles = useThemedStyles(createStyles);
   const query = useScreenQuery(rpcQuery("spaces/list"));
   const spaces = query.data?.spaces;
+  const loadedLate = useLoadedLate(Boolean(spaces));
   const only = spaces?.length === 1 ? spaces[0] : undefined;
   const overrides = useScreenQuery(rpcQuery("spaceSettings/overrides", undefined, only?.id), {
     enabled: Boolean(only),
@@ -39,12 +41,16 @@ export default function SpacesSettings() {
       >
         {!spaces ? (
           query.error ? (
-            <LoadFailure message={errorText(query.error)} onRetry={() => void query.refetch()} />
+            <ErrorState
+              message={errorText(query.error)}
+              onRetry={() => void query.refetch()}
+              inline
+            />
           ) : (
-            <ActivityIndicator color={native.secondaryLabel} />
+            <SkeletonList rows={3} />
           )
         ) : (
-          <>
+          <Reveal when={loadedLate} style={styles.groups}>
             <SettingsGroup label={only?.name}>
               {only ? (
                 <SettingsRow
@@ -98,12 +104,14 @@ export default function SpacesSettings() {
               <SettingsRow
                 key="new-space"
                 accessibilityRole="button"
-                tinted
+                leading={
+                  <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
+                }
                 title={t`New private space`}
                 onPress={() => openFromSettingsSheet(router, "/new-space")}
               />
             </SettingsGroup>
-          </>
+          </Reveal>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -113,6 +121,13 @@ export default function SpacesSettings() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", padding: 20, gap: 24, paddingBottom: 40 },
+    content: {
+      width: "100%",
+      paddingHorizontal: 16,
+      paddingTop: 16,
+      paddingBottom: 32,
+      gap: 28,
+    },
+    groups: { gap: 28 },
   });
 }

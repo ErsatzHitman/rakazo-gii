@@ -2,11 +2,11 @@ import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Alert, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import { lengthLimitMessage, promptText } from "../../lib/dialogs/text-prompt";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
-
 /**
  * Edits one line of text: the system prompt on iOS (Alert.prompt is iOS-only), a small dialog
  * elsewhere. `ask` opens it on a value; Save hands back the trimmed text.
@@ -105,13 +105,13 @@ export function ProfileEditDialog({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={editLabel}
-        style={{
+        style={dimOnPress({
           minHeight: 44,
           justifyContent: icon ? "center" : large ? "flex-end" : "flex-start",
           maxWidth: "100%",
           minWidth: icon ? 44 : undefined,
           alignItems: icon ? "flex-end" : undefined,
-        }}
+        })}
         onPress={() => edit.ask(value, (next) => void onCommit(next))}
       >
         {icon ? (

@@ -1,4 +1,5 @@
 import { Pressable, Text } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import { native } from "../../lib/native/native";
 import { iosAtLeast } from "../../lib/native/native-controls";
 
@@ -29,14 +30,14 @@ function HeaderTextButton({
       disabled={disabled}
       hitSlop={8}
       onPress={onPress}
-      style={{
+      style={dimOnPress({
         backgroundColor: "transparent",
         paddingVertical: 8,
         paddingStart: edge === "trailing" ? 20 : 0,
         paddingEnd: edge === "leading" ? 20 : 0,
         justifyContent: "center",
         opacity: disabled ? 0.4 : 1,
-      }}
+      })}
     >
       <Text
         style={{

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import type { ViewStyle } from "react-native";
 import { ActivityIndicator, Pressable, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { ComposerDictationStatus } from "../../lib/composer/composer-dictation";
 import { useMobileTokens } from "../../lib/native/native";
 import { GlassSurface } from "../native/glass-surface";
@@ -42,6 +43,7 @@ export function DictationBar({
         accessibilityLabel={t`Cancel dictation`}
         hitSlop={hitSlop}
         onPress={onCancel}
+        style={dimOnPress()}
       >
         <GlassSurface style={pillStyle} fallbackStyle={{ backgroundColor: tokens.muted }}>
           <NativeSymbol ios="xmark" android="close" size={15} color={tokens.foreground} />
@@ -54,6 +56,7 @@ export function DictationBar({
         disabled={transcribing}
         hitSlop={hitSlop}
         onPress={onStop}
+        style={dimOnPress()}
       >
         <GlassSurface style={pillStyle} fallbackStyle={{ backgroundColor: tokens.muted }}>
           {transcribing ? (

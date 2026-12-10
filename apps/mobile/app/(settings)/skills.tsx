@@ -4,21 +4,19 @@ import type { CapabilityInstall } from "@rakazo/contracts";
 import { pluginSite } from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PluginIcon } from "../../components/integrations/plugin-icon";
 import { SkillSymbol } from "../../components/integrations/skill-symbol";
 import { NativeActionButton } from "../../components/native/native-action-button";
-import { LoadFailure } from "../../components/ui/load-failure";
+import { NativeSymbol } from "../../components/native/native-symbol";
+import {
+  SettingsGroup,
+  SettingsLabel,
+  SettingsRow,
+} from "../../components/settings/settings-group";
 import { Chevron } from "../../components/ui/row-accessories";
+import { ErrorState, LoadingState, SkeletonList } from "../../components/ui/screen-state";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import {
   gitImportParams,
@@ -111,13 +109,15 @@ export default function SkillsScreen() {
           </View>
         ) : null}
         <View testID="your-skills" style={styles.list}>
-          <Text style={styles.section}>{t`Your skills`}</Text>
+          <SettingsLabel>{t`Your skills`}</SettingsLabel>
           {skills.data ? null : skills.isFetching ? (
-            <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
+            <SkeletonList rows={3} leading detail />
           ) : skills.error ? (
-            <LoadFailure
+            <ErrorState
               message={t`Could not load your skills`}
               onRetry={() => void skills.refetch()}
+              inline
+              style={styles.sectionState}
             />
           ) : null}
           {ownSkills.map((skill) => (
@@ -145,18 +145,20 @@ export default function SkillsScreen() {
               <Chevron />
             </Pressable>
           ))}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/skill")}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-          >
-            <Text style={[styles.title, styles.grow]}>{t`New skill`}</Text>
-            <Chevron />
-          </Pressable>
+          <SettingsGroup>
+            <SettingsRow
+              accessibilityRole="button"
+              leading={
+                <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
+              }
+              onPress={() => router.push("/skill")}
+              title={t`New skill`}
+            />
+          </SettingsGroup>
         </View>
         {skillSets.length ? (
           <View testID="plugin-skill-sets" style={styles.list}>
-            <Text style={styles.section}>{t`Plugins`}</Text>
+            <SettingsLabel>{t`Plugins`}</SettingsLabel>
             {skillSets.map((install) => {
               const params = setParams(install);
               const count = pluginSkillCount(install);
@@ -191,69 +193,74 @@ export default function SkillsScreen() {
             })}
           </View>
         ) : null}
-        <Text style={styles.section}>{t`Browse`}</Text>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          accessibilityLabel={t`Search skills`}
-          placeholder={t`Search skills`}
-          placeholderTextColor={native.tertiaryLabel}
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="search"
-          style={styles.input}
-        />
-        {state === "partial" ? (
-          <View style={styles.row}>
-            <Text style={[styles.secondary, styles.grow]}>
-              {t`Some plugins could not be loaded.`}
-            </Text>
-            <NativeActionButton
-              fill={false}
-              label={t`Retry`}
-              onPress={() => {
-                void catalog.refetch();
-                void capabilities.refetch();
-              }}
-              prominence="secondary"
-            />
-          </View>
-        ) : null}
-        {state === "loading" ? (
-          <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
-        ) : null}
-        <View testID="skill-packs" style={styles.list}>
-          {packs.map((entry) => (
-            <Pressable
-              key={entry.id}
-              accessibilityRole="button"
-              accessibilityLabel={entry.displayName}
-              onPress={() => openSkills(pluginParams(entry))}
-              style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-            >
-              <PluginIcon
-                logo={entry.logo}
-                name={entry.displayName}
-                site={pluginSite(entry)}
-                size={LOGO_SIZE}
+        <View style={styles.list}>
+          <SettingsLabel>{t`Browse`}</SettingsLabel>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            accessibilityLabel={t`Search skills`}
+            placeholder={t`Search skills`}
+            placeholderTextColor={native.tertiaryLabel}
+            autoCapitalize="none"
+            autoCorrect={false}
+            returnKeyType="search"
+            style={styles.input}
+          />
+          {state === "partial" ? (
+            <View style={styles.row}>
+              <Text style={[styles.secondary, styles.grow]}>
+                {t`Some plugins could not be loaded.`}
+              </Text>
+              <NativeActionButton
+                fill={false}
+                label={t`Retry`}
+                onPress={() => {
+                  void catalog.refetch();
+                  void capabilities.refetch();
+                }}
+                prominence="secondary"
               />
-              <View style={styles.grow}>
-                <Text numberOfLines={1} style={styles.title}>
-                  {entry.displayName}
-                </Text>
-                {entry.description ? (
-                  <Text numberOfLines={1} style={styles.secondary}>
-                    {entry.description}
+            </View>
+          ) : null}
+          {state !== "loading" ? null : packs.length ? (
+            // Reading again with packs already listed: placeholder rows would sit among them.
+            <LoadingState inline style={styles.sectionState} />
+          ) : (
+            <SkeletonList rows={3} leading detail />
+          )}
+          <View testID="skill-packs" style={styles.list}>
+            {packs.map((entry) => (
+              <Pressable
+                key={entry.id}
+                accessibilityRole="button"
+                accessibilityLabel={entry.displayName}
+                onPress={() => openSkills(pluginParams(entry))}
+                style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+              >
+                <PluginIcon
+                  logo={entry.logo}
+                  name={entry.displayName}
+                  site={pluginSite(entry)}
+                  size={LOGO_SIZE}
+                />
+                <View style={styles.grow}>
+                  <Text numberOfLines={1} style={styles.title}>
+                    {entry.displayName}
                   </Text>
-                ) : null}
-              </View>
-              {installed.has(entry.installedSource) ? (
-                <Text style={styles.secondary}>{t`Added`}</Text>
-              ) : (
-                <Chevron />
-              )}
-            </Pressable>
-          ))}
+                  {entry.description ? (
+                    <Text numberOfLines={1} style={styles.secondary}>
+                      {entry.description}
+                    </Text>
+                  ) : null}
+                </View>
+                {installed.has(entry.installedSource) ? (
+                  <Text style={styles.secondary}>{t`Added`}</Text>
+                ) : (
+                  <Chevron />
+                )}
+              </Pressable>
+            ))}
+          </View>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -263,9 +270,12 @@ export default function SkillsScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 16, gap: 14 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     card: { gap: 10 },
-    list: { gap: 8 },
+    // A label and its cards, each skill a card of its own.
+    list: { gap: 7 },
+    // A state between a label and the rows under it takes less room than one alone on a screen.
+    sectionState: { paddingVertical: 12 },
     input: {
       minHeight: 48,
       borderRadius: 12,
@@ -274,18 +284,19 @@ function createStyles() {
       paddingHorizontal: 14,
       fontSize: 15,
     },
+    // The same card, inset and gap as the grouped rows beside it.
     row: {
       minHeight: 56,
-      paddingHorizontal: 12,
+      paddingHorizontal: 16,
       paddingVertical: 10,
-      borderRadius: 14,
-      backgroundColor: native.fill,
+      borderRadius: 16,
+      borderCurve: "continuous",
+      backgroundColor: native.groupedCell,
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
+      gap: 12,
     },
     pressed: { backgroundColor: native.fillPressed },
-    section: { color: native.secondaryLabel, fontSize: 13, fontWeight: "500", marginTop: 6 },
     skillMark: {
       width: LOGO_SIZE,
       height: LOGO_SIZE,

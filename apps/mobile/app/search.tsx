@@ -19,8 +19,8 @@ import {
 import { KeyboardController } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/native/glass-icon-button";
-import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSymbol } from "../components/native/native-symbol";
+import { EmptyState, ErrorState } from "../components/ui/screen-state";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useUiLocale } from "../lib/i18n/i18n";
@@ -199,23 +199,15 @@ export default function SearchSheet() {
         }}
         ListEmptyComponent={
           error || !query.trim() ? undefined : (
-            <Text style={styles.empty}>{loading ? t`Searching…` : t`No results`}</Text>
+            // One mark for both, so the line under it changes without the layout moving.
+            <EmptyState
+              symbol={{ ios: "magnifyingglass", android: "search-outline" }}
+              title={loading ? t`Searching…` : t`No results`}
+            />
           )
         }
         ListFooterComponent={
-          error ? (
-            <View style={styles.failure}>
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-              <NativeActionButton
-                label={t`Try again`}
-                prominence="secondary"
-                size="compact"
-                onPress={retry}
-              />
-            </View>
-          ) : undefined
+          error ? <ErrorState inline message={error} onRetry={retry} /> : undefined
         }
         renderItem={({ item }) => (
           <Pressable
@@ -300,8 +292,5 @@ function createStyles() {
       ...typeScale.secondary,
       writingDirection: "auto",
     },
-    empty: { color: native.secondaryLabel, fontSize: 16, paddingHorizontal: 20, paddingTop: 28 },
-    failure: { alignItems: "flex-start", gap: 12, paddingHorizontal: 20, paddingTop: 28 },
-    error: { color: tokens.destructive, fontSize: 14 },
   });
 }

@@ -1,11 +1,13 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import Animated, { FadeOut, useReducedMotion, ZoomIn } from "react-native-reanimated";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { motion } from "../../lib/appearance/motion";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { ActivityMarkBot } from "../bots/activity-mark";
 import { ActivityMark } from "../bots/activity-mark";
 import { ScrollToBottomButton } from "./scroll-to-bottom-button";
-
 /** The bots still working on a reply, under the newest message. */
 export function ThreadWorkingFooter({
   bots,
@@ -41,14 +43,14 @@ export function LoadEarlierButton({ loading, onPress }: { loading: boolean; onPr
       accessibilityRole="button"
       disabled={loading}
       onPress={onPress}
-      style={{
+      style={dimOnPress({
         alignSelf: "center",
         alignItems: "center",
         flexDirection: "row",
         gap: 8,
         paddingHorizontal: 12,
         paddingVertical: 10,
-      }}
+      })}
     >
       {loading ? (
         <ActivityIndicator color={tokens.mutedForeground} accessibilityLabel={t`Loading…`} />
@@ -75,8 +77,19 @@ export function JumpToLatestButton({
 }) {
   const tokens = mobileTokens();
   const { t } = useLingui();
+  const reducedMotion = useReducedMotion();
   return (
-    <View style={{ position: "absolute", end: insetEnd, bottom: bottomInset + 12 }}>
+    <Animated.View
+      entering={
+        reducedMotion
+          ? undefined
+          : ZoomIn.duration(motion.duration.quick)
+              .easing(motion.easing.out)
+              .withInitialValues({ transform: [{ scale: 0.85 }] })
+      }
+      exiting={reducedMotion ? undefined : FadeOut.duration(motion.duration.press)}
+      style={{ position: "absolute", end: insetEnd, bottom: bottomInset + 12 }}
+    >
       <ScrollToBottomButton
         accessibilityLabel={unread ? t`Jump to latest, new messages` : t`Jump to latest`}
         onPress={onPress}
@@ -95,6 +108,6 @@ export function JumpToLatestButton({
           }}
         />
       ) : null}
-    </View>
+    </Animated.View>
   );
 }

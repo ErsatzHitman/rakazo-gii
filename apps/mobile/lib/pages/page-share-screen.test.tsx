@@ -5,6 +5,11 @@ import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const host = vi.hoisted(() => ({
   server: {
     visibility: "private" as "private" | "link" | "people",

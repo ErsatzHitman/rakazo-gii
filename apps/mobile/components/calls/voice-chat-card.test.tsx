@@ -41,7 +41,12 @@ vi.mock("react-native", async () => {
       createElement(
         "button",
         {
-          "data-style": JSON.stringify(Object.assign({}, ...[style].flat())),
+          "data-style": JSON.stringify(
+            Object.assign(
+              {},
+              ...[typeof style === "function" ? style({ pressed: false }) : style].flat(),
+            ),
+          ),
           "data-role": accessibilityRole,
           "aria-label": accessibilityLabel,
           "aria-expanded": accessibilityState?.expanded,

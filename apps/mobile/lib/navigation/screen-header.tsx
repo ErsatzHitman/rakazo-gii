@@ -107,6 +107,7 @@ export function useScreenHeader({
           label={label}
           onPress={press}
           prominence={prominence}
+          size="bar"
         />
       );
     }

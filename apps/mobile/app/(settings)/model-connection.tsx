@@ -31,10 +31,10 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "e
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   Keyboard,
   Linking,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -52,6 +52,7 @@ import {
   SettingsSwitch,
 } from "../../components/settings/settings-group";
 import { MenuPicker } from "../../components/ui/menu-picker";
+import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import type { MobileMe, MobileModel, MobileModelCredential } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { useSubscriptionSignIn } from "../../lib/auth/use-subscription-sign-in";
@@ -843,8 +844,8 @@ export default function ModelConnection() {
 
   if (loading && catalog.length === 0) {
     return (
-      <SafeAreaView edges={["bottom"]} style={[styles.screen, styles.centered]}>
-        <ActivityIndicator color={native.secondaryLabel} />
+      <SafeAreaView edges={["bottom"]} style={styles.screen}>
+        <LoadingState />
       </SafeAreaView>
     );
   }
@@ -852,7 +853,7 @@ export default function ModelConnection() {
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, page.content]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -902,6 +903,8 @@ export default function ModelConnection() {
               {feedback}
             </>
           )
+        ) : error ? (
+          <ErrorState message={error} inline />
         ) : (
           feedback
         )}
@@ -909,3 +912,7 @@ export default function ModelConnection() {
     </SafeAreaView>
   );
 }
+
+const page = StyleSheet.create({
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+});

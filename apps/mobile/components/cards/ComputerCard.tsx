@@ -12,6 +12,7 @@ import { useState } from "react";
 import type { ViewProps } from "react-native";
 import { Alert, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
+import { dimOnPress } from "../../lib/appearance/press";
 import { threadCardWidth } from "../../lib/messages/message-presentation";
 import { native, useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { rpcQuery, useSave } from "../../lib/query/query";
@@ -133,6 +134,7 @@ export function ComputerCard({
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           onPress={() => setExpanded((value) => !value)}
+          style={dimOnPress()}
         >
           {header}
         </Pressable>
@@ -148,7 +150,7 @@ export function ComputerCard({
             </View>
           ) : null}
           {pending && image ? (
-            <Pressable accessible={false} disabled={!canAct} onPress={onOpen}>
+            <Pressable accessible={false} disabled={!canAct} onPress={onOpen} style={dimOnPress()}>
               <Image
                 testID="computer-card-preview"
                 source={{ uri: image }}

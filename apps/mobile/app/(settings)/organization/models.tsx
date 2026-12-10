@@ -9,7 +9,7 @@ import {
 import { organizationProviderChoices } from "@rakazo/i18n/model-provider";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { NativeSymbol } from "../../../components/native/native-symbol";
 import {
   SettingsGroup,
@@ -18,15 +18,11 @@ import {
 } from "../../../components/settings/settings-group";
 import { LoadFailure } from "../../../components/ui/load-failure";
 import { MenuPickerMenu } from "../../../components/ui/menu-picker";
+import { ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { errorText } from "../../../lib/api/user-error";
 import { mobileTokens } from "../../../lib/appearance/appearance";
 import { useSideInsets } from "../../../lib/layout/side-insets";
-import {
-  native,
-  useMobileTokens,
-  useResolvedAppearance,
-  useThemedStyles,
-} from "../../../lib/native/native";
+import { native, useResolvedAppearance, useThemedStyles } from "../../../lib/native/native";
 import { useScreenHeader } from "../../../lib/navigation/screen-header";
 import { rpcQuery, useSave } from "../../../lib/query/query";
 import { useScreenQuery } from "../../../lib/query/screen-query";
@@ -69,14 +65,19 @@ function Unavailable({
 }) {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
+  const sideInsets = useSideInsets();
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      style={[styles.screen, sideInsets]}
+      contentContainerStyle={styles.content}
+    >
       {error ? (
-        <LoadFailure message={errorText(error)} onRetry={onRetry} />
+        <ErrorState message={errorText(error)} onRetry={onRetry} inline />
       ) : loading ? (
-        <ActivityIndicator color={native.secondaryLabel} />
+        <SkeletonList rows={3} />
       ) : (
-        <Text style={styles.error}>{t`Organization not found`}</Text>
+        <ErrorState message={t`Organization not found`} inline />
       )}
     </ScrollView>
   );
@@ -85,7 +86,6 @@ function Unavailable({
 function OrganizationModels({ spaceId }: { spaceId: string }) {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
-  const tokens = useMobileTokens();
   const appearance = useResolvedAppearance();
   const sideInsets = useSideInsets();
   const read = rpcQuery("models/organizationConnections/available", undefined, spaceId);
@@ -131,6 +131,11 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
     { key: "apiKey" as const, label: t`API key` },
   ];
   const providerName = providers.find((entry) => entry.id === provider)?.name;
+  const loadFailure =
+    (query.error && !query.isFetching) || (catalog.error && !catalog.isFetching)
+      ? (query.error ?? catalog.error)
+      : null;
+  const retryLoad = () => void Promise.all([query.refetch(), catalog.refetch()]);
 
   function confirmRemove(connection: { id: string; label: string }) {
     Alert.alert(
@@ -154,13 +159,13 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
       style={[styles.screen, sideInsets]}
       contentContainerStyle={styles.content}
     >
-      {(query.error && !query.isFetching) || (catalog.error && !catalog.isFetching) ? (
-        <LoadFailure
-          message={errorText(query.error ?? catalog.error)}
-          onRetry={() => void Promise.all([query.refetch(), catalog.refetch()])}
-        />
+      {loadFailure && !view ? (
+        <ErrorState message={errorText(loadFailure)} onRetry={retryLoad} inline />
+      ) : loadFailure ? (
+        // The list is still on screen, so a failed refresh stays a line above it.
+        <LoadFailure message={errorText(loadFailure)} onRetry={retryLoad} />
       ) : null}
-      {!view && !query.error ? <ActivityIndicator color={native.secondaryLabel} /> : null}
+      {!view && !loadFailure ? <SkeletonList rows={3} /> : null}
       {view ? (
         <SettingsGroup accessibilityLabel={t`Models`}>
           {view.connections.map((connection) =>
@@ -193,8 +198,9 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
             <SettingsRow
               key="add"
               title={t`Add model`}
-              tinted
-              leading={<NativeSymbol ios="plus" android="add" color={tokens.link} />}
+              leading={
+                <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
+              }
               disabled={save.pending || !catalog.data}
               accessibilityRole="button"
               onPress={() => {
@@ -250,7 +256,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", padding: 20, gap: 24, paddingBottom: 40 },
+    content: { width: "100%", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     error: { color: tokens.destructive, fontSize: 14 },
   });
 }

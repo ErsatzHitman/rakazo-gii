@@ -20,8 +20,8 @@ import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-nat
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { LoadFailure } from "../../components/ui/load-failure";
 import { MenuPickerMenu } from "../../components/ui/menu-picker";
+import { EmptyState, ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { selectedSpaceId, subscribeSpaceSelection } from "../../lib/api/api";
 import { currentSessionGeneration, subscribeSessionGeneration } from "../../lib/api/session";
 import { errorText } from "../../lib/api/user-error";
@@ -396,20 +396,41 @@ export default function MessagingSettings() {
 
   const failure = error ?? loadError;
   const shownError = error ?? (status ? loadError : null);
+  const hasRows =
+    slackInstall ||
+    memberLink ||
+    [
+      invites,
+      connectionRequests,
+      identities,
+      slackInstallations,
+      linkProviders,
+      joinedChannels,
+      otherConnections,
+      rooms,
+    ].some((rows) => rows.length > 0);
 
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       {failure && !status ? (
-        <LoadFailure
+        <ErrorState
           message={failure}
           onRetry={() => {
             change.reset();
             issue.reset();
             reload();
           }}
+          inline
         />
       ) : shownError ? (
         <Text style={styles.error}>{shownError}</Text>
+      ) : !loaded ? (
+        <LoadingState />
+      ) : !hasRows ? (
+        <EmptyState
+          symbol={{ ios: "bubble.left.and.bubble.right", android: "chatbubbles-outline" }}
+          title={t`No messaging apps connected`}
+        />
       ) : null}
       <SettingsGroup label={t`Requests`}>
         {invites.map(({ channel, agent }) => (
@@ -490,6 +511,9 @@ export default function MessagingSettings() {
             key="add-workspace"
             accessibilityRole="button"
             disabled={busy || issuingLink}
+            leading={
+              <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
+            }
             onPress={installSlack}
             title={t`Add workspace`}
           />
@@ -607,7 +631,7 @@ function RowOptions({
 
 function createStyles() {
   return StyleSheet.create({
-    content: { padding: 16, gap: 16 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     actions: { flexDirection: "row", alignItems: "center", gap: 8 },
     code: { color: native.label, paddingHorizontal: 16, paddingVertical: 12 },
     link: { color: mobileTokens().link, fontSize: 16, fontWeight: "500" },

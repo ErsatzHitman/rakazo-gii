@@ -7,10 +7,11 @@ import { pageSharingLabel } from "@rakazo/i18n/page-review";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTextEditDialog } from "../components/bots/profile-edit-dialog";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
 import { LongPressMenu } from "../components/ui/long-press-menu";
+import { EmptyState, Reveal, SkeletonList, useLoadedLate } from "../components/ui/screen-state";
 import { rpc } from "../lib/api/api";
 import { formatActivityRelativeTime } from "../lib/i18n/relative-time";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
@@ -28,31 +29,36 @@ export default function PagesScreen() {
   const { listed, showMore, refresh } = usePagedPages({ botId, groupId });
   const [problem, setProblem] = useState<string | null>(null);
   const rename = useTextEditDialog(t`Rename`, PAGE_TITLE_MAX_LENGTH);
+  const loadedLate = useLoadedLate(listed.status !== "loading");
 
+  if (listed.status === "loading") {
+    return (
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <SkeletonList rows={4} leading detail />
+      </ScrollView>
+    );
+  }
   if (listed.status !== "ready") {
     return (
       <View style={styles.center}>
-        {listed.status === "loading" ? (
-          <ActivityIndicator color={tokens.mutedForeground} />
-        ) : (
-          <PageLoadFailure
-            error={listed.error}
-            fallback={t`Could not load pages.`}
-            onRetry={refresh}
-          />
-        )}
+        <PageLoadFailure
+          error={listed.error}
+          fallback={t`Could not load pages.`}
+          onRetry={refresh}
+        />
       </View>
     );
   }
   if (listed.items.length === 0) {
     return (
-      <View style={styles.center}>
-        <Text style={[styles.message, { color: tokens.mutedForeground }]}>
-          {groupId
+      <EmptyState
+        symbol={{ ios: "doc.text", android: "document-text-outline" }}
+        title={
+          groupId
             ? t`Pages this group builds for you appear here.`
-            : t`Pages this bot builds for you appear here.`}
-        </Text>
-      </View>
+            : t`Pages this bot builds for you appear here.`
+        }
+      />
     );
   }
   const open = (page: PageSummary) =>
@@ -138,32 +144,34 @@ export default function PagesScreen() {
   const rest = listed.items.filter((page) => !page.pinned);
   const displayedProblem = problem ?? (listed.paginationFailed ? t`Could not load pages.` : null);
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      {displayedProblem ? (
-        <Text accessibilityRole="alert" style={[styles.problem, { color: tokens.destructive }]}>
-          {displayedProblem}
-        </Text>
-      ) : null}
-      {pinned.length ? <SettingsGroup label={t`Pinned`}>{pinned.map(row)}</SettingsGroup> : null}
-      {rest.length ? <SettingsGroup>{rest.map(row)}</SettingsGroup> : null}
-      {rename.dialog}
-      {listed.nextCursor ? (
-        <SettingsGroup>
-          <SettingsRow
-            key="more"
-            accessibilityRole="button"
-            title={t`Show more`}
-            onPress={() => void showMore()}
-          />
-        </SettingsGroup>
-      ) : null}
-    </ScrollView>
+    <Reveal when={loadedLate} style={styles.screen}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        {displayedProblem ? (
+          <Text accessibilityRole="alert" style={[styles.problem, { color: tokens.destructive }]}>
+            {displayedProblem}
+          </Text>
+        ) : null}
+        {pinned.length ? <SettingsGroup label={t`Pinned`}>{pinned.map(row)}</SettingsGroup> : null}
+        {rest.length ? <SettingsGroup>{rest.map(row)}</SettingsGroup> : null}
+        {rename.dialog}
+        {listed.nextCursor ? (
+          <SettingsGroup>
+            <SettingsRow
+              key="more"
+              accessibilityRole="button"
+              title={t`Show more`}
+              onPress={() => void showMore()}
+            />
+          </SettingsGroup>
+        ) : null}
+      </ScrollView>
+    </Reveal>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  message: { fontSize: 15, textAlign: "center" },
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   problem: { paddingHorizontal: 16, fontSize: 13 },
 });

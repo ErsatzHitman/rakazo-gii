@@ -5,7 +5,7 @@ import type { OrganizationInvitation, OrganizationMember } from "@rakazo/contrac
 import { accountDisplay } from "@rakazo/core";
 import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Platform, ScrollView, Share, StyleSheet } from "react-native";
+import { Alert, Platform, ScrollView, Share, StyleSheet } from "react-native";
 import { NativeSymbol } from "../../../components/native/native-symbol";
 import {
   SettingsGroup,
@@ -13,15 +13,11 @@ import {
   SettingsRow,
 } from "../../../components/settings/settings-group";
 import { LoadFailure } from "../../../components/ui/load-failure";
+import { ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { useLiveStream } from "../../../lib/api/roster-signals";
 import { errorText } from "../../../lib/api/user-error";
 import { useSideInsets } from "../../../lib/layout/side-insets";
-import {
-  native,
-  useMobileTokens,
-  useResolvedAppearance,
-  useThemedStyles,
-} from "../../../lib/native/native";
+import { native, useResolvedAppearance, useThemedStyles } from "../../../lib/native/native";
 import { targetRpcQuery, useSave } from "../../../lib/query/query";
 import { useScreenQuery } from "../../../lib/query/screen-query";
 import { ACCOUNT_SETTINGS } from "../../../lib/query/settings-target";
@@ -37,7 +33,6 @@ type Change =
 export default function OrganizationMembersScreen() {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
-  const tokens = useMobileTokens();
   const appearance = useResolvedAppearance();
   const sideInsets = useSideInsets();
   const { organizationId } = useLocalSearchParams<{ organizationId: string }>();
@@ -124,8 +119,13 @@ export default function OrganizationMembersScreen() {
       style={[styles.screen, sideInsets]}
       contentContainerStyle={styles.content}
     >
-      {loadError ? <LoadFailure message={loadError} onRetry={() => void query.refetch()} /> : null}
-      {!members && !loadError ? <ActivityIndicator color={native.secondaryLabel} /> : null}
+      {loadError && !members ? (
+        <ErrorState message={loadError} onRetry={() => void query.refetch()} inline />
+      ) : loadError ? (
+        // The list is still on screen, so a failed refresh stays a line above it.
+        <LoadFailure message={loadError} onRetry={() => void query.refetch()} />
+      ) : null}
+      {!members && !loadError ? <SkeletonList rows={3} /> : null}
       {canManage ? (
         <SettingsGroup>
           <SettingsInputRow
@@ -146,12 +146,12 @@ export default function OrganizationMembersScreen() {
           <SettingsRow
             key="invite"
             title={t`Invite`}
-            tinted
             leading={
               <NativeSymbol
                 ios="person.badge.plus"
                 android="person-add-outline"
-                color={tokens.link}
+                size={18}
+                color={native.secondaryLabel}
               />
             }
             disabled={change.pending || !email.trim()}
@@ -262,6 +262,6 @@ export default function OrganizationMembersScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", padding: 20, gap: 24, paddingBottom: 40 },
+    content: { width: "100%", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   });
 }

@@ -5,9 +5,9 @@ import { signInProviderGroups } from "@rakazo/contracts";
 import type { ReactNode } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
+import { dimOnPress } from "../../lib/appearance/press";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { NativeProviderButton } from "../native/native-provider-button";
-
 export function SocialSignInButtons({
   providers,
   disabled,
@@ -100,14 +100,14 @@ export function SocialSignInButtons({
           accessibilityRole="button"
           disabled={disabled}
           onPress={() => onPress(provider.id)}
-          style={{
+          style={dimOnPress({
             alignSelf: "center",
             maxWidth: "100%",
             minHeight: 44,
             justifyContent: "center",
             marginTop: 8,
             opacity: disabled ? 0.45 : 1,
-          }}
+          })}
         >
           <Text
             numberOfLines={1}
@@ -156,7 +156,7 @@ function Choice({
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      style={{
+      style={dimOnPress({
         flex: fill ? undefined : 1,
         alignSelf: fill ? "stretch" : undefined,
         minHeight: 48,
@@ -170,7 +170,7 @@ function Choice({
         gap: 8,
         paddingHorizontal: 16,
         opacity: disabled ? 0.45 : 1,
-      }}
+      })}
     >
       {mark}
       <Text numberOfLines={1} style={{ color: style.color, fontSize: 16, fontWeight: "600" }}>

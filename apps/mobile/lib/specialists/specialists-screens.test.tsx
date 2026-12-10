@@ -8,6 +8,11 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   push: vi.fn(),
@@ -257,7 +262,7 @@ describe("specialists list", () => {
   it("shows the failure with a way to try again", async () => {
     mocks.rpc.mockRejectedValueOnce(new Error("Offline"));
     await render(() => createElement(SpecialistsScreen));
-    expect(text()).toBe("Offline");
+    expect(text()).toBe("OfflineRetry");
     await act(async () => container.querySelector("button")!.click());
     expect(text()).toContain("Researcher");
   });

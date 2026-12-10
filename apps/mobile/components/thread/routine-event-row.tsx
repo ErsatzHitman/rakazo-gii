@@ -9,6 +9,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import { currentApiBase } from "../../lib/api/api";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { RoutineEventBlock } from "../../lib/messages/routine-event-label";
 import { routineEventLabel } from "../../lib/messages/routine-event-label";
 import { useThemedStyles } from "../../lib/native/native";
@@ -16,7 +17,6 @@ import { useSave } from "../../lib/query/query";
 import { NativeSymbol } from "../native/native-symbol";
 import { useIdentityConfirmation } from "../vault/confirm-identity";
 import type { MessageActionProps } from "./message-bubble";
-
 /** The one-line chat rows for routines that were created, changed, switched on or off, or deleted. */
 export function RoutineEventRows({
   blocks,
@@ -106,6 +106,7 @@ export function WebhookKeyButton({
         accessibilityState={{ busy: reveal.pending }}
         hitSlop={10}
         onPress={() => reveal.run()}
+        style={dimOnPress()}
       >
         <NativeSymbol ios="key" android="key-outline" size={13} color={color} />
       </Pressable>

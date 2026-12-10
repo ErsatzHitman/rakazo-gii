@@ -13,6 +13,11 @@ import MessagingSettings from "../../app/(settings)/messaging";
 import { rpc } from "../api/api";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const foreground = vi.hoisted(() => ({ active: true }));
 vi.mock("../api/api", () => ({
   rpc: vi.fn(),
@@ -325,6 +330,17 @@ it("answers requests and manages conversations by their own ids, then refreshes"
   );
 
   expect(listCalls()).toBe(before + 6);
+});
+
+it("shows an empty state when there are no apps, requests or conversations", async () => {
+  Object.assign(responses, {
+    "spaces/list": { current: { externalConversations: [] } },
+    "messaging/status": { enabled: false, providers: [], identities: [] },
+    "messaging/channels/list": [],
+    "messaging/connections/list": [],
+  });
+  await act(async () => root.render(<MessagingSettings />));
+  expect(container.textContent).toContain("No messaging apps connected");
 });
 
 it("says which line to send a link code to", async () => {

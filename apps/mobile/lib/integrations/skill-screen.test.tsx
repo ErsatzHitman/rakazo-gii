@@ -9,6 +9,11 @@ import SkillScreen from "../../app/(settings)/skill";
 import { announceToScreenReader } from "../native/announce";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 vi.mock("../spaces/organizations", () => ({
   useOrganizations: () => ({}),
   activeOrganization: () => ({ role: mocks.organizationRole }),

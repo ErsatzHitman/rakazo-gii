@@ -4,9 +4,9 @@ import { routineApprovalRows } from "@rakazo/i18n/routine-approval";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
-
 export function RoutineApprovalDetail({ review }: { review: RoutineUpdateApproval }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -43,7 +43,7 @@ export function RoutineApprovalDetail({ review }: { review: RoutineUpdateApprova
                 accessibilityRole="button"
                 accessibilityState={{ expanded: showPrevious }}
                 onPress={() => setShowPrevious((previous) => !previous)}
-                style={styles.disclosure}
+                style={dimOnPress(styles.disclosure)}
               >
                 <NativeSymbol
                   ios={showPrevious ? "chevron.down" : "chevron.forward"}

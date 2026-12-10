@@ -43,8 +43,10 @@ import { GrowingTextInput } from "../components/ui/growing-text-input";
 import type { MenuPickerChoice } from "../components/ui/menu-picker";
 import { MenuPicker, MenuPickerMenu } from "../components/ui/menu-picker";
 import { Chevron } from "../components/ui/row-accessories";
+import { Reveal } from "../components/ui/screen-state";
 import type { MobileModel, MobileModelCredential } from "../lib/api/mobile-types";
 import { errorText } from "../lib/api/user-error";
+import { dimOnPress } from "../lib/appearance/press";
 import { botReadsIn, useBotSetting, useNotifyOnFinish } from "../lib/bots/bot-setting";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { COMPUTER_LIFECYCLE_TIMEOUT_MS } from "../lib/computers/computer";
@@ -56,7 +58,6 @@ import { useScreenQuery } from "../lib/query/screen-query";
 import { deviceVoices, setVoiceForBot, voiceForBot, voiceLabel } from "../lib/voice/bot-voices";
 import { loadDeviceVoiceEnabled } from "../lib/voice/device-voice";
 import { stopVoicePlayback } from "../lib/voice/voice";
-
 /** Keyed by the bot, so nothing edited or saving for one bot reaches another opened in place. */
 export default function BotSettingsScreen() {
   const { botId } = useLocalSearchParams<{ botId: string }>();
@@ -89,6 +90,8 @@ function BotSettings() {
   const [avatarSet, setAvatarSet] = useState<BotAvatarSet>("organic");
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(focus === "model" || pickedModel !== undefined);
+  // Opening it by hand reveals it; a screen that opens on it shows it in place.
+  const [advancedToggled, setAdvancedToggled] = useState(false);
   const [modelKey, setModelKey] = useState("");
   const [thinkingLevel, setThinkingLevel] = useState("");
   const [autoSpeak, setAutoSpeak] = useState(false);
@@ -437,7 +440,7 @@ function BotSettings() {
       <ScrollView
         ref={scrollRef}
         style={[{ flex: 1, backgroundColor: tokens.background }, sideInsets]}
-        contentContainerStyle={{ padding: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 24 }}
         automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
@@ -449,7 +452,7 @@ function BotSettings() {
               accessibilityRole="button"
               accessibilityLabel={t`Edit avatar`}
               onPress={() => setAvatarOpen(true)}
-              style={{ padding: 4 }}
+              style={dimOnPress({ padding: 4 })}
             >
               <BotAvatar
                 color={color}
@@ -501,14 +504,17 @@ function BotSettings() {
           accessibilityRole="button"
           accessibilityLabel={t`Advanced`}
           accessibilityState={{ expanded: advancedOpen }}
-          onPress={() => setAdvancedOpen((open) => !open)}
-          style={{
+          onPress={() => {
+            setAdvancedToggled(true);
+            setAdvancedOpen((open) => !open);
+          }}
+          style={dimOnPress({
             marginTop: 24,
             minHeight: 44,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
-          }}
+          })}
         >
           <Text style={{ color: native.secondaryLabel, ...typeScale.caption, paddingStart: 16 }}>
             {t`Advanced`}
@@ -516,7 +522,8 @@ function BotSettings() {
           <Chevron expanded={advancedOpen} />
         </Pressable>
         {advancedOpen ? (
-          <View
+          <Reveal
+            when={advancedToggled}
             style={{ gap: 24, marginTop: 24 }}
             onLayout={(event) => {
               modelY.current = event.nativeEvent.layout.y;
@@ -690,7 +697,7 @@ function BotSettings() {
                 onPress={() => exportBot.run()}
               />
             </SettingsGroup>
-          </View>
+          </Reveal>
         ) : null}
         {shownError ? (
           <Text style={{ color: tokens.destructive, marginTop: 16 }}>{shownError}</Text>
@@ -720,7 +727,7 @@ function BotSettings() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setColor(botLookState(bot.color).color)}
-                style={{ marginTop: 12 }}
+                style={dimOnPress({ marginTop: 12 })}
               >
                 <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
                   {t`Remove photo`}

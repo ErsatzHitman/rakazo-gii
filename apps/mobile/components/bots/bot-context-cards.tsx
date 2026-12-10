@@ -6,13 +6,13 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
+import { dimOnPress } from "../../lib/appearance/press";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { NativeSymbol } from "../native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
 import { useTextEditDialog } from "./profile-edit-dialog";
-
 /** A bot's open work, or its memory notes; each shows only once it has something. */
 export function BotContextCards({ botId, section }: { botId: string; section: "work" | "memory" }) {
   const { t } = useLingui();
@@ -96,12 +96,12 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t`Add open work`}
-              style={{
+              style={dimOnPress({
                 minHeight: 44,
                 minWidth: 44,
                 justifyContent: "center",
                 alignItems: "flex-end",
-              }}
+              })}
               onPress={() => addWork.ask("", createWork)}
             >
               <NativeSymbol ios="plus" android="add" size={18} color={tokens.mutedForeground} />
@@ -118,12 +118,12 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: false }}
                   hitSlop={11}
-                  style={{
+                  style={dimOnPress({
                     width: 22,
                     minHeight: 22,
                     alignItems: "center",
                     justifyContent: "center",
-                  }}
+                  })}
                   disabled={busy}
                   onPress={() => change.run({ kind: "complete", itemId: item.id })}
                 >
@@ -156,6 +156,7 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
                     hitSlop={11}
                     disabled={busy}
                     onPress={() => change.run({ kind: "reopen", itemId: item.id })}
+                    style={dimOnPress()}
                   >
                     <NativeSymbol
                       ios="arrow.uturn.backward"
@@ -171,7 +172,11 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setAllWork(true)}
-                style={{ minHeight: 44, alignItems: "center", justifyContent: "center" }}
+                style={dimOnPress({
+                  minHeight: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                })}
               >
                 <Text style={{ color: tokens.mutedForeground }}>{t`Show more`}</Text>
               </Pressable>

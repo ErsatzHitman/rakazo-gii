@@ -25,10 +25,12 @@ import {
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { NativeSegmentedControl } from "../components/native/native-segmented-control";
 import { NativeSymbol } from "../components/native/native-symbol";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import type { MobileBot } from "../lib/api/mobile-types";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { dimOnPress } from "../lib/appearance/press";
 import { isMediaArtifact, mediaArtifactGallery } from "../lib/artifacts/artifact-gallery";
 import type { MobileArtifactSummary } from "../lib/artifacts/artifacts";
 import {
@@ -363,7 +365,7 @@ export default function ArtifactsScreen() {
               ))}
             </ScrollView>
             {items !== null && refreshError ? (
-              <Text accessibilityRole="alert" style={[styles.empty, styles.refreshError]}>
+              <Text accessibilityRole="alert" style={styles.refreshError}>
                 {refreshError}
               </Text>
             ) : null}
@@ -386,36 +388,30 @@ export default function ArtifactsScreen() {
         onEndReached={() => void loadMore()}
         ListEmptyComponent={
           items === null ? (
-            <View style={styles.centered}>
-              {loadError ? (
-                <Text style={styles.empty}>{loadError}</Text>
-              ) : (
-                <ActivityIndicator color={native.secondaryLabel} />
-              )}
-            </View>
+            loadError ? (
+              <ErrorState inline message={loadError} />
+            ) : (
+              <LoadingState inline />
+            )
           ) : queryActive && filtered?.length === 0 && nextCursor && searchPageFailed ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
+            <ErrorState
+              inline
+              message={t`Could not load artifacts.`}
+              onRetry={() => {
                 autoFetchedCursorRef.current = null;
                 setSearchPageFailed(false);
               }}
-              style={styles.centered}
-            >
-              <Text style={styles.empty}>{t`Could not load artifacts.`}</Text>
-              <Text style={styles.empty}>{t`Try again.`}</Text>
-            </Pressable>
+            />
           ) : queryActive &&
             filtered?.length === 0 &&
             nextCursor &&
             (loadingMore || autoFetchedCursorRef.current !== nextCursor) ? (
-            <View style={styles.centered}>
-              <ActivityIndicator color={native.secondaryLabel} />
-            </View>
+            <LoadingState inline />
           ) : (
-            <Text style={styles.empty}>
-              {queryActive || madeByBots ? t`No matching artifacts` : t`No artifacts yet`}
-            </Text>
+            <EmptyState
+              symbol={{ ios: "folder", android: "folder-open-outline" }}
+              title={queryActive || madeByBots ? t`No matching artifacts` : t`No artifacts yet`}
+            />
           )
         }
         ListFooterComponent={
@@ -468,7 +464,7 @@ function Chip({
       accessibilityState={{ selected: active }}
       onPress={onPress}
       onLayout={onLayout}
-      style={[styles.chip, active && styles.chipActive]}
+      style={dimOnPress([styles.chip, active && styles.chipActive])}
     >
       {avatar}
       <Text style={[styles.chipLabel, active && styles.chipLabelActive]} numberOfLines={1}>
@@ -541,7 +537,6 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    centered: { alignItems: "center", justifyContent: "center", paddingTop: 40 },
     sourceControl: { paddingHorizontal: 16, paddingTop: 10 },
     chipsScroll: { flexGrow: 0, flexShrink: 0 },
     chipsRow: {
@@ -568,14 +563,13 @@ function createStyles() {
     chipLabelActive: { color: tokens.primaryForeground },
     listView: { flex: 1 },
     list: { paddingBottom: 32 },
-    empty: {
-      color: native.secondaryLabel,
+    refreshError: {
+      color: tokens.destructive,
       fontSize: 15,
       textAlign: "center",
-      paddingHorizontal: 24,
-      paddingTop: 8,
+      paddingHorizontal: 16,
+      paddingVertical: 8,
     },
-    refreshError: { color: tokens.destructive, paddingBottom: 8 },
     footer: { paddingVertical: 20 },
     row: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
     rowPressed: { opacity: 0.6 },

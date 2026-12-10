@@ -5,7 +5,7 @@ import type { SpaceMember } from "@rakazo/contracts";
 import { accountDisplay, spaceInvitee } from "@rakazo/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Platform, ScrollView, Share, StyleSheet } from "react-native";
+import { Alert, Platform, ScrollView, Share, StyleSheet } from "react-native";
 import { NativeSymbol } from "../components/native/native-symbol";
 import { cancelHeaderOptions } from "../components/native/sheet-header";
 import {
@@ -14,6 +14,7 @@ import {
   SettingsRow,
 } from "../components/settings/settings-group";
 import { LoadFailure } from "../components/ui/load-failure";
+import { ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import { errorText } from "../lib/api/user-error";
@@ -166,8 +167,15 @@ export default function SpaceMembersScreen() {
         style={styles.screen}
         contentContainerStyle={styles.content}
       >
-        {error ? <LoadFailure message={error} onRetry={() => void membersQuery.refetch()} /> : null}
-        {!members && !error ? <ActivityIndicator /> : null}
+        {error ? (
+          members ? (
+            // A refresh that failed leaves the members on screen, so it stays a quiet line.
+            <LoadFailure message={error} onRetry={() => void membersQuery.refetch()} />
+          ) : (
+            <ErrorState inline message={error} onRetry={() => void membersQuery.refetch()} />
+          )
+        ) : null}
+        {!members && !error ? <SkeletonList rows={4} detail /> : null}
         {members ? (
           <SettingsGroup accessibilityLabel={t`Members`}>
             {members.members.map((member) => {
@@ -304,6 +312,6 @@ export default function SpaceMembersScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { padding: 20, gap: 28 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   });
 }

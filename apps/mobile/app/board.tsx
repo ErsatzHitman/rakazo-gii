@@ -2,9 +2,14 @@ import { useLingui } from "@lingui/react/macro";
 import type { Ticket, TicketStatus } from "@rakazo/contracts";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
-import { NativeActionButton } from "../components/native/native-action-button";
-import { LoadFailure } from "../components/ui/load-failure";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import {
+  EmptyState,
+  ErrorState,
+  Reveal,
+  SkeletonList,
+  useLoadedLate,
+} from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { boardSections } from "../lib/board/board";
 import { BoardList } from "../lib/board/board-list";
@@ -45,6 +50,7 @@ export default function BoardScreen() {
     action: { label: t`New ticket`, onPress: () => router.push("/new-ticket") },
   });
   const tickets = list.data?.tickets;
+  const loadedLate = useLoadedLate(Boolean(tickets));
   const error = list.error ? errorText(list.error, t`Try again.`) : "";
 
   if (!tickets || tickets.length === 0) {
@@ -57,51 +63,54 @@ export default function BoardScreen() {
         setRefreshingEmpty(false);
       }
     }
+    if (loading) {
+      return (
+        <ScrollView
+          style={[styles.screen, sideInsets]}
+          contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
+        >
+          <SkeletonList rows={4} detail />
+        </ScrollView>
+      );
+    }
     return (
-      <View style={[styles.centered, sideInsets]}>
-        {loading ? (
-          <ActivityIndicator color={native.secondaryLabel} />
-        ) : error ? (
-          <LoadFailure message={error} onRetry={() => void list.refetch()} />
+      <View style={[styles.screen, sideInsets]}>
+        {error ? (
+          <ErrorState message={error} onRetry={() => void list.refetch()} />
         ) : (
-          <View style={styles.empty}>
-            <Text style={styles.message}>{t`No tickets yet.`}</Text>
-            <NativeActionButton
-              label={t`Refresh`}
-              busy={refreshingEmpty}
-              fill={false}
-              prominence="secondary"
-              onPress={() => void refreshEmpty()}
-            />
-          </View>
+          <EmptyState
+            symbol={{ ios: "square.grid.2x2", android: "grid-outline" }}
+            title={t`No tickets yet.`}
+            action={{
+              label: t`Refresh`,
+              busy: refreshingEmpty,
+              onPress: () => void refreshEmpty(),
+            }}
+          />
         )}
       </View>
     );
   }
   return (
-    <BoardList
-      sections={boardSections(tickets)}
-      error={error}
-      refreshFailures={list.errorUpdateCount}
-      moving={move.pending}
-      onMove={(ticket, status) => move.run({ ticket, status })}
-      onRefresh={async () => {
-        await list.refetch();
-      }}
-    />
+    <Reveal when={loadedLate} style={styles.screen}>
+      <BoardList
+        sections={boardSections(tickets)}
+        error={error}
+        refreshFailures={list.errorUpdateCount}
+        moving={move.pending}
+        onMove={(ticket, status) => move.run({ ticket, status })}
+        onRefresh={async () => {
+          await list.refetch();
+        }}
+      />
+    </Reveal>
   );
 }
 
 function createStyles() {
   return StyleSheet.create({
-    centered: {
-      flex: 1,
-      alignItems: "center",
-      justifyContent: "center",
-      paddingHorizontal: 32,
-      backgroundColor: native.groupedPage,
-    },
-    empty: { alignItems: "center", gap: 8 },
-    message: { color: native.secondaryLabel, fontSize: 17, textAlign: "center" },
+    screen: { flex: 1, backgroundColor: native.groupedPage },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
   });
 }
