@@ -1,16 +1,15 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, View } from "react-native";
-import { GlassIconButton } from "../components/native/glass-icon-button";
+import { Alert, ScrollView, View } from "react-native";
 import { RoutineList } from "../components/routines/routine-list";
-import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
+import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native } from "../lib/native/native";
-import { iosAtLeast } from "../lib/native/native-controls";
+import { useScreenHeader } from "../lib/navigation/screen-header";
 import { deviceTimeZone } from "../lib/routines/routine";
 import {
   loadBotRoutines,
@@ -52,62 +51,39 @@ export default function Routines() {
 
   const create = () =>
     router.push({ pathname: "/routine", params: { botId, botName: name, origin: "profile" } });
-  const header = (
-    <Stack.Screen
-      options={
-        iosAtLeast(26)
-          ? {
-              unstable_headerRightItems: () => [
-                {
-                  type: "button" as const,
-                  label: t`New routine`,
-                  icon: { type: "sfSymbol" as const, name: "plus" },
-                  onPress: create,
-                },
-              ],
-            }
-          : {
-              headerRight: () => (
-                <GlassIconButton
-                  accessibilityLabel={t`New routine`}
-                  ios="plus"
-                  android="add"
-                  color={native.label}
-                  onPress={create}
-                />
-              ),
-            }
-      }
-    />
-  );
+  useScreenHeader({
+    action:
+      routines?.length === 0
+        ? null
+        : { label: t`New routine`, icon: { ios: "plus", android: "add" }, onPress: create },
+  });
 
   if (routines?.length) {
     return (
-      <>
-        {header}
-        <RoutineList
-          routines={routines}
-          timeZone={deviceTimeZone()}
-          canDelete={!deleting}
-          onOpen={(routine) =>
-            router.push({
-              pathname: "/routine",
-              params: { botId, botName: name, routineId: routine.id, origin: "profile" },
-            })
-          }
-          onToggle={(routine, active) =>
-            setRoutineActive(botId, routine, active, (cause) =>
-              Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
-            )
-          }
-          onDelete={confirmDelete}
-        />
-      </>
+      <RoutineList
+        routines={routines}
+        timeZone={deviceTimeZone()}
+        canDelete={!deleting}
+        onOpen={(routine) =>
+          router.push({
+            pathname: "/routine",
+            params: { botId, botName: name, routineId: routine.id, origin: "profile" },
+          })
+        }
+        onToggle={(routine, active) =>
+          setRoutineActive(botId, routine, active, (cause) =>
+            Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
+          )
+        }
+        onDelete={confirmDelete}
+      />
     );
   }
   return (
-    <View style={[{ flex: 1 }, sideInsets]}>
-      {header}
+    <ScrollView
+      style={[{ flex: 1, backgroundColor: native.groupedPage }, sideInsets]}
+      contentInsetAdjustmentBehavior="automatic"
+    >
       {routines ? (
         <EmptyState
           symbol={{ ios: "clock.arrow.circlepath", android: "time-outline" }}
@@ -120,8 +96,10 @@ export default function Routines() {
           onRetry={() => void loadBotRoutines(botId)}
         />
       ) : (
-        <LoadingState />
+        <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
+          <SkeletonList rows={3} leading detail />
+        </View>
       )}
-    </View>
+    </ScrollView>
   );
 }

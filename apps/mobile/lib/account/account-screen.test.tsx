@@ -153,6 +153,7 @@ vi.mock("expo-router", () => {
     useFocusEffect: (effect: () => undefined | (() => void)) => useEffect(effect, [effect]),
     useIsFocused: () => true,
     useLocalSearchParams: () => ({}),
+    useNavigation: () => ({ setOptions: () => undefined }),
     useRouter: () => router,
   };
 });
@@ -890,23 +891,23 @@ it.each([false, true])(
         (row) => row.textContent,
       );
       const links = [
+        "General",
+        "Models",
+        "Voice",
+        "Memory",
+        "Messaging",
         "Integrations",
         "Skills",
         "Specialists",
         "Artifacts",
         "Pages shared with you",
-        "General",
-        "Models",
         "Approvals",
         "Vault",
         "Computers",
-        "Memory",
-        "Voice",
-        "Messaging",
-        "Labs",
         "Spaces",
+        "Labs",
       ];
-      expect(titles).toEqual(["tester@example.test", "Usage", ...links]);
+      expect(titles).toEqual(["tester@example.test", ...links, "Sign out"]);
       const artifacts = view.button("Artifacts")!;
       expect(artifacts.getAttribute("role")).toBe("button");
       expect(artifacts.dataset.chevron).toBe("right");
@@ -1134,9 +1135,9 @@ it("hangs up the active call before signing out", async () => {
 
 it("shows subscription allowances and credits only for members who have them", async () => {
   let view = await renderAccount();
-  let titles = Array.from(view.screen.querySelectorAll("[data-row]"), (row) => row.textContent);
-  expect(titles).not.toContain("Session");
-  expect(titles).not.toContain("Credits");
+  expect(view.screen.textContent).toContain("Usage");
+  expect(view.screen.textContent).not.toContain("Session");
+  expect(view.screen.textContent).not.toContain("Credits");
 
   act(() => root?.unmount());
   container?.remove();
@@ -1150,8 +1151,11 @@ it("shows subscription allowances and credits only for members who have them", a
   ];
   account.billing = { funding: "credits", balanceUsd: 12.5 };
   view = await renderAccount();
-  titles = Array.from(view.screen.querySelectorAll("[data-row]"), (row) => row.textContent);
-  expect(titles).toContain("Session");
-  expect(view.button("Session")!.dataset.value).toBe("38% used");
-  expect(view.button("Credits")!.dataset.value).toBe("$12.50 left");
+  const text = (node: Element) => Array.from(node.children, (child) => child.textContent);
+  const session = view.screen.querySelector('[role="progressbar"][aria-label="Session"]')!;
+  expect(text(session.firstElementChild!)).toEqual(["Session", "38% used"]);
+  const credits = Array.from(view.screen.querySelectorAll("div")).find(
+    (node) => text(node).join("|") === "Credits|$12.50 left",
+  );
+  expect(credits).toBeDefined();
 });

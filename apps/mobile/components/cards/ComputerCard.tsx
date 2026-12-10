@@ -13,35 +13,30 @@ import type { ViewProps } from "react-native";
 import { Alert, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { threadCardWidth } from "../../lib/messages/message-presentation";
-import { native, useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
+import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import { RowTile } from "../ui/row-accessories";
+import { cardSurface } from "./card-surface";
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14 },
-  header: { alignItems: "center", flexDirection: "row", gap: 8 },
-  icon: { alignItems: "center", borderRadius: 7, height: 28, justifyContent: "center", width: 28 },
-  title: { flexShrink: 0, ...typeScale.cardTitle },
-  summary: { flex: 1, ...typeScale.caption },
-  heading: { marginTop: 12, ...typeScale.cardTitle },
-  body: { marginTop: 2 },
+  header: { alignItems: "center", flexDirection: "row", gap: 12 },
+  heading: { flex: 1, minWidth: 0, gap: 2 },
+  title: typeScale.cardTitle,
+  summary: typeScale.secondary,
   preview: {
+    ...shape.option,
     aspectRatio: 16 / 10,
-    borderRadius: 10,
-    marginTop: 12,
     width: "100%",
   },
-  actions: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 8,
-    justifyContent: "flex-end",
-    marginTop: 12,
-  },
+  actions: { gap: 8 },
+  answers: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  answer: { flexGrow: 1, flexBasis: 120 },
 });
 
 type ComputerBlock = Extract<MessageBlock, { kind: "computer" }>;
@@ -98,25 +93,37 @@ export function ComputerCard({
 
   const header = (
     <View style={styles.header}>
-      <View style={[styles.icon, { backgroundColor: native.fill }]}>
+      <RowTile symbol={{ ios: "laptopcomputer", android: "laptop-outline" }} />
+      <View style={styles.heading}>
+        <Text
+          accessibilityActions={accessibilityActions}
+          onAccessibilityAction={onAccessibilityAction}
+          style={[styles.title, { color: tokens.foreground }]}
+        >
+          {t`Computer`}
+        </Text>
+        {open ? (
+          <Text
+            style={[
+              styles.summary,
+              { color: pending ? tokens.foreground : tokens.mutedForeground },
+            ]}
+          >
+            {label}
+          </Text>
+        ) : (
+          <Text numberOfLines={1} style={[styles.summary, { color: tokens.mutedForeground }]}>
+            {label} · {plainTextFromMarkdown(block.text)}
+          </Text>
+        )}
+      </View>
+      {pending ? null : (
         <NativeSymbol
-          ios="laptopcomputer"
-          android="laptop-outline"
-          size={16}
+          ios={expanded ? "chevron.up" : "chevron.down"}
+          android={expanded ? "chevron-up" : "chevron-down"}
+          size={14}
           color={tokens.mutedForeground}
         />
-      </View>
-      <Text
-        accessibilityActions={accessibilityActions}
-        onAccessibilityAction={onAccessibilityAction}
-        style={[styles.title, { color: tokens.foreground }]}
-      >
-        {t`Computer`}
-      </Text>
-      {open ? null : (
-        <Text numberOfLines={1} style={[styles.summary, { color: tokens.mutedForeground }]}>
-          {label} · {plainTextFromMarkdown(block.text)}
-        </Text>
       )}
     </View>
   );
@@ -124,7 +131,7 @@ export function ComputerCard({
   return (
     <View
       testID="computer-card"
-      style={[styles.card, { width: threadCardWidth(windowWidth), backgroundColor: native.fill }]}
+      style={[cardSurface(tokens), { width: threadCardWidth(windowWidth) }]}
     >
       {pending ? (
         header
@@ -141,9 +148,8 @@ export function ComputerCard({
       )}
       {open ? (
         <>
-          <Text style={[styles.heading, { color: tokens.foreground }]}>{label}</Text>
           {block.text ? (
-            <View style={styles.body}>
+            <View>
               <ChatMarkdown palette={tokens} colorScheme={colorScheme}>
                 {block.text}
               </ChatMarkdown>
@@ -155,47 +161,41 @@ export function ComputerCard({
                 testID="computer-card-preview"
                 source={{ uri: image }}
                 resizeMode="contain"
-                style={[
-                  styles.preview,
-                  {
-                    backgroundColor: tokens.background,
-                    borderColor: tokens.border,
-                    borderWidth: StyleSheet.hairlineWidth,
-                  },
-                ]}
+                style={[styles.preview, { backgroundColor: tokens.background }]}
               />
             </Pressable>
           ) : null}
           {canAct && onOpen ? (
             <View style={styles.actions}>
+              <View testID="computer-card-open">
+                <NativeActionButton
+                  label={t`Open computer`}
+                  prominence={pending ? "primary" : "secondary"}
+                  fill
+                  disabled={pending && releasing}
+                  onPress={onOpen}
+                />
+              </View>
               {pending && botId && runId ? (
-                <>
+                <View style={styles.answers}>
                   <NativeActionButton
                     label={t`Skip`}
                     prominence="secondary"
-                    size="compact"
+                    fill
+                    style={styles.answer}
                     busy={releasing}
                     onPress={() => release("skipped")}
                   />
                   <NativeActionButton
                     label={t`I’m done`}
                     prominence="secondary"
-                    size="compact"
+                    fill
+                    style={styles.answer}
                     busy={releasing}
                     onPress={() => release("done")}
                   />
-                </>
+                </View>
               ) : null}
-              <View testID="computer-card-open">
-                <NativeActionButton
-                  label={t`Open computer`}
-                  prominence={pending ? "primary" : "secondary"}
-                  fill={false}
-                  size="compact"
-                  disabled={pending && releasing}
-                  onPress={onOpen}
-                />
-              </View>
             </View>
           ) : null}
         </>

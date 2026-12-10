@@ -14,6 +14,7 @@ import {
 } from "../../components/settings/settings-group";
 import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import { TextFieldDialog } from "../../components/ui/name-dialog";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { spendingSpentSummary } from "../../lib/account/spending-limit";
 import { errorText } from "../../lib/api/user-error";
@@ -198,6 +199,7 @@ export default function SpendingLimitSettings() {
               accessibilityRole="button"
               destructive
               disabled={pending}
+              leading={<RowIcon destructive ios="trash" android="trash-outline" />}
               onPress={() => save(null)}
               title={t`Remove`}
             />

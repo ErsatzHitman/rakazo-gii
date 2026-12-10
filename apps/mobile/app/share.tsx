@@ -2,13 +2,15 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import { bestEffort } from "@rakazo/logging/best-effort";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useNavigation, usePreventRemove } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Image, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/native/glass-icon-button";
-import { NativeSymbol } from "../components/native/native-symbol";
+import { RowTile } from "../components/ui/row-accessories";
+import { shape } from "../lib/appearance/shape";
 import { loadChiefId } from "../lib/chief/chief-id";
 import {
   cancelIncomingShare,
@@ -142,7 +144,7 @@ export default function ShareRoute() {
           alignItems: "center",
           gap: 12,
           marginHorizontal: 16,
-          marginBottom: 12,
+          marginBottom: 16,
         }}
       >
         <GlassIconButton
@@ -150,52 +152,52 @@ export default function ShareRoute() {
           accessibilityLabel={t`Close`}
           ios="xmark"
           android="close"
-          size={44}
-          color={tokens.foreground}
-          fallbackStyle={{ backgroundColor: tokens.muted }}
           onPress={close}
         />
         <Text
           accessibilityRole="header"
-          style={{ fontSize: 20, fontWeight: "600", color: tokens.foreground }}
+          style={{ ...typeScale.headline, color: tokens.foreground }}
         >
           {t`Share to`}
         </Text>
       </View>
       {preview ? (
-        <View style={{ marginHorizontal: 20, paddingBottom: 12, gap: 8 }}>
+        <View
+          style={{
+            ...shape.card,
+            marginHorizontal: 16,
+            padding: 16,
+            gap: 12,
+            backgroundColor: tokens.card,
+          }}
+        >
           {preview.text ? (
-            <Text numberOfLines={2} style={{ fontSize: 15, color: tokens.mutedForeground }}>
+            <Text numberOfLines={3} style={{ ...typeScale.secondary, color: tokens.foreground }}>
               {preview.text}
             </Text>
           ) : null}
           {preview.images.length ? (
-            <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
               {preview.images.map((file, index) => (
                 <Image
                   key={`${file.uri}:${index}`}
                   source={{ uri: file.uri }}
-                  style={{ width: 48, height: 48, borderRadius: 8, backgroundColor: tokens.muted }}
+                  style={{ ...shape.tile, width: 56, height: 56, backgroundColor: tokens.muted }}
                 />
               ))}
               {preview.extraImages ? (
-                <Text style={{ alignSelf: "center", color: tokens.mutedForeground }}>
+                <Text style={{ ...typeScale.label, color: tokens.mutedForeground }}>
                   +{preview.extraImages}
                 </Text>
               ) : null}
             </View>
           ) : null}
           {preview.fileCount ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <NativeSymbol
-                ios="doc"
-                android="document-outline"
-                size={20}
-                color={tokens.mutedForeground}
-              />
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <RowTile symbol={{ ios: "doc", android: "document-outline" }} />
               <Text
                 numberOfLines={1}
-                style={{ flex: 1, fontSize: 15, color: tokens.mutedForeground }}
+                style={{ ...typeScale.body, flex: 1, color: tokens.foreground }}
               >
                 {preview.fileName ?? t`${ph({ count: preview.fileCount })} files`}
               </Text>
@@ -203,7 +205,7 @@ export default function ShareRoute() {
           ) : null}
         </View>
       ) : null}
-      <ActivityIndicator color={tokens.foreground} style={{ marginTop: 24 }} />
+      <ActivityIndicator color={tokens.mutedForeground} style={{ marginTop: 24 }} />
     </View>
   );
 }

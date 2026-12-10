@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { MORNING_BRIEFING_UNAVAILABLE } from "@rakazo/contracts";
 import { errorCode, localizedClock, ROUTINE_SCHEDULE_TIMES } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useFocusEffect, useIsFocused } from "expo-router";
 import { useCallback } from "react";
 import { Text } from "react-native";
@@ -13,6 +14,7 @@ import { useScreenQuery } from "../../lib/query/screen-query";
 import { deviceTimeZone } from "../../lib/routines/routine";
 import { SettingsGroup, SettingsSwitch } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
+import { RowIcon } from "../ui/row-accessories";
 
 /** One switch, and its time of day while on, for the Chief of Staff's morning briefing. */
 export function MorningBriefingGroup({ botId }: { botId: string }) {
@@ -49,6 +51,7 @@ export function MorningBriefingGroup({ botId }: { botId: string }) {
         <SettingsSwitch
           key="briefing"
           label={t`Morning briefing`}
+          leading={<RowIcon ios="sun.max" android="sunny-outline" />}
           value={enabled}
           disabled={save.pending}
           onChange={(next) => save.run({ enabled: next })}
@@ -68,7 +71,10 @@ export function MorningBriefingGroup({ botId }: { botId: string }) {
         ) : null}
       </SettingsGroup>
       {save.error ? (
-        <Text accessibilityRole="alert" style={{ color: tokens.destructive, fontSize: 14 }}>
+        <Text
+          accessibilityRole="alert"
+          style={{ ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 16 }}
+        >
           {errorText(save.error, t`Could not update the morning briefing`)}
         </Text>
       ) : null}

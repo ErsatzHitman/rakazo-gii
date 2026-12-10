@@ -307,9 +307,11 @@ vi.mock("../../components/native/native-switch", () => ({
     }),
 }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../../components/models/model-mark", () => ({ ModelMarkIcon: () => null }));
 vi.mock("../../components/ui/row-accessories", () => ({
   Chevron: () => null,
   Checkmark: () => null,
+  RowIcon: () => null,
 }));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({

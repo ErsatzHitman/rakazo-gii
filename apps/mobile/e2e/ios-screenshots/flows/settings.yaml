@@ -28,7 +28,7 @@ name: Settings
     timeout: 15000
 - tapOn: "General"
 - extendedWaitUntil:
-    visible: "Stream replies"
+    visible: "Language"
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -78,7 +78,8 @@ name: Settings
 - takeScreenshot: 06-models
 - openLink: "rakazo:///integrations"
 - extendedWaitUntil:
-    visible: "Search apps"
+    visible:
+      id: "registered-mcp-server"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -168,21 +169,15 @@ name: Settings
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 13-bot-profile
-- tapOn: "Bot actions"
+- tapOn: "Edit"
+- tapOn: "Edit avatar"
 - extendedWaitUntil:
-    visible: "Clear conversation"
+    visible: "Icon set"
     timeout: 10000
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: 14-bot-profile-menu
-- tapOn: "Delete…"
-- extendedWaitUntil:
-    visible: ".*will be deleted too.*"
-    timeout: 15000
-- waitForAnimationToEnd:
-    timeout: 3000
-- takeScreenshot: 14-bot-delete-warning
-- tapOn: "Cancel"
+- takeScreenshot: 14-bot-appearance
+- tapOn: "Done"
 - openLink: "rakazo:///computer?botId=${RAKAZO_SCREENSHOT_BOT_ID}&name=Researcher"
 - extendedWaitUntil:
     visible: ".*Take control.*|.*Open computer.*"
@@ -238,9 +233,8 @@ name: Settings
     timeout: 3000
 - takeScreenshot: 19-account-artifacts
 - tapOn: "Artifacts"
-# Only the Artifacts screen has the search field; the sheet must have closed.
 - extendedWaitUntil:
-    visible: "Search artifacts.*"
+    visible: 'launch-brief\.pdf.*'
     timeout: 15000
 - assertNotVisible: "General"
 - waitForAnimationToEnd:

@@ -4,8 +4,10 @@ import type { ComponentProps, ReactNode } from "react";
 import { useState } from "react";
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native";
 import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, useReducedMotion } from "react-native-reanimated";
-import { motion } from "../../lib/appearance/motion";
+import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
+import { mobileTokens } from "../../lib/appearance/appearance";
+import { motion, riseIn } from "../../lib/appearance/motion";
+import { shape } from "../../lib/appearance/shape";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
@@ -28,27 +30,19 @@ type StateProps = {
 };
 
 /**
- * What a screen shows when it has nothing to list: a quiet mark, what belongs here and the one
- * action that adds it. Every screen uses this, so an empty list looks the same everywhere.
+ * What a screen shows when it has nothing to list: a quiet mark in a muted circle, what belongs
+ * here, and the one ink pill that adds it. Every screen uses this, so an empty list looks the
+ * same everywhere.
  */
 export function EmptyState({ symbol, title, detail, action, inline, style, children }: StateProps) {
   const styles = useThemedStyles(createStyles);
   const reducedMotion = useReducedMotion();
   const fill = useFillStyle();
   return (
-    <Animated.View
-      entering={
-        reducedMotion
-          ? FadeIn.duration(motion.duration.quick)
-          : FadeInDown.duration(motion.duration.enter)
-              .easing(motion.easing.out)
-              .withInitialValues({ transform: [{ translateY: motion.enterOffset }] })
-      }
-      style={[inline ? styles.inline : fill, style]}
-    >
+    <Animated.View entering={riseIn(reducedMotion)} style={[inline ? styles.inline : fill, style]}>
       {symbol ? (
         <View style={styles.mark}>
-          <NativeSymbol {...symbol} size={24} color={native.secondaryLabel} weight="regular" />
+          <NativeSymbol {...symbol} size={28} color={native.secondaryLabel} weight="regular" />
         </View>
       ) : null}
       <View style={styles.copy}>
@@ -62,8 +56,7 @@ export function EmptyState({ symbol, title, detail, action, inline, style, child
           fill={false}
           label={action.label}
           onPress={action.onPress}
-          prominence="secondary"
-          size="bar"
+          prominence="primary"
           style={styles.action}
         />
       ) : null}
@@ -142,17 +135,7 @@ export function Reveal({
       </View>
     );
   return (
-    <Animated.View
-      onLayout={onLayout}
-      entering={
-        reducedMotion
-          ? FadeIn.duration(motion.duration.quick)
-          : FadeInDown.duration(motion.duration.enter)
-              .easing(motion.easing.out)
-              .withInitialValues({ transform: [{ translateY: motion.enterOffset }] })
-      }
-      style={style}
-    >
+    <Animated.View onLayout={onLayout} entering={riseIn(reducedMotion)} style={style}>
       {children}
     </Animated.View>
   );
@@ -187,17 +170,16 @@ function createStyles() {
     fill: { ...column, justifyContent: "center" },
     inline: { ...column, paddingVertical: 48 },
     mark: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      ...shape.circleLarge,
+      marginBottom: 4,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: native.groupedCell,
+      backgroundColor: mobileTokens().muted,
     },
-    copy: { alignItems: "center", gap: 4 },
-    title: { color: native.label, ...typeScale.cardTitle, textAlign: "center" },
+    copy: { alignItems: "center", gap: 6, maxWidth: 320 },
+    title: { color: native.label, ...typeScale.headline, textAlign: "center" },
     detail: { color: native.secondaryLabel, ...typeScale.secondary, textAlign: "center" },
     // The button aligns itself to the start by default.
-    action: { alignSelf: "center" },
+    action: { alignSelf: "center", marginTop: 8 },
   });
 }

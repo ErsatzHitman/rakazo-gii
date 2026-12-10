@@ -16,22 +16,33 @@ import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import type { ImportSetupBlock } from "../../lib/cards/import-setup";
 import { importSetupDetail } from "../../lib/cards/import-setup";
 import { threadCardWidth } from "../../lib/messages/message-presentation";
-import { native, useMobileTokens } from "../../lib/native/native";
+import { useMobileTokens } from "../../lib/native/native";
 import { rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import type { RowSymbol } from "../ui/row-accessories";
+import { RowTile } from "../ui/row-accessories";
+import { CardOutcome } from "./card-outcome";
+import { cardSurface } from "./card-surface";
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14, gap: 4 },
-  complete: { flexDirection: "row", alignItems: "center", gap: 8 },
+  complete: { paddingVertical: 14 },
   title: typeScale.cardTitle,
-  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 48, paddingVertical: 6 },
-  text: { flex: 1, minWidth: 0, gap: 1 },
-  name: { fontSize: 15 },
+  rows: { gap: 4 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 56, paddingVertical: 6 },
+  text: { flex: 1, minWidth: 0, gap: 2 },
+  name: typeScale.body,
   detail: typeScale.secondary,
 });
+
+const SYMBOLS = {
+  model: { ios: "cpu", android: "hardware-chip-outline" },
+  mcp: { ios: "server.rack", android: "server-outline" },
+  routine: { ios: "clock", android: "time-outline" },
+  skill: { ios: "puzzlepiece.extension", android: "extension-puzzle-outline" },
+} as const satisfies Record<AgentImportSetupItem["kind"], RowSymbol>;
 
 /**
  * What a new bot still needs: routines to turn on and model keys open their native screens;
@@ -71,27 +82,18 @@ export function ImportSetupCard({
   }, [block, retired, refetch]);
 
   if (retired) return null;
-  const cardStyle = [
-    styles.card,
-    { width: threadCardWidth(windowWidth), backgroundColor: native.fill },
-  ];
+  const cardStyle = [cardSurface(tokens), { width: threadCardWidth(windowWidth) }];
 
   if (isImportSetupComplete(block, state)) {
     return (
       <View testID="import-setup-card" style={[cardStyle, styles.complete]}>
-        <NativeSymbol
-          ios="checkmark.circle.fill"
-          android="checkmark-circle"
-          size={18}
-          color={tokens.success}
-        />
-        <Text
+        <CardOutcome
+          tokens={tokens}
+          tone="done"
+          label={t`Setup complete`}
           accessibilityActions={accessibilityActions}
           onAccessibilityAction={onAccessibilityAction}
-          style={[styles.name, { color: tokens.foreground }]}
-        >
-          {t`Setup complete`}
-        </Text>
+        />
       </View>
     );
   }
@@ -116,48 +118,57 @@ export function ImportSetupCard({
       >
         {t`Finish setting up`}
       </Text>
-      {block.items.map((item, index) => {
-        const name = item.kind === "model" ? item.title : item.name;
-        const done = isImportSetupDone(item, state);
-        const href = readOnly ? null : target(item);
-        const detail = [
-          importSetupDetail(item),
-          isImportSetupVerifiable(item) ? "" : t`Check this yourself`,
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        return (
-          <View key={`${index}:${name}`} style={styles.row}>
-            <View style={styles.text}>
-              <Text numberOfLines={1} style={[styles.name, { color: tokens.foreground }]}>
-                {name}
-              </Text>
-              {detail ? (
-                <Text style={[styles.detail, { color: tokens.mutedForeground }]}>{detail}</Text>
+      <View style={styles.rows}>
+        {block.items.map((item, index) => {
+          const name = item.kind === "model" ? item.title : item.name;
+          const done = isImportSetupDone(item, state);
+          const href = readOnly ? null : target(item);
+          const detail = [
+            importSetupDetail(item),
+            isImportSetupVerifiable(item) ? "" : t`Check this yourself`,
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          return (
+            <View key={`${index}:${name}`} style={styles.row}>
+              <RowTile symbol={SYMBOLS[item.kind]} />
+              <View style={styles.text}>
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.name,
+                    { color: done ? tokens.mutedForeground : tokens.foreground },
+                  ]}
+                >
+                  {name}
+                </Text>
+                {detail ? (
+                  <Text style={[styles.detail, { color: tokens.mutedForeground }]}>{detail}</Text>
+                ) : null}
+              </View>
+              {done ? (
+                <View accessible accessibilityLabel={t`Done`}>
+                  <NativeSymbol
+                    ios="checkmark.circle.fill"
+                    android="checkmark-circle"
+                    size={22}
+                    color={tokens.success}
+                  />
+                </View>
+              ) : href ? (
+                <NativeActionButton
+                  label={t`Open`}
+                  accessibilityLabel={t`Open ${name}`}
+                  fill={false}
+                  prominence="secondary"
+                  size="compact"
+                  onPress={() => router.push(href)}
+                />
               ) : null}
             </View>
-            {done ? (
-              <View accessible accessibilityLabel={t`Done`}>
-                <NativeSymbol
-                  ios="checkmark"
-                  android="checkmark"
-                  size={16}
-                  color={tokens.success}
-                />
-              </View>
-            ) : href ? (
-              <NativeActionButton
-                label={t`Open`}
-                accessibilityLabel={t`Open ${name}`}
-                fill={false}
-                prominence="secondary"
-                size="compact"
-                onPress={() => router.push(href)}
-              />
-            ) : null}
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
     </View>
   );
 }

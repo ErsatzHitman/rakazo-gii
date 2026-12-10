@@ -10,6 +10,7 @@ import {
 } from "@rakazo/contracts";
 import { vaultAccessControls, vaultLoginSave } from "@rakazo/core";
 import { secretAnswerErrorText, vaultPolicyLabels } from "@rakazo/i18n/vault";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import type { TextInputInstance, TextInputProps } from "react-native";
@@ -26,6 +27,7 @@ import {
 import type { MobileBot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { useThemedStyles } from "../../lib/native/native";
 import { useSecretSheetClose } from "../../lib/vault/secret-sheet-close";
@@ -49,7 +51,7 @@ import { NativeActionButton } from "../native/native-action-button";
 import { NativeSegmentedControl } from "../native/native-segmented-control";
 import { NativeSymbol } from "../native/native-symbol";
 import { SheetBar, SheetBarClose, SheetBarConfirm } from "../native/sheet-bar";
-import { SettingsRow } from "../settings/settings-group";
+import { SettingsGroup, SettingsRow } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
 import type { LoginFieldRow } from "./login-fields-editor";
 import { LoginFieldsEditor } from "./login-fields-editor";
@@ -383,6 +385,8 @@ export function VaultItemEditor({
               {ask || otpShown ? null : (
                 <NativeActionButton
                   label={t`Add an authenticator key`}
+                  icon={{ ios: "plus", android: "add" }}
+                  fill={false}
                   onPress={() => setOtpShown(true)}
                   prominence="plain"
                 />
@@ -390,6 +394,8 @@ export function VaultItemEditor({
               {ask || alsoOnShown ? null : (
                 <NativeActionButton
                   label={t`Add other sites`}
+                  icon={{ ios: "plus", android: "add" }}
+                  fill={false}
                   onPress={() => setAlsoOnShown(true)}
                   prominence="plain"
                 />
@@ -594,41 +600,37 @@ export function VaultItemEditor({
             </View>
           )}
           {controls.policies.length || controls.picker || controls.note ? (
-            <View style={styles.group}>
+            <View style={styles.section}>
+              <Text accessibilityRole="header" style={styles.sectionLabel}>
+                {t`Bots`}
+              </Text>
               {controls.policies.length ? (
-                <View style={styles.row}>
-                  <Text style={styles.label}>{t`Bots`}</Text>
-                  <NativeSegmentedControl
-                    accessibilityLabel={t`Bots`}
-                    disabled={!editable}
-                    value={policy}
-                    onChange={setPolicy}
-                    options={controls.policies.map((option) => ({
-                      value: option,
-                      label: policyLabels[option],
-                    }))}
-                  />
-                </View>
+                <NativeSegmentedControl
+                  accessibilityLabel={t`Bots`}
+                  disabled={!editable}
+                  value={policy}
+                  onChange={setPolicy}
+                  options={controls.policies.map((option) => ({
+                    value: option,
+                    label: policyLabels[option],
+                  }))}
+                />
               ) : null}
               {controls.picker ? (
-                <View style={styles.row}>
-                  {controls.policies.length ? null : <Text style={styles.label}>{t`Bots`}</Text>}
-                  <NativeSegmentedControl
-                    accessibilityLabel={t`Bots`}
-                    disabled={!editable}
-                    value={access.allBots ? "all" : "chosen"}
-                    onChange={(value) =>
-                      setAccess((prev) => ({ ...prev, allBots: value === "all" }))
-                    }
-                    options={[
-                      { value: "all", label: t`All bots` },
-                      { value: "chosen", label: t`Chosen bots` },
-                    ]}
-                  />
-                </View>
+                <NativeSegmentedControl
+                  accessibilityLabel={t`Bots`}
+                  disabled={!editable}
+                  value={access.allBots ? "all" : "chosen"}
+                  onChange={(value) => setAccess((prev) => ({ ...prev, allBots: value === "all" }))}
+                  options={[
+                    { value: "all", label: t`All bots` },
+                    { value: "chosen", label: t`Chosen bots` },
+                  ]}
+                />
               ) : null}
-              {controls.picker && !access.allBots
-                ? (bots ?? []).map((bot) => (
+              {controls.picker && !access.allBots ? (
+                <SettingsGroup>
+                  {(bots ?? []).map((bot) => (
                     <SettingsRow
                       key={bot.id}
                       title={bot.name}
@@ -638,13 +640,20 @@ export function VaultItemEditor({
                       onPress={() => toggleBot(bot.id)}
                       trailing={
                         access.botIds.includes(bot.id) ? (
-                          <NativeSymbol ios="checkmark" android="checkmark" size={16} />
+                          <NativeSymbol
+                            ios="checkmark"
+                            android="checkmark"
+                            color={styles.check.color}
+                            size={17}
+                            weight="semibold"
+                          />
                         ) : null
                       }
                     />
-                  ))
-                : null}
-              {controls.note ? <Text style={styles.label}>{controls.note}</Text> : null}
+                  ))}
+                </SettingsGroup>
+              ) : null}
+              {controls.note ? <Text style={styles.footer}>{controls.note}</Text> : null}
             </View>
           ) : null}
           {error ? (
@@ -682,30 +691,38 @@ export function VaultItemEditor({
 
 function createStyles() {
   const tokens = mobileTokens();
+  // Doubled: iOS draws sheets scaled down slightly, where a one-pixel line can vanish.
+  const hairline = StyleSheet.hairlineWidth * 2;
   return StyleSheet.create({
     sheet: { flex: 1, backgroundColor: tokens.background },
-    content: { paddingHorizontal: 20, paddingBottom: 40, gap: 16 },
-    title: { color: tokens.foreground, fontSize: 20, fontWeight: "600" },
-    group: { backgroundColor: tokens.muted, borderRadius: 13, overflow: "hidden" },
+    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40, gap: 16 },
+    title: { ...typeScale.title, color: tokens.foreground, paddingHorizontal: 4, paddingBottom: 4 },
+    group: { ...shape.card, backgroundColor: tokens.card, overflow: "hidden" },
     row: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 2 },
-    label: { color: tokens.mutedForeground, fontSize: 13 },
-    input: { color: tokens.foreground, fontSize: 17, paddingVertical: 4, minHeight: 28 },
+    label: { ...typeScale.caption, color: tokens.mutedForeground },
+    // No line height: Android draws a single-line field's text off centre with one.
+    input: {
+      color: tokens.foreground,
+      fontSize: typeScale.body.fontSize,
+      paddingVertical: 4,
+      minHeight: 30,
+    },
     brand: {
       position: "absolute",
       right: 16,
       top: 34,
+      ...typeScale.caption,
       color: tokens.mutedForeground,
-      fontSize: 13,
     },
-    separator: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: tokens.border,
-      marginStart: 16,
-    },
+    separator: { height: hairline, backgroundColor: tokens.border, marginStart: 16 },
     pair: { flexDirection: "row" },
     half: { flex: 1 },
-    pairEnd: { borderStartWidth: StyleSheet.hairlineWidth, borderColor: tokens.border },
+    pairEnd: { borderStartWidth: hairline, borderColor: tokens.border },
     placeholder: { color: tokens.faintForeground },
-    error: { color: tokens.destructive, fontSize: 13 },
+    section: { gap: 10, paddingTop: 8 },
+    sectionLabel: { ...typeScale.label, color: tokens.mutedForeground, paddingStart: 16 },
+    footer: { ...typeScale.caption, color: tokens.mutedForeground, paddingHorizontal: 16 },
+    check: { color: tokens.foreground },
+    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 4 },
   });
 }

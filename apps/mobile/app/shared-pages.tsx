@@ -1,10 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
+import { PageIcon } from "@rakazo/chat-ui/native";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { NativeActionButton } from "../components/native/native-action-button";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
+import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { usePageReviewSignals } from "../lib/pages/page-review-reads";
@@ -15,6 +19,7 @@ import { ACCOUNT_SETTINGS } from "../lib/query/settings-target";
 export default function SharedPagesScreen() {
   const router = useRouter();
   const { t } = useLingui();
+  const tokens = useMobileTokens();
   const [cursor, setCursor] = useState<string>();
   const list = useScreenQuery(targetRpcQuery(ACCOUNT_SETTINGS, "pageReviews/list", { cursor }));
   usePageReviewSignals();
@@ -23,7 +28,7 @@ export default function SharedPagesScreen() {
   const next = list.isError ? null : list.data?.nextCursor;
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      {list.isPending ? <SkeletonList rows={4} /> : null}
+      {list.isPending ? <SkeletonList rows={4} leading /> : null}
       {list.error ? (
         <PageLoadFailure
           error={list.error}
@@ -44,28 +49,40 @@ export default function SharedPagesScreen() {
             key={id}
             title={title}
             chevron="right"
+            leading={
+              <RowTile>
+                <PageIcon colors={tokens} width={20} />
+              </RowTile>
+            }
             onPress={() => router.push({ pathname: "/page-review", params: { pageId: id } })}
           />
         ))}
       </SettingsGroup>
       {cursor || next ? (
-        <SettingsGroup>
+        <View style={styles.paging}>
           {cursor ? (
-            <SettingsRow
-              key="first"
-              title={t`Back to first page`}
+            <NativeActionButton
+              label={t`Back to first page`}
+              prominence="secondary"
+              fill={false}
               onPress={() => setCursor(undefined)}
             />
           ) : null}
           {next ? (
-            <SettingsRow key="more" title={t`Show more`} onPress={() => setCursor(next)} />
+            <NativeActionButton
+              label={t`Show more`}
+              prominence="secondary"
+              fill={false}
+              onPress={() => setCursor(next)}
+            />
           ) : null}
-        </SettingsGroup>
+        </View>
       ) : null}
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+  paging: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
 });

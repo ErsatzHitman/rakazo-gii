@@ -1,7 +1,8 @@
-import type { Specialist } from "@rakazo/contracts";
+import type { Specialist, SpecialistStatus } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
-import { androidRipple } from "../../lib/appearance/ripple";
+import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { shape } from "../../lib/appearance/shape";
+import { stacksAtTextScale } from "../../lib/appearance/text-scale";
 import { native, useThemedStyles } from "../../lib/native/native";
 import {
   specialistRowLines,
@@ -9,8 +10,9 @@ import {
   specialistTone,
   specialistToneColor,
 } from "../../lib/specialists/specialists";
+import { PressableScale } from "../ui/pressable-scale";
 
-/** One specialist: its role and status word, then its task, then what it is doing now. */
+/** A specialist's role, task, and latest progress. */
 export function SpecialistRow({
   specialist,
   onPress,
@@ -19,28 +21,24 @@ export function SpecialistRow({
   onPress: (specialist: Specialist) => void;
 }) {
   const styles = useThemedStyles(createStyles);
+  const stacked = stacksAtTextScale(useWindowDimensions().fontScale);
   const word = specialistStatusWord(specialist.status);
   const { task, progress } = specialistRowLines(specialist);
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={[specialist.name, word, task].filter(Boolean).join(", ")}
-      android_ripple={androidRipple()}
+      accessibilityLabel={[specialist.name, word, task, progress].filter(Boolean).join(", ")}
       onPress={() => onPress(specialist)}
-      style={({ pressed }) => [styles.row, pressed && Platform.OS !== "android" && styles.pressed]}
+      style={styles.row}
     >
-      <View style={styles.top}>
-        <Text numberOfLines={1} style={styles.name}>
+      <View style={[styles.top, stacked && styles.stacked]}>
+        <Text numberOfLines={2} style={styles.name}>
           {specialist.name}
         </Text>
-        <Text
-          style={[styles.status, { color: specialistToneColor(specialistTone(specialist.status)) }]}
-        >
-          {word}
-        </Text>
+        <SpecialistState status={specialist.status} />
       </View>
       {task ? (
-        <Text numberOfLines={1} style={styles.task}>
+        <Text numberOfLines={2} style={styles.task}>
           {task}
         </Text>
       ) : null}
@@ -49,18 +47,48 @@ export function SpecialistRow({
           {progress}
         </Text>
       ) : null}
-    </Pressable>
+    </PressableScale>
   );
 }
 
+/** A quiet state label, with emphasis when work needs attention. */
+export function SpecialistState({ status }: { status: SpecialistStatus }) {
+  const styles = useThemedStyles(createStyles);
+  const tone = specialistTone(status);
+  return (
+    <View style={styles.state}>
+      {tone === "failed" ? (
+        <View style={[styles.dot, { backgroundColor: specialistToneColor(tone) }]} />
+      ) : null}
+      <Text style={[styles.word, tone === "attention" && styles.wordAttention]}>
+        {specialistStatusWord(status)}
+      </Text>
+    </View>
+  );
+}
+
+const DOT = 7;
+
 function createStyles() {
   return StyleSheet.create({
-    row: { paddingHorizontal: 20, paddingVertical: 12, gap: 2, minHeight: 56 },
-    pressed: { opacity: 0.55 },
-    top: { flexDirection: "row", alignItems: "baseline", gap: 8 },
-    name: { flex: 1, color: native.label, ...typeScale.cardTitle },
-    status: { ...typeScale.caption },
+    row: {
+      ...shape.row,
+      paddingVertical: 12,
+      gap: 4,
+    },
+    top: { flexDirection: "row", alignItems: "center", gap: 12 },
+    stacked: { flexDirection: "column", alignItems: "flex-start", gap: 4 },
+    name: { flexGrow: 1, flexShrink: 1, color: native.label, ...typeScale.cardTitle },
     task: { color: native.secondaryLabel, ...typeScale.secondary },
-    progress: { color: native.tertiaryLabel, ...typeScale.secondary },
+    progress: { color: native.secondaryLabel, ...typeScale.secondary },
+    state: {
+      flexDirection: "row",
+      alignItems: "center",
+      flexShrink: 1,
+      gap: 6,
+    },
+    dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
+    word: { ...typeScale.label, flexShrink: 1, color: native.label },
+    wordAttention: { fontWeight: typeScale.cardTitle.fontWeight },
   });
 }

@@ -25,6 +25,7 @@ import type { ScrollViewInstance } from "react-native";
 import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { BotContextCards } from "../components/bots/bot-context-cards";
+import { BotHalo } from "../components/bots/bot-halo";
 import { BotLookPicker } from "../components/bots/bot-look-picker";
 import { BotUpcomingCard } from "../components/bots/bot-upcoming-card";
 import { ProfileEditDialog } from "../components/bots/profile-edit-dialog";
@@ -33,6 +34,7 @@ import { useComputerMaintenanceRows } from "../components/computers/computer-mai
 import { glassHeaderOptions } from "../components/native/glass-title";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSymbol } from "../components/native/native-symbol";
+import { SheetBar, SheetBarConfirm } from "../components/native/sheet-bar";
 import {
   SettingsGroup,
   SettingsLabel,
@@ -42,17 +44,20 @@ import {
 import { GrowingTextInput } from "../components/ui/growing-text-input";
 import type { MenuPickerChoice } from "../components/ui/menu-picker";
 import { MenuPicker, MenuPickerMenu } from "../components/ui/menu-picker";
+import { PressableScale } from "../components/ui/pressable-scale";
 import { Chevron } from "../components/ui/row-accessories";
 import { Reveal } from "../components/ui/screen-state";
 import type { MobileModel, MobileModelCredential } from "../lib/api/mobile-types";
 import { errorText } from "../lib/api/user-error";
+import { floatingShadow } from "../lib/appearance/elevation";
 import { dimOnPress } from "../lib/appearance/press";
+import { shape } from "../lib/appearance/shape";
 import { botReadsIn, useBotSetting, useNotifyOnFinish } from "../lib/bots/bot-setting";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { COMPUTER_LIFECYCLE_TIMEOUT_MS } from "../lib/computers/computer";
 import { useDateLocale } from "../lib/i18n/i18n";
 import { useSideInsets } from "../lib/layout/side-insets";
-import { native, useMobileTokens } from "../lib/native/native";
+import { native, useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { formRead, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { deviceVoices, setVoiceForBot, voiceForBot, voiceLabel } from "../lib/voice/bot-voices";
@@ -68,6 +73,7 @@ function BotSettings() {
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const sideInsets = useSideInsets();
   const tokens = useMobileTokens();
+  const appearance = useResolvedAppearance();
   const { t } = useLingui();
   const dateLocale = useDateLocale();
   const router = useRouter();
@@ -440,53 +446,53 @@ function BotSettings() {
       <ScrollView
         ref={scrollRef}
         style={[{ flex: 1, backgroundColor: tokens.background }, sideInsets]}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingVertical: 24 }}
+        contentContainerStyle={styles.content}
         automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
       >
-        {bot ? (
-          <View style={{ alignItems: "center", marginBottom: 24 }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t`Edit avatar`}
-              onPress={() => setAvatarOpen(true)}
-              style={dimOnPress({ padding: 4 })}
-            >
-              <BotAvatar
-                color={color}
-                avatarSet={avatarSet}
-                identity={bot.id}
-                size={64}
-                status={bot.status}
-              />
-              <View
-                style={{
-                  position: "absolute",
-                  right: 0,
-                  bottom: 0,
-                  padding: 4,
-                  borderRadius: 12,
-                  backgroundColor: tokens.card,
-                }}
+        <View style={styles.hero}>
+          <BotHalo color={bot ? color : undefined} size={AVATAR_SIZE}>
+            {bot ? (
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityLabel={t`Edit avatar`}
+                onPress={() => setAvatarOpen(true)}
               >
-                <NativeSymbol ios="pencil" android="pencil" size={12} color={tokens.foreground} />
-              </View>
-            </Pressable>
+                <BotAvatar
+                  color={color}
+                  avatarSet={avatarSet}
+                  identity={bot.id}
+                  size={AVATAR_SIZE}
+                  status={bot.status}
+                />
+                <View
+                  style={[
+                    styles.editBadge,
+                    { backgroundColor: tokens.glassFill, borderColor: tokens.glassStroke },
+                    floatingShadow(appearance),
+                  ]}
+                >
+                  <NativeSymbol ios="pencil" android="pencil" size={14} color={tokens.foreground} />
+                </View>
+              </PressableScale>
+            ) : (
+              <View style={styles.avatarSpace} />
+            )}
+          </BotHalo>
+          <View style={styles.name}>
+            <ProfileEditDialog
+              label={t`Name`}
+              editLabel={t`Edit name`}
+              value={nameSetting.value}
+              maxLength={BOT_NAME_MAX_LENGTH}
+              large
+              onCommit={async (value) => {
+                if (value && botId && !saving.pending) nameSetting.set(value);
+              }}
+            />
           </View>
-        ) : null}
-        <View style={{ alignItems: "center", gap: 4, marginTop: -16, marginBottom: -8 }}>
-          <ProfileEditDialog
-            label={t`Name`}
-            editLabel={t`Edit name`}
-            value={nameSetting.value}
-            maxLength={BOT_NAME_MAX_LENGTH}
-            large
-            onCommit={async (value) => {
-              if (value && botId && !saving.pending) nameSetting.set(value);
-            }}
-          />
         </View>
         <View style={{ marginTop: 24 }}>
           <SettingsGroup label={t`Notifications`}>
@@ -516,7 +522,7 @@ function BotSettings() {
             justifyContent: "space-between",
           })}
         >
-          <Text style={{ color: native.secondaryLabel, ...typeScale.caption, paddingStart: 16 }}>
+          <Text style={{ color: native.secondaryLabel, ...typeScale.label, paddingStart: 16 }}>
             {t`Advanced`}
           </Text>
           <Chevron expanded={advancedOpen} />
@@ -700,14 +706,14 @@ function BotSettings() {
           </Reveal>
         ) : null}
         {shownError ? (
-          <Text style={{ color: tokens.destructive, marginTop: 16 }}>{shownError}</Text>
+          <Text style={[styles.error, { color: tokens.destructive }]}>{shownError}</Text>
         ) : null}
         {dirty ? (
           <NativeActionButton
             disabled={!nameSetting.value.trim() || pending || settingsSaving || !bot}
             label={pending ? t`Saving…` : t`Save`}
             onPress={save}
-            style={{ marginTop: 24 }}
+            style={styles.save}
           />
         ) : null}
       </ScrollView>
@@ -718,44 +724,60 @@ function BotSettings() {
           presentationStyle="pageSheet"
           onRequestClose={() => setAvatarOpen(false)}
         >
-          <ScrollView
-            contentContainerStyle={{ padding: 24, gap: 16 }}
-            style={{ backgroundColor: tokens.background }}
-          >
-            <NativeActionButton label={t`Done`} onPress={() => setAvatarOpen(false)} />
-            {bot && botLookState(color).photo ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setColor(botLookState(bot.color).color)}
-                style={dimOnPress({ marginTop: 12 })}
-              >
-                <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
-                  {t`Remove photo`}
-                </Text>
-              </Pressable>
-            ) : null}
-            <MenuPicker
-              label={t`Icon set`}
-              choices={[
-                { key: "organic", label: t`Original` },
-                { key: "rakazo", label: t`Rakazo` },
-              ]}
-              value={avatarSet}
-              onChange={(next) => {
-                setAvatarSet(resolveBotAvatarSet(next));
-                setColor((current) => botLookState(current).color);
-              }}
-              plain
+          <View style={[styles.sheet, { backgroundColor: tokens.dialog }]}>
+            <SheetBar
+              title={t`Edit avatar`}
+              trailing={<SheetBarConfirm label={t`Done`} onPress={() => setAvatarOpen(false)} />}
             />
-            {bot ? (
-              <BotLookPicker
-                value={color}
-                identity={bot.id}
-                avatarSet={avatarSet}
-                onChange={(next) => setColor(next)}
-              />
-            ) : null}
-          </ScrollView>
+            <ScrollView contentContainerStyle={styles.sheetContent}>
+              {bot ? (
+                <View style={styles.preview}>
+                  <BotHalo color={color} size={PREVIEW_SIZE}>
+                    <BotAvatar
+                      color={color}
+                      avatarSet={avatarSet}
+                      identity={bot.id}
+                      size={PREVIEW_SIZE}
+                    />
+                  </BotHalo>
+                </View>
+              ) : null}
+              <SettingsGroup>
+                <MenuPicker
+                  key="icon-set"
+                  label={t`Icon set`}
+                  choices={[
+                    { key: "organic", label: t`Original` },
+                    { key: "rakazo", label: t`Rakazo` },
+                  ]}
+                  value={avatarSet}
+                  onChange={(next) => {
+                    setAvatarSet(resolveBotAvatarSet(next));
+                    setColor((current) => botLookState(current).color);
+                  }}
+                />
+              </SettingsGroup>
+              {bot ? (
+                <BotLookPicker
+                  value={color}
+                  identity={bot.id}
+                  avatarSet={avatarSet}
+                  onChange={(next) => setColor(next)}
+                />
+              ) : null}
+              {bot && botLookState(color).photo ? (
+                <SettingsGroup>
+                  <SettingsRow
+                    key="remove-photo"
+                    accessibilityRole="button"
+                    destructive
+                    title={t`Remove photo`}
+                    onPress={() => setColor(botLookState(bot.color).color)}
+                  />
+                </SettingsGroup>
+              ) : null}
+            </ScrollView>
+          </View>
         </Modal>
       ) : null}
     </>
@@ -765,6 +787,32 @@ function BotSettings() {
 const NO_MODELS: MobileModel[] = [];
 const NO_CREDENTIALS: MobileModelCredential[] = [];
 
+/** The avatar at the top of the screen, and the larger preview in its editor. */
+const AVATAR_SIZE = 88;
+const PREVIEW_SIZE = 96;
+const BADGE_SIZE = 30;
+
 const styles = StyleSheet.create({
-  voiceError: { flexShrink: 1, fontSize: 17 },
+  voiceError: { flexShrink: 1, ...typeScale.body },
+  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40 },
+  hero: { alignItems: "center" },
+  avatarSpace: { width: AVATAR_SIZE, height: AVATAR_SIZE },
+  editBadge: {
+    position: "absolute",
+    end: -2,
+    bottom: -2,
+    width: BADGE_SIZE,
+    height: BADGE_SIZE,
+    borderRadius: BADGE_SIZE / 2,
+    borderWidth: 0.5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  // The halo fades out under the name, so the name sits into it a little.
+  name: { alignItems: "center", marginTop: -12, paddingHorizontal: 24 },
+  error: { ...typeScale.secondary, marginTop: 16, paddingHorizontal: shape.row.paddingHorizontal },
+  save: { marginTop: 24 },
+  sheet: { flex: 1 },
+  sheetContent: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 24 },
+  preview: { alignItems: "center" },
 });

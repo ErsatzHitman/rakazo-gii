@@ -28,6 +28,7 @@ import {
   vaultOwnSpaceNote,
   vaultSaveNotice,
 } from "@rakazo/i18n/vault";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
 import type { NativeStackNavigationOptions } from "expo-router";
@@ -42,7 +43,13 @@ import { SettingsGroup, SettingsRow } from "../../components/settings/settings-g
 import { ListSearchInput } from "../../components/ui/list-search-input";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { LongPressMenu } from "../../components/ui/long-press-menu";
-import { EmptyState, ErrorState } from "../../components/ui/screen-state";
+import {
+  EmptyState,
+  ErrorState,
+  Reveal,
+  SkeletonList,
+  useLoadedLate,
+} from "../../components/ui/screen-state";
 import { useIdentityConfirmation } from "../../components/vault/confirm-identity";
 import { VaultItemEditor } from "../../components/vault/vault-item-editor";
 import { VaultItemSheet } from "../../components/vault/vault-item-sheet";
@@ -50,6 +57,7 @@ import { VaultTile } from "../../components/vault/vault-tile";
 import type { MobileBot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { iconSize, shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { presentMessageActionSheet } from "../../lib/messages/message-action-sheet";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
@@ -113,6 +121,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
   const ownVault = scope === "account" && Boolean(overrides.data?.includes("credentials"));
   // Null until the first read lands.
   const items = listQuery.data ?? null;
+  const loadedLate = useLoadedLate(items !== null);
   const loadError = listQuery.error
     ? errorText(listQuery.error, t`Something went wrong. Try again.`)
     : null;
@@ -468,6 +477,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
             {error}
           </Text>
         ) : null}
+        {!items && !unread ? <SkeletonList rows={4} leading detail /> : null}
         {!unread ? null : items ? (
           // The list read before stays on screen, so this sits above it.
           <LoadFailure message={unread} onRetry={readAgain} />
@@ -497,7 +507,14 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
                 accessibilityRole="button"
                 accessibilityLabel={t`New item`}
                 leading={
-                  <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
+                  <View style={styles.tile}>
+                    <NativeSymbol
+                      ios="plus"
+                      android="add"
+                      size={iconSize.row}
+                      color={styles.tileGlyph.color}
+                    />
+                  </View>
                 }
                 title={t`New item`}
               />
@@ -505,7 +522,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
           </SettingsGroup>
         ) : null}
         {items || ownVault ? (
-          <View style={styles.list}>
+          <Reveal when={loadedLate} style={styles.list}>
             {items && items.length >= VAULT_SEARCH_MIN_ITEMS ? (
               <ListSearchInput query={query} setQuery={setQuery} />
             ) : null}
@@ -571,12 +588,12 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
                           leading={
                             <VaultTile
                               origin={readable?.auth.type === "login" ? item.origin : undefined}
-                              style={styles.tile}
                             >
                               <NativeSymbol
                                 ios={symbol.ios}
                                 android={symbol.android as never}
-                                size={17}
+                                size={iconSize.row}
+                                color={styles.tileGlyph.color}
                               />
                             </VaultTile>
                           }
@@ -587,7 +604,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
                 })}
               </SettingsGroup>
             ) : null}
-          </View>
+          </Reveal>
         ) : null}
         {scope === "account" ? <BotEmailAddressesGroup /> : null}
       </ScrollView>
@@ -648,22 +665,21 @@ function createStyles() {
     content: {
       width: "100%",
       paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 28,
+      paddingTop: 12,
+      paddingBottom: 40,
+      gap: 24,
     },
     // Search, the kind filter and the items they narrow read as one group.
-    list: { gap: 16 },
-    error: { color: tokens.destructive, fontSize: 14 },
-    note: { color: native.secondaryLabel, fontSize: 14 },
+    list: { gap: 14 },
+    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 4 },
+    note: { ...typeScale.secondary, color: native.secondaryLabel, paddingHorizontal: 4 },
+    // The New item mark, shaped like the item tiles under it.
     tile: {
-      width: 32,
-      height: 32,
-      borderRadius: 8,
+      ...shape.tile,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: native.fill,
-      marginEnd: 12,
+      backgroundColor: tokens.glassFill,
     },
+    tileGlyph: { color: tokens.foreground },
   });
 }

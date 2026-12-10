@@ -62,6 +62,8 @@ export function ChatHeaderTitle({ routeKey }: { routeKey: string }) {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityHint={opens ? t`Opens the assistant profile` : undefined}
+      testID="chat-profile"
       disabled={!opens}
       onPress={() => {
         if (opens) router.push(opens);

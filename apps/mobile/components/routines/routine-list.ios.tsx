@@ -2,7 +2,6 @@ import {
   Button,
   HStack,
   List,
-  Rectangle,
   Section,
   SwipeActions,
   Text,
@@ -22,6 +21,7 @@ import {
   listRowBackground,
   listRowInsets,
   listRowSeparator,
+  listRowSpacing,
   padding,
   scrollContentBackground,
   shapes,
@@ -30,13 +30,16 @@ import {
 } from "@expo/ui/swift-ui/modifiers";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { PlatformColor, StyleSheet } from "react-native";
+import { PlatformColor } from "react-native";
 import { native, useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { routineRowDetail, routineRowLabel } from "../../lib/routines/routine";
 import { NativeInsetList, useInsetListEdges } from "../native/native-inset-list";
 import type { RoutineListProps } from "./routine-list";
 
-/** A SwiftUI inset list, for the system switch and swipe to delete. */
+/**
+ * A SwiftUI inset list, for the system switch and swipe to delete. Spacing the rows apart makes
+ * each routine its own card, as on Android.
+ */
 export function RoutineList({
   routines,
   timeZone,
@@ -54,11 +57,11 @@ export function RoutineList({
     // The app's settings colours, as on the profile, instead of the system grouped ones.
     <NativeInsetList
       background={native.groupedPage}
-      modifiers={[scrollContentBackground("hidden")]}
+      modifiers={[scrollContentBackground("hidden"), listRowSpacing(10)]}
     >
       <Section modifiers={edges.modifiers} header={edges.header} footer={edges.footer}>
         <List.ForEach>
-          {routines.map((routine, index) => {
+          {routines.map((routine) => {
             const detail = routineRowDetail(routine, timeZone);
             const switchLabel = t`Active: ${ph({ name: routine.name })}`;
             return (
@@ -70,67 +73,49 @@ export function RoutineList({
                   listRowSeparator("hidden"),
                 ]}
               >
-                <VStack alignment="leading" spacing={0}>
-                  {/* The settings groups' own divider (colour, width and inset), not the system line. */}
-                  {index > 0 ? (
-                    <Rectangle
-                      modifiers={[
-                        frame({ height: StyleSheet.hairlineWidth * 2 }),
-                        foregroundStyle(native.separator),
-                        padding({ leading: 16 }),
-                      ]}
-                    />
-                  ) : null}
-                  <HStack
-                    spacing={12}
-                    modifiers={[
-                      padding({ horizontal: 16, vertical: 12 }),
-                      frame({ minHeight: 52 }),
-                    ]}
+                <HStack
+                  spacing={12}
+                  modifiers={[padding({ horizontal: 16, vertical: 12 }), frame({ minHeight: 56 })]}
+                >
+                  <Button
+                    onPress={() => onOpen(routine)}
+                    modifiers={[buttonStyle("plain"), accessibilityLabel(routineRowLabel(routine))]}
                   >
-                    <Button
-                      onPress={() => onOpen(routine)}
+                    <VStack
+                      alignment="leading"
+                      spacing={2}
                       modifiers={[
-                        buttonStyle("plain"),
-                        accessibilityLabel(routineRowLabel(routine)),
+                        frame({ maxWidth: Number.POSITIVE_INFINITY, alignment: "leading" }),
+                        contentShape(shapes.rectangle()),
                       ]}
                     >
-                      <VStack
-                        alignment="leading"
-                        spacing={2}
-                        modifiers={[
-                          frame({ maxWidth: Number.POSITIVE_INFINITY, alignment: "leading" }),
-                          contentShape(shapes.rectangle()),
-                        ]}
-                      >
-                        <Text modifiers={[lineLimit(1), foregroundStyle(tokens.foreground)]}>
-                          {routine.name}
+                      <Text modifiers={[lineLimit(2), foregroundStyle(tokens.foreground)]}>
+                        {routine.name}
+                      </Text>
+                      {detail ? (
+                        <Text
+                          modifiers={[
+                            lineLimit(2),
+                            font({ textStyle: "subheadline" }),
+                            foregroundStyle({ type: "hierarchical", style: "secondary" }),
+                          ]}
+                        >
+                          {detail}
                         </Text>
-                        {detail ? (
-                          <Text
-                            modifiers={[
-                              lineLimit(2),
-                              font({ textStyle: "footnote" }),
-                              foregroundStyle({ type: "hierarchical", style: "secondary" }),
-                            ]}
-                          >
-                            {detail}
-                          </Text>
-                        ) : null}
-                      </VStack>
-                    </Button>
-                    <Toggle
-                      isOn={routine.active}
-                      label={switchLabel}
-                      onIsOnChange={(active) => onToggle(routine, active)}
-                      modifiers={[
-                        toggleStyle("switch"),
-                        labelsHidden(),
-                        accessibilityLabel(switchLabel),
-                      ]}
-                    />
-                  </HStack>
-                </VStack>
+                      ) : null}
+                    </VStack>
+                  </Button>
+                  <Toggle
+                    isOn={routine.active}
+                    label={switchLabel}
+                    onIsOnChange={(active) => onToggle(routine, active)}
+                    modifiers={[
+                      toggleStyle("switch"),
+                      labelsHidden(),
+                      accessibilityLabel(switchLabel),
+                    ]}
+                  />
+                </HStack>
                 {canDelete ? (
                   <SwipeActions.Actions allowsFullSwipe={false}>
                     <Button

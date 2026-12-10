@@ -80,6 +80,8 @@ name: Thread
 - takeScreenshot: 05-attachment-preview
 # The catalog's offline billing has invites on, so the Pro account always sees the gift.
 - openLink: "rakazo:///"
+- tapOn:
+    id: "drawer-open"
 - tapOn: "Invite a friend"
 - extendedWaitUntil:
     visible: ".*2 weeks free.*"

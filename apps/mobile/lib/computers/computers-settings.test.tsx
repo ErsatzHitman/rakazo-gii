@@ -118,6 +118,7 @@ vi.mock("../../components/settings/settings-group", () => ({
     </button>
   ),
 }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) => (
     <button type="button" onClick={onPress}>

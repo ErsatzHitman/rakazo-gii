@@ -7,13 +7,20 @@ import {
   approvalRuleEffectChoices,
   approvalRuleLabel,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { EmptyState, ErrorState } from "../../components/ui/screen-state";
+import {
+  EmptyState,
+  ErrorState,
+  Reveal,
+  SkeletonList,
+  useLoadedLate,
+} from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -43,6 +50,7 @@ export default function ApprovalRules() {
   const modeQuery = useQuery(targetRpcQuery(target, "autoReview/get", { scope }), queryClient);
   // Null until the first load lands.
   const rules = rulesQuery.data ?? null;
+  const loadedLate = useLoadedLate(rules !== null);
   // The approval mode, which decides which rules apply. Dims only once a fresh read confirms it,
   // so a failed one never leaves stale dimming.
   const mode = modeQuery.isFetching || modeQuery.isError ? null : (modeQuery.data?.mode ?? null);
@@ -107,6 +115,7 @@ export default function ApprovalRules() {
       ? {
           label: t`Add rule`,
           prominence: "secondary",
+          icon: { ios: "plus", android: "add" },
           onPress: () =>
             router.push({
               pathname: "/approval-rule-add",
@@ -148,50 +157,56 @@ export default function ApprovalRules() {
             {shownError}
           </Text>
         ) : null}
+        {!rules && !failure ? <SkeletonList rows={3} /> : null}
         {rules?.length === 0 ? (
           <EmptyState
             symbol={{ ios: "checkmark.shield", android: "shield-checkmark-outline" }}
             title={t`No rules yet`}
           />
         ) : null}
-        {groups.map(({ effect, title: groupTitle }) => (
-          <SettingsGroup key={effect} label={groupTitle}>
-            {rules
-              ?.filter((rule) => rule.effect === effect)
-              .map((rule) => {
-                const title = approvalRuleLabel(rule);
-                const effects = approvalRuleEffectChoices(rule);
-                return (
-                  <MenuView
-                    key={rule.id}
-                    actions={[
-                      ...groups
-                        .filter((group) => effects.includes(group.effect))
-                        .map((group) => ({
-                          id: group.effect,
-                          title: group.title,
-                          state: rule.effect === group.effect ? ("on" as const) : ("off" as const),
-                        })),
-                      { id: "remove", title: t`Remove`, attributes: { destructive: true } },
-                    ]}
-                    colorScheme={colorScheme}
-                    onPressAction={(event) => {
-                      const action = event.nativeEvent.event;
-                      if (isRuleAction(action)) change.run({ rule, action });
-                    }}
-                    title={title}
-                  >
-                    <SettingsRow
-                      accessible
-                      accessibilityRole="button"
-                      dimmed={pending || !approvalRuleApplies(mode, effect)}
-                      title={title}
-                    />
-                  </MenuView>
-                );
-              })}
-          </SettingsGroup>
-        ))}
+        {rules?.length ? (
+          <Reveal when={loadedLate} style={styles.groups}>
+            {groups.map(({ effect, title: groupTitle }) => (
+              <SettingsGroup key={effect} label={groupTitle}>
+                {rules
+                  ?.filter((rule) => rule.effect === effect)
+                  .map((rule) => {
+                    const title = approvalRuleLabel(rule);
+                    const effects = approvalRuleEffectChoices(rule);
+                    return (
+                      <MenuView
+                        key={rule.id}
+                        actions={[
+                          ...groups
+                            .filter((group) => effects.includes(group.effect))
+                            .map((group) => ({
+                              id: group.effect,
+                              title: group.title,
+                              state:
+                                rule.effect === group.effect ? ("on" as const) : ("off" as const),
+                            })),
+                          { id: "remove", title: t`Remove`, attributes: { destructive: true } },
+                        ]}
+                        colorScheme={colorScheme}
+                        onPressAction={(event) => {
+                          const action = event.nativeEvent.event;
+                          if (isRuleAction(action)) change.run({ rule, action });
+                        }}
+                        title={title}
+                      >
+                        <SettingsRow
+                          accessible
+                          accessibilityRole="button"
+                          dimmed={pending || !approvalRuleApplies(mode, effect)}
+                          title={title}
+                        />
+                      </MenuView>
+                    );
+                  })}
+              </SettingsGroup>
+            ))}
+          </Reveal>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -213,10 +228,11 @@ function createStyles() {
     content: {
       width: "100%",
       paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 28,
+      paddingTop: 12,
+      paddingBottom: 40,
+      gap: 24,
     },
-    error: { color: tokens.destructive, fontSize: 14 },
+    groups: { gap: 24 },
+    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 4 },
   });
 }

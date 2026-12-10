@@ -2,7 +2,7 @@ import type { ColorTokens } from "@rakazo/ui-tokens";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { Platform, StyleSheet } from "react-native";
 
-const BLOCK_GAP = 8;
+const BLOCK_GAP = 12;
 const BODY_FONT_SIZE = typeScale.body.fontSize;
 // "ui-monospace" is iOS's own monospaced system font, SF Mono.
 const MONO_FONT = Platform.select({ ios: "ui-monospace", default: "monospace" });
@@ -25,9 +25,12 @@ const codeText = {
   lineHeight: undefined,
 };
 
+// Code reads as one soft block on the fill; the copy control sits inside its corner.
+export const CODE_PADDING = 12;
 const codeBox = {
   borderWidth: 0,
-  borderRadius: 10,
+  borderRadius: 14,
+  borderCurve: "continuous" as const,
 };
 
 export function markdownStyles(palette: ColorTokens) {
@@ -104,16 +107,15 @@ export function markdownStyles(palette: ColorTokens) {
     },
     fence_code: {
       backgroundColor: "transparent",
-      padding: 10,
+      padding: CODE_PADDING,
     },
     fence_header: {
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
+      paddingHorizontal: CODE_PADDING,
+      paddingTop: 8,
+      paddingBottom: 0,
       backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: palette.border,
     },
     fence_token: codeText,
     // Prose in a fence reads in the body font, not the monospaced one.
@@ -122,19 +124,19 @@ export function markdownStyles(palette: ColorTokens) {
       ...typeScale.body,
     },
     fence_language_label: {
-      fontSize: 11,
-      color: palette.foreground,
-      fontFamily: MONO_FONT,
+      ...typeScale.footnote,
+      color: palette.mutedForeground,
     },
     blockquote: {
       backgroundColor: "transparent",
       color: palette.mutedForeground,
-      borderLeftColor: palette.faintForeground,
-      borderLeftWidth: 3,
+      borderLeftColor: palette.input,
+      borderLeftWidth: 2,
+      paddingLeft: 12,
       gap: BLOCK_GAP,
     },
     bullet_list_icon: {
-      color: palette.faintForeground,
+      color: palette.mutedForeground,
     },
     table: {
       borderColor: palette.input,
@@ -160,7 +162,7 @@ export function markdownStyles(palette: ColorTokens) {
       gap: BLOCK_GAP,
     },
     ordered_list_icon: {
-      color: palette.faintForeground,
+      color: palette.mutedForeground,
       fontSize: typeScale.secondary.fontSize,
       fontVariant: ["tabular-nums"],
       marginLeft: 0,
@@ -177,8 +179,8 @@ export function markdownStyles(palette: ColorTokens) {
     plain_text: {
       color: palette.foreground,
     },
-    // The tap-to-load placeholder for a remote image: a filled, bordered chip that reads as a
-    // control on the muted bot bubble in both themes.
+    // The tap-to-load placeholder for a remote image: a filled, bordered pill that reads as a
+    // control on the canvas and on a card in both themes.
     image_placeholder: {
       flexDirection: "row",
       alignItems: "center",
@@ -186,11 +188,11 @@ export function markdownStyles(palette: ColorTokens) {
       gap: 6,
       minHeight: 32,
       maxWidth: "100%",
-      paddingHorizontal: 10,
-      borderRadius: 8,
+      paddingHorizontal: 12,
+      borderRadius: 999,
       borderWidth: 1,
       borderColor: palette.border,
-      backgroundColor: palette.background,
+      backgroundColor: palette.secondary,
     },
     image_placeholder_icon: {
       width: 14,

@@ -29,6 +29,13 @@ vi.mock("./referral", () => ({ rememberReferral: vi.fn() }));
 vi.mock("../settings/settings-sheet", () => ({ openFromSettingsSheet: vi.fn() }));
 vi.mock("../native/native", () => ({ native: {} }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../../components/native/native-action-button", () => ({
+  NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) => (
+    <button type="button" onClick={onPress}>
+      {label}
+    </button>
+  ),
+}));
 vi.mock("expo-web-browser", () => ({ openAuthSessionAsync: mocks.openAuthSessionAsync }));
 const router = vi.hoisted(() => ({ replace: vi.fn(), dismissTo: vi.fn() }));
 vi.mock("expo-router", () => ({
@@ -82,6 +89,8 @@ vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     ScrollView: View,
+    View,
+    Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
     Alert: { alert: mocks.alert },
     Linking: { openURL: vi.fn() },
     Share: { share: vi.fn() },

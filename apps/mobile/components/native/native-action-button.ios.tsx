@@ -4,6 +4,7 @@ import {
   accessibilityHidden,
   accessibilityLabel as accessibilityName,
   accessibilityRemoveTraits,
+  buttonBorderShape,
   buttonStyle,
   controlSize,
   disabled as disable,
@@ -101,6 +102,8 @@ export function NativeActionButton({
         modifiers={[
           ...(accessibilityActions?.length ? [accessibilityHidden(true)] : []),
           buttonStyle(variant ? "plain" : swiftStyle(effectiveProminence)),
+          // Buttons are pills, as on Android; iOS 26 glass is already one, older bordered styles round.
+          ...(variant ? [] : [buttonBorderShape("capsule")]),
           controlSize(
             small ? "small" : stretches ? "large" : prominence === "quiet" ? "small" : "regular",
           ),

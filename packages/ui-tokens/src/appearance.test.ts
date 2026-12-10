@@ -7,6 +7,10 @@ import {
   cssVariableName,
   darkTokens,
   lightTokens,
+  mobileDarkOverrides,
+  mobileDarkTokens,
+  mobileLightOverrides,
+  mobileLightTokens,
   normalizeAppearancePreference,
   persistAppearancePreference,
   renderTokensCss,
@@ -48,10 +52,11 @@ describe("appearance preference", () => {
     expect(resolveAppearancePreference({ storage })).toBe("light");
   });
 
-  it("returns distinct light and dark token sets", () => {
-    expect(tokensForAppearance("dark")).toBe(darkTokens);
-    expect(tokensForAppearance("light")).toBe(lightTokens);
-    for (const key of Object.keys(darkTokens) as (keyof ColorTokens)[]) {
+  it.each([
+    ["base", darkTokens, lightTokens],
+    ["mobile", mobileDarkTokens, mobileLightTokens],
+  ] as const)("returns distinct light and dark %s token sets", (_name, dark, light) => {
+    for (const key of Object.keys(dark) as (keyof ColorTokens)[]) {
       if (
         key === "chatUserForeground" ||
         key === "destructiveForeground" ||
@@ -61,9 +66,24 @@ describe("appearance preference", () => {
         key === "workingDot"
       )
         continue;
-      expect(darkTokens[key], key).not.toBe(lightTokens[key]);
+      expect(dark[key], key).not.toBe(light[key]);
     }
-    expect(darkTokens.faviconPlate).toBe(lightTokens.faviconPlate);
+    expect(dark.faviconPlate).toBe(light.faviconPlate);
+  });
+
+  it("gives mobile the base palettes with its own overrides", () => {
+    expect(tokensForAppearance("dark")).toBe(mobileDarkTokens);
+    expect(tokensForAppearance("light")).toBe(mobileLightTokens);
+    for (const [base, overrides, mobile] of [
+      [darkTokens, mobileDarkOverrides, mobileDarkTokens],
+      [lightTokens, mobileLightOverrides, mobileLightTokens],
+    ] as const) {
+      for (const key of Object.keys(base) as (keyof ColorTokens)[]) {
+        expect(mobile[key], key).toBe(
+          key in overrides ? overrides[key as keyof typeof overrides] : base[key],
+        );
+      }
+    }
   });
 
   it("keeps the working dot the same green in both themes", () => {
@@ -87,14 +107,18 @@ describe("appearance preference", () => {
     expect(dark.secondaryForeground).not.toBe(dark.primaryForeground);
   });
 
-  it("separates user bubbles from bot bubbles and the sidebar from the app", () => {
-    const dark = tokensForAppearance("dark");
-    const light = tokensForAppearance("light");
-    expect(dark.chatUser).not.toBe(dark.muted);
-    expect(light.chatUser).not.toBe(light.muted);
-    expect(dark.sidebar).not.toBe(dark.background);
-    expect(light.sidebar).not.toBe(light.background);
-  });
+  it.each([
+    ["base", darkTokens, lightTokens],
+    ["mobile", mobileDarkTokens, mobileLightTokens],
+  ] as const)(
+    "separates user bubbles from bot bubbles and the sidebar from the app in the %s palettes",
+    (_name, dark, light) => {
+      expect(dark.chatUser).not.toBe(dark.muted);
+      expect(light.chatUser).not.toBe(light.muted);
+      expect(dark.sidebar).not.toBe(dark.background);
+      expect(light.sidebar).not.toBe(light.background);
+    },
+  );
 
   it("tolerates a throwing localStorage getter", () => {
     const desc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
@@ -134,52 +158,70 @@ function contrastRatio(a: string, b: string): number {
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
 
-describe("light palette readability", () => {
+it.each([mobileLightTokens, mobileDarkTokens])(
+  "keeps small mobile captions legible on raised surfaces",
+  (palette) => {
+    for (const surface of [
+      palette.card,
+      palette.glassFill,
+      palette.sidebarAccent,
+      palette.chatUser,
+    ]) {
+      expect(contrastRatio(palette.faintForeground, surface)).toBeGreaterThanOrEqual(4.5);
+    }
+  },
+);
+
+describe.each([
+  ["base", lightTokens],
+  ["mobile", mobileLightTokens],
+] as const)("%s light palette readability", (_name, light: ColorTokens) => {
   it.each(["background", "card", "muted"] as const)(
     "keeps faint text readable and lighter than secondary text on %s",
     (surface) => {
-      const faint = contrastRatio(lightTokens.faintForeground, lightTokens[surface]);
-      const secondary = contrastRatio(lightTokens.mutedForeground, lightTokens[surface]);
+      const faint = contrastRatio(light.faintForeground, light[surface]);
+      const secondary = contrastRatio(light.mutedForeground, light[surface]);
       expect(faint).toBeGreaterThanOrEqual(3);
       expect(secondary - faint).toBeGreaterThanOrEqual(1);
     },
   );
 
   it("separates grouped cells at least as much as the iOS grouped palette", () => {
-    expect(contrastRatio(lightTokens.card, lightTokens.background)).toBeGreaterThanOrEqual(
+    expect(contrastRatio(light.card, light.background)).toBeGreaterThanOrEqual(
       contrastRatio("#FFFFFF", "#F2F2F7"),
     );
   });
 
   it("keeps enabled password actions readable", () => {
-    expect(
-      contrastRatio(lightTokens.primaryForeground, lightTokens.primary),
-    ).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(light.primaryForeground, light.primary)).toBeGreaterThanOrEqual(4.5);
   });
 });
 
-describe("dark palette readability", () => {
+describe.each([
+  ["base", darkTokens],
+  ["mobile", mobileDarkTokens],
+] as const)("%s dark palette readability", (_name, dark: ColorTokens) => {
   // The destructive fill follows the system palette; ordinary body text meets AA.
   it.each(["background", "card", "muted"] as const)(
     "keeps faint text readable on %s",
     (surface) => {
-      expect(contrastRatio(darkTokens.faintForeground, darkTokens[surface])).toBeGreaterThanOrEqual(
-        3,
-      );
+      expect(contrastRatio(dark.faintForeground, dark[surface])).toBeGreaterThanOrEqual(3);
     },
   );
 
   it.each(botColors)("keeps bot identity %s readable on dark messages", (color) => {
-    for (const surface of [darkTokens.background, darkTokens.muted]) {
+    for (const surface of [dark.background, dark.muted]) {
       expect(contrastRatio(color, surface)).toBeGreaterThanOrEqual(3);
     }
   });
 });
 
 describe.each([
-  ["dark", darkTokens],
-  ["light", lightTokens],
-] as const)("%s palette contrast", (_name, palette: ColorTokens) => {
+  ["base dark", darkTokens],
+  ["base light", lightTokens],
+  ["mobile dark", mobileDarkTokens],
+  ["mobile light", mobileLightTokens],
+] as const)("%s palette contrast", (name, palette: ColorTokens) => {
   // Opaque text tokens on the surfaces they are drawn on. Secondary and faint text are
   // translucent system label colours and white on the solid red fill is 3.9:1, so the
   // palette matches the iOS design there instead of 4.5:1; they are not listed.
@@ -190,16 +232,20 @@ describe.each([
     ["popoverForeground", "popover"],
     ["foreground", "muted"],
     ["chatUserForeground", "chatUser"],
-    ["chatUserForeground", "unread"],
     ["primaryForeground", "primary"],
     ["sidebarForeground", "sidebar"],
     ["sidebarAccentForeground", "sidebarAccent"],
+    ["foreground", "glassFill"],
     ["link", "background"],
     ["link", "card"],
     ["destructive", "background"],
     ["destructive", "card"],
     ["success", "background"],
     ["success", "card"],
+    // Mobile's light bubble is a soft grey with ink on it, so this pair is the base palettes' own.
+    ...(name.startsWith("base")
+      ? ([["chatUserForeground", "unread"]] as [keyof ColorTokens, keyof ColorTokens][])
+      : []),
   ];
 
   it.each(pairs)("%s on %s meets WCAG AA (4.5:1)", (text, surface) => {
@@ -233,7 +279,7 @@ describe("web palette", () => {
     ["dark", darkTokens, webDarkOverrides, webDarkTokens],
     ["light", lightTokens, webLightOverrides, webLightTokens],
   ] as const)(
-    "differs from the %s mobile palette only in its overrides",
+    "differs from the %s base palette only in its overrides",
     (theme, mobile, overrides, web) => {
       expect(webTokensForAppearance(theme)).toBe(web);
       for (const key of Object.keys(mobile) as (keyof ColorTokens)[]) {

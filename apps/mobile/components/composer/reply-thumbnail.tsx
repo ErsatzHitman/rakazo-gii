@@ -35,7 +35,13 @@ export function ReplyThumbnail({
     };
   }, [artifactId, mimeType, botId, groupId]);
   if (!artifactId || !threadTarget || failed) return null;
-  const style = { width: 32, height: 32, borderRadius: 6, backgroundColor: mobileTokens().muted };
+  const style = {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    borderCurve: "continuous",
+    backgroundColor: mobileTokens().muted,
+  } as const;
   return uri ? (
     <Image
       source={{ uri }}

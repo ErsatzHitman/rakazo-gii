@@ -104,6 +104,10 @@ vi.mock("../../components/settings/settings-group", () => ({
     return <div>{value ? `${title} ${value}` : title}</div>;
   },
 }));
+vi.mock("../../components/ui/row-accessories", () => ({
+  RowIcon: () => null,
+  RowTile: () => null,
+}));
 vi.mock("../api/roster-signals", () => ({ useSpaceChanges: () => undefined }));
 vi.mock("../api/user-error", () => ({ errorText: (error: Error) => error.message }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
@@ -197,6 +201,25 @@ it("does not offer first-read retry for cached data or a join failure", () => {
   mocks.leaveError = new Error("Leave failed");
   expect(render()).toContain('role="alert">Leave failed');
   expect(mocks.actions.has("Retry")).toBe(false);
+});
+
+it("keeps a cached transcript available after a refresh fails", () => {
+  mocks.list.data = {
+    enabled: true,
+    meetings: [
+      {
+        id: "meeting-1",
+        platform: "zoom",
+        status: "completed",
+        transcriptAvailable: true,
+        createdAt: "2026-01-01T10:00:00Z",
+      },
+    ],
+  };
+  mocks.list.error = new Error("Refresh failed");
+
+  expect(render()).toContain("Refresh failed");
+  expect(mocks.actions.has("Example meeting")).toBe(true);
 });
 
 it("keeps unavailable state and calendar retry separate from the meetings retry", () => {

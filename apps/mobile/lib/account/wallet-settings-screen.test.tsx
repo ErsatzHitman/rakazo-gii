@@ -28,6 +28,10 @@ const mocks = vi.hoisted(() => ({
     text.replace(/\{(\w+)\}/g, (_, key: string) => String(values?.[key] ?? "")),
 }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
+vi.mock("../native/native", () => ({
+  native: {},
+  useThemedStyles: (create: () => unknown) => create(),
+}));
 vi.mock("expo-router", () => ({
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     useEffect(() => (mocks.focused ? callback() : undefined), [callback, mocks.focused]);

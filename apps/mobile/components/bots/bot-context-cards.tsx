@@ -2,11 +2,14 @@ import { useLingui } from "@lingui/react/macro";
 import { isEmptyBotMemory } from "@rakazo/contracts";
 import { shownOpenWork } from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import type { TextStyle, ViewStyle } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
@@ -68,6 +71,7 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
   const { reset } = change;
   useFocusEffect(useCallback(() => reset(), [reset]));
   const busy = change.pending;
+  const styles = workStyles(tokens);
   const readError = section === "work" ? workQuery.error : docsQuery.error;
   const failure = change.error ?? readError;
   const error = failure ? errorText(failure) : null;
@@ -75,111 +79,86 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
   function createWork(title: string) {
     if (title && !busy) change.run({ kind: "create", title });
   }
-  const heading = { color: tokens.mutedForeground, fontSize: 12, fontWeight: "500" as const };
-  const card = { backgroundColor: native.fill, borderRadius: 12, padding: 16, gap: 12 };
   return (
     <>
       {work.length ? (
-        <View style={{ marginTop: 24 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: 8,
-              paddingEnd: 16,
-            }}
-          >
-            <Text accessibilityRole="header" style={heading}>
+        <View style={{ marginTop: 24, gap: 7 }}>
+          <View style={styles.headingRow}>
+            <Text accessibilityRole="header" style={styles.heading}>
               {t`Open work`}
             </Text>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t`Add open work`}
-              style={dimOnPress({
-                minHeight: 44,
-                minWidth: 44,
-                justifyContent: "center",
-                alignItems: "flex-end",
-              })}
+              style={dimOnPress(styles.add)}
               onPress={() => addWork.ask("", createWork)}
             >
-              <NativeSymbol ios="plus" android="add" size={18} color={tokens.mutedForeground} />
+              <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
             </Pressable>
           </View>
-          <View style={card}>
-            {shownWork.map((item) => (
-              <View
-                key={item.id}
-                style={{ minHeight: 44, flexDirection: "row", gap: 12, alignItems: "center" }}
-              >
-                <Pressable
-                  accessibilityLabel={`${t`Complete`} ${item.title}`}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: false }}
-                  hitSlop={11}
-                  style={dimOnPress({
-                    width: 22,
-                    minHeight: 22,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  })}
-                  disabled={busy}
-                  onPress={() => change.run({ kind: "complete", itemId: item.id })}
-                >
-                  <NativeSymbol
-                    ios="circle"
-                    android="ellipse-outline"
-                    size={22}
-                    color={tokens.mutedForeground}
-                  />
-                </Pressable>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      color: item.status === "parked" ? tokens.mutedForeground : tokens.foreground,
-                      fontSize: 14,
-                    }}
-                  >
-                    {item.title}
-                  </Text>
-                  {item.notes ? (
-                    <Text style={{ color: tokens.mutedForeground, fontSize: 12, marginTop: 4 }}>
-                      {item.notes}
-                    </Text>
-                  ) : null}
-                </View>
-                {item.status === "parked" ? (
+          <View style={styles.card}>
+            {shownWork.map((item, index) => (
+              <View key={item.id}>
+                {index > 0 ? <View style={styles.separator} /> : null}
+                <View style={styles.row}>
                   <Pressable
-                    accessibilityLabel={`${t`Reopen`} ${item.title}`}
-                    accessibilityRole="button"
+                    accessibilityLabel={`${t`Complete`} ${item.title}`}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: false }}
                     hitSlop={11}
+                    style={dimOnPress(styles.check)}
                     disabled={busy}
-                    onPress={() => change.run({ kind: "reopen", itemId: item.id })}
-                    style={dimOnPress()}
+                    onPress={() => change.run({ kind: "complete", itemId: item.id })}
                   >
                     <NativeSymbol
-                      ios="arrow.uturn.backward"
-                      android="arrow-undo-outline"
-                      size={18}
+                      ios="circle"
+                      android="ellipse-outline"
+                      size={22}
                       color={tokens.mutedForeground}
                     />
                   </Pressable>
-                ) : null}
+                  <View style={styles.text}>
+                    <Text
+                      style={[
+                        styles.title,
+                        item.status === "parked" && { color: tokens.mutedForeground },
+                      ]}
+                    >
+                      {item.title}
+                    </Text>
+                    {item.notes ? <Text style={styles.notes}>{item.notes}</Text> : null}
+                  </View>
+                  {item.status === "parked" ? (
+                    <Pressable
+                      accessibilityLabel={`${t`Reopen`} ${item.title}`}
+                      accessibilityRole="button"
+                      hitSlop={11}
+                      disabled={busy}
+                      onPress={() => change.run({ kind: "reopen", itemId: item.id })}
+                      style={dimOnPress()}
+                    >
+                      <NativeSymbol
+                        ios="arrow.uturn.backward"
+                        android="arrow-undo-outline"
+                        size={20}
+                        color={tokens.mutedForeground}
+                      />
+                    </Pressable>
+                  ) : null}
+                </View>
               </View>
             ))}
             {work.length > shownWork.length ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setAllWork(true)}
-                style={dimOnPress({
-                  minHeight: 44,
-                  alignItems: "center",
-                  justifyContent: "center",
-                })}
-              >
-                <Text style={{ color: tokens.mutedForeground }}>{t`Show more`}</Text>
-              </Pressable>
+              <>
+                <View style={styles.separator} />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setAllWork(true)}
+                  style={dimOnPress(styles.more)}
+                >
+                  <Text style={styles.moreText}>{t`Show more`}</Text>
+                </Pressable>
+              </>
             ) : null}
           </View>
         </View>
@@ -211,7 +190,50 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
           </SettingsGroup>
         </View>
       ) : null}
-      {error ? <Text style={{ color: tokens.destructive, marginTop: 16 }}>{error}</Text> : null}
+      {error ? <Text style={[styles.error, { color: tokens.destructive }]}>{error}</Text> : null}
     </>
   );
+}
+
+/** The column the checkbox takes, so a separator starts at the text beside it. */
+const CHECK = 22;
+const ROW_GAP = 12;
+
+/** Open work as a grouped card: a checkbox, the item and its notes, one row per item. */
+function workStyles(tokens: { foreground?: string; mutedForeground?: string }) {
+  return {
+    headingRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingStart: shape.row.paddingHorizontal,
+      paddingEnd: 4,
+    },
+    heading: { ...typeScale.label, color: native.secondaryLabel },
+    add: { minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" },
+    card: {
+      ...shape.card,
+      paddingHorizontal: shape.row.paddingHorizontal,
+      backgroundColor: native.groupedCell,
+    },
+    row: {
+      minHeight: shape.row.minHeight,
+      paddingVertical: 12,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: ROW_GAP,
+    },
+    check: { width: CHECK, minHeight: CHECK, alignItems: "center", justifyContent: "center" },
+    text: { flex: 1, gap: 2 },
+    title: { ...typeScale.body, color: tokens.foreground },
+    notes: { ...typeScale.secondary, color: tokens.mutedForeground },
+    separator: {
+      height: StyleSheet.hairlineWidth * 2,
+      marginStart: CHECK + ROW_GAP,
+      backgroundColor: native.separator,
+    },
+    more: { minHeight: 48, alignItems: "center", justifyContent: "center" },
+    moreText: { ...typeScale.secondary, color: tokens.mutedForeground },
+    error: { ...typeScale.secondary, marginTop: 16, paddingHorizontal: 16 },
+  } satisfies Record<string, ViewStyle | TextStyle>;
 }

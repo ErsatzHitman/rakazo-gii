@@ -6,26 +6,20 @@ import { useEffect, useState } from "react";
 import type { ViewProps } from "react-native";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
-import { native, useMobileTokens } from "../../lib/native/native";
+import { useMobileTokens } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
+import { RowTile } from "../ui/row-accessories";
+import { CardOutcome } from "./card-outcome";
+import { cardSurface } from "./card-surface";
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  badge: { alignItems: "center", borderRadius: 8, height: 28, justifyContent: "center", width: 28 },
-  badgeText: { fontSize: 12, fontWeight: "600" },
-  card: {
-    maxWidth: 576,
-    borderRadius: 18,
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    gap: 8,
-  },
-  description: { ...typeScale.secondary, opacity: 0.75 },
+  actions: { gap: 4 },
+  card: { maxWidth: 576 },
   header: { alignItems: "center", flexDirection: "row", gap: 12 },
   headline: { flex: 1, gap: 2 },
-  summary: typeScale.caption,
+  summary: typeScale.secondary,
   title: typeScale.cardTitle,
 });
 
@@ -77,12 +71,10 @@ export function McpApprovalCard({
   return (
     <View
       accessibilityLabel={t`Connect MCP server ${ph({ name: block.name })}`}
-      style={[styles.card, { backgroundColor: native.fill }]}
+      style={[cardSurface(tokens), styles.card]}
     >
       <View style={styles.header}>
-        <View style={[styles.badge, { backgroundColor: native.fillPressed }]}>
-          <Text style={[styles.badgeText, { color: tokens.foreground }]}>M</Text>
-        </View>
+        <RowTile symbol={{ ios: "server.rack", android: "server-outline" }} />
         <View style={styles.headline}>
           <Text
             accessibilityActions={accessibilityActions}
@@ -97,19 +89,18 @@ export function McpApprovalCard({
         </View>
       </View>
       {status !== "pending" ? (
-        <Text
-          style={{
-            color: status === "connected" ? tokens.success : tokens.mutedForeground,
-            ...typeScale.secondary,
-          }}
-        >
-          {status === "connected"
-            ? t`Connected.`
-            : t`Dismissed. Reconnect anytime from MCP settings.`}
-        </Text>
+        <CardOutcome
+          tokens={tokens}
+          tone={status === "connected" ? "done" : "declined"}
+          label={
+            status === "connected"
+              ? t`Connected.`
+              : t`Dismissed. Reconnect anytime from MCP settings.`
+          }
+        />
       ) : !readOnly ? (
         <>
-          <Text style={[styles.description, { color: tokens.foreground }]}>
+          <Text style={[typeScale.secondary, { color: tokens.mutedForeground }]}>
             {block.needsOAuth
               ? t`Finish MCP authorization in the web app.`
               : t`Approve this server to let your agent use its tools.`}
@@ -118,14 +109,16 @@ export function McpApprovalCard({
             {!block.needsOAuth ? (
               <NativeActionButton
                 label={t`Approve`}
-                fill={false}
+                fill
+                busy={answer.pending && answer.input === "approve"}
                 disabled={answer.pending}
                 onPress={() => submit("approve")}
               />
             ) : null}
             <NativeActionButton
               label={t`Not now`}
-              prominence="secondary"
+              prominence={block.needsOAuth ? "secondary" : "quiet"}
+              fill
               disabled={answer.pending}
               onPress={() => submit("dismiss")}
             />

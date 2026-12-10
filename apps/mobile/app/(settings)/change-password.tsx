@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { MAX_PASSWORD_LENGTH, PASSWORD_RULES } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useContext, useEffect, useRef, useState } from "react";
 import {
@@ -14,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { fieldFocusRing, shape } from "../../lib/appearance/shape";
 import { changePassword } from "../../lib/auth/api-auth";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
@@ -40,6 +42,8 @@ export default function ChangePassword() {
     };
   }, []);
   const [error, setError] = useState<string | null>(null);
+  // The field being typed in draws the ink ring.
+  const [focused, setFocused] = useState<string | null>(null);
   const ready = !!currentPassword && !!newPassword && !!confirmation;
 
   function close() {
@@ -122,10 +126,12 @@ export default function ChangePassword() {
               autoCorrect={false}
               editable={!pending}
               onChangeText={field.onChange}
+              onFocus={() => setFocused(field.label)}
+              onBlur={() => setFocused((current) => (current === field.label ? null : current))}
               placeholder={field.label}
               placeholderTextColor={native.tertiaryLabel}
               secureTextEntry
-              style={styles.input}
+              style={[styles.input, focused === field.label && styles.inputFocused]}
               value={field.value}
             />
           ))}
@@ -139,6 +145,7 @@ export default function ChangePassword() {
             disabled={!ready}
             label={t`Change password`}
             onPress={() => void save()}
+            style={styles.submit}
           />
         </ScrollView>
       </KeyboardAvoidingView>
@@ -152,14 +159,19 @@ function createStyles() {
     screen: { flex: 1, backgroundColor: native.page },
     content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 },
     input: {
-      minHeight: 48,
-      borderRadius: 12,
-      backgroundColor: native.fill,
+      ...shape.field,
+      // The ring's width is always held, so focusing never shifts the text.
+      borderWidth: fieldFocusRing,
+      borderColor: "transparent",
+      backgroundColor: native.groupedCell,
       color: native.label,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      // No line height: Android draws a single-line field's text off centre with one.
+      fontSize: typeScale.body.fontSize,
     },
-    error: { color: tokens.destructive, fontSize: 14 },
+    inputFocused: { borderColor: tokens.foreground },
+    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 4 },
+    submit: { marginTop: 12 },
   });
 }

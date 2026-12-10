@@ -1,5 +1,7 @@
+import { typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { fieldFocusRing, shape } from "../../lib/appearance/shape";
 import { native } from "../../lib/native/native";
 
 /** Styles shared by the model connection screen and its parts. */
@@ -16,25 +18,26 @@ export function createModelsStyles() {
     },
     content: {
       width: "100%",
-      padding: 20,
-      gap: 12,
+      paddingHorizontal: 16,
+      paddingTop: 8,
       paddingBottom: 40,
+      gap: 12,
     },
     secondary: {
       color: native.secondaryLabel,
-      fontSize: 14,
-      lineHeight: 20,
-      marginTop: 4,
+      ...typeScale.secondary,
+      paddingHorizontal: 4,
     },
+    /** A label above a field, lined up with the text inside it. */
     sectionTitle: {
       color: native.secondaryLabel,
-      fontSize: 14,
+      ...typeScale.label,
+      paddingStart: 16,
       marginTop: 8,
-      marginBottom: 2,
     },
     card: {
-      borderRadius: 14,
-      backgroundColor: native.fill,
+      ...shape.card,
+      backgroundColor: native.groupedCell,
       overflow: "hidden",
     },
     providerCopy: {
@@ -42,20 +45,21 @@ export function createModelsStyles() {
     },
     statusRow: {
       flexDirection: "row",
+      justifyContent: "center",
       alignItems: "center",
       gap: 12,
-      marginTop: 8,
-      marginBottom: 16,
+      marginTop: 12,
     },
     modelRow: {
-      minHeight: 54,
-      paddingHorizontal: 16,
+      ...shape.row,
       paddingVertical: 10,
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: native.fillPressed,
+    },
+    modelRowDivider: {
+      borderTopWidth: StyleSheet.hairlineWidth * 2,
+      borderTopColor: native.separator,
     },
     modelRowChoice: {
       flex: 1,
@@ -67,35 +71,39 @@ export function createModelsStyles() {
     modelLabel: {
       flex: 1,
       color: native.label,
-      fontSize: 15,
+      ...typeScale.body,
     },
     singleRow: {
       borderBottomWidth: 0,
     },
     hint: {
       color: native.secondaryLabel,
-      fontSize: 13,
-      lineHeight: 19,
+      ...typeScale.caption,
       marginTop: 4,
     },
+    textActionTarget: { alignSelf: "flex-start", minHeight: 44, justifyContent: "center" },
     textAction: {
-      color: native.secondaryLabel,
-      fontSize: 15,
-      marginTop: 8,
+      color: native.label,
+      ...typeScale.secondary,
+      fontWeight: "600",
+      paddingHorizontal: 4,
+      paddingVertical: 10,
     },
     oauthCard: {
-      borderRadius: 14,
-      backgroundColor: native.fill,
-      padding: 16,
-      marginTop: 8,
+      ...shape.card,
+      backgroundColor: native.groupedCell,
+      padding: 20,
+      gap: 12,
+      marginTop: 4,
     },
     code: {
       color: native.label,
       fontFamily: "monospace",
-      fontSize: 24,
-      letterSpacing: 3,
-      marginTop: 10,
-      marginBottom: 2,
+      fontSize: 28,
+      lineHeight: 36,
+      letterSpacing: 4,
+      textAlign: "center",
+      paddingVertical: 4,
     },
     nestedInput: {
       // The OAuth card is already a fill; the page color keeps the field visible on it.
@@ -103,21 +111,22 @@ export function createModelsStyles() {
     },
     keySection: {
       marginTop: 4,
+      gap: 8,
     },
     keyInput: {
-      minHeight: 48,
-      borderRadius: 12,
-      backgroundColor: native.fill,
+      ...shape.field,
+      backgroundColor: native.groupedCell,
+      borderWidth: fieldFocusRing,
+      borderColor: "transparent",
       color: native.label,
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-      marginTop: 4,
-      fontSize: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      fontSize: 17,
     },
     error: {
       color: tokens.destructive,
-      fontSize: 14,
-      marginTop: 4,
+      ...typeScale.secondary,
+      paddingHorizontal: 4,
     },
     disabled: {
       opacity: 0.45,

@@ -1,16 +1,18 @@
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import { Stack, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
-import { AccessibilityInfo, Alert, ScrollView, Text, TextInput } from "react-native";
+import { AccessibilityInfo, Alert, ScrollView, Text } from "react-native";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { cancelHeaderOptions } from "../components/native/sheet-header";
+import { FormField } from "../components/settings/form-field";
 import { currentApiBase } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import { currentSessionGeneration } from "../lib/api/session";
 import { errorText } from "../lib/api/user-error";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { hapticSuccess } from "../lib/native/haptics";
-import { native, useMobileTokens } from "../lib/native/native";
+import { useMobileTokens } from "../lib/native/native";
 import { useSave } from "../lib/query/query";
 import { ACCOUNT_SETTINGS } from "../lib/query/settings-target";
 import { refreshOrganizations } from "../lib/spaces/organizations";
@@ -62,39 +64,49 @@ export default function NewSpace() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={[{ flex: 1, backgroundColor: tokens.background }, sideInsets]}
-        contentContainerStyle={{ padding: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={{ color: tokens.mutedForeground, fontSize: 14 }}>{t`Name`}</Text>
-        <TextInput
+        <Text
+          style={{
+            ...typeScale.label,
+            color: tokens.mutedForeground,
+            paddingStart: 16,
+            marginBottom: 8,
+          }}
+        >
+          {t`Name`}
+        </Text>
+        <FormField
           accessibilityLabel={t`Name`}
           autoFocus
+          editable={!pending}
           value={name}
           maxLength={60}
           onChangeText={setName}
           onSubmitEditing={create}
           placeholder={t`Customer support`}
-          placeholderTextColor={tokens.mutedForeground}
           returnKeyType="done"
-          style={{
-            marginTop: 8,
-            backgroundColor: native.fill,
-            borderRadius: 11,
-            padding: 14,
-            color: tokens.foreground,
-            fontSize: 16,
-          }}
         />
         {error ? (
-          <Text accessibilityRole="alert" style={{ color: tokens.destructive, marginTop: 14 }}>
+          <Text
+            accessibilityRole="alert"
+            style={{
+              ...typeScale.secondary,
+              color: tokens.destructive,
+              paddingHorizontal: 16,
+              marginTop: 10,
+            }}
+          >
             {error}
           </Text>
         ) : null}
         <NativeActionButton
+          busy={pending}
           disabled={!name.trim() || pending}
-          label={pending ? t`Creating…` : t`Create space`}
+          label={t`Create space`}
           onPress={create}
-          style={{ marginTop: 20 }}
+          style={{ marginTop: 24 }}
         />
       </ScrollView>
     </>

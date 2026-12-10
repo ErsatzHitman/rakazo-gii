@@ -12,6 +12,7 @@ import {
   SettingsSwitch,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -147,6 +148,7 @@ export default function AiDataSharing() {
               destructive
               dimmed={pending}
               disabled={pending}
+              leading={<RowIcon destructive ios="xmark.shield" android="shield-outline" />}
               onPress={requestWithdrawal}
               title={t`Withdraw all permissions`}
             />

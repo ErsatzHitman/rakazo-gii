@@ -47,7 +47,11 @@ export default function BoardScreen() {
     onFailed: (cause) => Alert.alert(t`Could not move the ticket`, errorText(cause, t`Try again.`)),
   });
   useScreenHeader({
-    action: { label: t`New ticket`, onPress: () => router.push("/new-ticket") },
+    action: {
+      label: t`New ticket`,
+      icon: { ios: "plus", android: "add" },
+      onPress: () => router.push("/new-ticket"),
+    },
   });
   const tickets = list.data?.tickets;
   const loadedLate = useLoadedLate(Boolean(tickets));

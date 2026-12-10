@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import { useResolvedAppearance } from "../../lib/native/native";
 import { iosAtLeast } from "../../lib/native/native-controls";
 import type { GlassSurfaceProps } from "./glass-surface";
+import { GlassFallbackView } from "./glass-surface-style";
 
 /** Liquid Glass behind React Native children on iOS 26; `fallbackStyle` elsewhere. */
 export function GlassSurface({
@@ -15,7 +16,12 @@ export function GlassSurface({
   children,
 }: GlassSurfaceProps) {
   const scheme = useResolvedAppearance();
-  if (!iosAtLeast(26)) return <View style={[style, fallbackStyle]}>{children}</View>;
+  if (!iosAtLeast(26)) {
+    if (fallbackStyle === undefined) {
+      return <GlassFallbackView style={style}>{children}</GlassFallbackView>;
+    }
+    return <View style={[style, fallbackStyle]}>{children}</View>;
+  }
   const modifiers = [
     foregroundStyle("transparent"),
     glassEffect({

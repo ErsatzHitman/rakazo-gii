@@ -28,7 +28,7 @@ export type ColorTokens = {
   secondary: string;
   secondaryForeground: string;
   chatUser: string;
-  /** White in both themes: the user bubble is a solid fill (light grey in dark, near-black in light). */
+  /** Text on `chatUser`. Mobile's light bubble is a soft grey, so there it is ink, not white. */
   chatUserForeground: string;
   muted: string;
   mutedForeground: string;
@@ -74,6 +74,10 @@ export type ColorTokens = {
   pageTileLine: string;
 };
 
+/**
+ * The base palettes, after the iOS system design. Exact draws them as they are; mobile and web
+ * each change some slots with their own overrides below.
+ */
 export const darkTokens = {
   background: "#141414",
   dialog: "#1E1E1E",
@@ -178,6 +182,42 @@ export const lightTokens = {
   pageTileLine: "#A1A1A6",
 } as const satisfies ColorTokens;
 
+/**
+ * Mobile's values for the slots it draws differently from the base palettes: a deep quiet canvas,
+ * borderless grouped cards a step off it, and raised glass controls. Read them through
+ * `tokensForAppearance` (in the app, `mobileTokens()` or `useMobileTokens()`).
+ */
+export const mobileDarkOverrides = {
+  mutedForeground: "#ACACB1",
+  faintForeground: "#8E8E93",
+  background: "#0B0B0C",
+  dialog: "#141416",
+  card: "#19191B",
+  muted: "#19191B",
+  popover: "#1F1F22",
+  glassFill: "#222225",
+  glassStroke: "#FFFFFF14",
+  chatUser: "#27272A",
+  sidebar: "#121214",
+  sidebarAccent: "#222225",
+  overlay: "rgba(0, 0, 0, 0.48)",
+} as const satisfies Partial<ColorTokens>;
+
+export const mobileLightOverrides = {
+  mutedForeground: "#55555B",
+  faintForeground: "#68686D",
+  background: "#FFFFFF",
+  card: "#F1F1F2",
+  muted: "#F1F1F2",
+  chatUser: "#EDEDEE",
+  chatUserForeground: "#000000",
+  sidebar: "#F7F7F8",
+  sidebarAccent: "#EBEBED",
+} as const satisfies Partial<ColorTokens>;
+
+export const mobileDarkTokens: ColorTokens = { ...darkTokens, ...mobileDarkOverrides };
+export const mobileLightTokens: ColorTokens = { ...lightTokens, ...mobileLightOverrides };
+
 /** Web and Electron only: the primary fill's hover and disabled states. Mobile has no hover. */
 export type WebColorTokens = ColorTokens & {
   primaryHover: string;
@@ -185,8 +225,7 @@ export type WebColorTokens = ColorTokens & {
 };
 
 /**
- * Web and Electron values for the tokens they draw differently from the palettes above, which
- * follow the iOS system design for mobile. Mobile reads `darkTokens` / `lightTokens`; web reads
+ * Web and Electron values for the tokens they draw differently from the base palettes. Web reads
  * `tokens.css`, rendered from these merged palettes. Surfaces are opaque; text, borders, hover
  * and selection are the ink at an opacity, so they read the same on every surface.
  */
@@ -279,19 +318,36 @@ export const tokens = darkTokens;
 
 export const RADIUS = "0.75rem";
 
-export const fontWeight = { regular: "400", medium: "500", semibold: "600" } as const;
+export const fontWeight = {
+  regular: "400",
+  medium: "500",
+  semibold: "600",
+  bold: "700",
+} as const;
 
 /**
- * Native text styles on the system font, in points: iOS body text is 17/22. Titles use the
- * font's own line spacing, written out so they don't inherit a smaller body line height.
+ * Native text styles on the system font, in points. Size carries the hierarchy: titles are
+ * heavier and tracked slightly tight, body text is calm and 17pt like iOS body text. Spread a
+ * style first and set the colour after it.
  */
 export const typeScale = {
-  title: { fontSize: 22, lineHeight: 26, fontWeight: fontWeight.semibold },
-  headline: { fontSize: 19, lineHeight: 23, fontWeight: fontWeight.semibold },
-  cardTitle: { fontSize: 17, lineHeight: 22, fontWeight: fontWeight.medium },
-  body: { fontSize: 17, lineHeight: 22 },
-  secondary: { fontSize: 15, lineHeight: 19 },
-  caption: { fontSize: 14, lineHeight: 18 },
+  /** A root screen's large title (Settings, the sign-in hero). */
+  display: { fontSize: 30, lineHeight: 36, fontWeight: fontWeight.bold, letterSpacing: -0.6 },
+  /** A profile name, a sheet's title. */
+  title: { fontSize: 24, lineHeight: 29, fontWeight: fontWeight.semibold, letterSpacing: -0.4 },
+  /** An empty state's title, a card's heading. */
+  headline: { fontSize: 20, lineHeight: 25, fontWeight: fontWeight.semibold, letterSpacing: -0.3 },
+  /** A header title, a row or card title that needs weight. */
+  cardTitle: { fontSize: 17, lineHeight: 22, fontWeight: fontWeight.semibold, letterSpacing: -0.2 },
+  /** Default text and row labels. */
+  body: { fontSize: 17, lineHeight: 24 },
+  /** A row's subtitle, helper text. */
+  secondary: { fontSize: 15, lineHeight: 20 },
+  /** A section label, a status pill. */
+  label: { fontSize: 13, lineHeight: 18, fontWeight: fontWeight.medium },
+  /** Small supporting text: a footer under a group, a chip's text. */
+  caption: { fontSize: 13, lineHeight: 18 },
+  /** Timestamps. */
   footnote: { fontSize: 12, lineHeight: 16 },
 } as const;
 
@@ -496,8 +552,9 @@ export function resolveAppearance(
   return preference;
 }
 
+/** The mobile palette; `webTokensForAppearance` is the web one. */
 export function tokensForAppearance(appearance: ResolvedAppearance): ColorTokens {
-  return appearance === "light" ? lightTokens : darkTokens;
+  return appearance === "light" ? mobileLightTokens : mobileDarkTokens;
 }
 
 /** The web and Electron palette; `tokensForAppearance` is the mobile one. */

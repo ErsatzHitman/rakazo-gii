@@ -14,18 +14,20 @@ import {
   messagingProviderName,
   messagingRequests,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useFocusEffect, useRouter } from "expo-router";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { selectedSpaceId, subscribeSpaceSelection } from "../../lib/api/api";
 import { currentSessionGeneration, subscribeSessionGeneration } from "../../lib/api/session";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import type { SaveSend } from "../../lib/query/query";
 import { formRead, rpcQuery, useSave } from "../../lib/query/query";
@@ -38,6 +40,7 @@ export default function MessagingSettings() {
   const { t } = useLingui();
   const router = useRouter();
   const styles = useThemedStyles(createStyles);
+  const sideInsets = useSideInsets();
   const session = useSyncExternalStore(subscribeSessionGeneration, currentSessionGeneration);
   const linkGuard = useMemo(() => createMessagingLinkGuard(linkScope, session), [session]);
   const issuingLink = useSyncExternalStore(linkGuard.subscribe, linkGuard.isPending);
@@ -287,26 +290,19 @@ export default function MessagingSettings() {
       );
     }
     return (
-      <MenuPickerMenu
-        label={t`Bot`}
-        choices={bots.map((bot) => ({
-          key: bot.id,
-          label: bot.name,
-          disabled: linkedBots.has(bot.id),
+      <MessagingRowMenu
+        label={accessibilityLabel}
+        title={t`Bot`}
+        actions={bots.map((bot) => ({
+          id: bot.id,
+          title: bot.name,
+          attributes: { disabled: linkedBots.has(bot.id) },
         }))}
-        value=""
         disabled={disabled}
-        onChange={(botId) => startLink(row, provider, botId)}
+        onAction={(botId) => startLink(row, provider, botId)}
       >
-        <View
-          accessible
-          accessibilityRole="button"
-          accessibilityLabel={accessibilityLabel}
-          accessibilityState={{ disabled }}
-        >
-          <Text style={[styles.link, disabled && styles.disabled]}>{label}</Text>
-        </View>
-      </MenuPickerMenu>
+        <Text style={styles.link}>{label}</Text>
+      </MessagingRowMenu>
     );
   };
   /** The code to send, right under the row that asked for it. */
@@ -333,7 +329,7 @@ export default function MessagingSettings() {
   ) => {
     const disabled = busy || issuingLink;
     return (
-      <RowOptions
+      <MessagingRowMenu
         label={optionsLabel(provider)}
         disabled={disabled}
         actions={[
@@ -411,7 +407,11 @@ export default function MessagingSettings() {
     ].some((rows) => rows.length > 0);
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <ScrollView
+      style={[styles.screen, sideInsets]}
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.content}
+    >
       {failure && !status ? (
         <ErrorState
           message={failure}
@@ -423,7 +423,9 @@ export default function MessagingSettings() {
           inline
         />
       ) : shownError ? (
-        <Text style={styles.error}>{shownError}</Text>
+        <Text accessibilityRole="alert" style={styles.error}>
+          {shownError}
+        </Text>
       ) : !loaded ? (
         <LoadingState />
       ) : !hasRows ? (
@@ -576,17 +578,20 @@ export default function MessagingSettings() {
     </ScrollView>
   );
 }
-/** A connected row's one control: an ellipsis opening a native menu of its actions. */
-function RowOptions({
+function MessagingRowMenu({
   label,
+  title,
   actions,
   disabled,
   onAction,
+  children,
 }: {
   label: string;
+  title?: string;
   actions: MenuAction[];
   disabled: boolean;
   onAction: (id: string) => void;
+  children?: ReactNode;
 }) {
   const menu = useRef<MenuComponentRef>(null);
   const colorScheme = useResolvedAppearance();
@@ -597,7 +602,10 @@ function RowOptions({
         ref={menu}
         colorScheme={colorScheme}
         actions={actions}
-        onPressAction={({ nativeEvent }) => onAction(nativeEvent.event)}
+        title={title}
+        onPressAction={({ nativeEvent }) => {
+          if (!disabled) onAction(nativeEvent.event);
+        }}
       >
         <View
           accessible
@@ -615,14 +623,16 @@ function RowOptions({
                 }
               : undefined
           }
-          style={styles.menuButton}
+          style={children ? styles.menuText : styles.menuButton}
         >
-          <NativeSymbol
-            ios="ellipsis"
-            android="ellipsis-horizontal"
-            size={20}
-            color={mobileTokens().mutedForeground}
-          />
+          {children ?? (
+            <NativeSymbol
+              ios="ellipsis"
+              android="ellipsis-horizontal"
+              size={20}
+              color={mobileTokens().mutedForeground}
+            />
+          )}
         </View>
       </MenuView>
     </View>
@@ -631,12 +641,25 @@ function RowOptions({
 
 function createStyles() {
   return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    actions: { flexDirection: "row", alignItems: "center", gap: 8 },
-    code: { color: native.label, paddingHorizontal: 16, paddingVertical: 12 },
-    link: { color: mobileTokens().link, fontSize: 16, fontWeight: "500" },
+    actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
+    code: {
+      color: native.label,
+      ...typeScale.secondary,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+    },
+    link: { color: native.label, ...typeScale.label },
     disabled: { opacity: 0.45 },
     menuButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-    error: { color: mobileTokens().destructive, padding: 12 },
+    menuText: {
+      minHeight: 44,
+      minWidth: 44,
+      justifyContent: "center",
+      alignItems: "center",
+      paddingHorizontal: 4,
+    },
+    error: { color: mobileTokens().destructive, ...typeScale.secondary, padding: 12 },
   });
 }

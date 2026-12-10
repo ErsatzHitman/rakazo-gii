@@ -6,11 +6,14 @@ import {
   OPENAI_COMPATIBLE_PROVIDER_ID,
   OrganizationModelConnectInputSchema,
 } from "@rakazo/contracts";
+import { modelMark } from "@rakazo/core";
 import { organizationProviderChoices } from "@rakazo/i18n/model-provider";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams } from "expo-router";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text } from "react-native";
-import { NativeSymbol } from "../../../components/native/native-symbol";
+import { AddRowMark, ModelTile } from "../../../components/models/model-row-marks";
 import {
   SettingsGroup,
   SettingsInputRow,
@@ -18,7 +21,7 @@ import {
 } from "../../../components/settings/settings-group";
 import { LoadFailure } from "../../../components/ui/load-failure";
 import { MenuPickerMenu } from "../../../components/ui/menu-picker";
-import { ErrorState, SkeletonList } from "../../../components/ui/screen-state";
+import { EmptyState, ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { errorText } from "../../../lib/api/user-error";
 import { mobileTokens } from "../../../lib/appearance/appearance";
 import { useSideInsets } from "../../../lib/layout/side-insets";
@@ -86,7 +89,6 @@ function Unavailable({
 function OrganizationModels({ spaceId }: { spaceId: string }) {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
-  const appearance = useResolvedAppearance();
   const sideInsets = useSideInsets();
   const read = rpcQuery("models/organizationConnections/available", undefined, spaceId);
   const query = useScreenQuery(read);
@@ -130,7 +132,8 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
     { key: "label" as const, label: t`Name` },
     { key: "apiKey" as const, label: t`API key` },
   ];
-  const providerName = providers.find((entry) => entry.id === provider)?.name;
+  const providerLabel = (id: string) => providers.find((entry) => entry.id === id)?.name;
+  const providerName = providerLabel(provider);
   const loadFailure =
     (query.error && !query.isFetching) || (catalog.error && !catalog.isFetching)
       ? (query.error ?? catalog.error)
@@ -165,42 +168,31 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
         // The list is still on screen, so a failed refresh stays a line above it.
         <LoadFailure message={errorText(loadFailure)} onRetry={retryLoad} />
       ) : null}
-      {!view && !loadFailure ? <SkeletonList rows={3} /> : null}
+      {!view && !loadFailure ? <SkeletonList rows={3} leading /> : null}
+      {view && view.connections.length === 0 && !view.canManage ? (
+        <EmptyState
+          inline
+          symbol={{ ios: "cpu", android: "hardware-chip-outline" }}
+          title={t`No shared models`}
+        />
+      ) : null}
       {view ? (
         <SettingsGroup accessibilityLabel={t`Models`}>
-          {view.connections.map((connection) =>
-            view.canManage ? (
-              <MenuView
-                key={connection.id}
-                shouldOpenOnLongPress
-                colorScheme={appearance}
-                actions={[
-                  {
-                    id: "remove",
-                    title: t`Remove`,
-                    image: "trash",
-                    attributes: { destructive: true, disabled: save.pending },
-                  },
-                ]}
-                onPressAction={() => confirmRemove(connection)}
-              >
-                <SettingsRow
-                  title={connection.label}
-                  accessibilityActions={[{ name: "remove", label: t`Remove` }]}
-                  onAccessibilityAction={() => confirmRemove(connection)}
-                />
-              </MenuView>
-            ) : (
-              <SettingsRow key={connection.id} title={connection.label} />
-            ),
-          )}
+          {view.connections.map((connection) => (
+            <ConnectionRow
+              key={connection.id}
+              title={connection.label}
+              detail={providerLabel(connection.provider)}
+              leading={<ModelTile mark={modelMark(connection)} />}
+              removing={save.pending}
+              onRemove={view.canManage ? () => confirmRemove(connection) : undefined}
+            />
+          ))}
           {adding || !view.canManage ? null : (
             <SettingsRow
               key="add"
               title={t`Add model`}
-              leading={
-                <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
-              }
+              leading={<AddRowMark />}
               disabled={save.pending || !catalog.data}
               accessibilityRole="button"
               onPress={() => {
@@ -224,6 +216,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
             <SettingsRow
               title={t`Provider`}
               value={providerName ?? t`Choose a provider`}
+              leading={provider ? <ModelTile mark={modelMark({ provider })} /> : undefined}
               chevron="down"
               accessibilityRole="button"
             />
@@ -252,11 +245,59 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
   );
 }
 
+/**
+ * One shared model. A manager removes it from its long-press menu. `leading` is a prop here so
+ * the group lines its separator up with the row's text.
+ */
+function ConnectionRow({
+  title,
+  detail,
+  leading,
+  removing,
+  onRemove,
+}: {
+  title: string;
+  detail?: string;
+  leading: ReactNode;
+  removing: boolean;
+  onRemove?: () => void;
+}) {
+  const { t } = useLingui();
+  const appearance = useResolvedAppearance();
+  const row = (
+    <SettingsRow
+      title={title}
+      detail={detail}
+      leading={leading}
+      accessibilityActions={onRemove ? [{ name: "remove", label: t`Remove` }] : undefined}
+      onAccessibilityAction={onRemove}
+    />
+  );
+  if (!onRemove) return row;
+  return (
+    <MenuView
+      shouldOpenOnLongPress
+      colorScheme={appearance}
+      actions={[
+        {
+          id: "remove",
+          title: t`Remove`,
+          image: "trash",
+          attributes: { destructive: true, disabled: removing },
+        },
+      ]}
+      onPressAction={onRemove}
+    >
+      {row}
+    </MenuView>
+  );
+}
+
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    error: { color: tokens.destructive, fontSize: 14 },
+    screen: { flex: 1, backgroundColor: native.page },
+    content: { width: "100%", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 28 },
+    error: { color: tokens.destructive, ...typeScale.secondary, paddingHorizontal: 16 },
   });
 }

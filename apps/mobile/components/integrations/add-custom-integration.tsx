@@ -4,12 +4,15 @@ import { useLingui } from "@lingui/react/macro";
 import type { McpSourcePreset } from "@rakazo/contracts";
 import type { ConnectionOwnerChoice } from "@rakazo/core";
 import { Text, TextInput, View } from "react-native";
+import { iconSize } from "../../lib/appearance/shape";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import type { ScreenHeaderMenuProps } from "../../lib/navigation/screen-header";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import { SettingsGroup } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
+import { BackPill } from "./back-pill";
 import { ConnectionOwnerPicker } from "./connection-owner-picker";
 import { createIntegrationsStyles } from "./integrations-styles";
 
@@ -41,7 +44,7 @@ export function AddCustomMenu({ label, items, onSelect }: ScreenHeaderMenuProps)
         accessibilityLabel={label}
         style={styles.addCustom}
       >
-        <NativeSymbol ios="plus" android="add" size={20} />
+        <NativeSymbol ios="plus" android="add" size={iconSize.circle} color={native.label} />
       </View>
     </MenuView>
   );
@@ -100,35 +103,37 @@ export function AddCustomForm({
 }) {
   const styles = useThemedStyles(createIntegrationsStyles);
   const { t } = useLingui();
+  const fieldProps = {
+    placeholderTextColor: native.tertiaryLabel,
+    style: styles.input,
+  } as const;
   return (
-    <View style={styles.catalogStack}>
-      <NativeActionButton fill={false} label={t`Back`} onPress={onClose} prominence="secondary" />
+    <View style={styles.detail}>
+      <BackPill onPress={onClose} />
       {adding === "github" ? (
-        <View testID="plugin-git-import" style={styles.card}>
+        <View testID="plugin-git-import" style={styles.stack}>
           <TextInput
+            {...fieldProps}
             value={gitUrl}
             onChangeText={setGitUrl}
             accessibilityLabel={t`Plugin GitHub URL`}
             placeholder="https://github.com/owner/plugin"
-            placeholderTextColor={native.tertiaryLabel}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
             maxLength={2048}
-            style={styles.input}
           />
-          <NativeActionButton
-            disabled={!gitUrl.trim()}
-            label={t`Preview`}
-            onPress={onPreviewGit}
-            prominence="secondary"
-          />
+          <NativeActionButton disabled={!gitUrl.trim()} label={t`Preview`} onPress={onPreviewGit} />
         </View>
       ) : null}
-      {sourceError ? <Text style={styles.error}>{sourceError}</Text> : null}
+      {sourceError ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {sourceError}
+        </Text>
+      ) : null}
       {adding === "source" && sourceKind ? (
-        <View style={styles.card}>
-          <Text style={styles.title}>
+        <View style={styles.stack}>
+          <Text accessibilityRole="header" style={styles.formTitle}>
             {sourcePreset
               ? t`Connect ${ph({ name: sourcePreset.name })}`
               : sourceKind === "mcp"
@@ -139,15 +144,15 @@ export function AddCustomForm({
           </Text>
           {!sourcePreset?.featured ? (
             <TextInput
+              {...fieldProps}
               value={name}
               onChangeText={setName}
               placeholder={t`Display name`}
-              placeholderTextColor={native.tertiaryLabel}
-              style={styles.input}
             />
           ) : null}
           {!sourcePreset?.url ? (
             <TextInput
+              {...fieldProps}
               value={url}
               onChangeText={setUrl}
               autoCapitalize="none"
@@ -160,45 +165,48 @@ export function AddCustomForm({
                     ? t`https://example.com/graphql`
                     : t`https://example.com/openapi.json`)
               }
-              placeholderTextColor={native.tertiaryLabel}
-              style={styles.input}
             />
           ) : null}
-          {organizationName ? (
-            <ConnectionOwnerPicker
-              organizationName={organizationName}
-              value={owner}
-              onChange={setOwner}
-            />
-          ) : null}
-          {!sourcePreset ? (
-            <MenuPicker
-              label={t`Authentication`}
-              plain
-              value={sourceAuth}
-              choices={[
-                { key: "none", label: t`No auth` },
-                { key: "bearer", label: t`Bearer` },
-                { key: "header", label: t`API key` },
-                ...(sourceKind === "mcp" ? [{ key: "oauth", label: t`OAuth` }] : []),
-              ]}
-              onChange={(key) => setSourceAuth(key as SourceAuth)}
-            />
+          {organizationName || !sourcePreset ? (
+            <SettingsGroup>
+              {organizationName ? (
+                <ConnectionOwnerPicker
+                  key="owner"
+                  organizationName={organizationName}
+                  value={owner}
+                  onChange={setOwner}
+                />
+              ) : null}
+              {!sourcePreset ? (
+                <MenuPicker
+                  key="auth"
+                  label={t`Authentication`}
+                  value={sourceAuth}
+                  choices={[
+                    { key: "none", label: t`No auth` },
+                    { key: "bearer", label: t`Bearer` },
+                    { key: "header", label: t`API key` },
+                    ...(sourceKind === "mcp" ? [{ key: "oauth", label: t`OAuth` }] : []),
+                  ]}
+                  onChange={(key) => setSourceAuth(key as SourceAuth)}
+                />
+              ) : null}
+            </SettingsGroup>
           ) : null}
           {sourceAuth === "header" ? (
             <TextInput
+              {...fieldProps}
               value={authHeader}
               onChangeText={setAuthHeader}
               autoCapitalize="none"
               autoCorrect={false}
               accessibilityLabel={t`API key header name`}
               placeholder="x-api-key"
-              placeholderTextColor={native.tertiaryLabel}
-              style={styles.input}
             />
           ) : null}
           {sourceAuth === "bearer" || sourceAuth === "header" ? (
             <TextInput
+              {...fieldProps}
               value={credential}
               onChangeText={setCredential}
               secureTextEntry
@@ -211,22 +219,22 @@ export function AddCustomForm({
                     ? t`API key`
                     : t`Bearer token`
               }
-              placeholderTextColor={native.tertiaryLabel}
-              style={styles.input}
             />
           ) : null}
           {sourcePreset?.credentialHelpUrl ? (
             <NativeActionButton
               fill={false}
               label={t`Create a personal access token`}
-              prominence="secondary"
+              prominence="quiet"
+              variant="text"
+              style={styles.centered}
               onPress={() => {
                 const helpUrl = sourcePreset.credentialHelpUrl;
                 if (helpUrl) void openExternalUrl(helpUrl);
               }}
             />
           ) : null}
-          <View style={styles.accountActions}>
+          <View style={styles.formActions}>
             <NativeActionButton
               busy={busy}
               label={
@@ -235,9 +243,13 @@ export function AddCustomForm({
                   : t`Verify and add`
               }
               onPress={onAdd}
-              prominence="secondary"
             />
-            <NativeActionButton label={t`Cancel`} onPress={onClose} prominence="secondary" />
+            <NativeActionButton
+              label={t`Cancel`}
+              onPress={onClose}
+              prominence="quiet"
+              style={styles.centered}
+            />
           </View>
         </View>
       ) : null}

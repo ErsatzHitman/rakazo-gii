@@ -2,11 +2,13 @@ import { useLingui } from "@lingui/react/macro";
 import type { AppIcon } from "@rakazo/contracts";
 import { APP_ICONS } from "@rakazo/contracts";
 import { appIconLabel } from "@rakazo/i18n/app-icon";
+import { typeScale } from "@rakazo/ui-tokens";
 import { Image, ScrollView, StyleSheet, Text } from "react-native";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { Checkmark } from "../../components/ui/row-accessories";
 import { APP_ICON_IMAGES, appIconRead, setAppIcon } from "../../lib/appearance/app-icon";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { queryClient, useSave } from "../../lib/query/query";
@@ -66,11 +68,11 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-    icon: { width: 40, height: 40, borderRadius: 9, borderCurve: "continuous" },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 8 },
+    icon: { ...shape.tile, borderWidth: StyleSheet.hairlineWidth, borderColor: native.separator },
     error: {
+      ...typeScale.secondary,
       color: tokens.destructive,
-      fontSize: 15,
       paddingHorizontal: 16,
       paddingVertical: 10,
     },

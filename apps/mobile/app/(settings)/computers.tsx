@@ -8,11 +8,13 @@ import {
 } from "@rakazo/contracts";
 import { writeSaved } from "@rakazo/core/query";
 import { computerName, computerSizeLabel } from "@rakazo/i18n/computer-usage";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { listUserDevices, removeUserDevice } from "../../lib/account/user-devices";
 import { errorText } from "../../lib/api/user-error";
@@ -115,6 +117,7 @@ export default function ComputersSettings() {
         key={computer.id}
         title={computerName(computer)}
         value={computerSizeLabel(size)}
+        leading={<RowIcon ios="cloud" android="cloud-outline" />}
         detail={resized === computer.id ? t`Applies on its next start.` : undefined}
         chevron={cloud?.canManage ? "down" : undefined}
         disabled={resize.pending}
@@ -151,7 +154,7 @@ export default function ComputersSettings() {
         {cloudComputers.length ? (
           <SettingsGroup label={t`Cloud computers`}>{cloudComputers.map(cloudRow)}</SettingsGroup>
         ) : null}
-        {!devices && !loadError && !removeError ? <SkeletonList rows={3} /> : null}
+        {!devices && !loadError && !removeError ? <SkeletonList rows={3} leading /> : null}
         {devices?.length === 0 && cloud !== undefined && cloudComputers.length === 0 ? (
           <EmptyState
             symbol={{ ios: "laptopcomputer", android: "laptop-outline" }}
@@ -171,6 +174,7 @@ export default function ComputersSettings() {
                   onPress={() => confirmRemove(device)}
                   title={device.name}
                   value={status}
+                  leading={<RowIcon ios="laptopcomputer" android="laptop-outline" />}
                 />
               );
             })}
@@ -197,7 +201,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    error: { color: tokens.destructive, fontSize: 15 },
+    content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 16 },
   });
 }

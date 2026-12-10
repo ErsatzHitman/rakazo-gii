@@ -22,11 +22,13 @@ import {
   pluginCategories,
 } from "@rakazo/core";
 import { pluginCategoryLabel } from "@rakazo/i18n/plugin-catalog";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddCustomForm, AddCustomMenu } from "../../components/integrations/add-custom-integration";
+import { CatalogGroup } from "../../components/integrations/catalog-group";
 import {
   ConnectedApps,
   ConnectionStatus,
@@ -48,7 +50,6 @@ import { EmptyState, ErrorState } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
 import { useLiveStream, useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
-import { dimOnPress } from "../../lib/appearance/press";
 import { loadChiefId } from "../../lib/chief/chief-id";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import {
@@ -73,8 +74,6 @@ export default function Integrations() {
   const { t } = useLingui();
   const focused = useIsFocused();
   useLiveStream(focused);
-  const { width } = useWindowDimensions();
-  const catalogColumns = width >= 480 ? 2 : 1;
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(CONNECTION_CATALOG_PAGE_SIZE);
   const [category, setCategory] = useState("");
@@ -213,8 +212,13 @@ export default function Integrations() {
   });
   const pending = accountPending ?? sourcePending;
   const loadFailure = catalogQuery.error ?? connectionsQuery.error;
-  const catalogError =
-    failure ?? (loadFailure ? errorText(loadFailure, t`Could not load integrations`) : null);
+  const catalogLoadError = loadFailure
+    ? errorText(loadFailure, t`Could not load integrations`)
+    : null;
+  const catalogError = failure ?? catalogLoadError;
+  const initialLoadError = screenQueries.every((read) => read.isError && read.data === undefined)
+    ? catalogLoadError
+    : null;
   const mcpError =
     mcpFailure ??
     (serversQuery.error ? errorText(serversQuery.error, t`Could not load MCP servers`) : null);
@@ -235,9 +239,12 @@ export default function Integrations() {
     useCallback(() => {
       focus.current = { shown: true, visit: focus.current.visit + 1 };
       let cancelled = false;
-      void loadChiefId().then((id) => {
-        if (!cancelled) setLastBotId(id);
-      });
+      void bestEffort(
+        "prefetch the integration's assistant",
+        loadChiefId().then((id) => {
+          if (!cancelled) setLastBotId(id);
+        }),
+      );
       return () => {
         cancelled = true;
         focus.current = { ...focus.current, shown: false };
@@ -363,13 +370,14 @@ export default function Integrations() {
         fill={false}
         label={connecting ? t`Working…` : t`Connect`}
         onPress={() => (organizationName ? openDetail(item) : connect(item))}
-        prominence="secondary"
+        prominence="quiet"
+        variant="text"
       />
     );
   }
 
-  /** A catalog app's row; `inGrid` sizes it as one cell of the catalog's columns. */
-  function renderCatalogTile(item: ConnectionCatalogItem, label: string, inGrid = true) {
+  /** A catalog app's row in a grouped card: its logo, its name, then Connect or how it stands. */
+  function renderCatalogTile(item: ConnectionCatalogItem, label: string) {
     const connected = itemConnected(item);
     const brandPlugin = pluginForApp.get(catalogItemKey(item));
     const body = (
@@ -398,7 +406,6 @@ export default function Integrations() {
         {renderCatalogActions(item, label)}
       </>
     );
-    const tileStyle = [styles.row, inGrid && catalogColumns === 2 ? styles.catalogCell : null];
     if (connected || brandPlugin) {
       return (
         <Pressable
@@ -407,14 +414,14 @@ export default function Integrations() {
           onPress={() =>
             brandPlugin ? openPlugin(managedPluginParams(brandPlugin, item)) : openDetail(item)
           }
-          style={dimOnPress(tileStyle)}
+          style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
         >
           {body}
         </Pressable>
       );
     }
     return (
-      <View key={catalogItemKey(item)} style={tileStyle}>
+      <View key={catalogItemKey(item)} style={styles.row}>
         {body}
       </View>
     );
@@ -445,11 +452,103 @@ export default function Integrations() {
     },
   });
 
+  const categoryPicker =
+    !detailItem && (categories.length >= 2 || category) ? (
+      <View style={styles.categoryRow}>
+        <Text style={styles.title}>{t`Category`}</Text>
+        <NativeMenuPicker
+          label={t`Category`}
+          choices={[
+            { key: "", label: t`All` },
+            ...categories.map((name) => ({
+              key: name,
+              label: pluginCategoryLabel(name),
+            })),
+          ]}
+          value={category}
+          onChange={(key) => {
+            setCategory(key);
+            setPluginCount(PLUGIN_PAGE_SIZE);
+          }}
+        />
+      </View>
+    ) : null;
+  const presetRows = directPresets
+    .filter(
+      ({ url }) =>
+        !url ||
+        !(showFeatured
+          ? addedEndpoints.has(url)
+          : savedServerMatches.some(({ endpoint }) => endpoint === url)),
+    )
+    .map((preset) => (
+      <View key={preset.id} style={styles.row}>
+        <ConnectorIcon name={preset.name} size={LOGO_SIZE} />
+        <Text numberOfLines={1} style={[styles.title, styles.grow]}>
+          {preset.name}
+        </Text>
+        {preset.url && addedEndpoints.has(preset.url) ? (
+          <Text style={styles.secondary}>{t`Added`}</Text>
+        ) : (
+          <NativeActionButton
+            fill={false}
+            label={t`Connect`}
+            accessibilityLabel={t`Connect ${ph({ name: preset.name })}`}
+            onPress={() => startAdding({ id: preset.id, label: preset.name, kind: "mcp", preset })}
+            prominence="quiet"
+            variant="text"
+          />
+        )}
+      </View>
+    ));
+  const featuredRows =
+    catalogReady && catalog.length > 0 && !category && showFeatured
+      ? featuredTiles.map((tile) => {
+          const item = tile.item;
+          if (!item && directPresets.some(({ name }) => name === tile.label)) return null;
+          const key = item ? catalogItemKey(item) : tile.id;
+          const disabled = tile.missing || !item;
+          if (item && !tile.missing) {
+            if (itemConnected(item)) return null;
+            return renderCatalogTile(item, tile.label);
+          }
+          return (
+            <View key={key} style={[styles.row, disabled ? styles.dimmed : null]}>
+              <ConnectorIcon logo={item?.logo} name={tile.label} size={LOGO_SIZE} />
+              <View style={styles.grow}>
+                <Text numberOfLines={1} style={styles.title}>
+                  {tile.label}
+                </Text>
+                {disabled ? (
+                  <Text style={styles.secondary}>{t`Not in the plugin catalog`}</Text>
+                ) : null}
+              </View>
+            </View>
+          );
+        })
+      : [];
+  const appRows =
+    catalogReady && catalog.length > 0 && !category
+      ? renderedApps.map((item) => renderCatalogTile(item, item.name))
+      : [];
+  const submitPlugin =
+    !detailItem && pluginsState !== "loading" ? (
+      <NativeActionButton
+        fill={false}
+        label={t`Submit a plugin`}
+        onPress={() => void openExternalUrl(SUBMIT_PLUGIN_URL)}
+        prominence="quiet"
+        size="compact"
+        style={styles.centered}
+        variant="text"
+      />
+    ) : null;
+
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
         style={sideInsets}
-        contentContainerStyle={[styles.content, page.content]}
+        contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
@@ -460,33 +559,17 @@ export default function Integrations() {
             onPreviewGit={() => openPlugin(gitImportParams(formProps.gitUrl))}
             busy={pending === "source"}
           />
+        ) : initialLoadError ? (
+          <>
+            <ErrorState message={initialLoadError} onRetry={retry} inline />
+            {submitPlugin}
+          </>
         ) : (
           <>
-            {!detailItem && (categories.length >= 2 || category) ? (
-              <View style={styles.categoryRow}>
-                <Text style={[styles.section, styles.grow]}>{t`Category`}</Text>
-                <NativeMenuPicker
-                  label={t`Category`}
-                  choices={[
-                    { key: "", label: t`All` },
-                    ...categories.map((name) => ({
-                      key: name,
-                      label: pluginCategoryLabel(name),
-                    })),
-                  ]}
-                  value={category}
-                  onChange={(key) => {
-                    setCategory(key);
-                    setPluginCount(PLUGIN_PAGE_SIZE);
-                  }}
-                />
-              </View>
-            ) : null}
-
             {!detailItem && !filtering ? (
               <ConnectedApps
                 connectedCatalog={connectedCatalog.map((item) =>
-                  renderCatalogTile(item, item.name, false),
+                  renderCatalogTile(item, item.name),
                 )}
                 connectorPlugins={connectorPlugins}
                 mcpServers={mcpServers}
@@ -501,8 +584,8 @@ export default function Integrations() {
                 onRetry={retry}
               />
             ) : null}
-            {!detailItem && savedServerMatches.length ? (
-              <View testID="connected-apps" style={styles.catalogStack}>
+            {!detailItem ? (
+              <CatalogGroup testID="connected-apps">
                 {savedServerMatches.map((server) => (
                   <SavedServerRow
                     key={server.id}
@@ -512,20 +595,23 @@ export default function Integrations() {
                     onAuthorize={authorizeMcp}
                   />
                 ))}
-              </View>
+              </CatalogGroup>
             ) : null}
+
+            {categoryPicker}
 
             {catalogError && !catalogReady && !failure ? (
               // Nothing to list yet: the failed first load is the catalog's whole content.
               <ErrorState message={catalogError} onRetry={retry} inline />
             ) : catalogError ? (
-              <View style={styles.catalogStack}>
-                <Text style={styles.error}>{catalogError}</Text>
+              <View style={styles.errorRow}>
+                <Text style={[styles.error, styles.grow]}>{catalogError}</Text>
                 <NativeActionButton
                   label={t`Retry`}
                   fill={false}
                   onPress={retry}
                   prominence="secondary"
+                  size="compact"
                 />
               </View>
             ) : null}
@@ -556,18 +642,14 @@ export default function Integrations() {
                     testID="integrations-loading"
                     accessibilityElementsHidden
                     importantForAccessibility="no-hide-descendants"
-                    style={catalogColumns === 2 ? styles.catalogGrid : styles.catalogStack}
+                    style={styles.group}
                   >
                     {Array.from({ length: 8 }, (_, index) => (
-                      <View
-                        key={index}
-                        style={[styles.row, catalogColumns === 2 ? styles.catalogCell : null]}
-                      >
+                      <View key={index} style={styles.row}>
                         <View style={styles.logoPlaceholder} />
                         <View style={styles.grow}>
                           <View style={styles.titlePlaceholder} />
                         </View>
-                        <View style={styles.pillPlaceholder} />
                       </View>
                     ))}
                   </View>
@@ -581,76 +663,11 @@ export default function Integrations() {
                   />
                 ) : null}
 
-                {directPresets
-                  .filter(
-                    ({ url }) =>
-                      !url ||
-                      !(showFeatured
-                        ? addedEndpoints.has(url)
-                        : savedServerMatches.some(({ endpoint }) => endpoint === url)),
-                  )
-                  .map((preset) => (
-                    <View key={preset.id} style={styles.row}>
-                      <ConnectorIcon name={preset.name} size={LOGO_SIZE} />
-                      <Text numberOfLines={1} style={[styles.title, styles.grow]}>
-                        {preset.name}
-                      </Text>
-                      {preset.url && addedEndpoints.has(preset.url) ? (
-                        <Text style={styles.secondary}>{t`Added`}</Text>
-                      ) : (
-                        <NativeActionButton
-                          fill={false}
-                          label={t`Connect`}
-                          accessibilityLabel={t`Connect ${ph({ name: preset.name })}`}
-                          onPress={() =>
-                            startAdding({ id: preset.id, label: preset.name, kind: "mcp", preset })
-                          }
-                          prominence="secondary"
-                        />
-                      )}
-                    </View>
-                  ))}
-
-                {catalogReady && catalog.length > 0 && !category ? (
-                  <View style={catalogColumns === 2 ? styles.catalogGrid : styles.catalogStack}>
-                    {showFeatured
-                      ? featuredTiles.map((tile) => {
-                          const item = tile.item;
-                          if (!item && directPresets.some(({ name }) => name === tile.label))
-                            return null;
-                          const key = item ? catalogItemKey(item) : tile.id;
-                          const disabled = tile.missing || !item;
-                          if (item && !tile.missing) {
-                            if (itemConnected(item)) return null;
-                            return renderCatalogTile(item, tile.label);
-                          }
-                          return (
-                            <View
-                              key={key}
-                              style={[
-                                styles.row,
-                                catalogColumns === 2 ? styles.catalogCell : null,
-                                disabled ? { opacity: 0.7 } : null,
-                              ]}
-                            >
-                              <ConnectorIcon logo={item?.logo} name={tile.label} size={LOGO_SIZE} />
-                              <View style={styles.grow}>
-                                <Text numberOfLines={1} style={styles.title}>
-                                  {tile.label}
-                                </Text>
-                                {disabled ? (
-                                  <Text style={styles.secondary}>
-                                    {t`Not in the plugin catalog`}
-                                  </Text>
-                                ) : null}
-                              </View>
-                            </View>
-                          );
-                        })
-                      : null}
-                    {renderedApps.map((item) => renderCatalogTile(item, item.name))}
-                  </View>
-                ) : null}
+                <CatalogGroup>
+                  {presetRows}
+                  {featuredRows}
+                  {appRows}
+                </CatalogGroup>
 
                 {noMatch && category ? (
                   <EmptyState
@@ -675,11 +692,15 @@ export default function Integrations() {
                 ) : null}
 
                 {!category && renderedApps.length < browseApps.length ? (
-                  <NativeActionButton
-                    label={t`Show more`}
-                    onPress={() => setVisibleCount((count) => count + CONNECTION_CATALOG_PAGE_SIZE)}
-                    prominence="secondary"
-                  />
+                  <View style={styles.centered}>
+                    <NativeActionButton
+                      label={t`Show more`}
+                      onPress={() =>
+                        setVisibleCount((count) => count + CONNECTION_CATALOG_PAGE_SIZE)
+                      }
+                      prominence="secondary"
+                    />
+                  </View>
                 ) : null}
 
                 <PluginSection
@@ -699,20 +720,10 @@ export default function Integrations() {
                     setPluginCount(PLUGIN_PAGE_SIZE);
                   }}
                   installedSources={installedSources}
-                  columns={catalogColumns}
                   onOpenPlugin={openPlugin}
                   renderAppTile={(item) => renderCatalogTile(item, item.name)}
                 />
-                {pluginsState !== "loading" ? (
-                  <NativeActionButton
-                    fill={false}
-                    label={t`Submit a plugin`}
-                    onPress={() => void openExternalUrl(SUBMIT_PLUGIN_URL)}
-                    prominence="quiet"
-                    size="compact"
-                    variant="text"
-                  />
-                ) : null}
+                {submitPlugin}
               </>
             )}
           </>
@@ -721,7 +732,3 @@ export default function Integrations() {
     </SafeAreaView>
   );
 }
-
-const page = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
-});

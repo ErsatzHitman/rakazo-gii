@@ -1,11 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { TICKET_TITLE_MAX_LENGTH } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { fieldFocusRing, shape } from "../lib/appearance/shape";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { announceToScreenReader } from "../lib/native/announce";
 import { native, useThemedStyles } from "../lib/native/native";
@@ -20,6 +22,7 @@ export default function NewTicketScreen() {
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const [title, setTitle] = useState("");
+  const [focused, setFocused] = useState(false);
   const bots = useScreenQuery(rpcQuery("bots/list"));
   const owner = bots.data?.[0];
   const listRead = rpcQuery("tickets/list", {});
@@ -61,11 +64,13 @@ export default function NewTicketScreen() {
           autoFocus
           editable={!creation.pending}
           maxLength={TICKET_TITLE_MAX_LENGTH}
+          onBlur={() => setFocused(false)}
           onChangeText={setTitle}
+          onFocus={() => setFocused(true)}
           placeholder={t`Title`}
           placeholderTextColor={native.tertiaryLabel}
           returnKeyType="done"
-          style={styles.input}
+          style={[styles.input, focused && styles.focused]}
           value={title}
         />
         {error ? (
@@ -81,14 +86,20 @@ export default function NewTicketScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 16, gap: 14 },
+    content: { padding: 16, gap: 10 },
     input: {
-      borderRadius: 12,
-      backgroundColor: native.fill,
+      ...shape.field,
+      backgroundColor: native.groupedCell,
       color: native.label,
-      padding: 14,
-      fontSize: 17,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      // No line height: Android draws a single-line field's text off centre with one.
+      fontSize: typeScale.body.fontSize,
+      // The ring's width is always reserved, so focusing never shifts the text.
+      borderWidth: fieldFocusRing,
+      borderColor: "transparent",
     },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
+    focused: { borderColor: mobileTokens().foreground },
+    error: { color: mobileTokens().destructive, ...typeScale.caption, paddingHorizontal: 16 },
   });
 }

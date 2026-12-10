@@ -1,6 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { ChatMarkdown, MarkdownLongPressContext, withBlockMentions } from "@rakazo/chat-ui/native";
+import { MarkdownLongPressContext, withBlockMentions } from "@rakazo/chat-ui/native";
 import type { LoginFieldInput, MessageBlock } from "@rakazo/contracts";
 import { isAttachmentAudioMimeType } from "@rakazo/contracts";
 import type { ChildBotBlock, PeerExchange } from "@rakazo/core";
@@ -20,6 +20,7 @@ import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mob
 import { blockText } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { openMobileArtifact } from "../../lib/artifacts/artifact-open";
 import { allowsSpace } from "../../lib/cards/ask-action-label";
@@ -62,9 +63,9 @@ import { ImageAttachmentDeck } from "../media/image-attachment-deck";
 import { InlineImageAttachment } from "../media/inline-image-attachment";
 import { MessageMentions } from "../messages/bot-mention";
 import { MessageCaption } from "../messages/message-caption";
-import { NativeSymbol } from "../native/native-symbol";
 import { AskBlock } from "./ask-block";
 import { ChartCard } from "./chart-card";
+import { AgentEventLine, ChannelMessageLine } from "./event-line";
 import { McpAppCard } from "./mcp-app-card";
 import type { MessageRowActions } from "./message-row";
 import { PeerReceiptLine } from "./peer-receipt-line";
@@ -375,7 +376,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     const from = botDisplayName(members, bots, handoff.fromBotId) ?? t`bot`;
     const to = botDisplayName(members, bots, handoff.toBotId) ?? t`bot`;
     return (
-      <AgentEventLabel
+      <AgentEventLine
         actionProps={actionProps}
         label={t`${from} messaged ${to}`}
         detail={handoff.text}
@@ -415,17 +416,12 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   );
   if (channelMessage) {
     return (
-      <Pressable
-        {...actionProps}
-        style={{ width: "100%", paddingVertical: 4, alignItems: "center" }}
-      >
-        <Text style={{ color: tokens.mutedForeground, fontSize: 12, textAlign: "center" }}>
-          {messagingProviderLabel(channelMessage.provider, channelMessage.transport)}
-        </Text>
-        <Text style={{ color: tokens.mutedForeground, fontSize: 13.5, textAlign: "center" }}>
-          {channelMessage.fromLabel}: {channelMessage.text}
-        </Text>
-      </Pressable>
+      <ChannelMessageLine
+        source={messagingProviderLabel(channelMessage.provider, channelMessage.transport)}
+        from={channelMessage.fromLabel}
+        text={channelMessage.text}
+        actionProps={actionProps}
+      />
     );
   }
   const routineEvents = message.blocks.filter(
@@ -481,10 +477,10 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
           style={{
             // No percentage width: the iOS menu host has no definite width to resolve it against.
             maxWidth: 576,
-            borderRadius: 18,
+            ...shape.card,
             backgroundColor: askBlock.outgoingDraft ? undefined : tokens.card,
-            paddingHorizontal: askBlock.outgoingDraft ? 0 : 16,
-            paddingVertical: askBlock.outgoingDraft ? 0 : 14,
+            paddingHorizontal: askBlock.outgoingDraft ? 0 : 18,
+            paddingVertical: askBlock.outgoingDraft ? 0 : 16,
           }}
         >
           {askBlock.outgoingDraft ? (
@@ -640,22 +636,24 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     const hasInlineImages = attachments.some(
       (group) => group.kind === "pictures" || isInlineImageBlock(group.attachment),
     );
-    const bubbleStyle = {
+    // A person's files share their bubble; a bot's caption is prose and each file its own card.
+    const prose = message.role === "bot";
+    const fileBubble = {
       maxWidth: "100%",
-      borderRadius: 20,
-      backgroundColor: outgoing ? tokens.chatUser : tokens.muted,
-      paddingHorizontal: 14,
+      borderRadius: shape.bubble.borderRadius,
+      borderCurve: shape.bubble.borderCurve,
+      backgroundColor: prose ? tokens.card : outgoing ? tokens.chatUser : tokens.muted,
+      paddingHorizontal: 16,
       paddingVertical: 12,
       gap: 8,
     } as const;
+    const separate = hasInlineImages || prose;
     return (
-      <View style={hasInlineImages ? { maxWidth: "100%", gap: 8 } : bubbleStyle}>
+      <View style={separate ? { maxWidth: "100%", gap: 8 } : fileBubble}>
         {(showSpeaker && speaker) || caption ? (
-          <View style={hasInlineImages ? bubbleStyle : undefined}>
+          <View style={prose ? { gap: 4 } : hasInlineImages ? fileBubble : undefined}>
             {showSpeaker && speaker ? (
-              <Text
-                style={{ color: speakerColor ?? tokens.mutedForeground, ...typeScale.footnote }}
-              >
+              <Text style={{ color: speakerColor ?? tokens.mutedForeground, ...typeScale.label }}>
                 {speaker}
               </Text>
             ) : null}
@@ -684,9 +682,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
           ) : (
             <View
               key={`${group.attachment.artifactId ?? group.attachment.name ?? group.attachment.kind}-${group.index}`}
-              style={
-                hasInlineImages && !isInlineImageBlock(group.attachment) ? bubbleStyle : undefined
-              }
+              style={separate && !isInlineImageBlock(group.attachment) ? fileBubble : undefined}
             >
               {group.attachment.kind === "image" ? (
                 isInlineImageBlock(group.attachment) ? (
@@ -859,6 +855,20 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
 
 const OPEN_BOT_ACTION = "open-bot:";
 
+/** A bot's reply reads as prose straight on the canvas, without a surface of its own. */
+const proseStyle = { flexShrink: 1, minWidth: 0, maxWidth: "100%", paddingVertical: 2 } as const;
+
+/** A person's turn: a soft bubble, theirs on the received fill and yours on the chat fill. */
+const bubbleStyle = {
+  flexShrink: 1,
+  minWidth: 0,
+  maxWidth: "100%",
+  paddingHorizontal: 16,
+  paddingVertical: 10,
+  borderRadius: shape.bubble.borderRadius,
+  borderCurve: shape.bubble.borderCurve,
+} as const;
+
 function MessageTextCard({
   message,
   outgoing,
@@ -911,21 +921,17 @@ function MessageTextCard({
         else actionProps.onAccessibilityAction?.(event);
       }}
       onLongPress={doubleTapSurface ? undefined : actionProps.onLongPress}
-      style={{
-        flexShrink: 1,
-        minWidth: 0,
-        maxWidth: "100%",
-        backgroundColor: outgoing ? tokens.chatUser : tokens.muted,
-        paddingHorizontal: 14,
-        paddingVertical: 9,
-        borderRadius: 20,
-      }}
+      style={
+        message.role === "bot"
+          ? proseStyle
+          : { ...bubbleStyle, backgroundColor: outgoing ? tokens.chatUser : tokens.muted }
+      }
     >
       {speaker ? (
         <Text
           style={{
             color: speakerColor ?? tokens.mutedForeground,
-            ...typeScale.footnote,
+            ...typeScale.label,
             marginBottom: 4,
           }}
         >
@@ -941,60 +947,5 @@ function MessageTextCard({
         streaming={message.id.startsWith("progress:")}
       />
     </Surface>
-  );
-}
-
-function AgentEventLabel({
-  label,
-  detail,
-  expanded,
-  onToggle,
-  actionProps,
-}: {
-  label: string;
-  detail?: string;
-  expanded: boolean;
-  onToggle: () => void;
-  actionProps: MessageActionProps;
-}) {
-  const colorScheme = useResolvedAppearance();
-  const tokens = mobileTokens();
-  const { t } = useLingui();
-  return (
-    <Pressable
-      {...actionProps}
-      onPress={onToggle}
-      accessibilityRole="button"
-      accessibilityLabel={expanded ? t`Hide ${label}` : t`Show ${label}`}
-      style={{ width: "100%", paddingVertical: 4, alignItems: "center" }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <NativeSymbol
-          ios="arrow.left.arrow.right"
-          android="swap-horizontal"
-          size={12}
-          color={tokens.mutedForeground}
-        />
-        <Text style={{ color: tokens.mutedForeground, fontSize: 13.5, textAlign: "center" }}>
-          {label}
-        </Text>
-      </View>
-      {expanded && detail ? (
-        <View
-          style={{
-            width: "100%",
-            marginTop: 6,
-            borderRadius: 14,
-            backgroundColor: tokens.card,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-          }}
-        >
-          <ChatMarkdown palette={tokens} colorScheme={colorScheme}>
-            {detail}
-          </ChatMarkdown>
-        </View>
-      ) : null}
-    </Pressable>
   );
 }

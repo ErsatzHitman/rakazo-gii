@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setComposerEnterToSendPreference } from "../../lib/composer/composer-enter-to-send-preference";
 import { settleComposer } from "../../lib/thread/send/thread-feedback";
 import { useThreadMentionCatalog } from "../../lib/thread/thread-mention-catalog";
+import { ComposerAccessory } from "./composer-accessory";
 import type { ThreadComposerHandle } from "./thread-composer";
 import { ThreadComposer } from "./thread-composer";
 
@@ -24,6 +25,10 @@ const input = vi.hoisted(() => ({
 const mentionApi = vi.hoisted(() => ({ rpc: vi.fn(), capture: vi.fn(), generation: 1 }));
 vi.mock("./composer-action-swap", () => ({
   ComposerActionSwap: ({ children }: { children: ReactNode }) => children,
+}));
+vi.mock("./composer-tool-row", () => ({
+  ComposerToolRow: ({ children, style }: { children: ReactNode; style?: object }) =>
+    createElement("div", { "data-style": JSON.stringify(style) }, children),
 }));
 vi.mock("../../lib/api/api", () => ({
   rpc: mentionApi.rpc,
@@ -97,12 +102,25 @@ vi.mock("react-native", () => {
     children,
     testID,
     style,
+    accessibilityRole,
+    accessibilityLabel,
   }: {
     children?: ReactNode;
     testID?: string;
     style?: object;
+    accessibilityRole?: string;
+    accessibilityLabel?: string;
   }) =>
-    createElement("div", { "data-testid": testID, "data-style": JSON.stringify(style) }, children);
+    createElement(
+      "div",
+      {
+        "data-testid": testID,
+        "data-style": JSON.stringify(style),
+        role: accessibilityRole,
+        "aria-label": accessibilityLabel,
+      },
+      children,
+    );
   return {
     AppState: {
       addEventListener: (_type: string, listener: (state: string) => void) => {
@@ -110,6 +128,7 @@ vi.mock("react-native", () => {
         return { remove: () => appState.listeners.delete(listener) };
       },
     },
+    I18nManager: { isRTL: false },
     useWindowDimensions: () => dimensions,
     View: Surface,
     ActivityIndicator: () => null,
@@ -1527,6 +1546,25 @@ describe("thread composer isolation", () => {
     expect(dictation.finish).not.toHaveBeenCalled();
   });
 
+  it("exposes transcription as progress after recording stops", () => {
+    dictation.status = "transcribing";
+    render();
+
+    expect(
+      container.querySelector('[role="progressbar"][aria-label="Transcribing…"]'),
+    ).not.toBeNull();
+    expect(container.querySelector(labelled("Stop dictating"))).toBeNull();
+  });
+
+  it("sends an attachment-only draft from the same primary control as text", () => {
+    render({ attachmentIds: ["attachment-1"] });
+
+    expect(container.querySelector(labelled("Call"))).toBeNull();
+    expect(sendButton().disabled).toBe(false);
+    act(() => sendButton().click());
+    expect(props.send).toHaveBeenCalledOnce();
+  });
+
   it("drops the words a discarded dictation added", () => {
     type("Note");
     press("Dictate");
@@ -1586,22 +1624,19 @@ describe("thread composer isolation", () => {
     },
   );
 
-  it("insets the call and send pills equally from the capsule's bottom and trailing edges", () => {
+  it("insets the call and send circles equally from the card's bottom and trailing edges", () => {
     const style = (element: Element) => JSON.parse((element as HTMLElement).dataset.style!);
     for (const label of ["Call", "Send"]) {
       if (label === "Send") type("Hello");
       const button = container.querySelector(`button[aria-label="${label}"]`)!;
-      const pill = style(button.querySelector("[data-glass]")!);
-      const capsule = style(button.closest('[data-glass="roundedRectangle"]')!);
-      const inset = (capsule.minHeight - pill.height) / 2;
-      expect(style(button).marginBottom).toBe(inset);
-      expect(capsule.paddingEnd).toBe(inset);
+      const card = style(button.closest('[data-glass="roundedRectangle"]')!);
+      expect(style(button).marginBottom).toBeUndefined();
+      expect(card.paddingEnd).toBe(card.paddingBottom);
     }
   });
 
   it("keeps right-to-left text clear of the call and send buttons", () => {
-    const style = (element: Element) => JSON.parse((element as HTMLElement).dataset.style!);
-    // Right-to-left text runs up to the field's trailing edge, right next to the pill.
+    // Right-to-left text runs up to the field's trailing edge; the buttons sit in a row under it.
     for (const [label, draft] of [
       ["Call", ""],
       ["Send", "אבג"],
@@ -1609,8 +1644,23 @@ describe("thread composer isolation", () => {
     ] as const) {
       type(draft);
       const button = container.querySelector(`button[aria-label="${label}"]`)!;
-      // The text and the trailing buttons share a row that keeps space between them.
-      expect(style(button.parentElement!).columnGap).toBeGreaterThan(0);
+      expect(button.parentElement!.contains(field())).toBe(false);
     }
+  });
+
+  it("shows the reply and attachments it is given inside the card, above the text", () => {
+    act(() =>
+      root.render(
+        <ComposerAccessory value={createElement("div", { "data-testid": "accessory" })}>
+          <ThreadComposer ref={composer} {...props} />
+        </ComposerAccessory>,
+      ),
+    );
+    const accessory = container.querySelector('[data-testid="accessory"]')!;
+    const card = accessory.closest('[data-glass="roundedRectangle"]')!;
+    expect(card.contains(field())).toBe(true);
+    expect(accessory.compareDocumentPosition(field()) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 });

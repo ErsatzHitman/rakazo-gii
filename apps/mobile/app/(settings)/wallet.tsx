@@ -12,6 +12,7 @@ import {
 import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
+import { native, useThemedStyles } from "../../lib/native/native";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { accountRpcQuery, formRead, queryClient, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
@@ -25,6 +26,7 @@ export default function WalletSettings() {
   const { t } = useLingui();
   const sideInsets = useSideInsets();
   const stacked = useStackedSettings();
+  const styles = useThemedStyles(createStyles);
   // Connect, cancel and disconnect are offered from the status on screen, so each visit reads it
   // afresh. Returning from the provider's page reads again, which also finishes the sign-in.
   const statusRead = formRead(accountRpcQuery("paymentWallet/status"));
@@ -74,7 +76,7 @@ export default function WalletSettings() {
 
   return (
     <ScrollView
-      style={sideInsets}
+      style={[styles.screen, sideInsets]}
       contentContainerStyle={[styles.content, stacked && styles.compactContent]}
       contentInsetAdjustmentBehavior="automatic"
     >
@@ -105,7 +107,8 @@ export default function WalletSettings() {
           {status.status === "connecting" ? (
             <>
               <SettingsRow
-                accessibilityRole="button"
+                accessibilityRole="link"
+                accessibilityLabel={t`Open ${ph({ name: provider.name })}`}
                 chevron="right"
                 disabled={pending}
                 onPress={() => void openExternalUrl(status.verificationUrl)}
@@ -139,7 +142,10 @@ export default function WalletSettings() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-  compactContent: { paddingHorizontal: 8 },
-});
+function createStyles() {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: native.groupedPage },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    compactContent: { paddingHorizontal: 8 },
+  });
+}

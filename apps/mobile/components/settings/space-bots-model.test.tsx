@@ -29,6 +29,7 @@ vi.mock("../../lib/native/native", () => ({
   native: {},
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
+vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("./settings-group", () => ({
   SettingsGroup: ({ children, footer }: { children?: ReactNode; footer?: string }) => (
     <div>

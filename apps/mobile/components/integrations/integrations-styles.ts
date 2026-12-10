@@ -1,121 +1,157 @@
+import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { native } from "../../lib/native/native";
+import { glassFallbackStyle } from "../native/glass-surface-style";
 
-export const LOGO_SIZE = 32;
+/** A logo or type tile at the start of a catalog row. */
+export const LOGO_SIZE = shape.tile.width;
+const ROW_GAP = 12;
+/** Where a catalog row's text starts, past its tile; separators between rows start there too. */
+export const ROW_TEXT_INSET = shape.row.paddingHorizontal + LOGO_SIZE + ROW_GAP;
 
 /** Styles shared by the integrations screen and its parts. */
 export function createIntegrationsStyles() {
-  const destructive = mobileTokens().destructive;
+  const tokens = mobileTokens();
   return StyleSheet.create({
-    connectionStatus: { flexDirection: "row", alignItems: "center", gap: 4 },
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 20, gap: 14 },
-    explanation: { color: native.secondaryLabel, fontSize: 14, lineHeight: 20 },
-    section: { color: native.secondaryLabel, fontSize: 14, fontWeight: "600", marginTop: 2 },
-    card: { padding: 16, borderRadius: 16, backgroundColor: native.fill, gap: 12 },
-    input: {
-      minHeight: 48,
-      borderRadius: 12,
-      backgroundColor: native.fillPressed,
-      color: native.label,
-      paddingHorizontal: 14,
-      fontSize: 15,
-    },
-    catalogGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    catalogStack: { gap: 8 },
-    catalogCell: { flexGrow: 1, flexBasis: "47%", maxWidth: "49%" },
-    row: {
-      minHeight: 56,
-      paddingHorizontal: 12,
-      paddingVertical: 12,
-      borderRadius: 14,
-      backgroundColor: native.fill,
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 24 },
+    /** A label and the card under it. */
+    section: { gap: 8 },
+    sectionLabel: { color: native.secondaryLabel, ...typeScale.label, paddingStart: 16 },
+    sectionHeader: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
+      justifyContent: "space-between",
+      gap: 12,
+      paddingEnd: 16,
     },
-    logoPlaceholder: {
-      width: LOGO_SIZE,
-      height: LOGO_SIZE,
-      borderRadius: 10,
-      backgroundColor: native.fillPressed,
+    /** One borderless card holding a list of rows. */
+    group: { ...shape.card, overflow: "hidden", backgroundColor: native.groupedCell },
+    separator: {
+      height: StyleSheet.hairlineWidth * 2,
+      marginStart: ROW_TEXT_INSET,
+      backgroundColor: native.separator,
     },
-    titlePlaceholder: {
-      width: "65%",
-      height: 14,
-      borderRadius: 4,
-      backgroundColor: native.fillPressed,
+    /** A row inside a group: tile, title and detail, then its trailing action or state. */
+    row: {
+      ...shape.row,
+      paddingVertical: 10,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: ROW_GAP,
     },
-    pillPlaceholder: {
-      width: 52,
-      height: 30,
-      borderRadius: 15,
-      backgroundColor: native.fillPressed,
+    rowPressed: { backgroundColor: native.fillPressed },
+    rowLink: {
+      flex: 1,
+      minWidth: 0,
+      alignSelf: "stretch",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: ROW_GAP,
     },
-    grow: { flex: 1, gap: 3, minWidth: 0 },
-    title: { color: native.label, fontSize: 15, fontWeight: "600" },
-    secondary: { color: native.secondaryLabel, fontSize: 13 },
-    inlineLink: { color: native.label, fontSize: 13, textDecorationLine: "underline" },
-    pressed: { backgroundColor: native.fillPressed },
-    rowLink: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
+    /** A card for a form or a block of controls. */
+    card: { ...shape.card, padding: 16, gap: 12, backgroundColor: native.groupedCell },
+    stack: { gap: 12 },
+    input: {
+      ...shape.field,
+      backgroundColor: native.groupedCell,
+      color: native.label,
+      paddingHorizontal: 16,
+      fontSize: typeScale.body.fontSize,
+    },
+    grow: { flex: 1, gap: 2, minWidth: 0 },
+    title: { color: native.label, ...typeScale.body },
+    secondary: { color: native.secondaryLabel, ...typeScale.secondary },
+    inlineLink: {
+      color: native.label,
+      ...typeScale.secondary,
+      textDecorationLine: "underline",
+    },
+    link: { color: native.label, ...typeScale.secondary, fontWeight: fontWeight.semibold },
+    error: { color: tokens.destructive, ...typeScale.secondary },
+    /** A failure and its Retry, beside the list it is about. */
+    errorRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
     dimmed: { opacity: 0.6 },
+    connectionStatus: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
+    logoPlaceholder: { ...shape.tile, backgroundColor: native.fillPressed },
+    titlePlaceholder: {
+      width: "55%",
+      height: 14,
+      borderRadius: 7,
+      backgroundColor: native.fillPressed,
+    },
+    /** The filter over the browse list: one row on its own card. */
     categoryRow: {
+      ...shape.card,
+      ...shape.row,
+      backgroundColor: native.groupedCell,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
     },
-    sectionHeader: {
-      marginTop: 10,
+    centered: { alignSelf: "center" },
+    // An open app.
+    detail: { gap: 24 },
+    backPill: {
+      ...glassFallbackStyle(tokens),
+      ...shape.pill,
+      alignSelf: "flex-start",
+      minHeight: 40,
+      paddingStart: 10,
+      paddingEnd: 16,
       flexDirection: "row",
       alignItems: "center",
-      justifyContent: "space-between",
+      gap: 4,
     },
-    sectionTitle: { color: native.label, fontSize: 16, fontWeight: "600" },
-    accountActions: {
-      flexDirection: "row",
-      flexWrap: "wrap",
-      alignItems: "center",
-      gap: 8,
-    },
-    accountRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 8,
-    },
+    backLabel: { color: native.label, ...typeScale.secondary, fontWeight: fontWeight.medium },
+    hero: { alignItems: "center", gap: 12, paddingTop: 4 },
+    heroTitle: { color: native.label, ...typeScale.title, textAlign: "center" },
+    formTitle: { color: native.label, ...typeScale.headline, paddingHorizontal: 4 },
+    formActions: { gap: 4, marginTop: 8 },
     accountLabel: {
       flex: 1,
       minHeight: 36,
-      borderRadius: 10,
-      backgroundColor: native.fillPressed,
+      paddingVertical: 0,
       color: native.label,
-      paddingHorizontal: 10,
-      fontSize: 13,
+      fontSize: typeScale.body.fontSize,
     },
-    link: { color: native.label, fontSize: 14, fontWeight: "600" },
-    error: { color: destructive, fontSize: 14 },
-    detail: { gap: 14 },
-    detailHeader: {
+    accountActions: { flexDirection: "row", alignItems: "center", gap: 12 },
+    // Tool permissions.
+    toolsToggle: {
+      ...shape.row,
+      paddingVertical: 10,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
     },
-    detailTitleRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
-    backButton: { paddingVertical: 4 },
-    detailTitle: { flex: 1, color: native.label, fontSize: 17, fontWeight: "600" },
-    toolsToggle: {
+    toolRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      gap: 8,
+      gap: 12,
+      minHeight: 44,
     },
-    toolsBody: { gap: 8, paddingTop: 4 },
-    toolSummary: { flex: 1, minWidth: 0 },
+    toolsBody: { paddingStart: 16, paddingEnd: 8, paddingBottom: 8, gap: 4 },
+    toolSummary: { flex: 1, minWidth: 0, gap: 2 },
+    /** A line under a card, lined up with its rows' text. */
+    note: { paddingHorizontal: 16 },
     toolPicker: { width: 100 },
-    toolName: { color: native.label, fontSize: 14 },
-    addCustom: { padding: 12 },
+    toolName: { color: native.label, ...typeScale.body },
+    toolSeparator: {
+      height: StyleSheet.hairlineWidth * 2,
+      marginStart: shape.row.paddingHorizontal,
+      backgroundColor: native.separator,
+    },
+    /** The header's Add menu where no native bar item draws it: a floating glass circle. */
+    addCustom: {
+      ...shape.circle,
+      ...glassFallbackStyle(tokens),
+      alignItems: "center",
+      justifyContent: "center",
+    },
   });
 }

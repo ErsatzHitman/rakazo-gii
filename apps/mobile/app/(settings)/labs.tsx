@@ -8,6 +8,8 @@ import {
   SettingsSwitch,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import type { RowSymbol } from "../../components/ui/row-accessories";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { useThemedStyles } from "../../lib/native/native";
@@ -21,8 +23,12 @@ export default function Labs() {
   const { t } = useLingui();
   const styles = useThemedStyles(createSettingsPageStyles);
   const stacked = useStackedSettings();
-  const copy: Record<LabFeature, { title: string; detail: string }> = {
-    board: { title: t`Board`, detail: t`A kanban board of tickets your bots can work on` },
+  const copy: Record<LabFeature, { title: string; detail: string; icon: RowSymbol }> = {
+    board: {
+      title: t`Board`,
+      detail: t`A kanban board of tickets your bots can work on`,
+      icon: { ios: "rectangle.split.3x1", android: "grid-outline" },
+    },
   };
   const meRead = accountRpcQuery("me");
   const me = useScreenQuery(meRead).data;
@@ -57,6 +63,9 @@ export default function Labs() {
                 key={feature}
                 label={copy[feature].title}
                 detail={copy[feature].detail}
+                leading={
+                  <RowIcon ios={copy[feature].icon.ios} android={copy[feature].icon.android} />
+                }
                 value={labs.includes(feature)}
                 disabled={change.pending}
                 onChange={(enabled) => toggle(feature, enabled)}

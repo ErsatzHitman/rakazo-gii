@@ -12,29 +12,37 @@ import { useLingui } from "@lingui/react/macro";
 import { View } from "react-native";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 
+/** The compact close circle, with its 44pt tap target spilling evenly past both sides. */
+const SHEET_CLOSE_SIZE = 36;
+const TARGET = 44;
+
 export function SheetCloseButton({ onPress }: { onPress: () => void }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   return (
-    <View style={{ width: 30, height: 44 }}>
+    <View style={{ width: SHEET_CLOSE_SIZE, height: TARGET }}>
       <Host
         colorScheme={useResolvedAppearance()}
         ignoreSafeArea="container"
-        style={{ width: 44, height: 44, transform: [{ translateX: -7 }] }}
+        style={{
+          width: TARGET,
+          height: TARGET,
+          transform: [{ translateX: -(TARGET - SHEET_CLOSE_SIZE) / 2 }],
+        }}
       >
         <Button onPress={onPress} modifiers={[buttonStyle("plain"), accessibilityLabel(t`Close`)]}>
           <ZStack
             modifiers={[
-              frame({ width: 30, height: 30 }),
-              background(tokens.accent, shapes.circle()),
-              frame({ width: 44, height: 44 }),
+              frame({ width: SHEET_CLOSE_SIZE, height: SHEET_CLOSE_SIZE }),
+              background(tokens.secondary, shapes.circle()),
+              frame({ width: TARGET, height: TARGET }),
             ]}
           >
             <Image
               systemName="xmark"
               modifiers={[
-                font({ size: 13, weight: "semibold" }),
-                foregroundStyle(tokens.mutedForeground),
+                font({ size: 15, weight: "semibold" }),
+                foregroundStyle(tokens.foreground),
               ]}
             />
           </ZStack>

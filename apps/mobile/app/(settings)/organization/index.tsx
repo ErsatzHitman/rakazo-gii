@@ -1,15 +1,18 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { canDeleteOrganization, canManageOrganizationMembers } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { InitialAvatar } from "../../../components/settings/initial-avatar";
 import {
   SettingsGroup,
   SettingsInputRow,
   SettingsRow,
 } from "../../../components/settings/settings-group";
+import { RowIcon } from "../../../components/ui/row-accessories";
 import { ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { useLiveStream } from "../../../lib/api/roster-signals";
 import { errorText } from "../../../lib/api/user-error";
@@ -123,13 +126,18 @@ export default function OrganizationSettings() {
               returnKeyType="done"
             />
           ) : (
-            <SettingsRow key="name" title={current.name} />
+            <SettingsRow
+              key="name"
+              leading={<InitialAvatar name={current.name} />}
+              title={current.name}
+            />
           )}
         </SettingsGroup>
         <SettingsGroup>
           <SettingsRow
             key="members"
             accessibilityRole="button"
+            leading={<RowIcon ios="person.2" android="people-outline" />}
             title={t`Members`}
             // Alone in it, its owner is offered to invite someone instead of a count of one.
             value={
@@ -149,6 +157,7 @@ export default function OrganizationSettings() {
             <SettingsRow
               key="models"
               accessibilityRole="button"
+              leading={<RowIcon ios="cpu" android="hardware-chip-outline" />}
               title={t`Models`}
               chevron="right"
               onPress={() =>
@@ -168,39 +177,41 @@ export default function OrganizationSettings() {
               destructive
               disabled={pending}
               dimmed={pending}
+              leading={<RowIcon destructive ios="trash" android="trash-outline" />}
               title={t`Delete organization`}
               onPress={() => {
                 setConfirming((open) => !open);
                 setConfirmation("");
               }}
             />
-            {confirming ? (
-              <SettingsInputRow
-                key="confirmation"
-                accessibilityLabel={t`Type ${ph({ name: current.name })} to confirm`}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoFocus
-                editable={!pending}
-                placeholder={t`Type ${ph({ name: current.name })} to confirm`}
-                value={confirmation}
-                onChangeText={setConfirmation}
-              />
-            ) : null}
-            {confirming ? (
-              <SettingsRow
-                key="confirm"
-                accessibilityRole="button"
-                destructive
-                disabled={pending || confirmation.trim() !== current.name.trim()}
-                dimmed={pending || confirmation.trim() !== current.name.trim()}
-                title={t`Delete`}
-                trailing={
-                  pending ? <ActivityIndicator color={mobileTokens().destructive} /> : undefined
-                }
-                onPress={remove}
-              />
-            ) : null}
+          </SettingsGroup>
+        ) : null}
+        {canDelete && confirming ? (
+          // Its own card, so the field's text starts at the card's edge like its hairline.
+          <SettingsGroup>
+            <SettingsInputRow
+              key="confirmation"
+              accessibilityLabel={t`Type ${ph({ name: current.name })} to confirm`}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoFocus
+              editable={!pending}
+              placeholder={t`Type ${ph({ name: current.name })} to confirm`}
+              value={confirmation}
+              onChangeText={setConfirmation}
+            />
+            <SettingsRow
+              key="confirm"
+              accessibilityRole="button"
+              destructive
+              disabled={pending || confirmation.trim() !== current.name.trim()}
+              dimmed={pending || confirmation.trim() !== current.name.trim()}
+              title={t`Delete`}
+              trailing={
+                pending ? <ActivityIndicator color={mobileTokens().destructive} /> : undefined
+              }
+              onPress={remove}
+            />
           </SettingsGroup>
         ) : null}
         {error ? (
@@ -218,6 +229,6 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { width: "100%", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    error: { color: tokens.destructive, fontSize: 14 },
+    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 16 },
   });
 }

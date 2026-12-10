@@ -5,8 +5,12 @@ name: Search
     file: ../subflows/sign-in.yaml
     env:
       RAKAZO_ACTIVE_EMAIL: ${RAKAZO_SCREENSHOT_EMAIL}
-- tapOn: "Account"
-- tapOn: "Search"
+- tapOn:
+    id: "drawer-open"
+- waitForAnimationToEnd
+- takeScreenshot: 00-navigation
+- tapOn:
+    id: "drawer-search"
 # The field opens focused; tapping it again would raise the Paste menu over the results.
 - extendedWaitUntil:
     visible:

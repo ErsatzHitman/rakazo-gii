@@ -8,10 +8,12 @@ import {
   botLookWithShape,
   SHIPPED_BOT_AVATAR_SHAPE_KEYS,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
-import { dimOnPress } from "../../lib/appearance/press";
+import { Text, View } from "react-native";
+import { shape as shapes } from "../../lib/appearance/shape";
 import { useMobileTokens } from "../../lib/native/native";
+import { PressableScale } from "../ui/pressable-scale";
 import { BotAvatar } from "./bot-avatar";
 /**
  * The shape grid and color row for a bot's look, as on web. With `organicIdentities`, the grid
@@ -40,11 +42,11 @@ export function BotLookPicker({
   const labeled = !organicIdentities;
 
   return (
-    <View style={{ gap: 20 }}>
+    <View style={{ gap: 24 }}>
       {avatarSet === "organic" ? (
-        <View>
+        <View style={section}>
           {labeled ? <Label>{t`Shape`}</Label> : null}
-          <View accessibilityRole="radiogroup" style={grid}>
+          <View accessibilityRole="radiogroup" style={[grid, { backgroundColor: tokens.card }]}>
             {organicIdentities ? (
               organicIdentities.map((organic, index) => (
                 <Choice
@@ -54,7 +56,7 @@ export function BotLookPicker({
                   selected={defaultLook && identity === organic}
                   onPress={() => onChange(color, organic)}
                 >
-                  <BotAvatar color={color} identity={organic} size={40} />
+                  <BotAvatar color={color} identity={organic} size={SWATCH} />
                 </Choice>
               ))
             ) : (
@@ -64,7 +66,7 @@ export function BotLookPicker({
                 selected={defaultLook}
                 onPress={() => onChange(color)}
               >
-                <BotAvatar color={color} identity={identity} size={40} />
+                <BotAvatar color={color} identity={identity} size={SWATCH} />
               </Choice>
             )}
             {SHIPPED_BOT_AVATAR_SHAPE_KEYS.map((key, index) => (
@@ -75,44 +77,46 @@ export function BotLookPicker({
                 selected={shape === index}
                 onPress={() => onChange(botLookWithShape(color, index))}
               >
-                <BotAvatar color={botLookWithShape(color, index)} identity={identity} size={40} />
+                <BotAvatar
+                  color={botLookWithShape(color, index)}
+                  identity={identity}
+                  size={SWATCH}
+                />
               </Choice>
             ))}
           </View>
         </View>
       ) : null}
-      <View>
+      <View style={section}>
         {labeled ? <Label>{t`Color`}</Label> : null}
-        <View accessibilityRole="radiogroup" style={grid}>
+        <View accessibilityRole="radiogroup" style={[grid, { backgroundColor: tokens.card }]}>
           {BOT_COLORS.map((option, index) => {
             const selected = !photo && color.toLowerCase() === option.toLowerCase();
             return (
-              <Pressable
+              <PressableScale
                 key={option}
                 accessibilityRole="radio"
                 accessibilityLabel={t`Color ${ph({ number: index + 1 })}`}
                 accessibilityState={{ checked: selected, disabled }}
                 disabled={disabled}
                 onPress={() => onChange(botLookWithColor(value, option))}
-                style={dimOnPress({
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
+                style={{
+                  width: SWATCH + RING * 2,
+                  height: SWATCH + RING * 2,
+                  borderRadius: SWATCH / 2 + RING,
                   padding: 3,
                   borderWidth: 2,
                   borderColor: selected ? tokens.foreground : "transparent",
-                })}
+                }}
               >
                 <View
                   style={{
                     flex: 1,
-                    borderRadius: 20,
+                    borderRadius: SWATCH / 2,
                     backgroundColor: option,
-                    borderWidth: 1,
-                    borderColor: tokens.border,
                   }}
                 />
-              </Pressable>
+              </PressableScale>
             );
           })}
         </View>
@@ -121,17 +125,34 @@ export function BotLookPicker({
   );
 }
 
+/** The size of a shape or colour choice, and the ring around the selected one. */
+const SWATCH = 40;
+const RING = 4;
+
+const section = { gap: 7 } as const;
+
 const grid = {
+  ...shapes.card,
   flexDirection: "row",
   flexWrap: "wrap",
   justifyContent: "center",
-  gap: 10,
+  gap: 8,
+  padding: 12,
 } as const;
 
 function Label({ children }: { children: string }) {
   const tokens = useMobileTokens();
   return (
-    <Text style={{ color: tokens.mutedForeground, fontSize: 14, marginBottom: 8 }}>{children}</Text>
+    <Text
+      accessibilityRole="header"
+      style={{
+        ...typeScale.label,
+        color: tokens.mutedForeground,
+        paddingStart: shapes.row.paddingHorizontal,
+      }}
+    >
+      {children}
+    </Text>
   );
 }
 
@@ -150,20 +171,20 @@ function Choice({
 }) {
   const tokens = useMobileTokens();
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="radio"
       accessibilityLabel={label}
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={dimOnPress({
-        padding: 4,
-        borderRadius: 14,
+      style={{
+        ...shapes.option,
+        padding: RING - 2,
         borderWidth: 2,
         borderColor: selected ? tokens.foreground : "transparent",
-      })}
+      }}
     >
       {children}
-    </Pressable>
+    </PressableScale>
   );
 }

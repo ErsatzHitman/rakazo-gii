@@ -17,14 +17,16 @@ import {
   selectableMessageText,
   speechFromBlocks,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
+import type { DimensionValue, GestureResponderEvent, LayoutChangeEvent } from "react-native";
 import { Platform, Pressable, View } from "react-native";
-import Animated, { FadeInDown, useReducedMotion, ZoomIn } from "react-native-reanimated";
+import Animated, { useReducedMotion, ZoomIn } from "react-native-reanimated";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mobile-types";
 import { blockText } from "../../lib/api/mobile-types";
-import { motion } from "../../lib/appearance/motion";
+import { riseIn } from "../../lib/appearance/motion";
+import { shape } from "../../lib/appearance/shape";
 import type { ImageArtifactPreviewTarget } from "../../lib/artifacts/artifact-gallery";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { useUiLocale } from "../../lib/i18n/i18n";
@@ -34,7 +36,11 @@ import {
   buildMessageContextMenu,
   messageMenuReaction,
 } from "../../lib/messages/message-context-menu";
-import { hasQuotableText, messageHasInlineControls } from "../../lib/messages/message-presentation";
+import {
+  hasQuotableText,
+  messageHasInlineControls,
+  THREAD_COLUMN_GUTTER,
+} from "../../lib/messages/message-presentation";
 import { messageRowLayout } from "../../lib/messages/message-row-layout";
 import { canSelectMessage } from "../../lib/messages/message-selection";
 import { selectableTextFromMarkdown } from "../../lib/messages/selectable-text";
@@ -195,8 +201,9 @@ export const MessageRow = memo(function MessageRow({
   const [optimisticLike, setOptimisticLike] = useState(false);
   const likeInFlight = useRef(false);
   const reducedMotion = useReducedMotion();
-  // Decided when the row mounts, so scrolling it away and back never replays it.
-  const [entrance] = useState(Boolean(onEntrance) && !reducedMotion);
+  // Decided when the row mounts, so scrolling it away and back never replays it. Only a message
+  // arriving while the chat is open rises in: streamed text and older pages never animate.
+  const [entrance] = useState(Boolean(onEntrance));
   useEffect(() => {
     if (message.seq !== undefined) onEntrance?.(message.seq);
   }, [message.seq, onEntrance]);
@@ -428,7 +435,12 @@ export const MessageRow = memo(function MessageRow({
     hasLike,
     optimisticLike,
   ]);
-  const layout = messageRowLayout(message.blocks, { activityBotId, inGroup, columnWidth });
+  const layout = messageRowColumn(
+    messageRowLayout(message.blocks, { activityBotId, inGroup, columnWidth }),
+    message.role,
+    Boolean(activityBotId),
+    columnWidth,
+  );
   const choosable = selecting && canSelectMessage(message);
   const selectionInset = choosable ? 30 : 0;
   const RowContent = entrance ? Animated.View : View;
@@ -438,20 +450,15 @@ export const MessageRow = memo(function MessageRow({
       onLayout={onLayout}
       style={{
         backgroundColor: highlighted || selected ? tokens.muted : undefined,
-        marginTop: headerAdjacent ? 0 : 12,
+        ...(highlighted || selected ? shape.option : null),
+        marginTop: headerAdjacent ? 0 : hideSenderLabel ? 6 : 16,
         width: "100%",
       }}
     >
       {separator ? <TimeSeparator createdAt={message.createdAt} /> : null}
       {unreadDivider ? <UnreadDivider afterSeparator={separator} /> : null}
       <RowContent
-        entering={
-          entrance
-            ? FadeInDown.duration(motion.duration.enter)
-                .easing(motion.easing.out)
-                .withInitialValues({ transform: [{ translateY: motion.enterOffset * 2 }] })
-            : undefined
-        }
+        entering={entrance ? riseIn(reducedMotion) : undefined}
         style={{
           width: "100%",
           // Room for the check mark, so it never sits on the bubble.
@@ -543,8 +550,8 @@ export const MessageRow = memo(function MessageRow({
               style={{
                 flexDirection: "row",
                 flexWrap: "wrap",
-                gap: 4,
-                marginTop: 4,
+                gap: 6,
+                marginTop: 6,
                 justifyContent: message.role === "user" ? "flex-end" : "flex-start",
               }}
             >
@@ -557,12 +564,14 @@ export const MessageRow = memo(function MessageRow({
                   }
                   key={emoji}
                   style={{
+                    ...shape.pill,
+                    overflow: "hidden",
                     color: tokens.foreground,
                     backgroundColor: tokens.muted,
-                    borderRadius: 16,
-                    paddingHorizontal: 8,
-                    paddingVertical: 2,
-                    fontSize: 13,
+                    paddingHorizontal: 10,
+                    paddingVertical: 3,
+                    ...typeScale.caption,
+                    fontVariant: ["tabular-nums"],
                   }}
                 >
                   {emoji}
@@ -594,3 +603,20 @@ export const MessageRow = memo(function MessageRow({
     </View>
   );
 });
+
+/**
+ * A bot's prose spans the column on the canvas, and the person's turn keeps to the bubble's
+ * width. Cards, centred events and the working row keep the column the layout gave them.
+ */
+function messageRowColumn(
+  layout: ReturnType<typeof messageRowLayout>,
+  role: MobileMessage["role"],
+  working: boolean,
+  columnWidth: number,
+): Omit<ReturnType<typeof messageRowLayout>, "maxWidth"> & { maxWidth?: DimensionValue } {
+  if (working || layout.width !== undefined || layout.maxWidth === "100%") return layout;
+  const column = columnWidth - THREAD_COLUMN_GUTTER * 2;
+  if (role === "bot") return { ...layout, maxWidth: "100%", menuMaxWidth: column };
+  if (role !== "user") return layout;
+  return { ...layout, maxWidth: shape.bubble.maxWidth, menuMaxWidth: column * 0.82 };
+}

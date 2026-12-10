@@ -31,6 +31,8 @@ import { MessageMenuHost } from "../components/messages/message-action-menu";
 import { MessageActionSheetHost } from "../components/messages/message-action-sheet-host";
 import { floatingHeaderOptions, glassHeaderOptions } from "../components/native/glass-title";
 import { NativeSymbol } from "../components/native/native-symbol";
+import { presentedHeaderOptions } from "../components/native/sheet-header";
+import { DrawerHost } from "../components/navigation/drawer-host";
 import { chatRouteHeader } from "../components/thread/header/chat-route-header";
 import { AppErrorBoundary } from "../components/ui/app-error-boundary";
 import {
@@ -325,202 +327,212 @@ function LayoutContent() {
             <ThemeProvider value={navigationTheme}>
               <StatusBar style={resolved === "light" ? "dark" : "light"} />
               <CallKeyboardContext.Provider value={call}>
-                <KeyboardAvoidingView enabled={call} behavior="padding" style={{ flex: 1 }}>
-                  <Stack
-                    screenLayout={({ navigation, options, children }) => (
-                      <AvatarScreenFocus navigation={navigation}>
-                        {options.presentation && options.presentation !== "card" ? (
-                          <CallKeyboardContext.Provider
-                            value={Platform.OS === "ios" ? false : call}
-                          >
-                            {children}
-                          </CallKeyboardContext.Provider>
-                        ) : (
-                          children
-                        )}
-                      </AvatarScreenFocus>
-                    )}
-                    screenOptions={{
-                      headerStyle: { backgroundColor: navigationTheme.colors.background },
-                      ...floatingHeaderOptions(),
-                      headerTintColor: navigationTheme.colors.text,
-                      headerShadowVisible: false,
-                      headerBackButtonDisplayMode: "minimal",
-                      contentStyle: { backgroundColor: String(native.page) },
-                    }}
-                  >
-                    <Stack.Screen
-                      name="index"
-                      options={({ route }) => ({
-                        title: t`Chief of Staff`,
-                        ...chatRouteHeader(route),
-                      })}
-                    />
-                    <Stack.Screen
-                      name="specialists"
-                      options={{
-                        ...glassHeaderOptions(t`Specialists`),
-                        presentation: Platform.OS === "ios" ? "formSheet" : "card",
-                        sheetAllowedDetents: [0.6, 1],
-                        sheetGrabberVisible: true,
+                <DrawerHost active={pathname === "/"}>
+                  <KeyboardAvoidingView enabled={call} behavior="padding" style={{ flex: 1 }}>
+                    <Stack
+                      screenLayout={({ navigation, options, children }) => (
+                        <AvatarScreenFocus navigation={navigation}>
+                          {options.presentation && options.presentation !== "card" ? (
+                            <CallKeyboardContext.Provider
+                              value={Platform.OS === "ios" ? false : call}
+                            >
+                              {children}
+                            </CallKeyboardContext.Provider>
+                          ) : (
+                            children
+                          )}
+                        </AvatarScreenFocus>
+                      )}
+                      screenOptions={{
+                        headerStyle: { backgroundColor: navigationTheme.colors.background },
+                        ...floatingHeaderOptions(),
+                        headerTintColor: navigationTheme.colors.text,
+                        headerShadowVisible: false,
+                        headerBackButtonDisplayMode: "minimal",
+                        contentStyle: { backgroundColor: String(native.page) },
                       }}
-                    />
-                    <Stack.Screen name="specialist" options={glassHeaderOptions(t`Specialists`)} />
-                    <Stack.Screen
-                      name="search"
-                      options={{
-                        headerShown: false,
-                        presentation: Platform.OS === "ios" ? "formSheet" : "card",
-                        sheetAllowedDetents: [1],
-                        sheetGrabberVisible: false,
-                        sheetExpandsWhenScrolledToEdge: false,
-                      }}
-                    />
-                    <Stack.Screen name="share" options={{ headerShown: false }} />
-                    <Stack.Screen name="sign-in" options={{ headerShown: false }} />
-                    <Stack.Screen
-                      name="paywall"
-                      options={{
-                        headerShown: false,
-                        presentation: "fullScreenModal",
-                        gestureEnabled: false,
-                      }}
-                    />
-                    <Stack.Screen
-                      name="(settings)"
-                      options={{
-                        headerShown: false,
-                        // One stack of settings pages in a sheet over the screen that opened it.
-                        // Android keeps pushed pages: it has no nested stack inside a formSheet.
-                        presentation: Platform.OS === "ios" ? "formSheet" : "card",
-                        sheetAllowedDetents: [0.95],
-                        sheetGrabberVisible: false,
-                        sheetExpandsWhenScrolledToEdge: false,
-                        contentStyle: { backgroundColor: native.groupedPage },
-                      }}
-                    />
-                    <Stack.Screen
-                      name="server"
-                      options={{
-                        title: t`Server`,
-                        // Android formSheet hides the header Save action.
-                        presentation: Platform.OS === "ios" ? "formSheet" : "card",
-                        sheetAllowedDetents: [0.6, 1],
-                        sheetGrabberVisible: true,
-                      }}
-                    />
-                    <Stack.Screen
-                      name="invite"
-                      options={{
-                        headerShown: false,
-                        presentation: "formSheet",
-                        sheetAllowedDetents: "fitToContents",
-                        sheetGrabberVisible: true,
-                      }}
-                    />
-                    <Stack.Screen
-                      name="new-space"
-                      options={{
-                        title: t`New private space`,
-                        presentation: "modal",
-                        gestureEnabled: true,
-                        headerBackVisible: false,
-                      }}
-                    />
-                    <Stack.Screen
-                      name="space-members"
-                      options={{
-                        title: t`Members`,
-                        presentation: "modal",
-                        gestureEnabled: true,
-                        headerBackVisible: false,
-                      }}
-                    />
-                    <Stack.Screen
-                      name="new-organization"
-                      options={{
-                        headerShown: false,
-                        presentation: "formSheet",
-                        sheetAllowedDetents: "fitToContents",
-                        sheetGrabberVisible: true,
-                        contentStyle: { backgroundColor: native.groupedPage },
-                      }}
-                    />
-                    <Stack.Screen name="artifacts" options={glassHeaderOptions(t`Artifacts`)} />
-                    <Stack.Screen name="artifact" options={{ title: t`Artifact` }} />
-                    <Stack.Screen name="pages" options={glassHeaderOptions(t`Pages`)} />
-                    <Stack.Screen name="shared-pages" />
-                    <Stack.Screen name="page-review" options={glassHeaderOptions(t`Page`)} />
-                    <Stack.Screen
-                      name="page"
-                      options={{
-                        headerShown: false,
-                        // An iPad shows a page as a sheet over the chat; a phone shows it whole.
-                        presentation:
-                          Platform.OS === "ios" && Platform.isPad ? "pageSheet" : "fullScreenModal",
-                      }}
-                    />
-                    <Stack.Screen
-                      name="page-share"
-                      options={{
-                        title: t`Share`,
-                        presentation: "formSheet",
-                        sheetAllowedDetents: [0.6, 1],
-                        sheetGrabberVisible: true,
-                        contentStyle: { backgroundColor: native.groupedPage },
-                      }}
-                    />
-                    <Stack.Screen name="bot-profile" options={glassHeaderOptions(t`Profile`)} />
-                    <Stack.Screen name="meetings" options={glassHeaderOptions(t`Meetings`)} />
-                    <Stack.Screen
-                      name="meeting-calendar"
-                      options={glassHeaderOptions(t`Auto-join`)}
-                    />
-                    <Stack.Screen
-                      name="meeting-transcript"
-                      options={glassHeaderOptions(t`Transcript`)}
-                    />
-                    <Stack.Screen
-                      name="bot-settings"
-                      options={glassHeaderOptions(t`Chat settings`)}
-                    />
-                    <Stack.Screen name="bot-model" options={glassHeaderOptions(t`Model`)} />
-                    <Stack.Screen
-                      name="chat-model"
-                      options={{
-                        ...glassHeaderOptions(t`Model`),
-                        presentation: Platform.OS === "ios" ? "formSheet" : "card",
-                        sheetAllowedDetents: [0.6, 1],
-                        sheetGrabberVisible: true,
-                      }}
-                    />
-                    <Stack.Screen name="routines" options={glassHeaderOptions(t`Routines`)} />
-                    <Stack.Screen name="routine" options={glassHeaderOptions(t`Routine`)} />
-                    <Stack.Screen
-                      name="routine-runs"
-                      options={glassHeaderOptions(t`Run history`)}
-                    />
-                    <Stack.Screen name="board" options={glassHeaderOptions(t`Board`)} />
-                    <Stack.Screen name="new-ticket" options={glassHeaderOptions(t`New ticket`)} />
-                    <Stack.Screen name="computer" options={{ title: t`Computer` }} />
-                    <Stack.Screen
-                      name="image"
-                      options={{
-                        headerShown: false,
-                        presentation: "transparentModal",
-                        contentStyle: { backgroundColor: "transparent" },
-                        animation: "fade",
-                      }}
-                    />
-                  </Stack>
-                  <ScrollView
-                    keyboardShouldPersistTaps="handled"
-                    style={{ flexGrow: 0, flexShrink: 1, maxHeight: "50%" }}
-                  >
-                    <CallCard />
-                    <VoicePlayerBar style={{ marginTop: 8, marginBottom: insets.bottom + 8 }} />
-                  </ScrollView>
-                </KeyboardAvoidingView>
+                    >
+                      <Stack.Screen
+                        name="index"
+                        options={({ route }) => ({
+                          title: t`Chief of Staff`,
+                          ...chatRouteHeader(route),
+                        })}
+                      />
+                      <Stack.Screen
+                        name="specialists"
+                        options={{
+                          ...glassHeaderOptions(t`Specialists`),
+                          ...presentedHeaderOptions(Platform.OS === "ios"),
+                          presentation: Platform.OS === "ios" ? "formSheet" : "card",
+                          sheetAllowedDetents: [0.6, 1],
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="specialist"
+                        options={glassHeaderOptions(t`Specialists`)}
+                      />
+                      <Stack.Screen
+                        name="search"
+                        options={{
+                          headerShown: false,
+                          presentation: Platform.OS === "ios" ? "formSheet" : "card",
+                          sheetAllowedDetents: [1],
+                          sheetGrabberVisible: false,
+                          sheetExpandsWhenScrolledToEdge: false,
+                        }}
+                      />
+                      <Stack.Screen name="share" options={{ headerShown: false }} />
+                      <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+                      <Stack.Screen
+                        name="paywall"
+                        options={{
+                          headerShown: false,
+                          presentation: "fullScreenModal",
+                          gestureEnabled: false,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="(settings)"
+                        options={{
+                          headerShown: false,
+                          // One stack of settings pages in a sheet over the screen that opened it.
+                          // Android keeps pushed pages: it has no nested stack inside a formSheet.
+                          presentation: Platform.OS === "ios" ? "formSheet" : "card",
+                          sheetAllowedDetents: [0.95],
+                          sheetGrabberVisible: false,
+                          sheetExpandsWhenScrolledToEdge: false,
+                          contentStyle: { backgroundColor: native.groupedPage },
+                        }}
+                      />
+                      <Stack.Screen
+                        name="server"
+                        options={{
+                          title: t`Server`,
+                          // Android formSheet hides the header Save action.
+                          presentation: Platform.OS === "ios" ? "formSheet" : "card",
+                          sheetAllowedDetents: [0.6, 1],
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="invite"
+                        options={{
+                          headerShown: false,
+                          presentation: "formSheet",
+                          sheetAllowedDetents: "fitToContents",
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="new-space"
+                        options={{
+                          title: t`New private space`,
+                          presentation: "modal",
+                          gestureEnabled: true,
+                          headerBackVisible: false,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="space-members"
+                        options={{
+                          title: t`Members`,
+                          presentation: "modal",
+                          gestureEnabled: true,
+                          headerBackVisible: false,
+                        }}
+                      />
+                      <Stack.Screen
+                        name="new-organization"
+                        options={{
+                          headerShown: false,
+                          presentation: "formSheet",
+                          sheetAllowedDetents: "fitToContents",
+                          sheetGrabberVisible: true,
+                          contentStyle: { backgroundColor: native.groupedPage },
+                        }}
+                      />
+                      <Stack.Screen name="artifacts" options={glassHeaderOptions(t`Artifacts`)} />
+                      <Stack.Screen name="artifact" options={{ title: t`Artifact` }} />
+                      <Stack.Screen name="pages" options={glassHeaderOptions(t`Pages`)} />
+                      <Stack.Screen name="shared-pages" />
+                      <Stack.Screen name="page-review" options={glassHeaderOptions(t`Page`)} />
+                      <Stack.Screen
+                        name="page"
+                        options={{
+                          headerShown: false,
+                          // An iPad shows a page as a sheet over the chat; a phone shows it whole.
+                          presentation:
+                            Platform.OS === "ios" && Platform.isPad
+                              ? "pageSheet"
+                              : "fullScreenModal",
+                        }}
+                      />
+                      <Stack.Screen
+                        name="page-share"
+                        options={{
+                          title: t`Share`,
+                          ...presentedHeaderOptions(true),
+                          presentation: "formSheet",
+                          sheetAllowedDetents: [0.6, 1],
+                          sheetGrabberVisible: true,
+                          contentStyle: { backgroundColor: native.groupedPage },
+                        }}
+                      />
+                      <Stack.Screen name="bot-profile" options={glassHeaderOptions(t`Profile`)} />
+                      <Stack.Screen name="meetings" options={glassHeaderOptions(t`Meetings`)} />
+                      <Stack.Screen
+                        name="meeting-calendar"
+                        options={glassHeaderOptions(t`Auto-join`)}
+                      />
+                      <Stack.Screen
+                        name="meeting-transcript"
+                        options={glassHeaderOptions(t`Transcript`)}
+                      />
+                      <Stack.Screen
+                        name="bot-settings"
+                        options={glassHeaderOptions(t`Chat settings`)}
+                      />
+                      <Stack.Screen name="bot-model" options={glassHeaderOptions(t`Model`)} />
+                      <Stack.Screen
+                        name="chat-model"
+                        options={{
+                          ...glassHeaderOptions(t`Model`),
+                          ...presentedHeaderOptions(Platform.OS === "ios"),
+                          presentation: Platform.OS === "ios" ? "formSheet" : "card",
+                          sheetAllowedDetents: [0.6, 1],
+                          sheetGrabberVisible: true,
+                        }}
+                      />
+                      <Stack.Screen name="routines" options={glassHeaderOptions(t`Routines`)} />
+                      <Stack.Screen name="routine" options={glassHeaderOptions(t`Routine`)} />
+                      <Stack.Screen
+                        name="routine-runs"
+                        options={glassHeaderOptions(t`Run history`)}
+                      />
+                      <Stack.Screen name="board" options={glassHeaderOptions(t`Board`)} />
+                      <Stack.Screen name="new-ticket" options={glassHeaderOptions(t`New ticket`)} />
+                      <Stack.Screen name="computer" options={{ title: t`Computer` }} />
+                      <Stack.Screen
+                        name="image"
+                        options={{
+                          headerShown: false,
+                          presentation: "transparentModal",
+                          contentStyle: { backgroundColor: "transparent" },
+                          animation: "fade",
+                        }}
+                      />
+                    </Stack>
+                    <ScrollView
+                      keyboardShouldPersistTaps="handled"
+                      style={{ flexGrow: 0, flexShrink: 1, maxHeight: "50%" }}
+                    >
+                      <CallCard />
+                      <VoicePlayerBar style={{ marginTop: 8, marginBottom: insets.bottom + 8 }} />
+                    </ScrollView>
+                  </KeyboardAvoidingView>
+                </DrawerHost>
               </CallKeyboardContext.Provider>
               <ComputerUpdateProgress />
               <MessageMenuHost />

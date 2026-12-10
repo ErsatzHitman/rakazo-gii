@@ -39,6 +39,7 @@ vi.mock("./organizations", () => ({
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
   native: {},
+  useMobileTokens: () => ({}),
   useThemedStyles: (create: () => unknown) => create(),
 }));
 vi.mock("expo-router", () => ({
@@ -53,9 +54,8 @@ vi.mock("react-native", () => ({
   ),
 }));
 vi.mock("../native/announce", () => ({ announceToScreenReader: state.announce }));
-vi.mock("../../components/settings/settings-group", () => ({
-  SettingsGroup: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-  SettingsInputRow: ({
+vi.mock("../../components/settings/form-field", () => ({
+  FormField: ({
     value,
     onChangeText,
     onSubmitEditing,
@@ -81,12 +81,14 @@ vi.mock("../../components/native/native-action-button", () => ({
     label,
     onPress,
     disabled,
+    busy,
   }: {
     label: string;
     onPress: () => void;
     disabled?: boolean;
+    busy?: boolean;
   }) => (
-    <button type="button" onClick={onPress} disabled={disabled}>
+    <button type="button" onClick={onPress} disabled={disabled} aria-busy={busy}>
       {label}
     </button>
   ),
@@ -178,14 +180,14 @@ it("keeps Create held while the new organization opens and the sheet closes", as
   state.rpc.mockReturnValueOnce(answer.promise);
   await start();
   await act(async () => submit().click());
-  expect(submit().textContent).toBe("Creating…");
+  expect(submit().getAttribute("aria-busy")).toBe("true");
   expect(submit().disabled).toBe(true);
   expect(field().disabled).toBe(true);
   await act(async () => answer.resolve(created));
   // Its Space is selected by now; the sheet is still closing.
   expect(state.selectedSpace).toBe("space-2");
   await act(async () => root.render(<NewOrganization />));
-  expect(submit().textContent).toBe("Creating…");
+  expect(submit().getAttribute("aria-busy")).toBe("true");
   expect(submit().disabled).toBe(true);
   expect(field().disabled).toBe(true);
   await act(async () => submit().click());
@@ -209,7 +211,7 @@ it("shows a failure inline and takes the next attempt", async () => {
   await start();
   await act(async () => submit().click());
   expect(failure()).toBe("Name taken");
-  expect(submit().textContent).toBe("Create");
+  expect(submit().getAttribute("aria-busy")).toBe("false");
   expect(submit().disabled).toBe(false);
   expect(field().disabled).toBe(false);
   expect(state.switchOrganization).not.toHaveBeenCalled();

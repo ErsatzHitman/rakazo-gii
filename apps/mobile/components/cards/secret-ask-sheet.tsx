@@ -3,10 +3,12 @@ import { useLingui } from "@lingui/react/macro";
 import type { LoginFieldInput } from "@rakazo/contracts";
 import { LoginSecretValue, loginCardFields } from "@rakazo/contracts";
 import { secretAnswerErrorText } from "@rakazo/i18n/vault";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { useThemedStyles } from "../../lib/native/native";
 import { useSecretSheetClose } from "../../lib/vault/secret-sheet-close";
@@ -117,9 +119,9 @@ export function SecretAskSheet({
             disabled={incomplete}
             busy={submitting}
             fill={false}
+            size="bar"
             label={remember ? t`Save` : t`Continue`}
             onPress={() => void save()}
-            prominence={incomplete ? "plain" : "primary"}
             // The button pins itself to the top of a row; this one centers with the close button.
             style={styles.headerAction}
           />
@@ -130,10 +132,12 @@ export function SecretAskSheet({
           // A long title and site at large text sizes can leave the fields under the keyboard.
           automaticallyAdjustKeyboardInsets
         >
-          <Text accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
-          <Text style={styles.destination}>{destination}</Text>
+          <View style={styles.heading}>
+            <Text accessibilityRole="header" style={styles.title}>
+              {title}
+            </Text>
+            <Text style={styles.destination}>{destination}</Text>
+          </View>
           {replacedSite ? (
             <Text style={styles.replaced}>
               {t`Replaces the login saved for ${ph({ site: replacedSite })}`}
@@ -169,8 +173,8 @@ export function SecretAskSheet({
             <NativeActionButton
               label={t`Dismiss request`}
               disabled={submitting || closing}
-              fill={false}
-              prominence="plain"
+              fill
+              prominence="quiet"
               onPress={() => void dismiss()}
             />
           ) : null}
@@ -183,23 +187,25 @@ export function SecretAskSheet({
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    sheet: { flex: 1, backgroundColor: tokens.background },
+    sheet: { flex: 1, backgroundColor: tokens.dialog },
     header: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      minHeight: 44,
-      paddingHorizontal: 20,
-      paddingBottom: 12,
+      minHeight: 64,
+      paddingHorizontal: 16,
+      paddingTop: 12,
+      paddingBottom: 8,
     },
     headerAction: { alignSelf: "center" },
-    content: { paddingHorizontal: 20, paddingBottom: 40, gap: 12 },
-    title: { color: tokens.foreground, fontSize: 20, fontWeight: "600" },
-    destination: { color: tokens.mutedForeground, fontSize: 15, marginTop: -4, marginBottom: 8 },
-    replaced: { color: tokens.mutedForeground, fontSize: 13, marginTop: -8, marginBottom: 8 },
-    group: { backgroundColor: tokens.muted, borderRadius: 13, overflow: "hidden" },
-    row: { flexDirection: "row", alignItems: "center", minHeight: 52, paddingHorizontal: 16 },
-    switchLabel: { flex: 1, color: tokens.foreground, fontSize: 17 },
-    error: { color: tokens.destructive, fontSize: 13 },
+    content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 16 },
+    heading: { gap: 6 },
+    title: { ...typeScale.title, color: tokens.foreground },
+    destination: { ...typeScale.secondary, color: tokens.mutedForeground },
+    replaced: { ...typeScale.caption, color: tokens.mutedForeground, marginTop: -8 },
+    group: { ...shape.card, backgroundColor: tokens.card, overflow: "hidden" },
+    row: { flexDirection: "row", alignItems: "center", gap: 12, ...shape.row },
+    switchLabel: { ...typeScale.body, flex: 1, color: tokens.foreground },
+    error: { ...typeScale.caption, color: tokens.destructive },
   });
 }

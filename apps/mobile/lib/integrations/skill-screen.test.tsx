@@ -88,7 +88,13 @@ vi.mock("react-native", () => {
   return {
     View,
     ScrollView: View,
-    Text: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
+    Text: ({
+      children,
+      accessibilityRole,
+    }: {
+      children?: ReactNode;
+      accessibilityRole?: "alert";
+    }) => <p role={accessibilityRole}>{children}</p>,
     ActivityIndicator: () => <span role="status" />,
     TextInput: ({
       value,
@@ -409,7 +415,7 @@ it.each(writes)(
       expect(announceToScreenReader).toHaveBeenCalledTimes(index);
       await act(async () => pending.reject(new Error(message)));
       await settle();
-      const displayed = container.querySelector("p")?.textContent;
+      const displayed = container.querySelector('[role="alert"]')?.textContent;
       expect(displayed).toBe(message || fallback);
       expect(announceToScreenReader).toHaveBeenCalledTimes(index + 1);
       expect(announceToScreenReader).toHaveBeenLastCalledWith(displayed);

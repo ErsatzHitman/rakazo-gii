@@ -3,6 +3,7 @@ import type * as AppleAuthentication from "expo-apple-authentication";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Platform, View } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 
 /** The platform adapter owns vendor-specific native controls. */
 export function NativeProviderButton({
@@ -51,8 +52,9 @@ export function NativeProviderButton({
             ? native.AppleAuthenticationButtonStyle.WHITE
             : native.AppleAuthenticationButtonStyle.BLACK
         }
-        cornerRadius={12}
-        style={{ height: 48, width: "100%" }}
+        // The same 52pt pill as every other full-width action.
+        cornerRadius={shape.button.borderRadius}
+        style={{ height: shape.button.minHeight, width: "100%" }}
         onPress={() => {
           if (!disabled) onPress();
         }}

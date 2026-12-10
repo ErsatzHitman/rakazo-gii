@@ -3,14 +3,14 @@ import { useLingui } from "@lingui/react/macro";
 import type { BillingStatus, PlanLimits, UsageSummary } from "@rakazo/contracts";
 import { hasLab, modelCreditsUsd } from "@rakazo/contracts";
 import { accountDisplay, formatTimeUntil } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import type { ComponentProps } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
-import { NativeSymbol } from "../../components/native/native-symbol";
+import { AccountAvatar } from "../../components/settings/account-avatar";
 import {
   ApprovalModeRow,
   ApprovalRulesRow,
@@ -23,16 +23,21 @@ import {
 } from "../../components/settings/settings-group";
 import { SpendingLimitRow, useSpendingStatus } from "../../components/settings/spending-limit-row";
 import { AppMark } from "../../components/ui/app-mark";
+import type { RowSymbol } from "../../components/ui/row-accessories";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { rpc } from "../../lib/api/api";
 import type { MobileMe } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
+import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { signOut } from "../../lib/auth/api-auth";
 import { replaceWithSignIn } from "../../lib/auth/auth-routing";
 import { selfHosted, showSelfHostedSupport } from "../../lib/billing/self-hosted-support";
 import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
-import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
+import { native, useThemedStyles } from "../../lib/native/native";
+import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formatUpdateLabel, getAppVersionInfo } from "../../lib/platform/app-version";
 import { openWriteReview, writeReviewUrl } from "../../lib/platform/store-review";
 import { openStoreListing, useStoreUpdateAvailable } from "../../lib/platform/store-update";
@@ -44,18 +49,21 @@ import { isSettingsLink, openFromSettingsSheet } from "../../lib/settings/settin
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
 import { confirmUnsentSendLoss } from "../../lib/thread/send/unsent-send-warning";
 
-type Icon = Pick<ComponentProps<typeof NativeSymbol>, "ios" | "android">;
-type SettingsLink = { title: string; href: Href; icon: Icon };
+type SettingsLink = { title: string; href: Href; icon: RowSymbol };
 
-/** The settings hub: the account, then shortcuts, settings and admin, each one row deep. */
+/**
+ * The settings hub: who is signed in and what they have used, then destinations grouped by how
+ * often people open them, with signing out last.
+ */
 export default function Account() {
   useRestoreSpaces();
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const locale = useUiLocale();
   const router = useRouter();
-  const tokens = useMobileTokens();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
+  // The page names itself with a large title; Android's bar would repeat it (iOS hides it already).
+  useScreenHeader({ title: Platform.OS === "android" ? "" : undefined });
   const [me, setMe] = useState<MobileMe | null>(null);
   const account = accountDisplay(me ?? {}, t`Your account`);
   const [signingOut, setSigningOut] = useState(false);
@@ -78,10 +86,9 @@ export default function Account() {
   const approvals = useApprovalSettings(ACCOUNT_SETTINGS);
   const spending = useSpendingStatus();
   const organizations = useOrganizations().data;
+  const usageFocused = focus === "usage";
 
-  const icon = ({ ios, android }: Icon) => (
-    <NativeSymbol ios={ios} android={android} color={tokens.mutedForeground} />
-  );
+  const icon = (glyph: RowSymbol) => <RowIcon ios={glyph.ios} android={glyph.android} />;
   const settingsLink = ({ title, href, icon: glyph }: SettingsLink) => (
     <SettingsRow
       key={typeof href === "string" ? href : href.pathname}
@@ -160,69 +167,70 @@ export default function Account() {
       : value > 0 && value < 0.01
         ? `<${usd.format(0.01)}`
         : usd.format(value);
-  const usageBlock = (
-    <SettingsRow
-      key="usage"
-      accessible
-      title={t`Usage`}
-      detail={
-        usage
-          ? t`${ph({ runs: count.format(usage.runs) })} runs, ${ph({ tokens: tokenCount(usage.totalTokens) })} tokens`
-          : undefined
-      }
-      value={cost(usage?.costUsd)}
-    />
-  );
-  const creditsRow =
-    creditsUsd !== null ? (
-      <SettingsRow
-        key="credits"
-        accessible
-        title={t`Credits`}
-        value={t`${ph({ amount: usd.format(creditsUsd) })} left`}
-      />
-    ) : null;
-  const mediaRow = media ? (
-    <SettingsRow
-      key="media"
-      accessible
-      title={t`Images and video`}
-      value={t`${ph({ left: usd.format(media.leftCents / 100) })} of ${ph({ limit: usd.format(media.limitCents / 100) })} left`}
-    />
-  ) : null;
   const period = { session: t`Session`, week: t`Weekly`, month: t`Monthly` };
-  const planGroups = plans.map((plan) => (
-    <SettingsGroup
-      key={plan.credentialId}
-      label={plan.label === plan.name ? plan.name : `${plan.name} · ${plan.label}`}
-    >
-      {plan.windows.map((window) => {
-        const reset = formatTimeUntil(window.resetsAt, dateLocaleForUi(locale));
-        return (
-          <SettingsRow
-            key={window.period}
-            accessible
-            title={period[window.period]}
-            detail={reset ? t`Resets in ${ph({ reset })}` : undefined}
-            value={t`${ph({ used: Math.round(window.usedPercent) })}% used`}
-          />
-        );
-      })}
-    </SettingsGroup>
-  ));
-  const usageModels = usage?.models?.length ? (
-    <SettingsGroup>
-      {usage.models.map((row) => (
-        <SettingsRow
-          key={`${row.provider}:${row.model}`}
-          accessible
-          title={row.model}
-          detail={`${row.provider}, ${t`${ph({ calls: count.format(row.modelCalls) })} calls, ${ph({ tokens: tokenCount(row.totalTokens) })} tokens`}`}
-          value={cost(row.costUsd)}
-        />
+
+  const usageCard = (
+    <View style={styles.usageCard}>
+      <View accessible style={styles.usageLine}>
+        <View style={styles.usageText}>
+          <Text accessibilityRole="header" style={styles.usageTitle}>
+            {t`Usage`}
+          </Text>
+          {usage ? (
+            <Text style={styles.usageDetail}>
+              {t`${ph({ runs: count.format(usage.runs) })} runs, ${ph({ tokens: tokenCount(usage.totalTokens) })} tokens`}
+            </Text>
+          ) : null}
+        </View>
+        {cost(usage?.costUsd) ? (
+          <Text style={styles.usageAmount}>{cost(usage?.costUsd)}</Text>
+        ) : null}
+      </View>
+      {plans.map((plan) => (
+        <View key={plan.credentialId} style={styles.allowance}>
+          <Text style={styles.allowanceLabel}>
+            {plan.label === plan.name ? plan.name : `${plan.name} · ${plan.label}`}
+          </Text>
+          {plan.windows.map((window) => {
+            const reset = formatTimeUntil(window.resetsAt, dateLocaleForUi(locale));
+            const used = Math.round(window.usedPercent);
+            return (
+              <UsageMeter
+                key={window.period}
+                title={period[window.period]}
+                value={t`${ph({ used })}% used`}
+                detail={reset ? t`Resets in ${ph({ reset })}` : undefined}
+                percent={used}
+              />
+            );
+          })}
+        </View>
       ))}
-    </SettingsGroup>
-  ) : null;
+      {creditsUsd !== null ? (
+        <UsageLine title={t`Credits`} value={t`${ph({ amount: usd.format(creditsUsd) })} left`} />
+      ) : null}
+      {usageFocused && media ? (
+        <UsageLine
+          title={t`Images and video`}
+          value={t`${ph({ left: usd.format(media.leftCents / 100) })} of ${ph({ limit: usd.format(media.limitCents / 100) })} left`}
+        />
+      ) : null}
+    </View>
+  );
+  const usageModels =
+    usageFocused && usage?.models?.length ? (
+      <SettingsGroup>
+        {usage.models.map((row) => (
+          <SettingsRow
+            key={`${row.provider}:${row.model}`}
+            accessible
+            title={row.model}
+            detail={`${row.provider}, ${t`${ph({ calls: count.format(row.modelCalls) })} calls, ${ph({ tokens: tokenCount(row.totalTokens) })} tokens`}`}
+            value={cost(row.costUsd)}
+          />
+        ))}
+      </SettingsGroup>
+    ) : null;
 
   async function handleSignOut() {
     if (signOutStarted.current) return;
@@ -245,6 +253,39 @@ export default function Account() {
     }
   }
 
+  // What people change most: how the app and its assistant behave.
+  const preferences: SettingsLink[] = [
+    {
+      title: t`General`,
+      href: "/general",
+      icon: { ios: "gearshape", android: "settings-outline" },
+    },
+    {
+      title: t`Models`,
+      href: "/models",
+      icon: { ios: "cpu", android: "hardware-chip-outline" },
+    },
+    {
+      title: t`Voice`,
+      href: "/voice",
+      icon: { ios: "waveform", android: "pulse-outline" },
+    },
+    {
+      title: t`Memory`,
+      href: "/memory",
+      icon: { ios: "brain", android: { material: "brain" } },
+    },
+    ...(messagingEnabled
+      ? [
+          {
+            title: t`Messaging`,
+            href: "/messaging",
+            icon: { ios: "message", android: "chatbubble-outline" },
+          } as const,
+        ]
+      : []),
+  ];
+  // What the assistant works with.
   const shortcuts: SettingsLink[] = [
     {
       title: t`Integrations`,
@@ -282,6 +323,22 @@ export default function Account() {
       : []),
   ];
 
+  const identity = (
+    <SettingsGroup>
+      <SettingsRow
+        key="profile"
+        accessibilityRole="button"
+        chevron="right"
+        detail={me?.email && account.label !== me.email ? me.email : undefined}
+        disabled={signingOut}
+        leading={<AccountAvatar label={account.label} />}
+        prominent
+        title={account.label}
+        onPress={() => router.push("/profile")}
+      />
+    </SettingsGroup>
+  );
+
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
@@ -289,48 +346,28 @@ export default function Account() {
         contentContainerStyle={[styles.content, stacked && styles.compactContent]}
         contentInsetAdjustmentBehavior="automatic"
       >
-        {focus === "usage" ? (
+        <Text accessibilityRole="header" style={styles.title}>
+          {t`Settings`}
+        </Text>
+
+        {usageFocused ? (
           <>
-            <SettingsGroup>
-              {usageBlock}
-              {creditsRow}
-              {mediaRow}
-            </SettingsGroup>
-            {planGroups}
+            {usageCard}
             {usageModels}
+            {identity}
           </>
-        ) : null}
-        <SettingsGroup>
-          <SettingsRow
-            key="profile"
-            accessibilityRole="button"
-            chevron="right"
-            detail={me?.email && account.label !== me.email ? me.email : undefined}
-            disabled={signingOut}
-            prominent
-            title={account.label}
-            onPress={() => router.push("/profile")}
-          />
-          {focus !== "usage" ? usageBlock : null}
-          {focus !== "usage" ? creditsRow : null}
-        </SettingsGroup>
-        {focus !== "usage" ? planGroups : null}
+        ) : (
+          <>
+            {identity}
+            {usageCard}
+          </>
+        )}
+
+        <SettingsGroup>{preferences.map(settingsLink)}</SettingsGroup>
 
         <SettingsGroup>{shortcuts.map(settingsLink)}</SettingsGroup>
 
         <SettingsGroup>
-          {[
-            {
-              title: t`General`,
-              href: "/general",
-              icon: { ios: "gearshape", android: "settings-outline" },
-            } as const,
-            {
-              title: t`Models`,
-              href: "/models",
-              icon: { ios: "cpu", android: "hardware-chip-outline" },
-            } as const,
-          ].map(settingsLink)}
           <ApprovalModeRow
             key="approvals"
             approvals={approvals}
@@ -371,36 +408,6 @@ export default function Account() {
               leading={icon({ ios: "dollarsign.circle", android: "cash-outline" })}
             />
           ) : null}
-          {[
-            {
-              title: t`Memory`,
-              href: "/memory",
-              icon: { ios: "brain", android: { material: "brain" } },
-            } as const,
-            {
-              title: t`Voice`,
-              href: "/voice",
-              icon: { ios: "speaker.wave.2", android: "volume-high-outline" },
-            } as const,
-            ...(messagingEnabled
-              ? [
-                  {
-                    title: t`Messaging`,
-                    href: "/messaging",
-                    icon: { ios: "message", android: "chatbubble-outline" },
-                  } as const,
-                ]
-              : []),
-            ...(me?.labsAvailable?.length
-              ? [
-                  {
-                    title: t`Labs`,
-                    href: "/labs",
-                    icon: { ios: "flask", android: "flask-outline" },
-                  } as const,
-                ]
-              : []),
-          ].map(settingsLink)}
         </SettingsGroup>
 
         <SettingsGroup>
@@ -437,35 +444,53 @@ export default function Account() {
             : null}
         </SettingsGroup>
 
-        {writeReviewUrl() || selfHosted() ? (
-          <SettingsGroup>
-            {selfHosted() ? (
-              <SettingsRow
-                accessibilityRole="button"
-                leading={icon({ ios: "heart", android: "heart-outline" })}
-                title={t`Support Rakazo`}
-                onPress={showSelfHostedSupport}
-              />
-            ) : null}
-            {writeReviewUrl() ? (
-              <SettingsRow
-                accessibilityRole="button"
-                leading={icon({ ios: "star", android: "star-outline" })}
-                title={t`Rate Rakazo`}
-                onPress={openWriteReview}
-              />
-            ) : null}
-          </SettingsGroup>
-        ) : null}
+        <SettingsGroup>
+          {me?.labsAvailable?.length
+            ? settingsLink({
+                title: t`Labs`,
+                href: "/labs",
+                icon: { ios: "flask", android: "flask-outline" },
+              })
+            : null}
+          {selfHosted() ? (
+            <SettingsRow
+              key="support"
+              accessibilityRole="button"
+              leading={icon({ ios: "heart", android: "heart-outline" })}
+              title={t`Support Rakazo`}
+              onPress={showSelfHostedSupport}
+            />
+          ) : null}
+          {writeReviewUrl() ? (
+            <SettingsRow
+              key="rate"
+              accessibilityRole="button"
+              leading={icon({ ios: "star", android: "star-outline" })}
+              title={t`Rate Rakazo`}
+              onPress={openWriteReview}
+            />
+          ) : null}
+        </SettingsGroup>
 
         <View style={styles.section}>
-          <NativeActionButton
-            disabled={signingOut}
-            fill
-            label={t`Sign out`}
-            onPress={() => void handleSignOut()}
-            prominence="secondary"
-          />
+          <SettingsGroup>
+            <SettingsRow
+              key="sign-out"
+              accessibilityRole="button"
+              destructive
+              dimmed={signingOut}
+              disabled={signingOut}
+              leading={
+                <RowIcon
+                  destructive
+                  ios="rectangle.portrait.and.arrow.right"
+                  android="log-out-outline"
+                />
+              }
+              onPress={() => void handleSignOut()}
+              title={t`Sign out`}
+            />
+          </SettingsGroup>
           {signOutError ? (
             <Text accessibilityRole="alert" style={styles.error}>
               {signOutError}
@@ -502,13 +527,102 @@ export default function Account() {
   );
 }
 
+/** A fact in the usage card: a name and its value on one line. */
+function UsageLine({ title, value }: { title: string; value: string }) {
+  const styles = useThemedStyles(createAccountStyles);
+  return (
+    <View accessible style={styles.usageLine}>
+      <Text style={styles.usageLabel}>{title}</Text>
+      <Text style={styles.usageValue}>{value}</Text>
+    </View>
+  );
+}
+
+/** One allowance window: how much of it is used, as words and as a bar. */
+function UsageMeter({
+  title,
+  value,
+  detail,
+  percent,
+}: {
+  title: string;
+  value: string;
+  detail?: string;
+  percent: number;
+}) {
+  const styles = useThemedStyles(createAccountStyles);
+  const filled = Math.min(Math.max(percent, 0), 100);
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel={title}
+      accessibilityValue={{ min: 0, max: 100, now: filled, text: value }}
+      style={styles.meter}
+    >
+      <View style={styles.usageLine}>
+        <Text style={styles.usageLabel}>{title}</Text>
+        <Text style={styles.usageValue}>{value}</Text>
+      </View>
+      <View style={styles.track}>
+        <View style={[styles.fill, { width: `${filled}%` }]} />
+      </View>
+      {detail ? <Text style={styles.meterDetail}>{detail}</Text> : null}
+    </View>
+  );
+}
+
 function createAccountStyles() {
+  const tokens = mobileTokens();
   return StyleSheet.create({
     ...createSettingsPageStyles(),
+    content: {
+      flexGrow: 1,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 32,
+      gap: 24,
+    },
+    title: {
+      ...typeScale.display,
+      color: native.label,
+      paddingHorizontal: 4,
+      marginBottom: -4,
+    },
+    usageCard: {
+      ...shape.card,
+      backgroundColor: native.groupedCell,
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingVertical: 16,
+      gap: 16,
+    },
+    usageLine: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    usageText: { flex: 1, gap: 2 },
+    usageTitle: { ...typeScale.cardTitle, color: native.label },
+    usageDetail: { ...typeScale.secondary, color: native.secondaryLabel },
+    usageAmount: { ...typeScale.cardTitle, color: native.label },
+    usageLabel: { ...typeScale.body, color: native.label, flexShrink: 1 },
+    usageValue: { ...typeScale.secondary, color: native.secondaryLabel, flexShrink: 1 },
+    allowance: { gap: 12 },
+    allowanceLabel: { ...typeScale.label, color: native.secondaryLabel },
+    meter: { gap: 8 },
+    track: {
+      ...shape.pill,
+      height: 6,
+      overflow: "hidden",
+      backgroundColor: tokens.border,
+    },
+    fill: { ...shape.pill, height: 6, backgroundColor: tokens.foreground },
+    meterDetail: { ...typeScale.caption, color: native.secondaryLabel },
     about: {
       alignItems: "center",
-      gap: 16,
-      paddingTop: 8,
+      gap: 14,
+      paddingTop: 4,
       paddingBottom: 22,
     },
     versionFooter: {
@@ -518,8 +632,8 @@ function createAccountStyles() {
       alignSelf: "center",
     },
     versionLine: {
+      ...typeScale.footnote,
       color: native.secondaryLabel,
-      fontSize: 13,
       textAlign: "center",
     },
   });

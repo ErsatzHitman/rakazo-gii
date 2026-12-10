@@ -1,16 +1,24 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ApprovalRuleChoice } from "@rakazo/core";
 import { approvalRuleChoices, listSearch } from "@rakazo/core";
-import { useLocalSearchParams, useNavigation, useRouter } from "expo-router";
-import { useLayoutEffect, useMemo, useState } from "react";
+import { typeScale } from "@rakazo/ui-tokens";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { EmptyState, ErrorState } from "../../components/ui/screen-state";
+import {
+  EmptyState,
+  ErrorState,
+  Reveal,
+  SkeletonList,
+  useLoadedLate,
+} from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
+import { useHeaderSearch } from "../../lib/navigation/screen-header";
 import { queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { settingsTarget } from "../../lib/query/settings-target";
@@ -25,7 +33,6 @@ export default function AddApprovalRule() {
   const scope = target.scope;
   const { t } = useLingui();
   const router = useRouter();
-  const navigation = useNavigation();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const rulesRead = targetRpcQuery(target, "approvalRules/list", { scope });
@@ -35,6 +42,7 @@ export default function AddApprovalRule() {
     () => (rulesQuery.data ? approvalRuleChoices(rulesQuery.data) : null),
     [rulesQuery.data],
   );
+  const loadedLate = useLoadedLate(choices !== null);
   const [query, setQuery] = useState("");
   const add = useSave({
     target,
@@ -60,19 +68,7 @@ export default function AddApprovalRule() {
     : null;
   const error = add.error ? errorText(add.error, t`Could not save that preference`) : loadError;
 
-  useLayoutEffect(() => {
-    navigation.setOptions({
-      headerSearchBarOptions: {
-        placeholder: t`Search tools`,
-        hideWhenScrolling: false,
-        autoCapitalize: "none",
-        onChangeText: (event: { nativeEvent: { text: string } }) =>
-          setQuery(event.nativeEvent.text),
-        onCancelButtonPress: () => setQuery(""),
-        onClose: () => setQuery(""),
-      },
-    });
-  }, [navigation, t]);
+  useHeaderSearch({ placeholder: t`Search tools`, shown: true, onChange: setQuery });
 
   const { visible } = listSearch(choices ?? [], query, {
     text: (choice) => [choice.label, choice.matchValue],
@@ -106,15 +102,21 @@ export default function AddApprovalRule() {
             {error}
           </Text>
         ) : null}
-        {choices && visible.length === 0 ? (
-          <EmptyState
-            symbol={{ ios: "magnifyingglass", android: "search-outline" }}
-            title={t`No matches`}
-            inline
-          />
-        ) : (
-          <SettingsGroup>{visible.map(row)}</SettingsGroup>
-        )}
+        {!choices && !error ? <SkeletonList rows={6} /> : null}
+        {choices ? (
+          // Arrives once; searching swaps what is inside without moving it again.
+          <Reveal when={loadedLate}>
+            {visible.length === 0 ? (
+              <EmptyState
+                symbol={{ ios: "magnifyingglass", android: "search-outline" }}
+                title={t`No matches`}
+                inline
+              />
+            ) : (
+              <SettingsGroup>{visible.map(row)}</SettingsGroup>
+            )}
+          </Reveal>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -127,10 +129,10 @@ function createStyles() {
     content: {
       width: "100%",
       paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 28,
+      paddingTop: 12,
+      paddingBottom: 40,
+      gap: 24,
     },
-    error: { color: tokens.destructive, fontSize: 14 },
+    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 4 },
   });
 }

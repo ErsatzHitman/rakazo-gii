@@ -15,6 +15,7 @@ import {
   withRollupHours,
   withSenderMode,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useContext, useRef, useState } from "react";
@@ -26,9 +27,11 @@ import {
   SettingsLabel,
   SettingsRow,
 } from "../../components/settings/settings-group";
+import { GrowingTextInput } from "../../components/ui/growing-text-input";
 import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import { ErrorState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
+import { shape } from "../../lib/appearance/shape";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
@@ -175,16 +178,15 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
             />
           ) : null}
         </View>
-        <TextInput
-          accessibilityLabel={t`Instructions for this room`}
+        <GrowingTextInput
+          label={t`Instructions for this room`}
           value={rules ?? ""}
           // An emptied field follows the bot again, as it shows.
           onChangeText={(text) => setRules(text || null)}
           maxLength={4000}
-          multiline
           placeholder={bot.teamChatRules || undefined}
-          placeholderTextColor={tokens.mutedForeground}
-          style={[styles.input, { color: tokens.foreground }]}
+          backgroundColor={native.groupedCell}
+          fontSize={17}
         />
       </View>
       {senders.length ? (
@@ -240,7 +242,10 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
                       onChangeText={(text) =>
                         setHoursDrafts((current) => ({ ...current, [sender.id]: text }))
                       }
-                      style={[styles.hoursInput, { color: tokens.foreground }]}
+                      style={[
+                        styles.hoursInput,
+                        { color: tokens.foreground, backgroundColor: tokens.glassFill },
+                      ]}
                     />
                     <Text style={styles.hint}>{t`hours`}</Text>
                   </View>
@@ -266,24 +271,17 @@ function createStyles() {
       minHeight: 32,
       paddingEnd: 4,
     },
-    hint: { color: native.tertiaryLabel, fontSize: 13 },
-    input: {
-      backgroundColor: native.fill,
-      borderRadius: 11,
-      padding: 14,
-      fontSize: 16,
-      minHeight: 140,
-      textAlignVertical: "top",
-    },
-    hours: { flexDirection: "row", alignItems: "center", gap: 6 },
+    hint: { ...typeScale.secondary, color: native.secondaryLabel },
+    hours: { flexDirection: "row", alignItems: "center", gap: 8 },
     hoursInput: {
-      minWidth: 48,
-      paddingVertical: 4,
-      paddingHorizontal: 8,
-      borderRadius: 8,
-      backgroundColor: native.fill,
-      textAlign: "right",
-      fontSize: 16,
+      ...shape.pill,
+      minWidth: 56,
+      minHeight: 36,
+      paddingVertical: 0,
+      paddingHorizontal: 12,
+      textAlign: "center",
+      // No line height: Android draws a single-line field's text off centre with one.
+      fontSize: typeScale.body.fontSize,
     },
   });
 }

@@ -36,7 +36,16 @@ vi.mock("../api/api", () => ({
   selectedSpaceId: () => "space-1",
 }));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
-vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
+vi.mock("../native/native", () => ({
+  native: {},
+  useMobileTokens: () => ({}),
+  useThemedStyles: <T,>(factory: () => T) => factory(),
+}));
+vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
 vi.mock("./cron", () => ({ cronLabels: () => ({}) }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../api/user-error", () => ({
@@ -144,6 +153,7 @@ vi.mock("react-native", () => ({
     },
   },
   ScrollView: (props: { children?: ReactNode }) => element("div")(props),
+  StyleSheet: { create: <T,>(styles: T) => styles },
   View: (props: { children?: ReactNode }) => element("div")(props),
   Text: (props: { children?: ReactNode }) => element("span")(props),
 }));

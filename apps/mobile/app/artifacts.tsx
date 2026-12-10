@@ -1,6 +1,8 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { artifactPreviewKind } from "@rakazo/contracts";
 import { artifactTypeLabel } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import {
   useFocusEffect,
   useIsFocused,
@@ -15,7 +17,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -24,13 +25,15 @@ import {
 } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { NativeSegmentedControl } from "../components/native/native-segmented-control";
-import { NativeSymbol } from "../components/native/native-symbol";
+import { PressableScale } from "../components/ui/pressable-scale";
+import type { RowSymbol } from "../components/ui/row-accessories";
+import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import type { MobileBot } from "../lib/api/mobile-types";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
-import { dimOnPress } from "../lib/appearance/press";
+import { shape } from "../lib/appearance/shape";
 import { isMediaArtifact, mediaArtifactGallery } from "../lib/artifacts/artifact-gallery";
 import type { MobileArtifactSummary } from "../lib/artifacts/artifacts";
 import {
@@ -376,6 +379,7 @@ export default function ArtifactsScreen() {
         data={filtered ?? []}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
+        ItemSeparatorComponent={ArtifactSeparator}
         indicatorStyle="default"
         refreshControl={
           <RefreshControl
@@ -444,6 +448,11 @@ export default function ArtifactsScreen() {
   );
 }
 
+function ArtifactSeparator() {
+  const styles = useThemedStyles(createStyles);
+  return <View style={styles.separator} />;
+}
+
 function Chip({
   label,
   active,
@@ -459,19 +468,38 @@ function Chip({
 }) {
   const styles = useThemedStyles(createStyles);
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityState={{ selected: active }}
       onPress={onPress}
       onLayout={onLayout}
-      style={dimOnPress([styles.chip, active && styles.chipActive])}
+      style={[styles.chip, active && styles.chipActive]}
     >
       {avatar}
       <Text style={[styles.chipLabel, active && styles.chipLabelActive]} numberOfLines={1}>
         {label}
       </Text>
-    </Pressable>
+    </PressableScale>
   );
+}
+
+/** The mark of what kind of file an artifact is. */
+function artifactSymbol(mimeType: string): RowSymbol {
+  switch (artifactPreviewKind(mimeType)) {
+    case "html":
+      return { ios: "chevron.left.forwardslash.chevron.right", android: "code-slash-outline" };
+    case "image":
+      return { ios: "photo", android: "image-outline" };
+    case "video":
+      return { ios: "play.rectangle", android: "videocam-outline" };
+    case "pdf":
+      return { ios: "doc.richtext", android: "reader-outline" };
+    case "markdown":
+    case "text":
+      return { ios: "doc.text", android: "document-text-outline" };
+    case "none":
+      return { ios: "doc", android: "document-outline" };
+  }
 }
 
 function ArtifactRow({
@@ -487,31 +515,20 @@ function ArtifactRow({
 }) {
   const styles = useThemedStyles(createStyles);
   const { t } = useLingui();
-  const isCode = item.mimeType === "text/html";
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={bot ? `${item.name}, ${bot.name}` : item.name}
       accessibilityHint={t`Long press to delete`}
       onPress={onPress}
       onLongPress={onLongPress}
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={styles.card}
     >
-      <View style={styles.rowIcon}>
-        <NativeSymbol
-          ios={isCode ? "chevron.left.forwardslash.chevron.right" : "doc.text"}
-          android={isCode ? "code-slash-outline" : "document-text-outline"}
-          size={16}
-        />
-      </View>
+      <RowTile symbol={artifactSymbol(item.mimeType)} />
       <View style={styles.rowBody}>
-        <View style={styles.rowTop}>
-          <Text style={styles.rowName} numberOfLines={1}>
-            {item.name}
-          </Text>
-          {item.versionCount > 1 ? <Text style={styles.badge}>{`v${item.version}`}</Text> : null}
-          <Text style={styles.badge}>{artifactTypeLabel(item.mimeType)}</Text>
-        </View>
+        <Text style={styles.rowName} numberOfLines={1}>
+          {item.name}
+        </Text>
         {item.description ? (
           <Text style={styles.rowDescription} numberOfLines={1}>
             {item.description}
@@ -520,16 +537,18 @@ function ArtifactRow({
         <View style={styles.rowFooter}>
           {bot ? (
             <>
-              <BotAvatar color={bot.color} avatarSet={bot.avatarSet} identity={bot.id} size={14} />
+              <BotAvatar color={bot.color} avatarSet={bot.avatarSet} identity={bot.id} size={16} />
               <Text style={styles.rowBotName} numberOfLines={1}>
                 {bot.name}
               </Text>
             </>
           ) : null}
+          <Text style={styles.rowMeta}>{artifactTypeLabel(item.mimeType)}</Text>
+          {item.versionCount > 1 ? <Text style={styles.rowMeta}>{`v${item.version}`}</Text> : null}
           <Text style={styles.rowMeta}>{formatActivityRelativeTime(item.createdAt)}</Text>
         </View>
       </View>
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -537,7 +556,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    sourceControl: { paddingHorizontal: 16, paddingTop: 10 },
+    sourceControl: { paddingHorizontal: 16, paddingTop: 8 },
     chipsScroll: { flexGrow: 0, flexShrink: 0 },
     chipsRow: {
       flexDirection: "row",
@@ -545,58 +564,56 @@ function createStyles() {
       flexGrow: 0,
       gap: 8,
       paddingHorizontal: 16,
-      paddingVertical: 10,
+      paddingTop: 12,
+      paddingBottom: 16,
     },
     chip: {
+      ...shape.pill,
       flexDirection: "row",
       alignItems: "center",
       flexGrow: 0,
       flexShrink: 0,
       gap: 6,
-      paddingVertical: 6,
-      paddingHorizontal: 12,
-      borderRadius: 999,
-      backgroundColor: native.fill,
+      minHeight: 36,
+      paddingHorizontal: 14,
+      backgroundColor: tokens.card,
     },
     chipActive: { backgroundColor: tokens.primary },
-    chipLabel: { color: native.label, fontSize: 13, fontWeight: "600" },
+    chipLabel: { ...typeScale.label, color: tokens.foreground },
     chipLabelActive: { color: tokens.primaryForeground },
     listView: { flex: 1 },
     list: { paddingBottom: 32 },
+    separator: { height: 10 },
     refreshError: {
+      ...typeScale.secondary,
       color: tokens.destructive,
-      fontSize: 15,
       textAlign: "center",
       paddingHorizontal: 16,
-      paddingVertical: 8,
+      paddingBottom: 12,
     },
     footer: { paddingVertical: 20 },
-    row: { flexDirection: "row", gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
-    rowPressed: { opacity: 0.6 },
-    rowIcon: {
-      width: 36,
-      height: 36,
-      borderRadius: 10,
-      backgroundColor: native.fill,
+    card: {
+      ...shape.card,
+      marginHorizontal: 16,
+      minHeight: 72,
+      flexDirection: "row",
       alignItems: "center",
-      justifyContent: "center",
+      gap: 12,
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      backgroundColor: tokens.card,
     },
-    rowBody: { flex: 1, minWidth: 0, gap: 3 },
-    rowTop: { flexDirection: "row", alignItems: "center", gap: 6 },
-    rowName: { flex: 1, minWidth: 0, color: native.label, fontSize: 15, fontWeight: "600" },
-    badge: {
-      color: native.secondaryLabel,
-      fontSize: 10.5,
-      fontWeight: "700",
-      backgroundColor: native.fill,
-      borderRadius: 6,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      overflow: "hidden",
+    rowBody: { flex: 1, minWidth: 0, gap: 2 },
+    rowName: { ...typeScale.cardTitle, color: tokens.foreground },
+    rowDescription: { ...typeScale.secondary, color: tokens.mutedForeground },
+    rowFooter: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 6,
+      marginTop: 2,
     },
-    rowDescription: { color: native.secondaryLabel, fontSize: 12.5 },
-    rowFooter: { flexDirection: "row", alignItems: "center", gap: 6 },
-    rowBotName: { flexShrink: 1, color: native.secondaryLabel, fontSize: 11.5 },
-    rowMeta: { color: native.secondaryLabel, fontSize: 11.5 },
+    rowBotName: { ...typeScale.footnote, flexShrink: 1, color: tokens.mutedForeground },
+    rowMeta: { ...typeScale.footnote, flexShrink: 1, color: tokens.mutedForeground },
   });
 }

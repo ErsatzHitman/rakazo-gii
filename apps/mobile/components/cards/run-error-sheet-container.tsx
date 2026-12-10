@@ -26,7 +26,7 @@ export function RunErrorSheetContainer({
           ? cloneElement(children as ReactElement<ViewProps>, {
               style: [
                 (children as ReactElement<ViewProps>).props.style,
-                { flex: undefined, paddingTop: 0, backgroundColor: tokens.card },
+                { flex: undefined, paddingTop: 0, backgroundColor: tokens.dialog },
               ],
             })
           : children}
@@ -35,7 +35,7 @@ export function RunErrorSheetContainer({
   }
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: tokens.background }}>{children}</View>
+      <View style={{ flex: 1, backgroundColor: tokens.dialog }}>{children}</View>
     </Modal>
   );
 }

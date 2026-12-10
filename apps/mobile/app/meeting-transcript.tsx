@@ -1,8 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
 import { transcriptTime } from "@rakazo/i18n/meeting";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
+import { RowIcon } from "../components/ui/row-accessories";
 import { ErrorState, LoadingState } from "../components/ui/screen-state";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
@@ -54,6 +56,7 @@ export default function MeetingTranscriptScreen() {
     action: turns
       ? {
           label: t`Delete`,
+          icon: { ios: "trash", android: "trash-outline" },
           prominence: "destructive",
           onPress: confirmDelete,
           busy: removal.pending,
@@ -71,8 +74,8 @@ export default function MeetingTranscriptScreen() {
       renderItem={({ item }) => (
         <View style={styles.turn}>
           <View style={styles.byline}>
-            <Text style={styles.time}>{transcriptTime(item.startMs)}</Text>
             <Text style={styles.speaker}>{item.speaker}</Text>
+            <Text style={styles.time}>{transcriptTime(item.startMs)}</Text>
           </View>
           <Text selectable style={styles.body}>
             {item.text}
@@ -108,9 +111,10 @@ export default function MeetingTranscriptScreen() {
       }
       ListFooterComponent={
         transcript.data?.artifactAvailable === false ? (
-          <View>
+          <View style={styles.footer}>
             <SettingsGroup>
               <SettingsRow
+                leading={<RowIcon ios="square.and.arrow.up" android="share-outline" />}
                 title={t`Share transcript with Space`}
                 disabled={sharing.pending || removal.pending}
                 onPress={() => sharing.run()}
@@ -131,13 +135,15 @@ export default function MeetingTranscriptScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 },
-    turn: { gap: 5, paddingVertical: 6 },
+    content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 22 },
+    // A turn reads as prose on the canvas: who spoke and when as a caption, then what they said.
+    turn: { gap: 4 },
     actions: { gap: 10 },
     byline: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", gap: 8 },
-    time: { color: native.secondaryLabel, fontVariant: ["tabular-nums"] },
-    speaker: { color: native.label, fontWeight: "600" },
-    body: { color: native.label, fontSize: 16, lineHeight: 23 },
-    error: { color: mobileTokens().destructive },
+    speaker: { color: native.secondaryLabel, ...typeScale.label },
+    time: { color: native.secondaryLabel, ...typeScale.footnote, fontVariant: ["tabular-nums"] },
+    body: { color: native.label, ...typeScale.body },
+    footer: { gap: 10, paddingTop: 8 },
+    error: { color: mobileTokens().destructive, ...typeScale.secondary, paddingHorizontal: 16 },
   });
 }

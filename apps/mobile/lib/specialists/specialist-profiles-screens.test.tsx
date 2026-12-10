@@ -244,7 +244,7 @@ describe("specialist profiles list", () => {
     await render(() => createElement(ProfilesScreen));
     expect(buttons().map((row) => [row.textContent, row.dataset.dimmed])).toEqual([
       ["Vendor analyst|Compares vendor quotes", "false"],
-      ["Old writer|Drafts", "true"],
+      ["Old writer|Drafts", "false"],
     ]);
     expect(container.querySelector('section[aria-label="Retired"]')?.textContent).toContain(
       "Old writer",

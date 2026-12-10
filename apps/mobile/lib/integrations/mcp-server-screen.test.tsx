@@ -276,6 +276,13 @@ const writes = () =>
     )
     .map(([path, body]) => [path, body]);
 
+it("keeps a server field label visible when the input has a saved value", async () => {
+  await render();
+  const endpoint = container.querySelector<HTMLInputElement>('input[aria-label="Server URL"]');
+  expect(endpoint?.value).toBe("https://tracker.example.test/mcp");
+  expect(endpoint?.parentElement?.textContent).toContain("Server URL");
+});
+
 it("saves a new name and token while keeping the stored header", async () => {
   await render();
   expect(container.textContent).toContain("Status: Connected");

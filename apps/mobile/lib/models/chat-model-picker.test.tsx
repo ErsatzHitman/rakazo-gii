@@ -1821,6 +1821,20 @@ describe("shared model picker presentation", () => {
     expect(container.textContent).toBe("Could not load model settings");
   });
 
+  it("announces a load failure for an empty picker", async () => {
+    await act(async () =>
+      root.render(
+        <ModelPickerList
+          choices={[]}
+          selectedKey=""
+          onSelect={() => undefined}
+          error="Could not load model settings"
+        />,
+      ),
+    );
+    expect(mocks.announce).toHaveBeenCalledExactlyOnceWith("Could not load model settings");
+  });
+
   it("keeps the Android search input mounted while filtering", async () => {
     mocks.platform = "android";
     await act(async () =>

@@ -1,15 +1,20 @@
 import { useWindowDimensions } from "react-native";
 import { NativeActionButton } from "../native/native-action-button";
 
-/** The one action that fixes a failed run; it fills its row once large text would crowd it. */
+/**
+ * The one action that fixes a failed run. It fills its row when asked (a sheet's main action) and
+ * once large text would crowd it.
+ */
 export function RunErrorAction({
   label,
   onPress,
   busy,
+  fill = false,
 }: {
   label: string;
   onPress: () => void;
   busy?: boolean;
+  fill?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
   return (
@@ -17,7 +22,7 @@ export function RunErrorAction({
       label={label}
       onPress={onPress}
       prominence="primary"
-      fill={fontScale > 1.3}
+      fill={fill || fontScale > 1.3}
       busy={busy}
     />
   );

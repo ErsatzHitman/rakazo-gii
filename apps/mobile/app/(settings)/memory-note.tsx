@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { MemoryDocument } from "@rakazo/contracts";
 import { isDeletableMemoryDocument } from "@rakazo/contracts";
 import { fetchFresh } from "@rakazo/core/query";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, TextInput } from "react-native";
@@ -194,6 +195,7 @@ export default function MemoryNoteScreen() {
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         {state === "loading" ? <LoadingState /> : null}
         {note ? (
@@ -204,6 +206,7 @@ export default function MemoryNoteScreen() {
             editable={writable}
             multiline
             textAlignVertical="top"
+            selectionColor={styles.editor.color}
             style={styles.editor}
           />
         ) : null}
@@ -231,6 +234,7 @@ export default function MemoryNoteScreen() {
             label={t`Delete`}
             onPress={confirmDelete}
             prominence="destructive"
+            variant="text"
           />
         ) : null}
       </ScrollView>
@@ -242,17 +246,20 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     // Grows to the screen so the first load centres in it.
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 14 },
+    content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 16 },
     editor: {
+      flexGrow: 1,
       minHeight: 320,
-      borderRadius: 12,
-      backgroundColor: native.fill,
+      // Its own fill, or Android draws the field's underline.
+      backgroundColor: native.page,
       color: native.label,
-      padding: 14,
-      fontSize: 15,
-      lineHeight: 21,
+      ...typeScale.body,
+      lineHeight: 25,
+      paddingHorizontal: 0,
+      paddingTop: 0,
+      paddingBottom: 0,
     },
-    secondary: { color: native.secondaryLabel, fontSize: 15 },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
+    secondary: { ...typeScale.secondary, color: native.secondaryLabel },
+    error: { ...typeScale.secondary, color: mobileTokens().destructive },
   });
 }

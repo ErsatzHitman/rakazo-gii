@@ -15,7 +15,6 @@ export function ConnectionOwnerPicker({
   return (
     <MenuPicker
       label={t`Available to`}
-      plain
       value={value}
       choices={[
         { key: "me", label: t`Just me` },

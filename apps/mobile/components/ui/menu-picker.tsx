@@ -1,14 +1,11 @@
 import { MenuView } from "@expo/ui/community/menu";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { ReactElement } from "react";
 import { cloneElement, useState } from "react";
 import type { ViewProps } from "react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import {
-  native,
-  useMobileTokens,
-  useResolvedAppearance,
-  useThemedStyles,
-} from "../../lib/native/native";
+import { shape } from "../../lib/appearance/shape";
+import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
 import { Chevron } from "./row-accessories";
 
@@ -122,8 +119,7 @@ export function MenuPicker({
   disabled?: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
-  const tokens = useMobileTokens();
-  const rowStyle = [styles.row, plain && { paddingHorizontal: 0, minHeight: 44 }];
+  const rowStyle = [styles.row, plain && styles.plainRow];
   const current =
     choices.find((choice) => choice.key === value)?.label ?? placeholder ?? choices[0]?.label ?? "";
   const row = {
@@ -134,18 +130,10 @@ export function MenuPicker({
   } as const;
   const content = (
     <>
-      {showLabel ? (
-        <Text style={[styles.label, plain && { color: tokens.foreground, fontSize: 14 }]}>
-          {label}
-        </Text>
-      ) : null}
+      {showLabel ? <Text style={[styles.label, plain && styles.plainText]}>{label}</Text> : null}
       <Text
         numberOfLines={1}
-        style={[
-          styles.value,
-          plain && { color: tokens.foreground, fontSize: 14 },
-          !showLabel && { textAlign: "left" },
-        ]}
+        style={[styles.value, plain && styles.plainText, !showLabel && styles.leadingValue]}
       >
         {current}
       </Text>
@@ -157,6 +145,7 @@ export function MenuPicker({
           color={native.tertiaryLabel}
           ios="chevron.up.chevron.down"
           size={13}
+          weight="semibold"
         />
       )}
     </>
@@ -191,26 +180,28 @@ export function MenuPicker({
 function createStyles() {
   return StyleSheet.create({
     row: {
-      minHeight: 52,
-      paddingHorizontal: 16,
+      ...shape.row,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
     },
+    plainRow: { paddingHorizontal: 0, minHeight: 44 },
     divider: {
-      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopWidth: StyleSheet.hairlineWidth * 2,
       borderTopColor: native.separator,
     },
     label: {
       color: native.label,
-      fontSize: 16,
+      ...typeScale.body,
     },
     value: {
       flex: 1,
       color: native.secondaryLabel,
       textAlign: "right",
-      fontSize: 16,
+      ...typeScale.body,
     },
+    plainText: { color: native.label, ...typeScale.secondary, fontWeight: "500" },
+    leadingValue: { textAlign: "left" },
     pressed: {
       backgroundColor: native.fillPressed,
     },

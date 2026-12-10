@@ -2,18 +2,24 @@ import type { ReactNode } from "react";
 import { Component, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { fetchText, parse, SvgAst } from "react-native-svg";
+import { mobileTokens } from "../../lib/appearance/appearance";
 import { catalogSvgStyles, MAX_CATALOG_SVG_LENGTH } from "../../lib/integrations/catalog-svg";
 import { native, useThemedStyles } from "../../lib/native/native";
 
-/** Use the catalog artwork, matching web, with a local fallback for missing logos. */
+/**
+ * The catalog artwork on a rounded tile, matching web, with the name's initial for a missing
+ * logo. The tile is lifted off the card it sits in; `onCanvas` gives it the card fill instead.
+ */
 export function ConnectorIcon({
   name,
   logo,
   size = 36,
+  onCanvas = false,
 }: {
   name: string;
   logo?: string | null;
   size?: number;
+  onCanvas?: boolean;
 }) {
   const styles = useThemedStyles(createStyles);
   // Catalogs often serve SVG from extensionless URLs, which Image cannot decode,
@@ -22,13 +28,22 @@ export function ConnectorIcon({
   const failed = logo && failure?.logo === logo ? failure : null;
   const svg = Boolean(logo && (/\.svg(?:[?#]|$)/i.test(logo) || failed));
   const uri = logo && !failed?.svgFailed ? logo : null;
-  const art = size - 8;
-  const initial = <Text style={styles.letter}>{(name.trim()[0] || "?").toUpperCase()}</Text>;
+  // A row tile keeps its logo to 60%, as an app icon does; small marks fill more of theirs.
+  const art = size >= 40 ? Math.round(size * 0.6) : size - 8;
+  const initial = (
+    <Text style={[styles.letter, { fontSize: Math.round(size * 0.4) }]}>
+      {(name.trim()[0] || "?").toUpperCase()}
+    </Text>
+  );
   return (
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.frame, { width: size, height: size }]}
+      style={[
+        styles.frame,
+        onCanvas && styles.onCanvas,
+        { width: size, height: size, borderRadius: Math.round(size * 0.3) },
+      ]}
     >
       {uri ? (
         svg ? (
@@ -110,14 +125,16 @@ class ArtworkBoundary extends Component<
 }
 
 function createStyles() {
+  const tokens = mobileTokens();
   return StyleSheet.create({
     frame: {
-      borderRadius: 10,
-      backgroundColor: native.fillPressed,
+      borderCurve: "continuous",
+      backgroundColor: tokens.glassFill,
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
     },
-    letter: { color: native.label, fontSize: 16, fontWeight: "600" },
+    onCanvas: { backgroundColor: native.groupedCell },
+    letter: { color: native.label, fontWeight: "600" },
   });
 }

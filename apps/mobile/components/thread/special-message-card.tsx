@@ -16,6 +16,7 @@ import Animated, {
 import type { MobileBot, MobileSnapshot } from "../../lib/api/mobile-types";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import type { UserBubble } from "../../lib/messages/user-bubble";
 import { withUserBubble } from "../../lib/messages/user-bubble";
 import { useResolvedAppearance } from "../../lib/native/native";
@@ -93,8 +94,8 @@ function HelperMessageCard({
       ref={helperCard}
       collapsable={false}
       style={{
-        width: "90%",
-        borderRadius: 18,
+        width: "100%",
+        ...shape.card,
         backgroundColor: tokens.card,
       }}
     >
@@ -156,7 +157,7 @@ function HelperMessageCard({
                     : stopped
                       ? tokens.mutedForeground
                       : tokens.success,
-                ...typeScale.caption,
+                ...typeScale.label,
               }}
             >
               {running
@@ -265,8 +266,8 @@ export function SpecialMessageCard(props: SpecialMessageCardProps) {
         accessibilityLabel={`${title}: ${statusLabel}`}
         disabled={!href}
         style={dimOnPress({
-          width: "90%",
-          borderRadius: 18,
+          width: "100%",
+          ...shape.card,
           backgroundColor: tokens.card,
           paddingHorizontal: 16,
           paddingVertical: 14,
@@ -279,7 +280,7 @@ export function SpecialMessageCard(props: SpecialMessageCardProps) {
           <Text
             style={{
               color: failed ? tokens.destructive : running ? tokens.warning : tokens.success,
-              ...typeScale.caption,
+              ...typeScale.label,
             }}
           >
             {statusLabel}

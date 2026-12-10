@@ -3,7 +3,7 @@ import {
   resolvePersonaColorDef,
   shouldShowBotSenderName,
 } from "@rakazo/core";
-import { botColors, darkTokens } from "@rakazo/ui-tokens";
+import { botColors, mobileDarkTokens } from "@rakazo/ui-tokens";
 import type { ComponentProps } from "react";
 import { createContext } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -166,7 +166,7 @@ it.each(["text", "image"] as const)("keeps per-bot sender colours on %s messages
     );
     const senderColor = resolvePersonaColorDef(id, color).hex;
     expect(html).toContain(`color:${senderColor}`);
-    for (const surface of [darkTokens.muted, darkTokens.background]) {
+    for (const surface of [mobileDarkTokens.muted, mobileDarkTokens.background]) {
       expect(contrastRatio(senderColor, surface)).toBeGreaterThanOrEqual(3);
     }
     expect(html).toContain(">Sender</span>");
@@ -254,18 +254,18 @@ it.each(["text", "image"] as const)(
       );
     const theirs = render("Ana");
     expect(theirs).toContain(">Ana</span>");
-    expect(theirs).toContain(`background-color:${darkTokens.muted}`);
-    expect(theirs).not.toContain(`background-color:${darkTokens.chatUser}`);
+    expect(theirs).toContain(`background-color:${mobileDarkTokens.muted}`);
+    expect(theirs).not.toContain(`background-color:${mobileDarkTokens.chatUser}`);
 
     const followUp = render("Ana", true);
     expect(followUp).not.toContain(">Ana</span>");
-    if (kind === "text") expect(followUp).toContain(`background-color:${darkTokens.muted}`);
-    expect(followUp).not.toContain(`background-color:${darkTokens.chatUser}`);
+    if (kind === "text") expect(followUp).toContain(`background-color:${mobileDarkTokens.muted}`);
+    expect(followUp).not.toContain(`background-color:${mobileDarkTokens.chatUser}`);
 
     const mine = render();
     expect(mine).not.toContain("Ana");
-    expect(mine).not.toContain(`background-color:${darkTokens.muted}`);
+    expect(mine).not.toContain(`background-color:${mobileDarkTokens.muted}`);
     // An inline image of one's own carries no bubble at all.
-    if (kind === "text") expect(mine).toContain(`background-color:${darkTokens.chatUser}`);
+    if (kind === "text") expect(mine).toContain(`background-color:${mobileDarkTokens.chatUser}`);
   },
 );

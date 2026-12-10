@@ -488,7 +488,7 @@ describe("native markdown prose fences", () => {
       expect(textStyle(html, draft)).toMatchObject({
         "data-color": lightTokens.foreground,
         "data-font-size": "17",
-        "data-line-height": "22",
+        "data-line-height": "24",
       });
       expect(textStyle(html, draft)["data-font-family"]).toBeUndefined();
     },
@@ -635,7 +635,7 @@ describe("native markdown diagrams", () => {
     const token = rows[0]?.querySelector("rn-text");
     expect(token?.getAttribute("data-color")).toBe(theme.plain.color);
     expect(token?.getAttribute("data-font-family")).toBe("ui-monospace");
-    expect(token?.getAttribute("data-font-size")).toBe("14");
+    expect(token?.getAttribute("data-font-size")).toBe("13");
     expect(token?.hasAttribute("data-line-height")).toBe(false);
     expect(html.split(`data-background-color="${palette.secondary}"`)).toHaveLength(2);
   });
@@ -733,8 +733,8 @@ describe("native markdown images", () => {
     expect(html).toContain('data-accessibility-role="button"');
     expect(html).toContain('accessibilityLabel="chart, images.example.test"');
     expect(html).toContain('accessibilityHint="Q3 revenue"');
-    // A filled chip on the muted bubble reads as a control in both themes.
-    expect(html).toContain(`data-background-color="${darkTokens.background}"`);
+    // A filled pill reads as a control on the canvas and on a card in both themes.
+    expect(html).toContain(`data-background-color="${darkTokens.secondary}"`);
 
     linking.openURL.mockClear();
     const view = await mount(<ChatMarkdown>{markdown}</ChatMarkdown>);
@@ -791,7 +791,7 @@ describe("native markdown images", () => {
     }
   });
 
-  it("never requests an image inside text until the reader allows remote images", async () => {
+  it("never requests an image inside text until the reader allows remote images", () => {
     renderToStaticMarkup(
       <ChatMarkdown>{"See ![build](https://badge.example.test/b.svg) now"}</ChatMarkdown>,
     );
@@ -804,18 +804,14 @@ describe("native markdown images", () => {
       "tel:+15551212",
       "javascript:alert(1)",
     ]) {
-      await expect(Promise.resolve(resolve?.(image(url)))).rejects.toThrow(
-        "Remote image not allowed",
-      );
+      expect(resolve?.(image(url))).toEqual({ uri: "" });
     }
   });
 
   it("lets an image inside text load once the reader tapped the same image", async () => {
     const url = "https://images.example.test/tapped-then-inline.png";
     const view = await mount(<ChatMarkdown>{`![chart](${url})`}</ChatMarkdown>);
-    await expect(
-      Promise.resolve(nativeProps().resolveImageSource?.(image(url, "list"))),
-    ).rejects.toThrow();
+    expect(nativeProps().resolveImageSource?.(image(url, "list"))).toEqual({ uri: "" });
     await act(async () => {
       view.container.querySelector<HTMLElement>("[data-accessibility-role='button']")?.click();
     });
@@ -1229,7 +1225,7 @@ describe("long user messages", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("sets user message text at 17pt on a 22pt line", () => {
+  it("sets user message text at 17pt on a 24pt line", () => {
     const user = renderToStaticMarkup(
       <LinkifiedText color={darkTokens.foreground} linkColor={darkTokens.link} palette={darkTokens}>
         {"Plain message."}
@@ -1237,7 +1233,7 @@ describe("long user messages", () => {
     );
     expect(textStyle(user, "Plain message.")).toMatchObject({
       "data-font-size": "17",
-      "data-line-height": "22",
+      "data-line-height": "24",
     });
   });
 });

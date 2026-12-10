@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { SpaceMember } from "@rakazo/contracts";
@@ -6,24 +5,21 @@ import { accountDisplay, spaceInvitee } from "@rakazo/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Alert, Platform, ScrollView, Share, StyleSheet } from "react-native";
-import { NativeSymbol } from "../components/native/native-symbol";
 import { cancelHeaderOptions } from "../components/native/sheet-header";
+import { InitialAvatar } from "../components/settings/initial-avatar";
+import { RowMenu } from "../components/settings/row-menu";
 import {
   SettingsGroup,
   SettingsInputRow,
   SettingsRow,
 } from "../components/settings/settings-group";
 import { LoadFailure } from "../components/ui/load-failure";
+import { RowIcon } from "../components/ui/row-accessories";
 import { ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import { errorText } from "../lib/api/user-error";
-import {
-  native,
-  useMobileTokens,
-  useResolvedAppearance,
-  useThemedStyles,
-} from "../lib/native/native";
+import { native, useResolvedAppearance, useThemedStyles } from "../lib/native/native";
 import { targetRpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { settingsTarget } from "../lib/query/settings-target";
@@ -38,7 +34,6 @@ export default function SpaceMembersScreen() {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
   const appearance = useResolvedAppearance();
-  const tokens = useMobileTokens();
   const router = useRouter();
   const { spaceId, name } = useLocalSearchParams<{ spaceId: string; name?: string }>();
   const target = useMemo(() => settingsTarget(spaceId), [spaceId]);
@@ -150,10 +145,7 @@ export default function SpaceMembersScreen() {
     <SettingsRow
       key="invite"
       title={t`Invite`}
-      tinted
-      leading={
-        <NativeSymbol ios="person.badge.plus" android="person-add-outline" color={tokens.link} />
-      }
+      leading={<RowIcon ios="person.badge.plus" android="person-add-outline" />}
       disabled={pending}
       accessibilityRole="button"
     />
@@ -183,6 +175,7 @@ export default function SpaceMembersScreen() {
               const row = (
                 <SettingsRow
                   key={member.userId}
+                  leading={<InitialAvatar round name={display.label} />}
                   title={display.label}
                   detail={display.label === member.email ? undefined : member.email}
                   value={
@@ -197,8 +190,9 @@ export default function SpaceMembersScreen() {
                 />
               );
               return canManage && member.role !== "owner" ? (
-                <MenuView
+                <RowMenu
                   key={member.userId}
+                  leading
                   shouldOpenOnLongPress
                   colorScheme={appearance}
                   actions={[
@@ -212,7 +206,7 @@ export default function SpaceMembersScreen() {
                   onPressAction={() => confirmRemove(member, display.label)}
                 >
                   {row}
-                </MenuView>
+                </RowMenu>
               ) : (
                 row
               );
@@ -220,8 +214,9 @@ export default function SpaceMembersScreen() {
             {canManage ? (
               // People already in the organization come first; an email or a link is for anyone
               // else.
-              <MenuView
+              <RowMenu
                 key="invite"
+                leading
                 colorScheme={appearance}
                 actions={[
                   ...addable.map((person) => ({
@@ -240,7 +235,7 @@ export default function SpaceMembersScreen() {
                 }
               >
                 {inviteRow}
-              </MenuView>
+              </RowMenu>
             ) : null}
           </SettingsGroup>
         ) : null}
@@ -271,7 +266,7 @@ export default function SpaceMembersScreen() {
             <SettingsRow
               key="send"
               title={t`Invite`}
-              tinted
+              leading={<RowIcon ios="paperplane" android="send-outline" />}
               disabled={pending || !invitee}
               dimmed={!invitee}
               accessibilityRole="button"
@@ -285,6 +280,7 @@ export default function SpaceMembersScreen() {
               key="cancel-invites"
               title={t`Cancel open invites`}
               destructive
+              leading={<RowIcon destructive ios="xmark.circle" android="close-circle-outline" />}
               // A link still being created would outlive the cancel.
               disabled={pending}
               accessibilityRole="button"
@@ -298,6 +294,13 @@ export default function SpaceMembersScreen() {
               key="leave"
               title={t`Leave space`}
               destructive
+              leading={
+                <RowIcon
+                  destructive
+                  ios="rectangle.portrait.and.arrow.right"
+                  android="log-out-outline"
+                />
+              }
               disabled={pending}
               accessibilityRole="button"
               onPress={confirmLeave}

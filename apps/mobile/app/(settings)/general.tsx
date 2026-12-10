@@ -16,6 +16,7 @@ import {
   SettingsSwitch,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { currentApiBase, selectedSpaceId } from "../../lib/api/api";
 import type { MobileMe } from "../../lib/api/mobile-types";
 import { useLiveStream } from "../../lib/api/roster-signals";
@@ -226,6 +227,7 @@ export default function General() {
     me?.chatPreferences?.notificationSounds === undefined ? null : (
       <SettingsSwitch
         label={t`Sound for alerts that need attention`}
+        leading={<RowIcon ios="speaker.wave.2" android="volume-high-outline" />}
         value={me.chatPreferences.notificationSounds}
         disabled={chatSaveDisabled}
         onChange={(notificationSounds) => chatSave.run({ notificationSounds })}
@@ -279,6 +281,7 @@ export default function General() {
             accessibilityLabel={t`Language`}
             accessibilityValue={{ text: APP_LOCALE_LABELS[locale] }}
             chevron="right"
+            leading={<RowIcon ios="globe" android="globe-outline" />}
             onPress={() => router.push("/language")}
             title={t`Language`}
             value={APP_LOCALE_LABELS[locale]}
@@ -289,12 +292,20 @@ export default function General() {
               accessibilityLabel={t`App icon`}
               accessibilityValue={{ text: appIconLabel(appIcon.icon) }}
               chevron="right"
+              leading={<RowIcon ios="app.badge" android="apps-outline" />}
               onPress={() => router.push("/app-icon")}
               title={t`App icon`}
               value={appIconLabel(appIcon.icon)}
             />
           ) : null}
-          <SettingsSwitch label={t`Haptics`} value={hapticsEnabled} onChange={updateHaptics} />
+          <SettingsSwitch
+            label={t`Haptics`}
+            leading={
+              <RowIcon ios="iphone.radiowaves.left.and.right" android="phone-portrait-outline" />
+            }
+            value={hapticsEnabled}
+            onChange={updateHaptics}
+          />
         </SettingsGroup>
 
         {Platform.OS === "android" ? (
@@ -304,12 +315,14 @@ export default function General() {
                 accessibilityRole="button"
                 chevron="right"
                 detail={t`Android blocked notifications.`}
+                leading={<RowIcon ios="bell.slash" android="notifications-off-outline" />}
                 onPress={() => void openLiveNotificationSettings()}
                 title={t`Notifications`}
               />
             ) : null}
             <SettingsSwitch
               label={t`Live working status`}
+              leading={<RowIcon ios="dot.radiowaves.left.and.right" android="radio-outline" />}
               value={notifications.liveConnection}
               disabled={!notificationsReady}
               onChange={(liveConnection) =>
@@ -318,6 +331,7 @@ export default function General() {
             />
             <SettingsSwitch
               label={t`Agent messages`}
+              leading={<RowIcon ios="bubble.left" android="chatbubble-outline" />}
               detail={t`Replies and completed work`}
               value={notifications.messages}
               disabled={!notificationsReady}
@@ -325,6 +339,7 @@ export default function General() {
             />
             <SettingsSwitch
               label={t`Scheduled tasks`}
+              leading={<RowIcon ios="clock" android="time-outline" />}
               value={notifications.scheduledTasks}
               disabled={!notificationsReady}
               onChange={(scheduledTasks) =>
@@ -333,6 +348,7 @@ export default function General() {
             />
             <SettingsSwitch
               label={t`Needs attention`}
+              leading={<RowIcon ios="exclamationmark.bubble" android="alert-circle-outline" />}
               detail={t`Questions, approvals, takeover`}
               value={notifications.needsAttention}
               disabled={!notificationsReady}
@@ -345,6 +361,7 @@ export default function General() {
               <SettingsRow
                 accessibilityRole="button"
                 chevron="right"
+                leading={<RowIcon ios="bolt" android="flash-outline" />}
                 onPress={() => void openPromotedNotificationSettings()}
                 title={t`Live update settings`}
               />
@@ -352,6 +369,7 @@ export default function General() {
             <SettingsRow
               accessibilityRole="button"
               chevron="right"
+              leading={<RowIcon ios="bell" android="notifications-outline" />}
               onPress={() => void openLiveNotificationSettings()}
               title={t`Notification settings`}
             />
@@ -363,9 +381,10 @@ export default function General() {
           </SettingsGroup>
         ) : null}
 
-        <SettingsGroup>
+        <SettingsGroup label={t`Chat`}>
           <SettingsSwitch
             label={t`Stream replies`}
+            leading={<RowIcon ios="text.append" android="reader-outline" />}
             value={me?.chatPreferences?.streamReplies ?? deviceStreamReplies}
             disabled={chatSaveDisabled}
             onChange={(checked) => {
@@ -375,6 +394,7 @@ export default function General() {
           />
           <SettingsSwitch
             label={t`Model picker in chat`}
+            leading={<RowIcon ios="cpu" android="hardware-chip-outline" />}
             value={me?.chatPreferences?.composerModelPicker ?? deviceModelPicker}
             disabled={chatSaveDisabled}
             onChange={(checked) => {
@@ -386,18 +406,24 @@ export default function General() {
             <SettingsSwitch
               label={t`Send with Enter`}
               detail={t`Hardware keyboard`}
+              leading={<RowIcon ios="keyboard" android="keypad-outline" />}
               value={enterToSend}
               onChange={(checked) => void setComposerEnterToSendPreference(checked)}
             />
           ) : null}
           <SettingsSwitch
             label={t`Load web images automatically`}
+            leading={<RowIcon ios="photo" android="image-outline" />}
             value={loadRemoteImages}
             onChange={(checked) => void setRemoteImagesPreference(checked ? "on" : "off")}
           />
+        </SettingsGroup>
+
+        <SettingsGroup>
           <SettingsRow
             accessibilityRole="button"
             chevron="right"
+            leading={<RowIcon ios="hand.raised" android="hand-left-outline" />}
             onPress={() => router.push("/ai-data-sharing")}
             title={t`AI data sharing`}
           />

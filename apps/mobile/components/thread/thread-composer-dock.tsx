@@ -1,9 +1,10 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { replyAttachment } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { useContext, useEffect, useRef } from "react";
-import { Image, Platform, Pressable, Text, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import Animated, {
   FadeOut,
@@ -18,19 +19,24 @@ import type { MobileMessage } from "../../lib/api/mobile-types";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { motion } from "../../lib/appearance/motion";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import type { ThreadColumnPadding } from "../../lib/thread/scroll/thread-edges";
 import type { PendingAttachment } from "../../lib/thread/send/thread-attachments";
 import { previewMessageText } from "../../lib/thread/thread-message-text";
+import { ComposerAccessory } from "../composer/composer-accessory";
 import { ComposerReplyPreview } from "../composer/composer-reply-preview";
 import { ReplyDismissButton } from "../composer/reply-dismiss-button";
-import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { ThreadEdgeFade } from "./thread-edge-fade";
+
+/** The composer card's corner less its inset, so wells inside it round in step with it. */
+const WELL_RADIUS = shape.composer.borderRadius - 8;
+
 /**
- * Holds the composer above the keyboard, with the reply being written and the draft's
- * attachments over it.
+ * Holds the composer above the keyboard, and gives it the reply being written and the draft's
+ * attachments to show in its card above the text.
  */
 export function ThreadComposerDock({
   hidden,
@@ -97,9 +103,9 @@ export function ThreadComposerDock({
     paddingBottom: interpolate(keyboardProgress.value, [0, 1], [composerRestingPadding, 12]),
   }));
 
-  // Ends about halfway up the input, following it as the keyboard moves.
+  // Ends about halfway up a one-line composer card, following it as the keyboard moves.
   const fadeHeight = useAnimatedStyle(() => ({
-    height: interpolate(keyboardProgress.value, [0, 1], [composerRestingPadding, 12]) + 22,
+    height: interpolate(keyboardProgress.value, [0, 1], [composerRestingPadding, 12]) + 46,
   }));
 
   // A read-only chat has no composer, but its messages can still be chosen and copied.
@@ -111,6 +117,113 @@ export function ThreadComposerDock({
       noticeHeight.current + (controlsShown ? controlsHeight.current + composerRestingPadding : 0),
     );
   useEffect(report, [composerRestingPadding, controlsShown, onHeight]);
+
+  const accessory =
+    replyTarget || attachmentNotice || attachments.length ? (
+      <View style={{ gap: 8, marginBottom: 2 }}>
+        {replyTarget ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 10,
+              minHeight: 52,
+              borderRadius: WELL_RADIUS,
+              borderCurve: "continuous",
+              paddingStart: 12,
+              paddingEnd: 10,
+              paddingVertical: 4,
+              backgroundColor: tokens.secondary,
+            }}
+          >
+            <ComposerReplyPreview
+              author={replyAuthor}
+              quote={replyQuote}
+              text={previewMessageText(replyTarget)}
+              attachment={replyAttachment(replyTarget.blocks)}
+              threadTarget={threadTarget}
+            />
+            <ReplyDismissButton onPress={onDismissReply} />
+          </View>
+        ) : null}
+        {attachmentNotice ? (
+          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: 56 }}>
+            <Text
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+              style={{ ...typeScale.caption, color: tokens.warning, paddingHorizontal: 8 }}
+            >
+              {attachmentNotice}
+            </Text>
+          </ScrollView>
+        ) : null}
+        {attachments.length ? (
+          // Keep the text box and Send reachable when a deployment allows many files at once.
+          <ScrollView
+            horizontal
+            keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0 }}
+            contentContainerStyle={{ gap: 8 }}
+          >
+            {attachments.map((attachment) => (
+              <Animated.View
+                key={attachment.id}
+                entering={reducedMotion ? undefined : chipEnter}
+                exiting={reducedMotion ? undefined : chipExit}
+                layout={reducedMotion ? undefined : chipMove}
+                style={{
+                  ...shape.option,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                  paddingStart: attachment.previewUri ? 6 : 12,
+                  backgroundColor: tokens.secondary,
+                }}
+              >
+                {attachment.previewUri ? (
+                  <Image
+                    source={{ uri: attachment.previewUri }}
+                    accessible={false}
+                    accessibilityIgnoresInvertColors
+                    style={{ width: 32, height: 32, borderRadius: 8 }}
+                  />
+                ) : (
+                  <NativeSymbol
+                    ios="paperclip"
+                    android="attach"
+                    size={16}
+                    color={tokens.mutedForeground}
+                  />
+                )}
+                <Text
+                  style={{ ...typeScale.secondary, color: tokens.foreground, maxWidth: 140 }}
+                  numberOfLines={1}
+                >
+                  {attachment.name}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t`Remove ${ph({ name: attachment.name })}`}
+                  onPress={() => onRemoveAttachment(attachment.id)}
+                  style={dimOnPress({
+                    ...shape.circle,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  })}
+                >
+                  <NativeSymbol
+                    ios="xmark"
+                    android="close"
+                    size={13}
+                    color={tokens.mutedForeground}
+                  />
+                </Pressable>
+              </Animated.View>
+            ))}
+          </ScrollView>
+        ) : null}
+      </View>
+    ) : null;
 
   return (
     // Floats over the messages, which scroll underneath it; only its controls take touches.
@@ -151,103 +264,7 @@ export function ThreadComposerDock({
             pointerEvents="box-none"
             style={{ display: selectionBar || hidden ? "none" : "flex", flexShrink: 1 }}
           >
-            {replyTarget ? (
-              <GlassSurface
-                style={{
-                  marginTop: 12,
-                  borderRadius: 999,
-                  paddingStart: 16,
-                  paddingEnd: 10,
-                  paddingVertical: 8,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-                fallbackStyle={{
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: tokens.glassStroke,
-                  backgroundColor: tokens.glassFill,
-                  paddingStart: 12,
-                  paddingEnd: 12,
-                  paddingVertical: 10,
-                }}
-              >
-                <ComposerReplyPreview
-                  author={replyAuthor}
-                  quote={replyQuote}
-                  text={previewMessageText(replyTarget)}
-                  attachment={replyAttachment(replyTarget.blocks)}
-                  threadTarget={threadTarget}
-                />
-                <ReplyDismissButton onPress={onDismissReply} />
-              </GlassSurface>
-            ) : null}
-            {attachmentNotice ? (
-              <Text style={{ color: tokens.warning, marginTop: 12, fontSize: 13 }}>
-                {attachmentNotice}
-              </Text>
-            ) : null}
-            {attachments.length ? (
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: 8,
-                  marginTop: 12,
-                }}
-              >
-                {attachments.map((attachment) => (
-                  <Animated.View
-                    key={attachment.id}
-                    entering={reducedMotion ? undefined : chipEnter}
-                    exiting={reducedMotion ? undefined : chipExit}
-                    layout={reducedMotion ? undefined : chipMove}
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 8,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: tokens.border,
-                      backgroundColor: tokens.card,
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
-                    }}
-                  >
-                    {attachment.previewUri ? (
-                      <Image
-                        source={{ uri: attachment.previewUri }}
-                        style={{ width: 28, height: 28, borderRadius: 6 }}
-                      />
-                    ) : (
-                      <NativeSymbol
-                        ios="paperclip"
-                        android="attach"
-                        size={16}
-                        color={tokens.mutedForeground}
-                      />
-                    )}
-                    <Text style={{ color: tokens.foreground, maxWidth: 140 }} numberOfLines={1}>
-                      {attachment.name}
-                    </Text>
-                    <Pressable
-                      accessibilityLabel={t`Remove ${ph({ name: attachment.name })}`}
-                      onPress={() => onRemoveAttachment(attachment.id)}
-                      style={dimOnPress()}
-                    >
-                      <NativeSymbol
-                        ios="xmark"
-                        android="close"
-                        size={14}
-                        color={tokens.mutedForeground}
-                      />
-                    </Pressable>
-                  </Animated.View>
-                ))}
-              </View>
-            ) : null}
-            {children}
+            <ComposerAccessory value={accessory}>{children}</ComposerAccessory>
           </View>
         </View>
       </Animated.View>

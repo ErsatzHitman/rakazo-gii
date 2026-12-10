@@ -4,13 +4,13 @@ import { formatRoutineRunAt } from "@rakazo/core";
 import { routineRunLateLabel, runStatusLabel } from "@rakazo/i18n/activity";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator } from "react-native";
+import { View } from "react-native";
 import { useDateLocale } from "../../lib/i18n/i18n";
-import { native } from "../../lib/native/native";
 import { routineRunDestination, useRoutineRuns } from "../../lib/routines/routine-runs";
 import { RunErrorSheet, useRunError } from "../cards/run-error-sheet";
 import { NativeActionButton } from "../native/native-action-button";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
+import { EmptyState, SkeletonList } from "../ui/screen-state";
 
 export function RoutineRunHistory({ routineId }: { routineId: string }) {
   const { t } = useLingui();
@@ -18,46 +18,48 @@ export function RoutineRunHistory({ routineId }: { routineId: string }) {
   const history = useRoutineRuns(routineId);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   if (!history.runs) {
-    if (!history.failed) return <ActivityIndicator color={native.secondaryLabel} />;
+    if (!history.failed) return <SkeletonList rows={5} detail />;
     return (
-      <>
-        <SettingsGroup>
-          <SettingsRow key="failed" title={t`Could not load run history`} dimmed />
-        </SettingsGroup>
-        <NativeActionButton
-          label={t`Try again`}
-          variant="text"
-          prominence="secondary"
-          onPress={history.retry}
+      <View accessibilityRole="alert">
+        <EmptyState
+          inline
+          symbol={{ ios: "exclamationmark.triangle", android: "alert-circle-outline" }}
+          title={t`Could not load run history`}
+          action={{ label: t`Try again`, onPress: history.retry }}
         />
-      </>
+      </View>
+    );
+  }
+  if (history.runs.length === 0 && !history.failed) {
+    return (
+      <EmptyState
+        inline
+        symbol={{ ios: "clock.arrow.circlepath", android: "time-outline" }}
+        title={t`No runs yet`}
+      />
     );
   }
   return (
     <>
       <SettingsGroup>
-        {history.runs.length === 0 ? (
-          <SettingsRow key="empty" title={t`No runs yet`} dimmed />
-        ) : (
-          history.runs.map((run) => {
-            const destination = routineRunDestination(run);
-            const error = run.status === "failed" ? run.error : null;
-            return (
-              <RunRow
-                key={run.id}
-                run={run}
-                error={error}
-                onPress={
-                  destination
-                    ? () => router.dismissTo(destination)
-                    : error
-                      ? () => setErrorDetails(error)
-                      : undefined
-                }
-              />
-            );
-          })
-        )}
+        {history.runs.map((run) => {
+          const destination = routineRunDestination(run);
+          const error = run.status === "failed" ? run.error : null;
+          return (
+            <RunRow
+              key={run.id}
+              run={run}
+              error={error}
+              onPress={
+                destination
+                  ? () => router.dismissTo(destination)
+                  : error
+                    ? () => setErrorDetails(error)
+                    : undefined
+              }
+            />
+          );
+        })}
         {history.failed ? (
           <SettingsRow key="failed" title={t`Could not load run history`} dimmed />
         ) : null}
@@ -88,19 +90,14 @@ function RunRow({
   const { t } = useLingui();
   const dateLocale = useDateLocale();
   const failure = useRunError(error);
-  const title = formatRoutineRunAt(run, dateLocale);
+  const time = formatRoutineRunAt(run, dateLocale);
+  const outcome = run.status !== "completed" ? runStatusLabel(run.status) : undefined;
   return (
     <SettingsRow
       accessibilityRole={onPress ? "button" : undefined}
-      title={title}
+      title={outcome ?? time}
       detail={failure?.summary ?? routineRunLateLabel(run)}
-      value={
-        run.status !== "completed"
-          ? runStatusLabel(run.status)
-          : run.messageId
-            ? undefined
-            : t`No reply`
-      }
+      value={outcome ? time : run.messageId ? undefined : t`No reply`}
       chevron={onPress ? "right" : undefined}
       onPress={onPress}
     />

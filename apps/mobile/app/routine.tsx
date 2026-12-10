@@ -14,12 +14,15 @@ import {
   routineCopy,
   wallClock,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, BackHandler, ScrollView, Text, View } from "react-native";
+import { Alert, BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useBotEmail } from "../components/bots/bot-email";
 import { GlassIconButton } from "../components/native/glass-icon-button";
+import { floatingHeaderOptions } from "../components/native/glass-title";
 import { NativeActionButton } from "../components/native/native-action-button";
+import { cancelHeaderOptions } from "../components/native/sheet-header";
 import { RoutineEmailTrigger } from "../components/routines/routine-email-trigger";
 import { RoutineEndDate } from "../components/routines/routine-end-date";
 import { RoutineScheduleEditor } from "../components/routines/routine-schedule-editor";
@@ -33,11 +36,14 @@ import {
 import { WebhookKeyButton } from "../components/thread/routine-event-row";
 import { GrowingTextInput } from "../components/ui/growing-text-input";
 import { MenuPickerMenu } from "../components/ui/menu-picker";
+import { ErrorState, LoadingState } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { mobileTokens } from "../lib/appearance/appearance";
+import { shape } from "../lib/appearance/shape";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useDateLocale } from "../lib/i18n/i18n";
 import { useSideInsets } from "../lib/layout/side-insets";
-import { native, useMobileTokens } from "../lib/native/native";
+import { native, useMobileTokens, useThemedStyles } from "../lib/native/native";
 import { iosAtLeast } from "../lib/native/native-controls";
 import { useSave } from "../lib/query/query";
 import { deviceTimeZone, routineTriggerRows, routineWebTriggers } from "../lib/routines/routine";
@@ -60,7 +66,6 @@ import {
 export default function RoutineDetail() {
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const sideInsets = useSideInsets();
-  const tokens = useMobileTokens();
   const { t } = useLingui();
   const { botId, botName, routineId, origin, copyOf } = useLocalSearchParams<{
     botId?: string;
@@ -107,19 +112,20 @@ export default function RoutineDetail() {
           : null;
   const loading = !creating && !routine && !error;
   const editable = creating || (routine !== null && routine.editable !== false);
+  const styles = useThemedStyles(createStyles);
 
   return (
     <ScrollView
-      style={[{ flex: 1, backgroundColor: native.groupedPage }, sideInsets]}
-      contentContainerStyle={{ padding: 24, gap: 24 }}
+      style={[styles.screen, sideInsets]}
+      contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
       automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
       {loading || error ? <Stack.Screen options={{ title: t`Routine` }} /> : null}
-      {loading ? <ActivityIndicator color={tokens.mutedForeground} /> : null}
-      {error ? <Text style={{ color: tokens.destructive, fontSize: 15 }}>{error}</Text> : null}
+      {loading ? <LoadingState inline /> : null}
+      {error ? <ErrorState inline message={error} /> : null}
       {botId && editable && (creating || editing) ? (
         <RoutineEditor
           botId={botId}
@@ -172,6 +178,7 @@ function RoutineView({
   onCopy: () => void;
 }) {
   const tokens = useMobileTokens();
+  const styles = useThemedStyles(createStyles);
   const { t } = useLingui();
   const dateLocale = useDateLocale();
   const router = useRouter();
@@ -200,14 +207,16 @@ function RoutineView({
     <>
       <Stack.Screen
         options={{
-          title: routine.name,
-          // Header options persist on the screen, so undo what the form set.
+          // Header options persist on the screen, so undo what the form set: the stack's own
+          // back (the glass circle where the bar has no Liquid Glass items) and no trailing Save.
           headerBackVisible: true,
           gestureEnabled: true,
           headerLeft: undefined,
           headerRight: undefined,
           unstable_headerLeftItems: undefined,
           unstable_headerRightItems: undefined,
+          ...floatingHeaderOptions(),
+          title: routine.name,
           ...(iosAtLeast(26)
             ? {
                 unstable_headerRightItems: () => [
@@ -248,23 +257,13 @@ function RoutineView({
           <SettingsRow key="owner" title={t`Owner`} value={routine.runsAs.name} />
         ) : null}
       </SettingsGroup>
-      <View style={{ gap: 7 }}>
+      <View style={styles.block}>
         <SettingsLabel>{t`Instruction`}</SettingsLabel>
-        <Text
-          selectable
-          style={{
-            color: tokens.foreground,
-            fontSize: 17,
-            lineHeight: 24,
-            borderRadius: 16,
-            borderCurve: "continuous",
-            overflow: "hidden",
-            backgroundColor: native.groupedCell,
-            padding: 16,
-          }}
-        >
-          {routine.prompt}
-        </Text>
+        <View style={styles.instruction}>
+          <Text selectable style={styles.instructionText}>
+            {routine.prompt}
+          </Text>
+        </View>
       </View>
       <SettingsGroup label={t`When to run`}>
         {triggers.map((trigger) => (
@@ -317,8 +316,8 @@ function RoutineView({
           <SettingsRow
             key="edit"
             accessibilityRole="button"
-            tinted
             title={t`Edit routine`}
+            chevron="right"
             onPress={onEdit}
           />
         </SettingsGroup>
@@ -328,8 +327,8 @@ function RoutineView({
           <SettingsRow
             key="copy"
             accessibilityRole="button"
-            tinted
             title={t`Make a copy`}
+            chevron="right"
             onPress={onCopy}
           />
         </SettingsGroup>
@@ -358,6 +357,7 @@ function RoutineEditor({
   onDeleted: () => void;
 }) {
   const tokens = useMobileTokens();
+  const styles = useThemedStyles(createStyles);
   const { t } = useLingui();
   // The routine as it was when Edit opened; a save sends only what changed since.
   const [base] = useState(routine);
@@ -482,41 +482,20 @@ function RoutineEditor({
       <Stack.Screen
         options={{
           title: base ? t`Edit routine` : t`New routine`,
-          ...(base ? { headerBackVisible: false, gestureEnabled: false } : {}),
-          headerLeft: base
-            ? () => (
-                <GlassIconButton
-                  accessibilityLabel={t`Cancel`}
-                  ios="xmark"
-                  android="close"
-                  onPress={onCancel}
-                />
-              )
-            : undefined,
+          // Editing an existing routine leaves through Cancel, not back; a new one keeps back.
+          ...(base ? { ...cancelHeaderOptions(t`Cancel`, onCancel), gestureEnabled: false } : {}),
           headerRight: () => (
             <NativeActionButton
               label={t`Save`}
-              size="compact"
+              size="bar"
+              fill={false}
               disabled={!canSave}
               busy={saving}
               onPress={() => void save()}
-              style={{ borderRadius: 24 }}
             />
           ),
           ...(iosAtLeast(26)
             ? {
-                ...(base
-                  ? {
-                      unstable_headerLeftItems: () => [
-                        {
-                          type: "button" as const,
-                          label: t`Cancel`,
-                          icon: { type: "sfSymbol" as const, name: "xmark" },
-                          onPress: onCancel,
-                        },
-                      ],
-                    }
-                  : {}),
                 unstable_headerRightItems: () => [
                   {
                     type: "button" as const,
@@ -533,7 +512,9 @@ function RoutineEditor({
         }}
       />
       {saveError ? (
-        <Text style={{ color: tokens.destructive, fontSize: 15 }}>{saveError}</Text>
+        <Text accessibilityRole="alert" style={styles.error}>
+          {saveError}
+        </Text>
       ) : null}
       <SettingsGroup>
         <SettingsInputRow
@@ -545,7 +526,7 @@ function RoutineEditor({
           onChangeText={(name) => update({ name })}
         />
       </SettingsGroup>
-      <View style={{ gap: 7 }}>
+      <View style={styles.block}>
         <SettingsLabel>{t`Instruction`}</SettingsLabel>
         <GrowingTextInput
           label={t`Instruction`}
@@ -557,7 +538,7 @@ function RoutineEditor({
       </View>
       {/* A one-shot's schedule is fixed, but web triggers on it can still be removed. */}
       {locked && !webTriggers.length ? null : (
-        <View style={{ gap: 12 }}>
+        <View style={styles.triggers}>
           <SettingsLabel>{t`When to run`}</SettingsLabel>
           {locked
             ? null
@@ -627,7 +608,7 @@ function RoutineEditor({
               >
                 <SettingsRow
                   title={t`Add trigger`}
-                  tinted
+                  chevron="down"
                   accessible
                   accessibilityRole="button"
                   accessibilityLabel={t`Add trigger`}
@@ -674,4 +655,27 @@ function RoutineEditor({
       ) : null}
     </>
   );
+}
+
+function createStyles() {
+  const tokens = mobileTokens();
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: native.groupedPage },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 28 },
+    // A label and the one card it names read as a pair.
+    block: { gap: 7 },
+    triggers: { gap: 10 },
+    instruction: {
+      ...shape.card,
+      backgroundColor: native.groupedCell,
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingVertical: 14,
+    },
+    instructionText: { color: tokens.foreground, ...typeScale.body },
+    error: {
+      color: tokens.destructive,
+      ...typeScale.secondary,
+      paddingHorizontal: shape.row.paddingHorizontal,
+    },
+  });
 }

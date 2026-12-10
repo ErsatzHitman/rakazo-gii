@@ -1,6 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { AvailabilityKind, SpaceAvailability } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { QueryKey } from "@tanstack/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
@@ -72,7 +73,15 @@ export function SpaceAvailabilityPicker({
         }}
       />
       {error ? (
-        <Text accessibilityRole="alert" style={{ color: mobileTokens().destructive, fontSize: 13 }}>
+        <Text
+          accessibilityRole="alert"
+          style={{
+            ...typeScale.caption,
+            color: mobileTokens().destructive,
+            paddingHorizontal: 16,
+            marginTop: 6,
+          }}
+        >
           {error}
         </Text>
       ) : null}

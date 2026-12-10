@@ -65,6 +65,7 @@ vi.mock("../settings/settings-group", () => ({
       onClick: () => onChange(!value),
     }),
 }));
+vi.mock("../ui/row-accessories", () => ({ RowIcon: () => null }));
 vi.mock("../ui/menu-picker", () => ({
   MenuPicker: ({
     label,

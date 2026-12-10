@@ -8,11 +8,13 @@ import {
   suggestEmailCorrection,
 } from "@rakazo/core";
 import { fetchFresh } from "@rakazo/core/query";
+import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useContext, useEffect, useState } from "react";
+import type { ReactNode, Ref } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
+import type { TextInputInstance, TextInputProps } from "react-native";
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
   Platform,
@@ -24,14 +26,18 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
+import { NativeSymbol } from "../components/native/native-symbol";
 import { SocialSignInButtons } from "../components/settings/social-sign-in-buttons";
+import { AppMark } from "../components/ui/app-mark";
+import { LoadingState, Reveal } from "../components/ui/screen-state";
 import { currentApiBase } from "../lib/api/api";
 import { displayApiHost, usesCustomApiBase } from "../lib/api/endpoint";
 import { loadSessionToken } from "../lib/api/session";
 import { credentialIssueText, errorText } from "../lib/api/user-error";
 import { dimOnPress } from "../lib/appearance/press";
+import { fieldFocusRing, shape } from "../lib/appearance/shape";
 import type { PasswordResetCapabilities } from "../lib/auth/api-auth";
 import {
   passwordResetCapabilities,
@@ -53,6 +59,9 @@ import { queryClient, rpcQuery } from "../lib/query/query";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 const CODE_LENGTH = 6;
+
+/** What the screen is showing below its title. */
+type Step = "loading" | "failed" | "sent" | "code" | "choose" | "providers" | "form" | "none";
 
 export default function SignIn() {
   const call = useContext(CallKeyboardContext);
@@ -81,6 +90,8 @@ export default function SignIn() {
   const [codeSent, setCodeSent] = useState(false);
   const [emailStep, setEmailStep] = useState(false);
   const [passkeys, setPasskeys] = useState(false);
+  const emailField = useRef<TextInputInstance>(null);
+  const passwordField = useRef<TextInputInstance>(null);
 
   useEffect(() => {
     setPasswordVisible(false);
@@ -143,15 +154,8 @@ export default function SignIn() {
 
   if (!ready) {
     return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: tokens.background,
-          justifyContent: "center",
-          padding: 24,
-        }}
-      >
-        <ActivityIndicator color={tokens.mutedForeground} accessibilityLabel={t`Loading…`} />
+      <View style={{ flex: 1, backgroundColor: tokens.background }}>
+        <LoadingState />
       </View>
     );
   }
@@ -168,6 +172,21 @@ export default function SignIn() {
   const presented = Boolean(
     reset?.passwordAuth && providers.length > 0 && mode !== "forgot" && !codeStep && !resetSent,
   );
+  const step: Step = resetSent
+    ? "sent"
+    : capabilityError
+      ? "failed"
+      : !reset
+        ? "loading"
+        : !reset.passwordAuth
+          ? mode === "forgot"
+            ? "none"
+            : "providers"
+          : codeStep
+            ? "code"
+            : chooser
+              ? "choose"
+              : "form";
 
   async function submit(enteredCode = code) {
     if (pending || !reset?.passwordAuth) return;
@@ -248,8 +267,9 @@ export default function SignIn() {
     router.replace(me?.needsSignupSurvey ? "/signup-survey" : "/");
   }
 
-  function startProvider(provider: (typeof providers)[number]) {
-    return externalSignIn(() => continueWithSso("sign-in", provider.id));
+  function startProvider(providerId: string) {
+    const provider = providers.find((item) => item.id === providerId);
+    if (provider) void externalSignIn(() => continueWithSso("sign-in", provider.id));
   }
 
   async function externalSignIn(run: () => Promise<boolean>) {
@@ -268,9 +288,370 @@ export default function SignIn() {
     }
   }
 
+  function backToSignIn() {
+    setMode("in");
+    setResetSent(false);
+    setCodeSent(false);
+  }
+
+  // One way back from every step past the first: a glass circle above the content.
+  const back =
+    step === "code"
+      ? () => {
+          setCodeSent(false);
+          setCode("");
+          setError(null);
+        }
+      : step === "form" && presented && emailStep
+        ? () => {
+            setError(null);
+            setEmailStep(false);
+          }
+        : mode === "forgot" && step !== "sent"
+          ? () => {
+              setMode("in");
+              setError(null);
+            }
+          : null;
+
+  const title =
+    resetSent || codeStep
+      ? t`Check your email`
+      : chooser
+        ? t`Welcome to Rakazo`
+        : presented && mode === "in"
+          ? t`Welcome back`
+          : presented && mode === "up"
+            ? t`Create your account`
+            : mode === "in"
+              ? t`Sign in to Rakazo`
+              : mode === "up"
+                ? t`Sign up for Rakazo`
+                : t`Reset your password`;
+  const checkEmail = step === "sent" || step === "code";
+  // The address the email went to says where to look; the tagline greets a first visit.
+  const subtitle = checkEmail
+    ? email.trim() || null
+    : chooser
+      ? t`Persistent AI teammates that do real work`
+      : null;
+  // Choosing a provider happens at the bottom, near the thumb; a form stays with its title.
+  const anchored = step === "choose" || step === "providers";
   const custom = usesCustomApiBase(apiBase);
-  // Inside the card, fields take the page color: the muted fill matches the card.
-  const fieldBackground = presented ? tokens.background : tokens.muted;
+
+  function errorLine(centered: boolean) {
+    if (!error) return null;
+    return (
+      <Text
+        accessibilityRole="alert"
+        style={{
+          ...typeScale.secondary,
+          color: tokens.destructive,
+          textAlign: centered ? "center" : "left",
+          marginTop: 12,
+          paddingHorizontal: 4,
+        }}
+      >
+        {error}
+      </Text>
+    );
+  }
+
+  const hero = (
+    <View style={{ alignItems: "center" }}>
+      {checkEmail ? (
+        <View
+          style={{
+            ...shape.circleLarge,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: tokens.muted,
+          }}
+        >
+          <NativeSymbol
+            ios="envelope"
+            android="mail-outline"
+            size={28}
+            weight="regular"
+            color={tokens.mutedForeground}
+          />
+        </View>
+      ) : (
+        <AppMark />
+      )}
+      <Text
+        accessibilityRole="header"
+        style={{
+          ...typeScale.display,
+          color: tokens.foreground,
+          textAlign: "center",
+          marginTop: 24,
+        }}
+      >
+        {title}
+      </Text>
+      {subtitle ? (
+        <Text
+          style={{
+            ...typeScale.secondary,
+            color: tokens.mutedForeground,
+            textAlign: "center",
+            marginTop: 8,
+          }}
+        >
+          {subtitle}
+        </Text>
+      ) : null}
+    </View>
+  );
+
+  let body: ReactNode = null;
+  if (step === "loading") {
+    body = <LoadingState inline />;
+  } else if (step === "failed") {
+    body = (
+      <View accessibilityRole="alert" style={{ alignItems: "center", gap: 16 }}>
+        <Text
+          style={{ ...typeScale.secondary, color: tokens.mutedForeground, textAlign: "center" }}
+        >
+          {t`Could not load sign-in options`}
+        </Text>
+        <NativeActionButton
+          label={t`Retry`}
+          fill={false}
+          onPress={() => setCapabilityAttempt((value) => value + 1)}
+          style={{ alignSelf: "center" }}
+        />
+      </View>
+    );
+  } else if (step === "sent") {
+    body = (
+      <NativeActionButton
+        label={t`Back to sign in`}
+        prominence="secondary"
+        fill={false}
+        onPress={backToSignIn}
+        style={{ alignSelf: "center" }}
+      />
+    );
+  } else if (step === "providers" || step === "choose") {
+    body = (
+      <>
+        <SocialSignInButtons
+          providers={providers}
+          disabled={pending}
+          onEmail={
+            step === "choose"
+              ? () => {
+                  setError(null);
+                  setEmailStep(true);
+                }
+              : undefined
+          }
+          onPasskey={
+            step === "choose" && passkeys ? () => void externalSignIn(signInWithPasskey) : undefined
+          }
+          onPress={startProvider}
+        />
+        {errorLine(true)}
+      </>
+    );
+  } else if (step === "code") {
+    body = (
+      <>
+        <AuthField
+          accessibilityLabel={t`Code`}
+          autoComplete="one-time-code"
+          autoFocus
+          keyboardType="number-pad"
+          maxLength={CODE_LENGTH}
+          placeholder={t`Code`}
+          textContentType="oneTimeCode"
+          code
+          value={code}
+          onChangeText={(value) => {
+            const digits = value.replace(/\D/g, "").slice(0, CODE_LENGTH);
+            setCode(digits);
+            // iOS offers the code from Mail; a complete code signs in at once.
+            if (digits.length === CODE_LENGTH) void submit(digits);
+          }}
+          onSubmitEditing={() => void submit()}
+        />
+        {errorLine(false)}
+        <NativeActionButton
+          disabled={code.length < CODE_LENGTH}
+          busy={pending}
+          label={t`Continue`}
+          onPress={() => void submit()}
+          style={{ marginTop: 20 }}
+        />
+      </>
+    );
+  } else if (step === "form") {
+    body = (
+      <>
+        <View style={{ gap: 12 }}>
+          {mode === "up" ? (
+            <AuthField
+              autoComplete="name"
+              placeholder={t`Name`}
+              returnKeyType="next"
+              submitBehavior="submit"
+              value={name}
+              onChangeText={setName}
+              onSubmitEditing={() => emailField.current?.focus()}
+            />
+          ) : null}
+          <AuthField
+            ref={emailField}
+            autoCapitalize="none"
+            autoComplete="email"
+            keyboardType="email-address"
+            placeholder={t`Email`}
+            returnKeyType={mode === "forgot" ? "send" : "next"}
+            submitBehavior={mode === "forgot" ? "blurAndSubmit" : "submit"}
+            value={email}
+            onChangeText={(value) => {
+              setEmail(value);
+              setEmailBlurred(false);
+            }}
+            onBlur={() => setEmailBlurred(true)}
+            onSubmitEditing={() =>
+              mode === "forgot" ? void submit() : passwordField.current?.focus()
+            }
+          />
+        </View>
+        {emailSuggestion && emailBlurred ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => setEmail(emailSuggestion)}
+            style={dimOnPress({ alignSelf: "flex-start", marginTop: 8, paddingHorizontal: 4 })}
+          >
+            <Text style={{ ...typeScale.secondary, color: tokens.warning }}>
+              {t`Did you mean ${ph({ email: emailSuggestion })}?`}
+            </Text>
+          </Pressable>
+        ) : null}
+        {mode !== "forgot" ? (
+          <View style={{ marginTop: 12 }}>
+            <AuthField
+              ref={passwordField}
+              autoComplete={mode === "in" ? "current-password" : "new-password"}
+              textContentType={mode === "in" ? "password" : "newPassword"}
+              passwordRules={mode === "in" ? undefined : PASSWORD_RULES}
+              maxLength={MAX_PASSWORD_LENGTH}
+              placeholder={t`Password`}
+              returnKeyType="go"
+              autoCapitalize="none"
+              autoCorrect={false}
+              secureTextEntry={!passwordVisible}
+              value={password}
+              onChangeText={setPassword}
+              onSubmitEditing={() => void submit()}
+              trailing={
+                <NativeActionButton
+                  accessibilityLabel={passwordVisible ? t`Hide password` : t`Show password`}
+                  icon={{
+                    ios: passwordVisible ? "eye.slash" : "eye",
+                    android: passwordVisible ? "eye-off-outline" : "eye-outline",
+                  }}
+                  prominence="quiet"
+                  onPress={() => setPasswordVisible((visible) => !visible)}
+                  style={{ alignSelf: "center", minWidth: 44, minHeight: 44, marginRight: 4 }}
+                />
+              }
+            />
+          </View>
+        ) : null}
+        {mode === "in" && reset?.passwordReset && reset.resetUrl ? (
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              setMode("forgot");
+              setError(null);
+            }}
+            style={dimOnPress({ alignSelf: "flex-end", marginTop: 12, paddingHorizontal: 4 })}
+          >
+            <Text
+              style={{
+                ...typeScale.secondary,
+                fontWeight: fontWeight.medium,
+                color: tokens.mutedForeground,
+              }}
+            >
+              {t`Forgot password?`}
+            </Text>
+          </Pressable>
+        ) : null}
+        {errorLine(false)}
+        <NativeActionButton
+          busy={pending}
+          label={
+            usingCode
+              ? t`Continue`
+              : mode === "in"
+                ? t`Sign in`
+                : mode === "up"
+                  ? t`Sign up`
+                  : t`Send reset link`
+          }
+          onPress={() => void submit()}
+          style={{ marginTop: 20 }}
+        />
+        {passkeys && mode === "in" && !presented ? (
+          <NativeActionButton
+            label={t`Sign in with passkey`}
+            icon={{ ios: "key", android: "key-outline" }}
+            prominence="secondary"
+            fill
+            disabled={pending}
+            onPress={() => void externalSignIn(signInWithPasskey)}
+            style={{ marginTop: 12 }}
+          />
+        ) : null}
+        {mode !== "forgot" && (mode === "up" || reset?.registrationOpen !== false) ? (
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              alignItems: "center",
+              columnGap: 5,
+              marginTop: 28,
+            }}
+          >
+            <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }}>
+              {mode === "in" ? t`Don’t have an account?` : t`Already have an account?`}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => {
+                setMode((current) => (current === "in" ? "up" : "in"));
+                setError(null);
+              }}
+              style={dimOnPress()}
+            >
+              <Text
+                style={{
+                  ...typeScale.secondary,
+                  fontWeight: fontWeight.semibold,
+                  color: tokens.foreground,
+                }}
+              >
+                {mode === "in" ? t`Sign up` : t`Sign in`}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </>
+    );
+  }
+
+  // Each step arrives with a short rise; switching between signing in and signing up does not.
+  const revealKey = step === "form" && mode === "forgot" ? "forgot" : step;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: tokens.background }}>
@@ -281,432 +662,50 @@ export default function SignIn() {
       >
         <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
           <View style={{ flex: 1 }}>
+            <View
+              style={{
+                width: "100%",
+                maxWidth: FORM_COLUMN_WIDTH,
+                alignSelf: "center",
+                minHeight: 52,
+                justifyContent: "center",
+                paddingHorizontal: 16,
+                paddingTop: 4,
+              }}
+            >
+              {back ? (
+                <GlassIconButton
+                  accessibilityLabel={t`Back`}
+                  ios="chevron.backward"
+                  android="chevron-back"
+                  disabled={step === "code" && pending}
+                  onPress={back}
+                />
+              ) : null}
+            </View>
             <ScrollView
               contentContainerStyle={{
                 flexGrow: 1,
-                justifyContent: "center",
                 width: "100%",
                 maxWidth: FORM_COLUMN_WIDTH,
                 alignSelf: "center",
                 paddingHorizontal: 24,
-                paddingVertical: 24,
+                paddingBottom: 16,
               }}
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
               keyboardShouldPersistTaps="handled"
             >
-              <View
-                style={
-                  presented
-                    ? {
-                        marginTop: 8,
-                        borderWidth: 1,
-                        borderColor: tokens.border,
-                        backgroundColor: tokens.card,
-                        borderRadius: 20,
-                        paddingHorizontal: 20,
-                        paddingVertical: 24,
-                      }
-                    : undefined
-                }
-              >
-                {presented && emailStep ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    hitSlop={8}
-                    onPress={() => {
-                      setError(null);
-                      setEmailStep(false);
-                    }}
-                    style={dimOnPress({
-                      alignSelf: "flex-start",
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 2,
-                      minHeight: 32,
-                      marginBottom: 8,
-                    })}
-                  >
-                    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
-                      <Path
-                        d="M15 6 9 12l6 6"
-                        stroke={tokens.mutedForeground}
-                        strokeWidth={1.8}
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </Svg>
-                    <Text
-                      style={{ color: tokens.mutedForeground, fontSize: 15, fontWeight: "500" }}
-                    >
-                      {t`Back`}
-                    </Text>
-                  </Pressable>
-                ) : null}
-                <Text
-                  accessibilityRole="header"
-                  style={{
-                    color: tokens.foreground,
-                    fontSize: 32,
-                    fontWeight: "500",
-                    textAlign: "center",
-                  }}
-                >
-                  {resetSent || codeStep
-                    ? t`Check your email`
-                    : chooser
-                      ? t`Welcome to Rakazo`
-                      : presented && mode === "in"
-                        ? t`Welcome back`
-                        : presented && mode === "up"
-                          ? t`Create your account`
-                          : mode === "in"
-                            ? t`Sign in to Rakazo`
-                            : mode === "up"
-                              ? t`Sign up for Rakazo`
-                              : t`Reset your password`}
-                </Text>
-                {chooser ? (
-                  <Text
-                    style={{
-                      color: tokens.mutedForeground,
-                      fontSize: 15,
-                      textAlign: "center",
-                      marginTop: 8,
-                    }}
-                  >
-                    {t`Persistent AI teammates that do real work`}
-                  </Text>
-                ) : null}
-                {resetSent ? (
-                  <View style={{ alignItems: "center", marginTop: 28 }}>
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => {
-                        setMode("in");
-                        setResetSent(false);
-                        setCodeSent(false);
-                      }}
-                      style={dimOnPress()}
-                    >
-                      <Text style={{ color: tokens.foreground, fontSize: 15, fontWeight: "600" }}>
-                        {t`Back to sign in`}
-                      </Text>
-                    </Pressable>
-                  </View>
-                ) : (
-                  <>
-                    {capabilityError ? (
-                      <View accessibilityRole="alert">
-                        <Text style={{ color: tokens.destructive }}>
-                          {t`Could not load sign-in options`}
-                        </Text>
-                        <NativeActionButton
-                          label={t`Retry`}
-                          onPress={() => setCapabilityAttempt((value) => value + 1)}
-                        />
-                      </View>
-                    ) : !reset ? (
-                      <ActivityIndicator
-                        color={tokens.mutedForeground}
-                        accessibilityLabel={t`Loading…`}
-                        style={{ marginTop: 16 }}
-                      />
-                    ) : null}
-                    {!reset?.passwordAuth && mode !== "forgot" ? (
-                      <SocialSignInButtons
-                        providers={providers}
-                        disabled={pending}
-                        onPress={(providerId) => {
-                          const provider = providers.find((item) => item.id === providerId);
-                          if (provider) void startProvider(provider);
-                        }}
-                      />
-                    ) : null}
-                    {error && !reset?.passwordAuth ? (
-                      <Text
-                        accessibilityRole="alert"
-                        style={{ color: tokens.destructive, marginTop: 12 }}
-                      >
-                        {error}
-                      </Text>
-                    ) : null}
-                    {reset?.passwordAuth && codeStep ? (
-                      <>
-                        <TextInput
-                          accessibilityLabel={t`Code`}
-                          autoComplete="one-time-code"
-                          autoFocus
-                          keyboardType="number-pad"
-                          maxLength={CODE_LENGTH}
-                          placeholder={t`Code`}
-                          placeholderTextColor={tokens.mutedForeground}
-                          textContentType="oneTimeCode"
-                          value={code}
-                          onChangeText={(value) => {
-                            const digits = value.replace(/\D/g, "").slice(0, CODE_LENGTH);
-                            setCode(digits);
-                            // iOS offers the code from Mail; a complete code signs in at once.
-                            if (digits.length === CODE_LENGTH) void submit(digits);
-                          }}
-                          onSubmitEditing={() => void submit()}
-                          style={{
-                            marginTop: 28,
-                            backgroundColor: fieldBackground,
-                            borderRadius: 13,
-                            padding: 16,
-                            color: tokens.foreground,
-                          }}
-                        />
-                        {error ? (
-                          <Text
-                            accessibilityRole="alert"
-                            style={{ color: tokens.destructive, marginTop: 12 }}
-                          >
-                            {error}
-                          </Text>
-                        ) : null}
-                        <NativeActionButton
-                          disabled={pending || code.length < CODE_LENGTH}
-                          label={pending ? t`Working…` : t`Continue`}
-                          onPress={() => void submit()}
-                          style={{ marginTop: 16 }}
-                        />
-                        <NativeActionButton
-                          label={t`Back`}
-                          prominence="quiet"
-                          disabled={pending}
-                          onPress={() => {
-                            setCodeSent(false);
-                            setCode("");
-                            setError(null);
-                          }}
-                          style={{ alignSelf: "center", marginTop: 16 }}
-                        />
-                      </>
-                    ) : chooser ? (
-                      <>
-                        <SocialSignInButtons
-                          providers={providers}
-                          disabled={pending}
-                          onEmail={() => {
-                            setError(null);
-                            setEmailStep(true);
-                          }}
-                          onPasskey={
-                            passkeys ? () => void externalSignIn(signInWithPasskey) : undefined
-                          }
-                          onPress={(providerId) => {
-                            const provider = providers.find((item) => item.id === providerId);
-                            if (provider) void startProvider(provider);
-                          }}
-                        />
-                        {error ? (
-                          <Text
-                            accessibilityRole="alert"
-                            style={{ color: tokens.destructive, marginTop: 12 }}
-                          >
-                            {error}
-                          </Text>
-                        ) : null}
-                      </>
-                    ) : reset?.passwordAuth ? (
-                      <>
-                        {mode === "up" ? (
-                          <TextInput
-                            autoComplete="name"
-                            placeholder={t`Name`}
-                            placeholderTextColor={tokens.mutedForeground}
-                            value={name}
-                            onChangeText={setName}
-                            style={{
-                              marginTop: presented ? 20 : 28,
-                              backgroundColor: fieldBackground,
-                              borderRadius: 13,
-                              padding: 16,
-                              color: tokens.foreground,
-                            }}
-                          />
-                        ) : null}
-                        <TextInput
-                          autoCapitalize="none"
-                          autoComplete="email"
-                          keyboardType="email-address"
-                          placeholder={t`Email`}
-                          placeholderTextColor={tokens.mutedForeground}
-                          value={email}
-                          onChangeText={(value) => {
-                            setEmail(value);
-                            setEmailBlurred(false);
-                          }}
-                          onBlur={() => setEmailBlurred(true)}
-                          style={{
-                            marginTop: mode === "up" ? 12 : presented ? 20 : 28,
-                            backgroundColor: fieldBackground,
-                            borderRadius: 13,
-                            padding: 16,
-                            color: tokens.foreground,
-                          }}
-                        />
-                        {emailSuggestion && emailBlurred ? (
-                          <Pressable
-                            accessibilityRole="button"
-                            hitSlop={8}
-                            onPress={() => setEmail(emailSuggestion)}
-                            style={dimOnPress({ marginTop: 8, paddingHorizontal: 4 })}
-                          >
-                            <Text style={{ color: tokens.warning, fontSize: 14 }}>
-                              {t`Did you mean ${ph({ email: emailSuggestion })}?`}
-                            </Text>
-                          </Pressable>
-                        ) : null}
-                        {mode !== "forgot" ? (
-                          <View
-                            style={{
-                              marginTop: 12,
-                              flexDirection: "row",
-                              alignItems: "center",
-                              backgroundColor: fieldBackground,
-                              borderRadius: 13,
-                            }}
-                          >
-                            <TextInput
-                              autoComplete={mode === "in" ? "current-password" : "new-password"}
-                              textContentType={mode === "in" ? "password" : "newPassword"}
-                              passwordRules={mode === "in" ? undefined : PASSWORD_RULES}
-                              maxLength={MAX_PASSWORD_LENGTH}
-                              placeholder={t`Password`}
-                              placeholderTextColor={tokens.mutedForeground}
-                              returnKeyType="go"
-                              autoCapitalize="none"
-                              autoCorrect={false}
-                              secureTextEntry={!passwordVisible}
-                              value={password}
-                              onChangeText={setPassword}
-                              onSubmitEditing={() => void submit()}
-                              style={{
-                                flex: 1,
-                                minWidth: 0,
-                                padding: 16,
-                                color: tokens.foreground,
-                              }}
-                            />
-                            <NativeActionButton
-                              accessibilityLabel={
-                                passwordVisible ? t`Hide password` : t`Show password`
-                              }
-                              icon={{
-                                ios: passwordVisible ? "eye.slash" : "eye",
-                                android: passwordVisible ? "eye-off-outline" : "eye-outline",
-                              }}
-                              prominence="quiet"
-                              onPress={() => setPasswordVisible((visible) => !visible)}
-                              style={{
-                                alignSelf: "center",
-                                minWidth: 44,
-                                minHeight: 44,
-                                marginRight: 4,
-                              }}
-                            />
-                          </View>
-                        ) : null}
-                        {error ? (
-                          <Text
-                            accessibilityRole="alert"
-                            style={{ color: tokens.destructive, marginTop: 12 }}
-                          >
-                            {error}
-                          </Text>
-                        ) : null}
-                        <NativeActionButton
-                          disabled={pending}
-                          label={
-                            pending
-                              ? t`Working…`
-                              : usingCode
-                                ? t`Continue`
-                                : mode === "in"
-                                  ? t`Sign in`
-                                  : mode === "up"
-                                    ? t`Sign up`
-                                    : t`Send reset link`
-                          }
-                          onPress={() => void submit()}
-                          style={{ marginTop: 16 }}
-                        />
-                        {passkeys && mode === "in" && !presented ? (
-                          <NativeActionButton
-                            label={t`Sign in with passkey`}
-                            icon={{ ios: "key.fill", android: "key-outline" }}
-                            prominence="secondary"
-                            fill
-                            disabled={pending}
-                            onPress={() => void externalSignIn(signInWithPasskey)}
-                            style={{ marginTop: 12 }}
-                          />
-                        ) : null}
-                        {mode === "in" && reset?.passwordReset && reset.resetUrl ? (
-                          <Pressable
-                            accessibilityRole="button"
-                            hitSlop={8}
-                            onPress={() => {
-                              setMode("forgot");
-                              setError(null);
-                            }}
-                            style={dimOnPress({ alignSelf: "center", marginTop: 16 })}
-                          >
-                            <Text
-                              style={{ color: tokens.foreground, fontSize: 14, fontWeight: "600" }}
-                            >
-                              {t`Forgot password?`}
-                            </Text>
-                          </Pressable>
-                        ) : null}
-                        {mode !== "in" || reset?.registrationOpen !== false ? (
-                          <View
-                            style={{
-                              flexDirection: "row",
-                              justifyContent: "center",
-                              alignItems: "center",
-                              marginTop: 24,
-                            }}
-                          >
-                            <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
-                              {mode === "in"
-                                ? t`Don’t have an account?`
-                                : mode === "up"
-                                  ? t`Already have an account?`
-                                  : ""}
-                            </Text>
-                            <Pressable
-                              accessibilityRole="button"
-                              hitSlop={8}
-                              onPress={() => {
-                                setMode((current) => (current === "in" ? "up" : "in"));
-                                setError(null);
-                              }}
-                              style={dimOnPress({ marginLeft: 5 })}
-                            >
-                              <Text
-                                style={{
-                                  color: tokens.foreground,
-                                  fontSize: 15,
-                                  fontWeight: "600",
-                                }}
-                              >
-                                {mode === "in"
-                                  ? t`Sign up`
-                                  : mode === "up"
-                                    ? t`Sign in`
-                                    : t`Back to sign in`}
-                              </Text>
-                            </Pressable>
-                          </View>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </>
-                )}
+              <View style={{ flex: 1, justifyContent: "center", paddingVertical: 24 }}>
+                <Reveal key={revealKey}>
+                  {hero}
+                  {anchored || !body ? null : <View style={{ marginTop: 32 }}>{body}</View>}
+                </Reveal>
               </View>
+              {anchored ? (
+                <Reveal key={`${revealKey}-actions`} style={{ paddingTop: 16 }}>
+                  {body}
+                </Reveal>
+              ) : null}
             </ScrollView>
             <Pressable
               accessibilityRole="button"
@@ -715,26 +714,40 @@ export default function SignIn() {
                   ? t`Custom server ${ph({ host: displayApiHost(apiBase) })}`
                   : t`Use a custom server`
               }
-              hitSlop={12}
+              hitSlop={8}
               onPress={() => router.push("/server")}
               style={dimOnPress({
+                alignSelf: "center",
                 alignItems: "center",
+                justifyContent: "center",
+                minHeight: 44,
                 paddingHorizontal: 24,
-                paddingBottom: 12,
-                paddingTop: 8,
+                marginBottom: 8,
               })}
             >
               {custom ? (
                 <>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
+                  <Text style={{ ...typeScale.footnote, color: tokens.faintForeground }}>
                     {t`Custom server`}
                   </Text>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 13, marginTop: 2 }}>
+                  <Text
+                    style={{
+                      ...typeScale.caption,
+                      fontWeight: fontWeight.medium,
+                      color: tokens.mutedForeground,
+                    }}
+                  >
                     {displayApiHost(apiBase)}
                   </Text>
                 </>
               ) : (
-                <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
+                <Text
+                  style={{
+                    ...typeScale.caption,
+                    fontWeight: fontWeight.medium,
+                    color: tokens.mutedForeground,
+                  }}
+                >
                   {t`Use a custom server`}
                 </Text>
               )}
@@ -743,5 +756,67 @@ export default function SignIn() {
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>
     </SafeAreaView>
+  );
+}
+
+/**
+ * A sign-in field: the card fill with no border, and an ink ring while it has focus. The ring's
+ * width is always reserved, so focusing never moves the text. A code field sets its digits large
+ * and centred.
+ */
+function AuthField({
+  ref,
+  trailing,
+  code,
+  onFocus,
+  onBlur,
+  ...props
+}: Omit<TextInputProps, "style"> & {
+  ref?: Ref<TextInputInstance>;
+  trailing?: ReactNode;
+  code?: boolean;
+}) {
+  const tokens = useMobileTokens();
+  const [focused, setFocused] = useState(false);
+  const spaced = code && Boolean(props.value);
+  return (
+    <View
+      style={{
+        ...shape.field,
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: tokens.card,
+        borderWidth: fieldFocusRing,
+        borderColor: focused ? tokens.foreground : "transparent",
+      }}
+    >
+      <TextInput
+        ref={ref}
+        placeholderTextColor={tokens.faintForeground}
+        cursorColor={tokens.foreground}
+        {...props}
+        onFocus={(event) => {
+          setFocused(true);
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          setFocused(false);
+          onBlur?.(event);
+        }}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: shape.field.minHeight - fieldFocusRing * 2,
+          paddingHorizontal: shape.row.paddingHorizontal - fieldFocusRing,
+          paddingVertical: 0,
+          color: tokens.foreground,
+          fontSize: code ? typeScale.title.fontSize : typeScale.body.fontSize,
+          fontWeight: code && spaced ? fontWeight.semibold : undefined,
+          letterSpacing: spaced ? 8 : undefined,
+          textAlign: code ? "center" : undefined,
+        }}
+      />
+      {trailing}
+    </View>
   );
 }

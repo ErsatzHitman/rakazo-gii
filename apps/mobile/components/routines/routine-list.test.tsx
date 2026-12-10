@@ -14,7 +14,7 @@ const swift = vi.hoisted(() => ({
   scheme: "dark" as "dark" | "light",
   listeners: new Set<() => void>(),
   hostMounts: 0,
-  separators: [] as Modifier[][],
+  listModifiers: [] as Modifier[],
   rows: [] as Modifier[][],
   toggles: [] as Array<{ label?: string; modifiers?: Modifier[] }>,
   actions: 0,
@@ -40,11 +40,13 @@ vi.mock("@expo/ui/swift-ui", () => {
       return <div>{children}</div>;
     },
     HStack: wrap,
-    List: Object.assign(wrap, { ForEach: wrap }),
-    Rectangle: ({ modifiers }: { modifiers?: Modifier[] }) => {
-      swift.separators.push(modifiers ?? []);
-      return null;
-    },
+    List: Object.assign(
+      ({ children, modifiers }: { children?: ReactNode; modifiers?: Modifier[] }) => {
+        swift.listModifiers = modifiers ?? [];
+        return <div>{children}</div>;
+      },
+      { ForEach: wrap },
+    ),
     Section: wrap,
     Spacer: () => null,
     SwipeActions: Object.assign(
@@ -87,6 +89,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => {
         "listRowBackground",
         "listRowInsets",
         "listRowSeparator",
+        "listRowSpacing",
         "listSectionMargins",
         "listStyle",
         "padding",
@@ -178,7 +181,7 @@ afterEach(() => {
 });
 
 function reset() {
-  swift.separators = [];
+  swift.listModifiers = [];
   swift.rows = [];
   swift.toggles = [];
   swift.buttons = [];
@@ -212,16 +215,10 @@ function switchAppearance(scheme: "dark" | "light") {
 const colour = (modifiers: Modifier[], name: string) =>
   modifiers.find((modifier) => modifier.name === name)?.value;
 
-it("draws the settings groups' divider between rows, not the system separator", () => {
+it("spaces the routines apart as cards, with no separator between them", () => {
   render();
-  // One divider, above the second row: 2 px of the settings separator, inset like SettingsGroup.
-  expect(swift.separators).toEqual([
-    [
-      { name: "frame", value: { height: 1 } },
-      { name: "foregroundStyle", value: "dark-border" },
-      { name: "padding", value: { leading: 16 } },
-    ],
-  ]);
+  expect(swift.listModifiers).toContainEqual({ name: "listRowSpacing", value: 10 });
+  expect(swift.rows).toHaveLength(2);
   for (const row of swift.rows) {
     expect(colour(row, "listRowSeparator")).toBe("hidden");
     expect(colour(row, "listRowBackground")).toBe("dark-card");
@@ -235,12 +232,11 @@ it.each([
   swift.scheme = from;
   render();
   expect(swift.hostMounts).toBe(1);
-  expect(colour(swift.separators[0]!, "foregroundStyle")).toBe(`${from}-border`);
+  for (const row of swift.rows) expect(colour(row, "listRowBackground")).toBe(`${from}-card`);
 
   switchAppearance(to);
   // The native list is rebuilt, so nothing keeps the old theme's colours.
   expect(swift.hostMounts).toBe(2);
-  expect(colour(swift.separators[0]!, "foregroundStyle")).toBe(`${to}-border`);
   for (const row of swift.rows) expect(colour(row, "listRowBackground")).toBe(`${to}-card`);
 });
 

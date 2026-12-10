@@ -279,7 +279,11 @@ vi.mock("../../components/bots/bot-email", () => ({
   useBotEmail: () => ({ address: null, ownerDomain: "", setAddress: () => undefined }),
   useBotEmailRows: () => [],
 }));
-vi.mock("../../components/ui/row-accessories", () => ({ Chevron: () => null }));
+vi.mock("../../components/ui/row-accessories", () => ({
+  Chevron: () => null,
+  RowIcon: () => null,
+  RowTile: () => null,
+}));
 
 const routine = (id: string, name: string, partial: Partial<Routine> = {}) => ({
   id,

@@ -24,6 +24,7 @@ vi.mock("../native/native-controls", () => ({ iosAtLeast: () => false }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
   native: {},
+  useResolvedAppearance: () => "light",
   useThemedStyles: (create: () => unknown) => create(),
 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
@@ -43,7 +44,10 @@ vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("../../components/integrations/plugin-icon", () => ({ PluginIcon: () => null }));
-vi.mock("../../components/ui/row-accessories", () => ({ Chevron: () => null }));
+vi.mock("../../components/ui/row-accessories", () => ({
+  Chevron: () => null,
+  RowTile: () => null,
+}));
 vi.mock("../../components/integrations/skill-symbol", () => ({ SkillSymbol: () => null }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../../components/settings/settings-group", () => ({
@@ -65,6 +69,7 @@ vi.mock("../../components/native/native-action-button", () => ({
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
+    Platform: { OS: "ios" },
     View,
     ScrollView: View,
     Text: ({ children }: { children?: ReactNode }) => <p>{children}</p>,

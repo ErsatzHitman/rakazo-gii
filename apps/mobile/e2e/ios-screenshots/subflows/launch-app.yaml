@@ -4,8 +4,15 @@ appId: com.rakazo.app
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Account|Settings|Sign up for Rakazo|Sign in to Rakazo"
+    visible: "Open menu|Account|Settings|Sign up for Rakazo|Sign in to Rakazo"
     timeout: 40000
+- runFlow:
+    when:
+      visible:
+        id: "drawer-open"
+    commands:
+      - tapOn:
+          id: "drawer-open"
 - runFlow:
     when:
       visible: "Account|Settings"

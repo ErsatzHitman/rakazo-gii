@@ -15,6 +15,7 @@ import {
 import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { Alert, Platform, ScrollView } from "react-native";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
+import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
@@ -166,6 +167,7 @@ export default function MeetingCalendarScreen() {
           {data.calendars.map((calendar) => (
             <SettingsRow
               key={calendar.platform}
+              leading={<RowTile symbol={{ ios: "calendar", android: "calendar-outline" }} />}
               title={t`Connect ${calendar.label}`}
               chevron="right"
               disabled={save.pending}
@@ -202,6 +204,7 @@ export default function MeetingCalendarScreen() {
           )}
           <SettingsGroup>
             <SettingsRow
+              destructive
               title={t`Disconnect calendar`}
               disabled={save.pending}
               onPress={() =>

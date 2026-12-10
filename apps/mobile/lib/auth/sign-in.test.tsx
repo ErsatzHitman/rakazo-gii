@@ -125,6 +125,25 @@ vi.mock("../../components/native/native-action-button", () => ({
     </button>
   ),
 }));
+vi.mock("../../components/native/glass-icon-button", () => ({
+  GlassIconButton: ({
+    accessibilityLabel,
+    disabled,
+    onPress,
+  }: {
+    accessibilityLabel: string;
+    disabled?: boolean;
+    onPress: () => void;
+  }) => (
+    <button type="button" aria-label={accessibilityLabel} disabled={disabled} onClick={onPress} />
+  ),
+}));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../../components/ui/app-mark", () => ({ AppMark: () => null }));
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
 vi.mock("../native/native", () => ({
   useMobileTokens: () => tokensForAppearance("light"),
   useResolvedAppearance: () => "light",
@@ -216,7 +235,8 @@ async function render() {
   await act(async () => root.render(<SignIn />));
 }
 function labelOf(node: Element) {
-  return node.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  // An icon button is named by its label alone.
+  return node.getAttribute("aria-label") ?? node.textContent?.replace(/\s+/g, " ").trim() ?? "";
 }
 function ssoButtons() {
   return [...host.querySelectorAll("button")].filter(

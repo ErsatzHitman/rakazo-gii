@@ -61,11 +61,13 @@ tags:
 # The new organization opens empty, with the title switching between both.
 - extendedWaitUntil:
     visible:
-      id: "organization-menu"
+      id: "drawer-open"
     timeout: 15000
 - assertNotVisible: "Researcher"
 - waitForAnimationToEnd
 - takeScreenshot: "42-organization-inbox"
+- tapOn:
+    id: "drawer-open"
 - tapOn:
     id: "organization-menu"
 - extendedWaitUntil:
@@ -83,6 +85,8 @@ tags:
 - waitForAnimationToEnd
 - takeScreenshot: "44-organization-switched"
 
+- tapOn:
+    id: "drawer-open"
 - tapOn:
     id: "organization-menu"
 - extendedWaitUntil:
@@ -120,5 +124,13 @@ tags:
 - extendedWaitUntil:
     visible: "Researcher"
     timeout: 15000
-- assertNotVisible:
-    id: "organization-menu"
+- tapOn:
+    id: "drawer-open"
+- runFlow:
+    when:
+      visible:
+        id: "organization-menu"
+    commands:
+      - tapOn:
+          id: "organization-menu"
+      - assertNotVisible: "Work"

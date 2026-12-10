@@ -1,79 +1,70 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { ReactNode } from "react";
-import type { ViewStyle } from "react-native";
-import { Pressable, Text, View } from "react-native";
-import { dimOnPress } from "../../lib/appearance/press";
+import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import { Text } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 import type { ComposerModel } from "../../lib/composer/composer-model";
 import { useMobileTokens } from "../../lib/native/native";
 import { ModelMarkIcon } from "../models/model-mark";
 import { NativeSymbol } from "../native/native-symbol";
-/** The model, dictation and send: inline beside the text, or a row under it once stacked. */
-export function TrailingControls({ stacked, children }: { stacked: boolean; children: ReactNode }) {
-  if (!stacked) return <>{children}</>;
-  return (
-    <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "flex-end",
-        gap: 12,
-        paddingBottom: 8,
-      }}
-    >
-      {children}
-    </View>
-  );
-}
+import { PressableScale } from "../ui/pressable-scale";
 
-/** The chat's model in the message box; tapping it opens the model sheet. */
-export function ModelChip({
-  model,
-  full,
-  style,
-}: {
-  model: ComposerModel;
-  full: boolean;
-  style?: ViewStyle;
-}) {
+/** The chat's model in the composer's tool row; tapping it opens the model sheet. */
+export function ModelChip({ model }: { model: ComposerModel }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const name = model.label;
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={t`Model: ${ph({ model: name })}`}
       accessibilityValue={model.thinking ? { text: model.thinking } : undefined}
-      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+      hitSlop={{ top: 4, bottom: 4 }}
       onPress={model.onPress}
-      style={dimOnPress([
-        {
-          flexDirection: "row",
-          alignItems: "center",
-          gap: 4,
-          height: 32,
-          flexShrink: 1,
-        },
-        style,
-      ])}
+      style={{
+        ...shape.pill,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 6,
+        minHeight: shape.circleCompact.height,
+        paddingStart: 10,
+        paddingEnd: 12,
+        flexShrink: 1,
+        minWidth: 0,
+        backgroundColor: tokens.secondary,
+      }}
     >
-      <ModelMarkIcon mark={model.mark} size={18} color={tokens.foreground} />
-      {full ? (
-        <Text numberOfLines={1} style={{ color: tokens.foreground, fontSize: 14, flexShrink: 1 }}>
-          {name}
-        </Text>
-      ) : null}
-      {full && model.thinking ? (
-        <Text numberOfLines={1} style={{ color: tokens.mutedForeground, fontSize: 14 }}>
+      <ModelMarkIcon mark={model.mark} size={16} color={tokens.foreground} />
+      <Text
+        numberOfLines={1}
+        style={{
+          ...typeScale.secondary,
+          fontWeight: fontWeight.medium,
+          color: tokens.foreground,
+          flexShrink: 1,
+        }}
+      >
+        {name}
+      </Text>
+      {model.thinking ? (
+        <Text
+          numberOfLines={1}
+          style={{
+            ...typeScale.secondary,
+            color: tokens.foreground,
+            opacity: 0.64,
+            flexShrink: 1,
+          }}
+        >
           {model.thinking}
         </Text>
       ) : null}
       <NativeSymbol
         ios="chevron.down"
         android="chevron-down"
-        size={11}
+        size={10}
         color={tokens.mutedForeground}
       />
-    </Pressable>
+    </PressableScale>
   );
 }

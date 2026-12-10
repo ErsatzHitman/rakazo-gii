@@ -11,6 +11,7 @@ import { announceToScreenReader } from "../../lib/native/announce";
 import { useThemedStyles } from "../../lib/native/native";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { NativeActionButton } from "../native/native-action-button";
+import { CatalogGroup } from "./catalog-group";
 import { ConnectorIcon } from "./connector-icon";
 import { createIntegrationsStyles, LOGO_SIZE } from "./integrations-styles";
 
@@ -81,43 +82,48 @@ export function IntegrationCatalogSearch({
   const failure = connect.error ?? (searching ? search.error : null);
   if (!lookup.eligible && !noLocalMatch && !failure) return null;
   return (
-    <View testID="integration-catalog-search" style={styles.catalogStack}>
+    <View testID="integration-catalog-search" style={styles.stack}>
       {noLocalMatch && !servers.length && (!searching || search.isSuccess) ? (
-        <Text style={styles.secondary}>{t`No apps match your search.`}</Text>
+        <Text style={[styles.secondary, styles.centered]}>{t`No apps match your search.`}</Text>
       ) : null}
       {lookup.eligible && (!searching || !search.data) ? (
-        <NativeActionButton
-          fill={false}
-          label={t`Search public MCP directory`}
-          busy={searching && search.isFetching}
-          onPress={() => (searching ? void search.refetch() : setAsked(trimmed))}
-          prominence="secondary"
-        />
-      ) : null}
-      {servers.map((server) => (
-        <View key={server.source} style={styles.row}>
-          <ConnectorIcon name={server.name} size={LOGO_SIZE} />
-          <Text numberOfLines={1} style={[styles.title, styles.grow]}>
-            {server.name}
-          </Text>
-          {addedEndpoints?.has(server.source) ? (
-            <Text style={styles.secondary}>{t`Added`}</Text>
-          ) : (
-            <NativeActionButton
-              fill={false}
-              label={t`Connect`}
-              accessibilityLabel={t`Connect ${ph({ name: server.name })}`}
-              busy={connect.pending && connect.input?.endpoint === server.source}
-              disabled={connect.pending}
-              onPress={() => {
-                if (server.auth?.type !== "oauth") onOpenMcp(server);
-                else connect.run({ name: server.name, endpoint: server.source });
-              }}
-              prominence="secondary"
-            />
-          )}
+        <View style={styles.centered}>
+          <NativeActionButton
+            fill={false}
+            label={t`Search public MCP directory`}
+            busy={searching && search.isFetching}
+            onPress={() => (searching ? void search.refetch() : setAsked(trimmed))}
+            prominence="secondary"
+          />
         </View>
-      ))}
+      ) : null}
+      <CatalogGroup>
+        {servers.map((server) => (
+          <View key={server.source} style={styles.row}>
+            <ConnectorIcon name={server.name} size={LOGO_SIZE} />
+            <Text numberOfLines={1} style={[styles.title, styles.grow]}>
+              {server.name}
+            </Text>
+            {addedEndpoints?.has(server.source) ? (
+              <Text style={styles.secondary}>{t`Added`}</Text>
+            ) : (
+              <NativeActionButton
+                fill={false}
+                label={t`Connect`}
+                accessibilityLabel={t`Connect ${ph({ name: server.name })}`}
+                busy={connect.pending && connect.input?.endpoint === server.source}
+                disabled={connect.pending}
+                onPress={() => {
+                  if (server.auth?.type !== "oauth") onOpenMcp(server);
+                  else connect.run({ name: server.name, endpoint: server.source });
+                }}
+                prominence="quiet"
+                variant="text"
+              />
+            )}
+          </View>
+        ))}
+      </CatalogGroup>
       {failure ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {errorText(failure, t`Could not connect`)}

@@ -248,6 +248,7 @@ vi.mock("react-native", () => {
       createElement("img", { src: source.uri, onError }),
     StyleSheet: { create: (styles: unknown) => styles },
     useWindowDimensions: () => ({ width: 390 }),
+    I18nManager: { isRTL: false },
     Alert: { alert: vi.fn() },
     Linking: { openURL: vi.fn() },
   };
@@ -427,6 +428,36 @@ it("offers Retry on a cold failure without leaving a loading placeholder", async
   expect(container.textContent).toContain("Retry");
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
 });
+
+it("shows one retry when every first read fails and retries the integrations screen", async () => {
+  const offline = new Error("Could not reach the server");
+  state.rpc.mockRejectedValue(offline);
+  state.marketplace.mockRejectedValue(offline);
+  await render();
+
+  const retries = [...container.querySelectorAll("button")].filter(
+    (entry) => entry.textContent === "Retry",
+  );
+  expect(retries).toHaveLength(1);
+  expect(container.textContent?.match(/Could not reach the server/g)).toHaveLength(1);
+  expect(button("MCP server")).toBeDefined();
+  expect(button("Submit a plugin")).toBeDefined();
+
+  state.rpc.mockImplementation(async (proc: string) =>
+    proc === "connections/catalog" ? [item] : proc === "connections/list" ? [account] : [],
+  );
+  state.marketplace.mockResolvedValue({
+    entries: [],
+    unavailableRegistries: [],
+    skippedEntries: 0,
+  });
+  await act(async () => retries[0]?.click());
+  await settle();
+
+  expect(appRow()).toBeDefined();
+  expect(button("Retry")).toBeUndefined();
+});
+
 it("never shows an answer for a Space that is no longer selected", async () => {
   await render();
   state.space = "space-b";
@@ -981,6 +1012,21 @@ const plugin = {
   hasConnector: true,
   skillCount: 1,
 };
+
+it("keeps available plugins visible when other integration reads fail", async () => {
+  state.rpc.mockRejectedValue(new Error("Could not reach the server"));
+  state.marketplace.mockResolvedValue({
+    entries: [plugin],
+    unavailableRegistries: ["registry"],
+    skippedEntries: 0,
+  });
+  await render();
+
+  expect(container.querySelector('[data-testid="plugin-section"]')?.textContent).toContain(
+    "Calcom",
+  );
+  expect(container.textContent).toContain("Some plugins could not be loaded.");
+});
 
 it("lists plugins by category, hides ones named like a managed app, and opens one", async () => {
   state.marketplace.mockResolvedValue({

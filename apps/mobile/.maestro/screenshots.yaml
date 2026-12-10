@@ -49,8 +49,12 @@ tags:
     timeout: 30000
 - takeScreenshot: "04-inbox"
 
-- tapOn: "Account"
-- tapOn: "Search"
+- tapOn:
+    id: "drawer-open"
+- waitForAnimationToEnd
+- takeScreenshot: "05-navigation"
+- tapOn:
+    id: "drawer-search"
 - tapOn:
     id: "search-sheet-field"
 - inputText: "fixture"
@@ -99,7 +103,8 @@ tags:
 
 - openLink: "rakazo:///integrations"
 - extendedWaitUntil:
-    visible: "Search apps"
+    visible:
+      id: "registered-mcp-server"
     timeout: 10000
 - takeScreenshot: "13-integrations"
 - tapOn: "Add custom"
@@ -176,20 +181,17 @@ tags:
 - tapOn: "Reply"
 - assertVisible: "Cancel reply"
 - tapOn: "Cancel reply"
-# Bot actions live in the bot's profile header.
+# Follow the profile's Edit action into the assistant's settings.
 - openLink: "rakazo:///bot-profile?botId=${RAKAZO_SCREENSHOT_BOT_ID}&name=Researcher"
 - extendedWaitUntil:
-    visible: "Bot actions"
+    visible: "Edit"
     timeout: 10000
-- tapOn: "Bot actions"
-- assertVisible: "Clear conversation"
-- takeScreenshot: "16-bot-actions"
-- back
-
-- openLink: "rakazo:///bot-settings?botId=${RAKAZO_SCREENSHOT_BOT_ID}"
-- extendedWaitUntil:
-    visible: "Researcher"
-    timeout: 10000
+- waitForAnimationToEnd
+- takeScreenshot: "16-bot-profile"
+- tapOn: "Edit"
+- scrollUntilVisible:
+    element: "Advanced"
+    direction: DOWN
 - assertVisible: "Advanced"
 - tapOn: "Advanced"
 - assertVisible: "Model"

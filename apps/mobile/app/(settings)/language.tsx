@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { APP_LOCALE_LABELS, reportUiLocale } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { Checkmark } from "../../components/ui/row-accessories";
@@ -82,10 +83,10 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 8 },
     error: {
+      ...typeScale.secondary,
       color: tokens.destructive,
-      fontSize: 15,
       paddingHorizontal: 16,
       paddingVertical: 10,
     },

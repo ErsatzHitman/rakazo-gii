@@ -10,9 +10,12 @@ import {
 } from "@rakazo/contracts";
 import { siteHost } from "@rakazo/core";
 import { vaultBotsLine } from "@rakazo/i18n/vault";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
+import { mobileTokens } from "../../lib/appearance/appearance";
+import { iconSize, shape } from "../../lib/appearance/shape";
 import { formatActivityRelativeTime } from "../../lib/i18n/relative-time";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -136,6 +139,7 @@ export function VaultItemSheet({
               <SheetBarClose label={t`Done`} onPress={onClose} />
             )
           }
+          title={usesOpen ? t`Activity` : undefined}
           trailing={
             readable && !usesOpen ? (
               <NativeActionButton
@@ -143,26 +147,26 @@ export function VaultItemSheet({
                 fill={false}
                 label={t`Edit`}
                 onPress={onEdit}
-                prominence="plain"
+                prominence="secondary"
+                size="bar"
               />
             ) : null
           }
         />
         <ScrollView contentContainerStyle={styles.content}>
-          <View style={styles.heading}>
+          <View style={styles.hero}>
             <VaultTile origin={kind === "login" ? item.origin : undefined} style={styles.tile}>
-              <NativeSymbol ios={symbol.ios} android={symbol.android as never} size={20} />
+              <NativeSymbol
+                ios={symbol.ios}
+                android={symbol.android as never}
+                color={styles.glyph.color}
+                size={28}
+              />
             </VaultTile>
-            <View style={styles.headingText}>
-              <Text accessibilityRole="header" style={styles.title} numberOfLines={2}>
-                {item.title}
-              </Text>
-              {usesOpen ? (
-                <Text style={styles.kind}>{t`Activity`}</Text>
-              ) : kind ? (
-                <Text style={styles.kind}>{vaultKindLabel(kind)}</Text>
-              ) : null}
-            </View>
+            <Text accessibilityRole="header" style={styles.title} numberOfLines={2}>
+              {item.title}
+            </Text>
+            {kind && !usesOpen ? <Text style={styles.kind}>{vaultKindLabel(kind)}</Text> : null}
           </View>
           {usesOpen ? (
             // Every use on its own page; Back returns to the item.
@@ -183,9 +187,9 @@ export function VaultItemSheet({
             </SettingsGroup>
           ) : (
             <>
-              {notice ? <Text style={styles.unreadable}>{notice}</Text> : null}
+              {notice ? <Text style={styles.notice}>{notice}</Text> : null}
               {readable ? null : (
-                <Text style={styles.unreadable}>
+                <Text style={styles.notice}>
                   {t`These saved settings can't be read. Remove it and add it again.`}
                 </Text>
               )}
@@ -204,7 +208,7 @@ export function VaultItemSheet({
                         ios={row.hidden ? "eye" : "doc.on.doc"}
                         android={row.hidden ? "eye-outline" : "copy-outline"}
                         color={native.tertiaryLabel}
-                        size={16}
+                        size={17}
                       />
                     }
                   />
@@ -216,6 +220,14 @@ export function VaultItemSheet({
                     accessibilityRole="button"
                     title={t`Used ${ph({ when: formatActivityRelativeTime(latest.at) })} by ${ph({ bot: latest.botName })}`}
                     chevron="right"
+                    leading={
+                      <NativeSymbol
+                        ios="clock"
+                        android="time-outline"
+                        color={styles.glyph.color}
+                        size={iconSize.row}
+                      />
+                    }
                     onPress={() => setUsesOpen(true)}
                   />
                 </SettingsGroup>
@@ -226,6 +238,14 @@ export function VaultItemSheet({
                   accessibilityRole="button"
                   destructive
                   disabled={busy}
+                  leading={
+                    <NativeSymbol
+                      ios="trash"
+                      android="trash-outline"
+                      color={styles.destructiveGlyph.color}
+                      size={iconSize.row}
+                    />
+                  }
                   onPress={onRemove}
                   title={t`Remove`}
                 />
@@ -239,21 +259,26 @@ export function VaultItemSheet({
 }
 
 function createStyles() {
+  const tokens = mobileTokens();
   return StyleSheet.create({
     sheet: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 20, paddingBottom: 40, gap: 24 },
-    heading: { flexDirection: "row", alignItems: "center", gap: 12 },
-    headingText: { flex: 1 },
+    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40, gap: 24 },
+    hero: { alignItems: "center", gap: 6, paddingHorizontal: 8, paddingBottom: 4 },
     tile: {
-      width: 44,
-      height: 44,
-      borderRadius: 11,
+      width: 64,
+      height: 64,
+      borderRadius: 18,
+      borderCurve: shape.tile.borderCurve,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: native.fill,
+      overflow: "hidden",
+      backgroundColor: native.groupedCell,
+      marginBottom: 6,
     },
-    title: { color: native.label, fontSize: 20, fontWeight: "600" },
-    kind: { color: native.secondaryLabel, fontSize: 15 },
-    unreadable: { color: native.secondaryLabel, fontSize: 15 },
+    glyph: { color: tokens.foreground },
+    destructiveGlyph: { color: tokens.destructive },
+    title: { ...typeScale.title, color: native.label, textAlign: "center" },
+    kind: { ...typeScale.secondary, color: native.secondaryLabel, textAlign: "center" },
+    notice: { ...typeScale.secondary, color: native.secondaryLabel, paddingHorizontal: 4 },
   });
 }

@@ -3,15 +3,17 @@ import { useLingui } from "@lingui/react/macro";
 import type { PageSectionAnchor } from "@rakazo/contracts";
 import type { PageReviewSections } from "@rakazo/core";
 import { pageReviewContent, pageReviewSections, pageStateRequest } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { queryOptions } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { SandboxedHtmlPreview } from "../components/media/sandboxed-html-preview";
-import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
+import { NativeActionButton } from "../components/native/native-action-button";
 import { LoadingState } from "../components/ui/screen-state";
 import { currentApiBase } from "../lib/api/api";
 import { errorText } from "../lib/api/user-error";
+import { shape } from "../lib/appearance/shape";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
@@ -157,13 +159,17 @@ function Review({ pageId }: { pageId: string }) {
         importantForAccessibility={showComments ? "no-hide-descendants" : "auto"}
       >
         {draftId ? (
-          <SettingsGroup>
-            <SettingsRow
-              title={t`Back to comments`}
+          <View style={styles.toolbar}>
+            <NativeActionButton
+              label={t`Back to comments`}
+              prominence="secondary"
+              size="bar"
+              fill={false}
+              icon={{ ios: "chevron.backward", android: "chevron-back", size: 16 }}
               disabled={publish.pending}
               onPress={backToComments}
             />
-          </SettingsGroup>
+          </View>
         ) : null}
         {problem ? (
           <Text accessibilityRole="alert" style={[styles.banner, { color: tokens.destructive }]}>
@@ -176,9 +182,11 @@ function Review({ pageId }: { pageId: string }) {
           </Text>
         ) : null}
         {page.version !== page.currentVersion && !draftId ? (
-          <Text
-            style={[styles.banner, { color: tokens.mutedForeground }]}
-          >{t`Revision ${ph({ version: page.version })}`}</Text>
+          <View style={styles.toolbar}>
+            <Text
+              style={[styles.revision, { color: tokens.foreground, backgroundColor: tokens.card }]}
+            >{t`Revision ${ph({ version: page.version })}`}</Text>
+          </View>
         ) : null}
         {document.data && shown !== undefined ? (
           <SandboxedHtmlPreview
@@ -224,5 +232,18 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   hiddenViewer: { opacity: 0 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  banner: { padding: 12, textAlign: "center" },
+  banner: {
+    ...typeScale.secondary,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    textAlign: "center",
+  },
+  toolbar: { flexDirection: "row", paddingHorizontal: 16, paddingVertical: 8 },
+  revision: {
+    ...shape.pill,
+    ...typeScale.label,
+    overflow: "hidden",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
 });

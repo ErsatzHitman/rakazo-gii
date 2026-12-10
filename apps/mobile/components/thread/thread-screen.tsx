@@ -16,10 +16,11 @@ import {
   workingRoutineName,
 } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
-import { Alert, I18nManager, Platform, useWindowDimensions, View } from "react-native";
+import { Alert, I18nManager, Platform, Text, useWindowDimensions, View } from "react-native";
 import { KeyboardAvoidingView, useKeyboardContext } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -77,6 +78,8 @@ import {
   useThreadVoiceCall,
 } from "../../lib/thread/thread-voice";
 import { liveEndRunError } from "../../lib/thread/thread-window";
+import { BotAvatar } from "../bots/bot-avatar";
+import { BotHalo } from "../bots/bot-halo";
 import { RunErrorSheet } from "../cards/run-error-sheet";
 import { ThreadComposer } from "../composer/thread-composer";
 import { SelectTextSheet } from "../messages/select-text-sheet";
@@ -502,6 +505,18 @@ export function Thread({
       retry={visibleRunError ? retry : null}
     />
   );
+  const emptyThread =
+    snap?.botId === botId &&
+    !showingSaved &&
+    snap.messages.length === 0 &&
+    snap.olderCursor == null &&
+    !messageId &&
+    !scroll.showPinnedPage &&
+    !replying &&
+    !isRunWorking(currentBotStatus) &&
+    !error &&
+    !visibleRunError &&
+    failedSendBubbles.length === 0;
 
   return (
     <Animated.View style={[{ flex: 1 }, androidKeyboardPadding]}>
@@ -539,6 +554,45 @@ export function Thread({
               showLatest={showLatest}
             />
           </NewestPageCards.Provider>
+          {emptyThread ? (
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                top: headerClearance.padding,
+                bottom: bottomInset,
+                start: 0,
+                end: 0,
+                ...columnPadding,
+                justifyContent: "center",
+                alignItems: "center",
+                overflow: "hidden",
+              }}
+            >
+              {titleBot ? (
+                <View
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={{ marginBottom: 12 }}
+                >
+                  <BotHalo color={titleBot.color} size={48}>
+                    <BotAvatar
+                      identity={titleBot.id}
+                      color={titleBot.color}
+                      avatarSet={titleBot.avatarSet}
+                      size={48}
+                    />
+                  </BotHalo>
+                </View>
+              ) : null}
+              <Text
+                accessibilityRole="header"
+                style={{ ...typeScale.display, color: tokens.foreground, textAlign: "center" }}
+              >
+                {t`Start a conversation`}
+              </Text>
+            </View>
+          ) : null}
           {headerHeight > 0 ? (
             // Ends halfway down the floating header's 44pt pills.
             <ThreadEdgeFade

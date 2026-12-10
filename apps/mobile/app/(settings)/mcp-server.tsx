@@ -4,8 +4,10 @@ import { mcpServerConnection } from "@rakazo/contracts";
 import type { McpServerAccess } from "@rakazo/core";
 import { mcpHeaderEditValid, sameMcpServerAccess } from "@rakazo/core";
 import { mcpServerStatusLabel } from "@rakazo/i18n/plugin-catalog";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
+import type { TextInputProps } from "react-native";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BotAvatar } from "../../components/bots/bot-avatar";
 import { ToolPermissions } from "../../components/integrations/tool-permissions";
@@ -21,6 +23,7 @@ import {
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import type { RemoteMcpServerEdit } from "../../lib/integrations/mcp-server-edit";
 import {
   mcpAdvancedInUse,
@@ -262,18 +265,17 @@ function McpServerScreen({ id }: { id: string }) {
             </SettingsGroup>
           ) : remote ? (
             <SettingsGroup label={t`Server`}>
-              <SettingsInputRow
+              <ServerField
                 key="name"
-                accessibilityLabel={t`Name`}
-                placeholder={t`Name`}
+                label={t`Name`}
                 editable={!busy}
                 maxLength={120}
                 value={draft.name}
                 onChangeText={(name) => edit({ name })}
               />
-              <SettingsInputRow
+              <ServerField
                 key="endpoint"
-                accessibilityLabel={t`Server URL`}
+                label={t`Server URL`}
                 placeholder="https://example.com/mcp"
                 editable={!busy}
                 autoCapitalize="none"
@@ -282,10 +284,10 @@ function McpServerScreen({ id }: { id: string }) {
                 value={draft.endpoint}
                 onChangeText={(endpoint) => edit({ endpoint })}
               />
-              <SettingsInputRow
+              <ServerField
                 key="token"
-                accessibilityLabel={t`Bearer token`}
-                placeholder={server.hasSecret ? t`New bearer token` : t`Bearer token (optional)`}
+                label={t`Bearer token`}
+                placeholder={server.hasSecret ? t`New bearer token` : t`Optional`}
                 editable={!busy}
                 autoCapitalize="none"
                 autoCorrect={false}
@@ -328,20 +330,19 @@ function McpServerScreen({ id }: { id: string }) {
                 </View>
               </SettingsGroup>
               <SettingsGroup label={t`Header`}>
-                <SettingsInputRow
+                <ServerField
                   key="header-name"
-                  accessibilityLabel={t`Header name`}
-                  placeholder={t`Header name`}
+                  label={t`Header name`}
                   editable={!busy}
                   autoCapitalize="none"
                   autoCorrect={false}
                   value={draft.headerName}
                   onChangeText={(headerName) => edit({ headerName })}
                 />
-                <SettingsInputRow
+                <ServerField
                   key="header-value"
-                  accessibilityLabel={t`Header value`}
-                  placeholder={server.headerKeys.length ? t`New header value` : t`Header value`}
+                  label={t`Header value`}
+                  placeholder={server.headerKeys.length ? t`New header value` : undefined}
                   editable={!busy}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -351,10 +352,9 @@ function McpServerScreen({ id }: { id: string }) {
                 />
               </SettingsGroup>
               <SettingsGroup label={t`OAuth client`}>
-                <SettingsInputRow
+                <ServerField
                   key="client-id"
-                  accessibilityLabel={t`OAuth client ID (optional)`}
-                  placeholder={t`OAuth client ID (optional)`}
+                  label={t`OAuth client ID (optional)`}
                   editable={!busy}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -362,10 +362,9 @@ function McpServerScreen({ id }: { id: string }) {
                   onChangeText={(oauthClientId) => edit({ oauthClientId })}
                 />
                 {draft.oauthClientId.trim() ? (
-                  <SettingsInputRow
+                  <ServerField
                     key="client-secret"
-                    accessibilityLabel={t`OAuth client secret (optional)`}
-                    placeholder={t`OAuth client secret (optional)`}
+                    label={t`OAuth client secret (optional)`}
                     editable={!busy}
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -375,10 +374,9 @@ function McpServerScreen({ id }: { id: string }) {
                   />
                 ) : null}
                 {draft.oauthClientId.trim() ? (
-                  <SettingsInputRow
+                  <ServerField
                     key="scope"
-                    accessibilityLabel={t`Scopes (optional)`}
-                    placeholder={t`Scopes (optional)`}
+                    label={t`Scopes (optional)`}
                     editable={!busy}
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -387,10 +385,9 @@ function McpServerScreen({ id }: { id: string }) {
                   />
                 ) : null}
                 {draft.oauthClientId.trim() ? (
-                  <SettingsInputRow
+                  <ServerField
                     key="params"
-                    accessibilityLabel={t`Authorization parameters (optional)`}
-                    placeholder={t`Authorization parameters (optional)`}
+                    label={t`Authorization parameters (optional)`}
                     editable={!busy}
                     autoCapitalize="none"
                     autoCorrect={false}
@@ -485,11 +482,29 @@ function McpServerScreen({ id }: { id: string }) {
   );
 }
 
+function ServerField({ label, ...input }: Omit<TextInputProps, "style"> & { label: string }) {
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View>
+      <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.fieldLabel}>
+        {label}
+      </Text>
+      <SettingsInputRow {...input} accessibilityLabel={label} />
+    </View>
+  );
+}
+
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     segment: { paddingHorizontal: 16, paddingVertical: 10 },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
+    fieldLabel: {
+      ...typeScale.label,
+      color: native.label,
+      paddingStart: shape.row.paddingHorizontal,
+      paddingTop: 8,
+    },
+    error: { color: mobileTokens().destructive, ...typeScale.secondary },
   });
 }

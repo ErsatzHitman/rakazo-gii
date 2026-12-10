@@ -34,20 +34,21 @@ export function CodeCopyButton({ code }: { code: string }) {
       <NativeSymbol
         ios={copied ? "checkmark" : "doc.on.doc"}
         android={copied ? "checkmark" : "copy-outline"}
-        size={15}
-        color={tokens.mutedForeground}
+        size={16}
+        color={copied ? tokens.foreground : tokens.mutedForeground}
       />
     </Pressable>
   );
 }
 
-// Match the code's horizontal padding while centring on its first line.
+// Match the code block's 12pt inset while centring on its first line, so the control reads as
+// part of the block rather than a button laid on it.
 const styles = StyleSheet.create({
   button: {
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: "flex-end",
-    paddingRight: 10,
+    paddingRight: 12,
     justifyContent: "center",
   },
 });

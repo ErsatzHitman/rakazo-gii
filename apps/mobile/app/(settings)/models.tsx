@@ -10,6 +10,7 @@ import { isFirstModelConnection, popularModelProvidersFirst } from "@rakazo/core
 import { fetchFresh } from "@rakazo/core/query";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { bestEffort } from "@rakazo/logging/best-effort";
+import { typeScale } from "@rakazo/ui-tokens";
 import { isCancelledError, useQuery } from "@tanstack/react-query";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
@@ -276,7 +277,7 @@ export default function Models() {
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
         >
-          <SkeletonList rows={3} />
+          <SkeletonList rows={3} leading detail />
         </ScrollView>
       </SafeAreaView>
     );
@@ -399,13 +400,14 @@ function createModelsStyles() {
     content: {
       width: "100%",
       paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
+      paddingTop: 8,
+      paddingBottom: 40,
       gap: 28,
     },
     error: {
       color: tokens.destructive,
-      fontSize: 14,
+      ...typeScale.secondary,
+      paddingHorizontal: 16,
     },
   });
 }

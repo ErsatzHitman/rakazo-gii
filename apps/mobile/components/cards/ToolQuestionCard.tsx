@@ -5,32 +5,28 @@ import {
   toolQuestionSentValues,
   toolQuestionShownStatus,
 } from "@rakazo/contracts";
-import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
-import { native, useMobileTokens } from "../../lib/native/native";
+import { useMobileTokens } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSwitch } from "../native/native-switch";
 import { MenuPicker } from "../ui/menu-picker";
+import { CardOutcome } from "./card-outcome";
+import { cardFieldStyle, cardSurface } from "./card-surface";
 
 type ToolQuestionBlock = Extract<MessageBlock, { kind: "tool_question" }>;
 
 const styles = StyleSheet.create({
-  card: { maxWidth: 576, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 14, gap: 10 },
-  field: { gap: 4 },
-  row: { flexDirection: "row", alignItems: "center", gap: 12 },
-  input: {
-    minHeight: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  actions: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  card: { maxWidth: 576 },
+  heading: { gap: 4 },
+  field: { gap: 6 },
+  row: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 44 },
+  actions: { gap: 4 },
 });
 
 const KEYBOARDS = {
@@ -53,8 +49,9 @@ function QuestionField({
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const [focused, setFocused] = useState(false);
   const label = (
-    <Text style={[typeScale.secondary, { color: tokens.foreground }]}>{field.label}</Text>
+    <Text style={[typeScale.label, { color: tokens.mutedForeground }]}>{field.label}</Text>
   );
   const description = field.description ? (
     <Text style={[typeScale.caption, { color: tokens.mutedForeground }]}>{field.description}</Text>
@@ -63,7 +60,7 @@ function QuestionField({
     return (
       <View style={styles.field}>
         <View style={styles.row}>
-          <View style={{ flex: 1 }}>{label}</View>
+          <Text style={[typeScale.body, { flex: 1, color: tokens.foreground }]}>{field.label}</Text>
           <NativeSwitch
             accessibilityLabel={field.label}
             value={value === true}
@@ -115,7 +112,9 @@ function QuestionField({
         }
         maxLength={field.type === "text" ? field.maxLength : undefined}
         onChangeText={onChange}
-        style={[styles.input, { borderColor: tokens.border, color: tokens.foreground }]}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={cardFieldStyle(tokens, focused)}
       />
       {description}
     </View>
@@ -157,9 +156,11 @@ export function ToolQuestionCard({
   const status = toolQuestionShownStatus(block.status, sent);
   const open = status === "pending" && canAnswer && !readOnly;
   return (
-    <View testID="tool-question-card" style={[styles.card, { backgroundColor: native.fill }]}>
-      <Text style={[typeScale.caption, { color: tokens.mutedForeground }]}>{question.source}</Text>
-      <Text style={[typeScale.body, { color: tokens.foreground }]}>{question.message}</Text>
+    <View testID="tool-question-card" style={[cardSurface(tokens), styles.card]}>
+      <View style={styles.heading}>
+        <Text style={[typeScale.label, { color: tokens.mutedForeground }]}>{question.source}</Text>
+        <Text style={[typeScale.cardTitle, { color: tokens.foreground }]}>{question.message}</Text>
+      </View>
       {open ? (
         <>
           {question.fields.map((field) => (
@@ -174,13 +175,15 @@ export function ToolQuestionCard({
           <View style={styles.actions}>
             <NativeActionButton
               label={t`Accept`}
+              fill
               busy={answer.pending && answer.input?.action === "accept"}
               disabled={answer.pending}
               onPress={() => answer.run({ action: "accept", values })}
             />
             <NativeActionButton
               label={t`Decline`}
-              prominence="secondary"
+              prominence="quiet"
+              fill
               disabled={answer.pending}
               onPress={() => answer.run({ action: "decline" })}
             />
@@ -195,17 +198,11 @@ export function ToolQuestionCard({
           ) : null}
         </>
       ) : status === "pending" ? null : (
-        <Text
-          style={[
-            typeScale.secondary,
-            {
-              color: status === "accepted" ? tokens.success : tokens.mutedForeground,
-              fontWeight: fontWeight.medium,
-            },
-          ]}
-        >
-          {status === "accepted" ? t`Sent` : status === "declined" ? t`Declined` : t`Expired`}
-        </Text>
+        <CardOutcome
+          tokens={tokens}
+          tone={status === "accepted" ? "done" : status === "declined" ? "declined" : "expired"}
+          label={status === "accepted" ? t`Sent` : status === "declined" ? t`Declined` : t`Expired`}
+        />
       )}
     </View>
   );

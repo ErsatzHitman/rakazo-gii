@@ -6,7 +6,7 @@ import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { routineRowDetail, routineRowLabel } from "../../lib/routines/routine";
 import { NativeSwitch } from "../native/native-switch";
-import { SettingsGroup, SettingsRow, useStackedSettings } from "../settings/settings-group";
+import { CardRow, useStackedSettings } from "../settings/settings-group";
 
 export type RoutineListProps = {
   routines: Routine[];
@@ -18,7 +18,10 @@ export type RoutineListProps = {
   onDelete: (routine: Routine) => void;
 };
 
-/** Settings-style rows; iOS adds the system swipe to delete. Here a long press deletes. */
+/**
+ * A card per routine: its schedule under the name and its switch at the end. iOS adds the system
+ * swipe to delete; here a long press deletes.
+ */
 export function RoutineList({
   routines,
   timeZone,
@@ -37,40 +40,38 @@ export function RoutineList({
       contentContainerStyle={[styles.content, stacked && styles.compactContent]}
       contentInsetAdjustmentBehavior="automatic"
     >
-      <SettingsGroup>
-        {routines.map((routine) => {
-          const deleteLabel = t`Delete ${ph({ name: routine.name })}`;
-          const switchLabel = t`Active: ${ph({ name: routine.name })}`;
-          return (
-            <SettingsRow
-              key={routine.id}
-              accessibilityRole="button"
-              accessibilityLabel={routineRowLabel(routine)}
-              // The row is one element for screen readers, so its switch and delete are actions.
-              accessibilityActions={[
-                { name: "toggle", label: switchLabel },
-                ...(canDelete ? [{ name: "delete", label: deleteLabel }] : []),
-              ]}
-              onAccessibilityAction={({ nativeEvent }) =>
-                nativeEvent.actionName === "delete"
-                  ? onDelete(routine)
-                  : onToggle(routine, !routine.active)
-              }
-              title={routine.name}
-              detail={routineRowDetail(routine, timeZone)}
-              onPress={() => onOpen(routine)}
-              onLongPress={canDelete ? () => onDelete(routine) : undefined}
-              trailing={
-                <NativeSwitch
-                  accessibilityLabel={switchLabel}
-                  value={routine.active}
-                  onValueChange={(active) => onToggle(routine, active)}
-                />
-              }
-            />
-          );
-        })}
-      </SettingsGroup>
+      {routines.map((routine) => {
+        const deleteLabel = t`Delete ${ph({ name: routine.name })}`;
+        const switchLabel = t`Active: ${ph({ name: routine.name })}`;
+        return (
+          <CardRow
+            key={routine.id}
+            accessibilityRole="button"
+            accessibilityLabel={routineRowLabel(routine)}
+            // The row is one element for screen readers, so its switch and delete are actions.
+            accessibilityActions={[
+              { name: "toggle", label: switchLabel },
+              ...(canDelete ? [{ name: "delete", label: deleteLabel }] : []),
+            ]}
+            onAccessibilityAction={({ nativeEvent }) =>
+              nativeEvent.actionName === "delete"
+                ? onDelete(routine)
+                : onToggle(routine, !routine.active)
+            }
+            title={routine.name}
+            detail={routineRowDetail(routine, timeZone)}
+            onPress={() => onOpen(routine)}
+            onLongPress={canDelete ? () => onDelete(routine) : undefined}
+            trailing={
+              <NativeSwitch
+                accessibilityLabel={switchLabel}
+                value={routine.active}
+                onValueChange={(active) => onToggle(routine, active)}
+              />
+            }
+          />
+        );
+      })}
     </ScrollView>
   );
 }
@@ -78,7 +79,7 @@ export function RoutineList({
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 10 },
     compactContent: { paddingHorizontal: 8 },
   });
 }

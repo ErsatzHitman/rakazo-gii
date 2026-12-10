@@ -108,13 +108,13 @@ it("stays a copy button when the clipboard refuses", async () => {
   await view.unmount();
 });
 
-it("aligns the icon with the code padding inside a 40pt hit target", async () => {
+it("aligns the icon with the code padding inside a 44pt hit target", async () => {
   const view = await renderButton("npm test");
   expect(JSON.parse(view.button()?.getAttribute("data-style") ?? "{}")).toMatchObject({
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: "flex-end",
-    paddingRight: 10,
+    paddingRight: 12,
     justifyContent: "center",
   });
   await view.unmount();

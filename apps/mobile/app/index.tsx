@@ -7,8 +7,10 @@ import {
   useLocalSearchParams,
   useRouter,
 } from "expo-router";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { HomeNavigation } from "../components/navigation/home-navigation";
 import { ChiefErrorState } from "../components/thread/chief-error-state";
 import type { ConversationParams } from "../components/thread/conversation-screen";
 import { ConversationScreen } from "../components/thread/conversation-screen";
@@ -174,10 +176,13 @@ function Home() {
     }
   }, [router]);
 
-  if (!sessionLoaded) return <Centered />;
-  if (!hasSession) return <Redirect href={returningUser ? explicitSignInRoute : "/sign-in"} />;
-  if (chief) {
-    return (
+  let content: ReactNode;
+  if (!sessionLoaded) {
+    content = <Centered />;
+  } else if (!hasSession) {
+    content = <Redirect href={returningUser ? explicitSignInRoute : "/sign-in"} />;
+  } else if (chief) {
+    content = (
       <ConversationScreen
         key={chief.id}
         botId={chief.id}
@@ -186,19 +191,25 @@ function Home() {
         threadId={params.threadId}
       />
     );
-  }
-  if (loadFailure && !creatingChief) {
-    return (
+  } else if (loadFailure && !creatingChief) {
+    content = (
       <ChiefErrorState
         kind={loadFailure.kind}
         message={loadFailure.message}
-        loading={loading && !refreshing}
+        loading={loading || refreshing}
         onRetry={() => void refresh()}
         onSignIn={() => void signInAgain()}
       />
     );
+  } else {
+    content = <Centered />;
   }
-  return <Centered />;
+  return (
+    <>
+      <HomeNavigation signedIn={hasSession} chief={chief} />
+      {content}
+    </>
+  );
 }
 
 function Centered() {

@@ -72,7 +72,8 @@ export function NativeSheet({
     <Sheet
       enableDynamicSizing
       enablePanDownToClose
-      backgroundStyle={{ backgroundColor: tokens.card }}
+      // Material draws the sheet's own rounded top; the adapter takes only its colour.
+      backgroundStyle={{ backgroundColor: tokens.dialog }}
       handleComponent={null}
       onClose={() => {
         if (closed.current) return;
@@ -84,13 +85,13 @@ export function NativeSheet({
         {/* The community adapter only supports hiding its stock handle. */}
         <View
           accessible={false}
-          style={{ alignItems: "center", paddingTop: 16, paddingBottom: 10 }}
+          style={{ alignItems: "center", paddingTop: 12, paddingBottom: 12 }}
         >
           <View
             style={{
-              width: 32,
-              height: 4,
-              borderRadius: 2,
+              width: 36,
+              height: 5,
+              borderRadius: 2.5,
               backgroundColor: tokens.mutedForeground,
               opacity: 0.4,
             }}

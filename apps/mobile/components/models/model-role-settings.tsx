@@ -25,6 +25,7 @@ import {
   catalogEntryFor,
   connectionForModelChoice,
   createModelRoleSettings,
+  modelMark,
   modelRoleListPatch,
   modelSettingsEditable,
   modelThinkingLevels,
@@ -35,6 +36,7 @@ import {
 } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -54,6 +56,7 @@ import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { NativeSymbol } from "../native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
+import { AddRowMark, ModelTile } from "./model-row-marks";
 
 export type ConnectableProvider = { id: string; name: string; baseUrl?: string };
 
@@ -178,6 +181,12 @@ export function ModelRoleSettings({
   const connectionName = (choice: ModelRoleChoice) =>
     choice.creditOfferingId ? t`Rakazo credits` : namesFor(choice).connectionName;
   const isPrimarySlot = (slot: Slot) => slot === "empty" || (slot === 0 && primary !== null);
+  const markFor = (choice: Pick<ModelRoleChoice, "provider" | "modelId">) =>
+    modelMark({
+      provider: choice.provider,
+      modelId: choice.modelId,
+      modelLabel: entryFor(choice)?.label,
+    });
 
   const organizationRead = rpcQuery("models/organizationConnections/available", undefined, spaceId);
   const organizationQuery = useScreenQuery(organizationRead, { enabled: role === "main" });
@@ -431,10 +440,15 @@ export function ModelRoleSettings({
   const organizationName = organizationChoice?.label ?? t`Unavailable organization model`;
   // Order only means something once there is more than one row.
   const ordered = rows.length + offset > 1;
+  // A list in order shows each row's place; a single model shows its maker instead.
   const number = (index: number) => (
-    <Text style={styles.number} accessibilityElementsHidden importantForAccessibility="no">
-      {index + 1}
-    </Text>
+    <View
+      style={styles.number}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Text style={styles.numberText}>{index + 1}</Text>
+    </View>
   );
   return (
     <SettingsGroup accessibilityLabel={title} label={hideHeading ? undefined : title}>
@@ -443,7 +457,13 @@ export function ModelRoleSettings({
           <View style={rowMenuStyles.content}>
             <SettingsRow
               accessibilityRole="button"
-              leading={ordered ? number(0) : undefined}
+              leading={
+                ordered ? (
+                  number(0)
+                ) : (
+                  <ModelTile mark={organizationChoice ? markFor(organizationChoice) : undefined} />
+                )
+              }
               title={organizationName}
               detail={organizationChoice ? t`Organization` : undefined}
               disabled={locked}
@@ -466,7 +486,9 @@ export function ModelRoleSettings({
       {primary || organizationId || !settings ? null : (
         <SettingsRow
           key="empty"
-          leading={ordered ? number(0) : undefined}
+          leading={
+            ordered ? number(0) : deployment ? <ModelTile mark={markFor(deployment)} /> : undefined
+          }
           title={deploymentName ?? defaultLabel}
           detail={deployment ? (included ?? namesFor(deployment).providerName) : undefined}
           disabled={locked}
@@ -524,7 +546,7 @@ export function ModelRoleSettings({
             <View style={rowMenuStyles.content}>
               <SettingsRow
                 accessibilityRole="button"
-                leading={ordered ? number(index + offset) : undefined}
+                leading={ordered ? number(index + offset) : <ModelTile mark={markFor(choice)} />}
                 title={name}
                 detail={detail}
                 disabled={locked}
@@ -547,6 +569,7 @@ export function ModelRoleSettings({
         <SettingsRow
           key="add"
           title={t`Add fallback`}
+          leading={<AddRowMark />}
           disabled={locked}
           onPress={() => pick("add")}
         />
@@ -694,16 +717,24 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     number: {
-      minWidth: 16,
-      color: native.secondaryLabel,
-      fontSize: 15,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: tokens.glassFill,
+    },
+    numberText: {
+      color: native.label,
+      ...typeScale.label,
+      fontWeight: "600",
       fontVariant: ["tabular-nums"],
     },
     error: {
       color: tokens.destructive,
-      fontSize: 15,
+      ...typeScale.secondary,
       paddingHorizontal: 16,
-      paddingVertical: 10,
+      paddingVertical: 12,
     },
   });
 }

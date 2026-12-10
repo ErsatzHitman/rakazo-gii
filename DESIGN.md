@@ -1,7 +1,7 @@
 ---
 # Normative token names and roles. Values live in code; this file never copies them.
 sources:
-  colors: packages/ui-tokens/src/index.ts # webDarkTokens / webLightTokens (web, Electron); darkTokens / lightTokens (mobile)
+  colors: packages/ui-tokens/src/index.ts # webDarkTokens / webLightTokens (web, Electron); mobileDarkTokens / mobileLightTokens (mobile)
   colors-css: packages/ui-tokens/src/tokens.css # generated, do not edit
   tailwind-theme: packages/ui-web/src/styles.css # @theme: type scale, radius, color utilities
   sizes: packages/ui-tokens/src/layout.ts # control and row heights, corner radii (web reads control heights through packages/ui-web/src/lib/control-size.ts)
@@ -54,12 +54,13 @@ is the source of truth for values and this file should be fixed.
 
 One TypeScript file, `packages/ui-tokens/src/index.ts`, defines every palette:
 
-| Palette                                 | Used by                                                                      |
-| --------------------------------------- | ---------------------------------------------------------------------------- |
-| `darkTokens`, `lightTokens`             | Mobile (iOS system values)                                                   |
-| `webDarkOverrides`, `webLightOverrides` | Merged over the mobile palettes to make `webDarkTokens` and `webLightTokens` |
-| `botColors`, `botEyeColor`              | Bot identity, every surface                                                  |
-| `pageKitPalette`                        | Bot-built pages and charts in bot replies, never app chrome                  |
+| Palette                                       | Used by                                                                      |
+| --------------------------------------------- | ---------------------------------------------------------------------------- |
+| `darkTokens`, `lightTokens`                   | Base palettes                                                                |
+| `mobileDarkOverrides`, `mobileLightOverrides` | Mobile canvas, grouped surfaces, drawer and outgoing bubbles                 |
+| `webDarkOverrides`, `webLightOverrides`       | Merged over the mobile palettes to make `webDarkTokens` and `webLightTokens` |
+| `botColors`, `botEyeColor`                    | Bot identity, every surface                                                  |
+| `pageKitPalette`                              | Bot-built pages and charts in bot replies, never app chrome                  |
 
 `pnpm --filter @rakazo/ui-tokens generate` renders `tokens.css`. `packages/ui-web/src/styles.css`
 exposes each token as a Tailwind colour (`bg-card`, `text-muted-foreground`, `border-input`).
@@ -135,7 +136,7 @@ Tailwind's default text sizes are removed. Use the scale:
 | `text-display`  | 32 / 40     | Onboarding and empty-state heroes           |
 
 Use `SectionHeading` (`heading`, `title`, `label` variants) for section names instead of
-styling an `h3` by hand. Mobile uses `typeScale` in iOS points (body 17/22) and caps dynamic
+styling an `h3` by hand. Mobile uses `typeScale` in iOS points (body 17/24) and caps dynamic
 type at `MAX_FONT_SCALE`.
 
 ## Spacing and layout
@@ -378,8 +379,8 @@ Vitest cannot load Reanimated. A custom tap target with no row highlight or ripp
 
 These need a decision from maintainers rather than a code change:
 
-- No elevation tokens, and no motion tokens shared across surfaces (mobile keeps its own in
-  `apps/mobile/lib/appearance/motion.ts`). The conventions above describe current usage; tokens
+- Motion and elevation are platform-specific. Mobile defines them in
+  `apps/mobile/lib/appearance/motion.ts` and `elevation.ts`. The conventions above describe current usage; tokens
   would only be worth adding once a second value is needed for the same role.
 - Light-theme `card` and `muted` are darker than `background`, the opposite of dark, where they
   are lighter. Worth a deliberate decision rather than a per-component fix.

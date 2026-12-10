@@ -11,7 +11,7 @@ export default function RoutineRuns() {
   return (
     <ScrollView
       style={[{ flex: 1, backgroundColor: native.groupedPage }, sideInsets]}
-      contentContainerStyle={{ padding: 24, gap: 18 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 16 }}
       contentInsetAdjustmentBehavior="automatic"
     >
       <RoutineRunHistory routineId={routineId} />

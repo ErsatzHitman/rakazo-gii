@@ -39,12 +39,12 @@ it("lets a long chat name give way to the avatars beside it", () => {
   expect(title.flexShrink).toBe(1);
 });
 
-it("sets the chat title in medium 17 on a 22 line, in the text colour", () => {
+it("sets the chat title in semibold 17 on a 22 line, in the text colour", () => {
   const { title } = createThreadHeaderStyles();
   expect(title).toMatchObject({
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: "500",
+    fontWeight: "600",
     color: "foreground",
   });
 });

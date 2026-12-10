@@ -6,15 +6,20 @@ import type { CatalogConnectionTarget, ConnectionOwnerChoice } from "@rakazo/cor
 import { catalogItemKey } from "@rakazo/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
-import { dimOnPress } from "../../lib/appearance/press";
+import { ActivityIndicator, Text, TextInput, View } from "react-native";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
+import { SettingsGroup } from "../settings/settings-group";
 import { AppWatch } from "./app-watch";
+import { BackPill } from "./back-pill";
+import { CatalogGroup } from "./catalog-group";
 import { ConnectionOwnerPicker } from "./connection-owner-picker";
 import { ConnectorIcon } from "./connector-icon";
-import { createIntegrationsStyles, LOGO_SIZE } from "./integrations-styles";
+import { createIntegrationsStyles } from "./integrations-styles";
 import { ToolPermissions } from "./tool-permissions";
+
+const HERO_LOGO_SIZE = 64;
+
 export type ConnectionTool = RpcOutput<"connections/tools">[number];
 
 /** One connected app: its accounts, their labels, and the tools it gives bots. */
@@ -62,40 +67,28 @@ export function IntegrationDetail({
 
   return (
     <View style={styles.detail}>
-      <View style={styles.detailHeader}>
-        <View style={styles.detailTitleRow}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={t`Back`}
-            onPress={onBack}
-            style={dimOnPress(styles.backButton)}
-          >
-            <Text style={styles.link}>{t`Back`}</Text>
-          </Pressable>
-          <ConnectorIcon logo={item.logo} name={item.name} size={LOGO_SIZE} />
-          <Text numberOfLines={1} style={styles.detailTitle}>
-            {item.name}
+      <BackPill onPress={onBack} />
+
+      <View style={styles.hero}>
+        <ConnectorIcon logo={item.logo} name={item.name} size={HERO_LOGO_SIZE} onCanvas />
+        <Text accessibilityRole="header" numberOfLines={2} style={styles.heroTitle}>
+          {item.name}
+        </Text>
+        {item.chatApp ? (
+          <Text accessibilityRole="link" onPress={onOpenChatApp} style={styles.inlineLink}>
+            {t`Chat from ${ph({ name: item.name })}`}
           </Text>
-        </View>
-        {!shared && !adding ? (
-          <NativeActionButton
-            accessibilityLabel={t`Uninstall`}
-            disabled={uninstalling || connecting}
-            fill={false}
-            label={uninstalling ? t`Working…` : t`Uninstall`}
-            onPress={onUninstall}
-            prominence="destructive"
-          />
         ) : null}
       </View>
 
-      <View style={styles.card}>
-        {accounts.length ? <Text style={styles.section}>{t`Accounts`}</Text> : null}
+      <CatalogGroup label={t`Accounts`} inset="text">
         {accounts.map((row) => (
-          <View key={row.id} style={styles.accountRow}>
+          <View key={row.id} style={styles.row}>
             <View style={styles.grow}>
               {row.manageable === false ? (
-                <Text style={styles.title}>{row.displayName}</Text>
+                <Text numberOfLines={1} style={styles.title}>
+                  {row.displayName}
+                </Text>
               ) : (
                 <TextInput
                   value={labelDrafts[row.id] ?? row.displayName}
@@ -110,37 +103,46 @@ export function IntegrationDetail({
               )}
               {row.organization ? <Text style={styles.secondary}>{t`Organization`}</Text> : null}
             </View>
-            {row.organization && row.status !== "connected" ? (
-              row.manageable !== false ? (
+            <View style={styles.accountActions}>
+              {row.organization && row.status !== "connected" ? (
+                row.manageable !== false ? (
+                  <NativeActionButton
+                    label={t`Reconnect`}
+                    disabled={connecting}
+                    fill={false}
+                    onPress={() => onConnect({ reconnectId: row.id })}
+                    prominence="quiet"
+                    variant="text"
+                  />
+                ) : (
+                  <Text style={styles.secondary}>{t`Needs sign-in`}</Text>
+                )
+              ) : null}
+              {row.manageable !== false ? (
                 <NativeActionButton
-                  label={t`Reconnect`}
-                  disabled={connecting}
+                  accessibilityLabel={t`Remove ${ph({ name: row.displayName })}`}
+                  disabled={pending === row.id || uninstalling}
                   fill={false}
-                  onPress={() => onConnect({ reconnectId: row.id })}
-                  prominence="secondary"
+                  label={pending === row.id ? t`Working…` : t`Remove`}
+                  onPress={() => onRevoke(row)}
+                  prominence="destructive"
+                  variant="text"
                 />
-              ) : (
-                <Text style={styles.secondary}>{t`Needs sign-in`}</Text>
-              )
-            ) : null}
-            {row.manageable !== false ? (
-              <NativeActionButton
-                accessibilityLabel={t`Remove ${ph({ name: row.displayName })}`}
-                disabled={pending === row.id || uninstalling}
-                fill={false}
-                label={pending === row.id ? t`Working…` : t`Remove`}
-                onPress={() => onRevoke(row)}
-                prominence="destructive"
-              />
-            ) : null}
+              ) : null}
+            </View>
           </View>
         ))}
+      </CatalogGroup>
+
+      <View style={styles.stack}>
         {organizationName ? (
-          <ConnectionOwnerPicker
-            organizationName={organizationName}
-            value={owner}
-            onChange={setOwner}
-          />
+          <SettingsGroup>
+            <ConnectionOwnerPicker
+              organizationName={organizationName}
+              value={owner}
+              onChange={setOwner}
+            />
+          </SettingsGroup>
         ) : null}
         <NativeActionButton
           accessibilityLabel={
@@ -149,9 +151,10 @@ export function IntegrationDetail({
               : t`Add another ${ph({ name: item.name })}`
           }
           disabled={connecting || uninstalling}
+          fill
           label={connecting ? t`Working…` : adding ? t`Connect` : t`Add another`}
           onPress={() => onConnect(organizationName ? owner : "me")}
-          prominence="secondary"
+          prominence={adding ? "primary" : "secondary"}
         />
       </View>
 
@@ -171,10 +174,17 @@ export function IntegrationDetail({
       ) : tools.length > 0 ? (
         <ToolPermissions tools={tools} slug={item.slug} />
       ) : null}
-      {item.chatApp ? (
-        <Text accessibilityRole="link" onPress={onOpenChatApp} style={styles.inlineLink}>
-          {t`Chat from ${ph({ name: item.name })}`}
-        </Text>
+
+      {!shared && !adding ? (
+        <NativeActionButton
+          accessibilityLabel={t`Uninstall`}
+          disabled={uninstalling || connecting}
+          fill={false}
+          label={uninstalling ? t`Working…` : t`Uninstall`}
+          onPress={onUninstall}
+          prominence="destructive"
+          style={styles.centered}
+        />
       ) : null}
     </View>
   );

@@ -2,8 +2,9 @@ import { useLingui } from "@lingui/react/macro";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { NativeSymbol } from "../../components/native/native-symbol";
+import { InitialAvatar } from "../../components/settings/initial-avatar";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState, Reveal, SkeletonList, useLoadedLate } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -57,6 +58,7 @@ export default function SpacesSettings() {
                   key="members"
                   accessibilityRole="button"
                   chevron="right"
+                  leading={<RowIcon ios="person.2" android="people-outline" />}
                   title={t`Members`}
                   onPress={() =>
                     openFromSettings(
@@ -72,6 +74,7 @@ export default function SpacesSettings() {
                   key="space-settings"
                   accessibilityRole="button"
                   chevron="right"
+                  leading={<RowIcon ios="slider.horizontal.3" android="options-outline" />}
                   title={t`Settings for this Space`}
                   onPress={() =>
                     router.push({
@@ -88,6 +91,7 @@ export default function SpacesSettings() {
                       key={space.id}
                       accessibilityRole="button"
                       chevron="right"
+                      leading={<InitialAvatar name={space.name} />}
                       title={space.name}
                       onPress={() =>
                         router.push({
@@ -104,9 +108,7 @@ export default function SpacesSettings() {
               <SettingsRow
                 key="new-space"
                 accessibilityRole="button"
-                leading={
-                  <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
-                }
+                leading={<RowIcon ios="plus" android="add" />}
                 title={t`New private space`}
                 onPress={() => openFromSettingsSheet(router, "/new-space")}
               />

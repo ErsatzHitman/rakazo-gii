@@ -104,6 +104,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => {
         "accessibilityAddTraits",
         "accessibilityRemoveTraits",
         "labelStyle",
+        "buttonBorderShape",
         "buttonStyle",
         "controlSize",
         "disabled",
@@ -462,7 +463,10 @@ describe("compact native actions", () => {
     );
     expect(host.querySelector("button")?.getAttribute("aria-pressed")).toBe("false");
     expect(host.querySelector("button")?.getAttribute("aria-label")).toBe("Keyboard");
-    expect(host.querySelector("button")?.style.backgroundColor).toBe("transparent");
+    // An unselected toggle is the neutral secondary pill, not the ink fill.
+    const neutral = document.createElement("div");
+    neutral.style.backgroundColor = tokensForAppearance("light").secondary;
+    expect(host.querySelector("button")?.style.backgroundColor).toBe(neutral.style.backgroundColor);
     expect(host.querySelector("i")).not.toBeNull();
   });
 });

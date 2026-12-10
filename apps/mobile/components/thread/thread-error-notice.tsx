@@ -1,5 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { native, useMobileTokens } from "../../lib/native/native";
@@ -93,13 +94,24 @@ export function ThreadFetchErrorNotice({
   showingSaved: boolean;
 }) {
   const { t } = useLingui();
+  const tokens = useMobileTokens();
   if (!error) return null;
   return (
-    <View style={{ paddingBottom: 24 }}>
-      <ThreadErrorNotice
-        error={showingSaved ? t`Couldn't refresh. Showing the last loaded messages.` : error}
-        summary={null}
+    <View
+      accessible
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={[styles.fetchNotice, { backgroundColor: tokens.background }]}
+    >
+      <NativeSymbol
+        ios="exclamationmark.triangle"
+        android="warning-outline"
+        size={16}
+        color={tokens.warning}
       />
+      <Text style={[typeScale.caption, styles.fetchMessage, { color: tokens.mutedForeground }]}>
+        {showingSaved ? t`Couldn't refresh. Showing the last loaded messages.` : error}
+      </Text>
     </View>
   );
 }
@@ -107,6 +119,14 @@ export function ThreadFetchErrorNotice({
 const styles = StyleSheet.create({
   // Fill only: cards in the thread read by tone, without an outline.
   card: { borderRadius: 18, padding: 16, marginTop: 12, gap: 6 },
+  fetchNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+  },
+  fetchMessage: { flexShrink: 1 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   headline: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: "600" },
   body: { marginLeft: 26, gap: 12 },

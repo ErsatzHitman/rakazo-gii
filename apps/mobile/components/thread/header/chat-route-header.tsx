@@ -1,5 +1,8 @@
 import type { NativeStackNavigationOptions } from "expo-router";
+import { iosAtLeast } from "../../../lib/native/native-controls";
+import { openDrawer } from "../../../lib/navigation/drawer";
 import { threadEdgeOptions } from "../../../lib/thread/scroll/thread-edges";
+import { GlassIconButton } from "../../native/glass-icon-button";
 import { ChatHeaderTitle } from "./chat-header-title";
 
 /**
@@ -12,5 +15,36 @@ export function chatRouteHeader(route: { key?: string }): NativeStackNavigationO
     headerTitleAlign: "center",
     ...threadEdgeOptions(),
     headerTitle: () => <ChatHeaderTitle routeKey={route.key ?? ""} />,
+  };
+}
+
+/** The leading button of the signed-in conversation, once a menu is ready to open. */
+export function drawerHeaderOptions(label: string | null): NativeStackNavigationOptions {
+  if (label === null) return { headerLeft: undefined, unstable_headerLeftItems: undefined };
+  if (iosAtLeast(26)) {
+    return {
+      unstable_headerLeftItems: () => [
+        {
+          type: "button",
+          label,
+          accessibilityLabel: label,
+          identifier: "drawer-open",
+          icon: { type: "sfSymbol", name: "line.3.horizontal" },
+          onPress: openDrawer,
+        },
+      ],
+    };
+  }
+  return {
+    headerLeft: () => (
+      <GlassIconButton
+        accessibilityLabel={label}
+        testID="drawer-open"
+        ios="line.3.horizontal"
+        android="menu-outline"
+        haptic
+        onPress={openDrawer}
+      />
+    ),
   };
 }

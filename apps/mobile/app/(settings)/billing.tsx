@@ -18,17 +18,20 @@ import { ownKeySubscriptionCents, subscribedTier, tierPriceCents } from "@rakazo
 import { writeSaved } from "@rakazo/core/query";
 import { formatBillingAmount, formatBillingDate, formatMonthlyPrice } from "@rakazo/i18n/billing";
 import { computerUsageDetails, tierComputerDescription } from "@rakazo/i18n/computer-usage";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Alert, ScrollView, Share, StyleSheet } from "react-native";
-import { NativeSymbol } from "../../components/native/native-symbol";
+import { Alert, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { NativeActionButton } from "../../components/native/native-action-button";
 import {
   SettingsGroup,
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
+import { shape } from "../../lib/appearance/shape";
 import { currentPlan, openBillingPage, planEndsAt } from "../../lib/billing/billing";
 import { rememberReferral } from "../../lib/billing/referral";
 import { useDateLocale } from "../../lib/i18n/i18n";
@@ -205,6 +208,26 @@ function BillingContent() {
           : [];
       })
     : [];
+  const planName =
+    status.state === "trialing" || status.byokFreeUntil
+      ? t`Free trial`
+      : plan === "byok"
+        ? t`Your subscription or API key`
+        : plan === "credits"
+          ? t`Rakazo credits`
+          : t`None`;
+  const planPrice = ownKeyCents
+    ? status.byokInterval === "year"
+      ? t`${ph({ price: usd(ownKeyCents) })} / year`
+      : t`${ph({ price: usd(ownKeyCents) })} / month`
+    : undefined;
+  const planDate = endsAt
+    ? status.cancelAtPeriodEnd
+      ? t`Ends ${ph({ date: formatDate(endsAt) })}`
+      : t`Free until ${ph({ date: formatDate(endsAt) })}`
+    : status.access && status.currentPeriodEndsAt
+      ? t`Renews ${ph({ date: formatDate(status.currentPeriodEndsAt) })}`
+      : undefined;
   const tierRow = currentTier ? (
     <SettingsRow
       title={currentTier.name}
@@ -219,91 +242,78 @@ function BillingContent() {
       contentContainerStyle={[styles.content, stacked && styles.compactContent]}
       contentInsetAdjustmentBehavior="automatic"
     >
-      <SettingsGroup>
-        <SettingsRow
-          title={t`Plan`}
-          detail={
-            ownKeyCents
-              ? status.byokInterval === "year"
-                ? t`${ph({ price: usd(ownKeyCents) })} / year`
-                : t`${ph({ price: usd(ownKeyCents) })} / month`
-              : undefined
-          }
-          value={
-            status.state === "trialing" || status.byokFreeUntil
-              ? t`Free trial`
-              : plan === "byok"
-                ? t`Your subscription or API key`
-                : plan === "credits"
-                  ? t`Rakazo credits`
-                  : t`None`
-          }
-        />
-        {currentTier && tierChange ? (
-          <MenuView
-            actions={tiers.flatMap((offer) => {
-              const cents = tierCents(offer);
-              return cents === null
-                ? []
-                : [
-                    {
-                      id: offer.tier,
-                      title: `${offer.name} · ${tierPrice(cents)}`,
-                      state: offer.tier === currentTier.tier ? ("on" as const) : ("off" as const),
-                    },
-                  ];
-            })}
-            onPressAction={({ nativeEvent }) => {
-              const offer = tiers.find((candidate) => candidate.tier === nativeEvent.event);
-              const cents = offer && tierCents(offer);
-              if (offer && cents != null && offer.tier !== currentTier.tier)
-                changeTier(offer, cents);
-            }}
-          >
-            {tierRow}
-          </MenuView>
-        ) : (
-          tierRow
-        )}
-        {endsAt ? (
-          <SettingsRow
-            title={status.cancelAtPeriodEnd ? t`Ends` : t`Free until`}
-            value={formatDate(endsAt)}
-          />
-        ) : status.access && status.currentPeriodEndsAt ? (
-          <SettingsRow title={t`Renews`} value={formatDate(status.currentPeriodEndsAt)} />
-        ) : null}
-        {yearlySavings !== null && annualCents ? (
-          <SettingsRow
-            title={t`Switch to yearly`}
-            value={`−${yearlySavings}%`}
-            disabled={pending}
-            onPress={() =>
-              Alert.alert(
-                t`Switch to yearly?`,
-                status.state === "trialing"
-                  ? t`Your plan becomes ${ph({ price: usd(annualCents) })} / year when your trial ends.`
-                  : t`Your card is charged ${ph({ price: usd(annualCents) })} today, less the unused part of this month.`,
-                [
-                  { text: t`Cancel`, style: "cancel" },
-                  {
-                    text: t`Switch`,
-                    onPress: () => action((send) => send("billing/switchToYearly", undefined)),
-                  },
-                ],
-              )
-            }
-          />
-        ) : null}
+      <View style={[styles.plan, { backgroundColor: native.groupedCell }]}>
+        <View accessible style={styles.planSummary}>
+          <Text style={[styles.planLabel, { color: native.secondaryLabel }]}>{t`Plan`}</Text>
+          <Text style={[styles.planName, { color: native.label }]}>{planName}</Text>
+          {planPrice ? (
+            <Text style={[styles.planLine, { color: native.secondaryLabel }]}>{planPrice}</Text>
+          ) : null}
+          {planDate ? (
+            <Text style={[styles.planLine, { color: native.secondaryLabel }]}>{planDate}</Text>
+          ) : null}
+        </View>
         {status.canManage ? (
-          <SettingsRow
-            title={plan && !status.byokFreeUntil ? t`Change plan` : t`Choose a plan`}
-            prominent
-            chevron="right"
+          <NativeActionButton
+            label={plan && !status.byokFreeUntil ? t`Change plan` : t`Choose a plan`}
             onPress={() => openFromSettingsSheet(router, "/paywall?dismissible=1")}
+            style={styles.planAction}
           />
         ) : null}
-      </SettingsGroup>
+      </View>
+      {currentTier || (yearlySavings !== null && annualCents) ? (
+        <SettingsGroup>
+          {currentTier && tierChange ? (
+            <MenuView
+              actions={tiers.flatMap((offer) => {
+                const cents = tierCents(offer);
+                return cents === null
+                  ? []
+                  : [
+                      {
+                        id: offer.tier,
+                        title: `${offer.name} · ${tierPrice(cents)}`,
+                        state: offer.tier === currentTier.tier ? ("on" as const) : ("off" as const),
+                      },
+                    ];
+              })}
+              onPressAction={({ nativeEvent }) => {
+                const offer = tiers.find((candidate) => candidate.tier === nativeEvent.event);
+                const cents = offer && tierCents(offer);
+                if (offer && cents != null && offer.tier !== currentTier.tier)
+                  changeTier(offer, cents);
+              }}
+            >
+              {tierRow}
+            </MenuView>
+          ) : (
+            tierRow
+          )}
+          {yearlySavings !== null && annualCents ? (
+            <SettingsRow
+              title={t`Switch to yearly`}
+              value={`−${yearlySavings}%`}
+              disabled={pending}
+              leading={<RowIcon ios="calendar" android="calendar-outline" />}
+              onPress={() =>
+                Alert.alert(
+                  t`Switch to yearly?`,
+                  status.state === "trialing"
+                    ? t`Your plan becomes ${ph({ price: usd(annualCents) })} / year when your trial ends.`
+                    : t`Your card is charged ${ph({ price: usd(annualCents) })} today, less the unused part of this month.`,
+                  [
+                    { text: t`Cancel`, style: "cancel" },
+                    {
+                      text: t`Switch`,
+                      onPress: () => action((send) => send("billing/switchToYearly", undefined)),
+                    },
+                  ],
+                )
+              }
+            />
+          ) : null}
+        </SettingsGroup>
+      ) : null}
       {status.computerHoursLeft != null ? (
         <SettingsGroup
           footer={
@@ -324,6 +334,7 @@ function BillingContent() {
                 status.standardComputerHours ? t`Standard hours by computer` : t`Hours by computer`
               }
               chevron={showComputerUsage ? "down" : "right"}
+              leading={<RowIcon ios="desktopcomputer" android="desktop-outline" />}
               accessibilityState={{ expanded: showComputerUsage }}
               onPress={() => setShowComputerUsage((open) => !open)}
             />
@@ -387,6 +398,7 @@ function BillingContent() {
         <SettingsGroup footer={t`Get a free month for each friend who starts a trial.`}>
           <SettingsRow
             title={t`Invite friends`}
+            leading={<RowIcon ios="gift" android="gift-outline" />}
             detail={
               referral.rewards === 0
                 ? undefined
@@ -471,9 +483,7 @@ function BillingContent() {
             >
               <SettingsRow
                 title={t`Add credits`}
-                leading={
-                  <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
-                }
+                leading={<RowIcon ios="plus" android="add" />}
                 disabled={pending || !status.creditPurchasesEnabled}
               />
             </MenuView>
@@ -501,6 +511,7 @@ function BillingContent() {
           <SettingsRow
             title={t`Manage billing`}
             chevron="right"
+            leading={<RowIcon ios="creditcard" android="card-outline" />}
             disabled={pending}
             onPress={() =>
               action(async (send) => {
@@ -518,4 +529,10 @@ function BillingContent() {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   compactContent: { paddingHorizontal: 8 },
+  plan: { ...shape.card, padding: 20, gap: 18 },
+  planSummary: { gap: 4 },
+  planLabel: typeScale.label,
+  planName: typeScale.title,
+  planLine: typeScale.secondary,
+  planAction: { alignSelf: "stretch" },
 });

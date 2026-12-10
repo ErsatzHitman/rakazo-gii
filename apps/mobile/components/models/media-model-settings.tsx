@@ -12,6 +12,7 @@ import type { ModelPickerRequest } from "../../lib/models/model-picker-selection
 import { queryClient, useSave } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
+import { RowGlyph } from "./model-row-marks";
 
 const choiceKey = (choice: MediaModelChoice) =>
   JSON.stringify([choice.credentialId, choice.modelId]);
@@ -45,51 +46,62 @@ export function MediaModelSettings({
     ] as const
   ).filter(([role]) => view[role].options.length > 0);
   if (roles.length === 0) return null;
-  return roles.map(([role, title]) => {
-    const { options, selected } = view[role];
-    const pending = saving.pending && saving.input?.role === role ? saving.input.choice : null;
-    const shownKey = choiceKey(pending ?? selected ?? { credentialId: "", modelId: "" });
-    const shown = options.find((option) => choiceKey(option) === shownKey);
-    return (
-      <SettingsGroup
-        key={role}
-        accessibilityLabel={title}
-        label={title}
-        footer={
-          saving.error && saving.input?.role === role
-            ? errorText(saving.error, t`Could not save model`)
-            : undefined
-        }
-      >
-        <SettingsRow
-          accessibilityRole="button"
-          title={shown?.label ?? t`Choose a model`}
-          detail={shown?.connectionLabel}
-          disabled={saving.pending}
-          onPress={() =>
-            openPicker({
-              title,
-              selectedKey: shownKey,
-              choices: options.map((option) => ({
-                key: choiceKey(option),
-                label: withConnectionName(option.label, option.connectionLabel),
-                modelLabel: option.label,
-                providerLabel: option.connectionLabel,
-                provider: option.provider,
-                modelId: option.modelId,
-              })),
-              onSelect: (choice) => {
-                const option = options.find((entry) => choiceKey(entry) === choice.key);
-                if (option && choice.key !== shownKey)
-                  saving.run({
-                    role,
-                    choice: { credentialId: option.credentialId, modelId: option.modelId },
-                  });
-              },
-            })
-          }
-        />
-      </SettingsGroup>
-    );
-  });
+  const failedRole = saving.error ? saving.input?.role : undefined;
+  // Image and video share one card: each row names its purpose and shows the model it uses.
+  return (
+    <SettingsGroup
+      footer={failedRole ? errorText(saving.error, t`Could not save model`) : undefined}
+    >
+      {roles.map(([role, title]) => {
+        const { options, selected } = view[role];
+        const pending = saving.pending && saving.input?.role === role ? saving.input.choice : null;
+        const shownKey = choiceKey(pending ?? selected ?? { credentialId: "", modelId: "" });
+        const shown = options.find((option) => choiceKey(option) === shownKey);
+        return (
+          <SettingsRow
+            key={role}
+            accessibilityRole="button"
+            accessibilityLabel={title}
+            accessibilityValue={{
+              text: shown
+                ? withConnectionName(shown.label, shown.connectionLabel)
+                : t`Choose a model`,
+            }}
+            title={title}
+            value={shown?.label ?? t`Choose a model`}
+            leading={
+              <RowGlyph
+                ios={role === "image" ? "photo" : "video"}
+                android={role === "image" ? "image-outline" : "videocam-outline"}
+              />
+            }
+            chevron="right"
+            disabled={saving.pending}
+            onPress={() =>
+              openPicker({
+                title,
+                selectedKey: shownKey,
+                choices: options.map((option) => ({
+                  key: choiceKey(option),
+                  label: withConnectionName(option.label, option.connectionLabel),
+                  modelLabel: option.label,
+                  providerLabel: option.connectionLabel,
+                  provider: option.provider,
+                  modelId: option.modelId,
+                })),
+                onSelect: (choice) => {
+                  const option = options.find((entry) => choiceKey(entry) === choice.key);
+                  if (option && choice.key !== shownKey)
+                    saving.run({
+                      role,
+                      choice: { credentialId: option.credentialId, modelId: option.modelId },
+                    });
+                },
+              })
+            }
+          />
+        );
+      })}
+    </SettingsGroup>
+  );
 }

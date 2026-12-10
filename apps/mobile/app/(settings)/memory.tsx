@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
@@ -14,6 +15,7 @@ import {
 } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { formatActivityRelativeTime } from "../../lib/i18n/relative-time";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { queryClient, rpcQuery } from "../../lib/query/query";
@@ -52,7 +54,7 @@ export default function MemoryScreen() {
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
       >
-        {!notes && !error ? <SkeletonList rows={3} /> : null}
+        {!notes && !error ? <SkeletonList rows={4} detail /> : null}
         {notes?.length === 0 ? (
           <EmptyState
             symbol={{ ios: "doc.text", android: "document-text-outline" }}
@@ -69,6 +71,7 @@ export default function MemoryScreen() {
                   chevron="right"
                   onPress={() => router.push({ pathname: "/memory-note", params: { id: note.id } })}
                   title={note.path}
+                  detail={formatActivityRelativeTime(note.updatedAt)}
                 />
               ))}
             </SettingsGroup>
@@ -95,7 +98,7 @@ export default function MemoryScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
+    content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+    error: { ...typeScale.secondary, color: mobileTokens().destructive, paddingHorizontal: 4 },
   });
 }

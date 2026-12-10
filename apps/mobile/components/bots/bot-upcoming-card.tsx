@@ -1,10 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { writeSaved } from "@rakazo/core/query";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useFocusEffect, useIsFocused } from "expo-router";
-import { useCallback, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Fragment, useCallback, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
@@ -38,63 +40,104 @@ export function BotUpcomingCard({ botId }: { botId: string }) {
   const items = query.data ?? [];
   if (!items.length) return null;
   const shown = all ? items : items.slice(0, SHOWN);
+  const separator = {
+    height: StyleSheet.hairlineWidth * 2,
+    backgroundColor: native.separator,
+  };
   return (
-    <View style={{ marginTop: 24 }}>
+    <View style={{ marginTop: 24, gap: 7 }}>
       <Text
         accessibilityRole="header"
         style={{
-          color: tokens.mutedForeground,
-          fontSize: 12,
-          fontWeight: "500",
-          marginBottom: 8,
+          ...typeScale.label,
+          color: native.secondaryLabel,
+          paddingStart: shape.row.paddingHorizontal,
         }}
       >
         {t`Coming up`}
       </Text>
-      <View style={{ backgroundColor: native.fill, borderRadius: 12, padding: 16, gap: 12 }}>
-        {shown.map((item) => (
-          <View
-            key={item.id}
-            style={{ minHeight: 44, flexDirection: "row", gap: 12, alignItems: "center" }}
-          >
-            <View style={{ flex: 1 }}>
-              <Text numberOfLines={1} style={{ color: tokens.foreground, fontSize: 14 }}>
-                {item.name}
-              </Text>
-              <Text style={{ color: tokens.mutedForeground, fontSize: 12, marginTop: 4 }}>
-                {new Date(item.runAt).toLocaleString(dateLocale, {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                })}
-              </Text>
-            </View>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t`Cancel ${item.name}`}
-              hitSlop={11}
-              disabled={cancel.pending}
-              onPress={() => cancel.run(item.id)}
-              style={dimOnPress()}
+      <View
+        style={{
+          ...shape.card,
+          paddingHorizontal: shape.row.paddingHorizontal,
+          backgroundColor: native.groupedCell,
+        }}
+      >
+        {shown.map((item, index) => (
+          <Fragment key={item.id}>
+            {index > 0 ? <View style={separator} /> : null}
+            <View
+              style={{
+                minHeight: shape.row.minHeight,
+                paddingVertical: 12,
+                flexDirection: "row",
+                gap: 12,
+                alignItems: "center",
+              }}
             >
-              <NativeSymbol ios="xmark" android="close" size={18} color={tokens.mutedForeground} />
-            </Pressable>
-          </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text numberOfLines={1} style={{ ...typeScale.body, color: tokens.foreground }}>
+                  {item.name}
+                </Text>
+                <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }}>
+                  {new Date(item.runAt).toLocaleString(dateLocale, {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t`Cancel ${item.name}`}
+                hitSlop={11}
+                disabled={cancel.pending}
+                onPress={() => cancel.run(item.id)}
+                style={dimOnPress({
+                  minWidth: 22,
+                  minHeight: 22,
+                  alignItems: "center",
+                  justifyContent: "center",
+                })}
+              >
+                <NativeSymbol
+                  ios="xmark"
+                  android="close"
+                  size={16}
+                  color={tokens.mutedForeground}
+                />
+              </Pressable>
+            </View>
+          </Fragment>
         ))}
         {!all && items.length > SHOWN ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setAll(true)}
-            style={dimOnPress({ minHeight: 44, alignItems: "center", justifyContent: "center" })}
-          >
-            <Text style={{ color: tokens.mutedForeground }}>{t`Show more`}</Text>
-          </Pressable>
+          <>
+            <View style={separator} />
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setAll(true)}
+              style={dimOnPress({ minHeight: 48, alignItems: "center", justifyContent: "center" })}
+            >
+              <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }}>
+                {t`Show more`}
+              </Text>
+            </Pressable>
+          </>
         ) : null}
       </View>
       {cancel.error ? (
-        <Text style={{ color: tokens.destructive, marginTop: 16 }}>{t`Could not cancel`}</Text>
+        <Text
+          style={{
+            ...typeScale.secondary,
+            color: tokens.destructive,
+            marginTop: 9,
+            paddingHorizontal: shape.row.paddingHorizontal,
+          }}
+        >
+          {t`Could not cancel`}
+        </Text>
       ) : null}
     </View>
   );

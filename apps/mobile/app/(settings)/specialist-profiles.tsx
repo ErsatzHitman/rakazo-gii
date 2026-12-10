@@ -23,13 +23,12 @@ export default function SpecialistProfilesScreen() {
 
   const active = profiles.data?.filter((profile) => !profile.retiredAt) ?? [];
   const retired = profiles.data?.filter((profile) => profile.retiredAt) ?? [];
-  const row = (profile: { id: string; name: string; description: string }, dimmed: boolean) => (
+  const row = (profile: { id: string; name: string; description: string }) => (
     <SettingsRow
       key={profile.id}
       accessibilityRole="button"
       chevron="right"
       detail={profile.description}
-      dimmed={dimmed}
       onPress={() => router.push({ pathname: "/specialist-profile", params: { id: profile.id } })}
       title={profile.name}
     />
@@ -42,25 +41,23 @@ export default function SpecialistProfilesScreen() {
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
       >
-        {profiles.data ? null : profiles.error ? (
+        {profiles.error ? (
           <ErrorState
             message={errorText(profiles.error, t`Could not load specialists`)}
             onRetry={() => void profiles.refetch()}
             inline
           />
-        ) : (
+        ) : !profiles.data ? (
           <SkeletonList rows={3} detail />
-        )}
-        {profiles.data?.length === 0 ? (
+        ) : null}
+        {!profiles.error && profiles.data?.length === 0 ? (
           <EmptyState
             symbol={{ ios: "person.2", android: "people-outline" }}
             title={t`No specialists yet`}
           />
         ) : null}
-        <SettingsGroup>{active.map((profile) => row(profile, false))}</SettingsGroup>
-        <SettingsGroup label={t`Retired`}>
-          {retired.map((profile) => row(profile, true))}
-        </SettingsGroup>
+        <SettingsGroup>{active.map(row)}</SettingsGroup>
+        <SettingsGroup label={t`Retired`}>{retired.map(row)}</SettingsGroup>
       </ScrollView>
     </SafeAreaView>
   );

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { mobileDarkTokens, mobileLightTokens } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -107,8 +108,20 @@ describe("guarded Android Compose switch", () => {
   );
 
   it.each([
-    ["light", "#34C759", "#7676801F", "#F2F2F1", "#6C6C70"],
-    ["dark", "#30D158", "#7676803D", "#EBEBF599", "transparent"],
+    [
+      "light",
+      "#34C759",
+      mobileLightTokens.secondary,
+      mobileLightTokens.card,
+      mobileLightTokens.ring,
+    ],
+    [
+      "dark",
+      "#30D158",
+      mobileDarkTokens.secondary,
+      mobileDarkTokens.mutedForeground,
+      "transparent",
+    ],
   ] as const)(
     "uses green and neutral colors in %s with a compact host",
     async (scheme, green, track, thumb, border) => {

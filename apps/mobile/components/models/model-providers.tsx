@@ -6,11 +6,13 @@ import {
   MAX_MODEL_CONNECTION_LABEL,
   modelConnectionNames,
 } from "@rakazo/contracts";
+import { modelMark } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { Alert, Platform } from "react-native";
 import { useConfirmModelDisconnect } from "../../lib/models/model-disconnect";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
 import { RowMenu } from "./model-role-settings";
+import { AddRowMark, ModelTile } from "./model-row-marks";
 
 /** Every connection the account has, with the actions that act on one of them. */
 export function ModelProviders({
@@ -101,6 +103,7 @@ export function ModelProviders({
               accessibilityRole="button"
               title={name}
               detail={detail}
+              leading={<ModelTile mark={modelMark({ provider: credential.provider })} />}
               chevron="right"
               onPress={() => onManage(credential)}
               accessibilityActions={actions.map((action) => ({
@@ -114,7 +117,7 @@ export function ModelProviders({
           </RowMenu>
         );
       })}
-      <SettingsRow key="add" title={t`Add provider`} onPress={onAdd} />
+      <SettingsRow key="add" title={t`Add provider`} leading={<AddRowMark />} onPress={onAdd} />
     </SettingsGroup>
   );
 }

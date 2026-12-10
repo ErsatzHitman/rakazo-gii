@@ -141,7 +141,6 @@ export function ComputerKeyboardBar({
       style={[
         styles.bar,
         {
-          borderTopColor: tokens.border,
           backgroundColor: tokens.background,
           paddingBottom: keyboardVisible ? 8 : Math.max(insets.bottom, 8),
         },
@@ -217,13 +216,13 @@ export function ComputerKeyboardBar({
 }
 
 const styles = StyleSheet.create({
+  // The desktop above sits on the card fill, so the bar is set apart by the canvas alone.
   bar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    borderTopWidth: 1,
-    paddingHorizontal: 8,
-    paddingTop: 8,
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingTop: 10,
   },
   input: {
     position: "absolute",

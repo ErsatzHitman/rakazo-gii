@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { ComputerUpdate } from "@rakazo/contracts";
 import { COMPUTER_UPDATE_STAGES } from "@rakazo/contracts";
 import { computerUpdateNeedsAttention, computerUpdateStages } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { usePathname } from "expo-router";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import {
@@ -10,19 +11,20 @@ import {
   ActivityIndicator,
   I18nManager,
   Modal,
-  Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLiveStream } from "../../lib/api/roster-signals";
-import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { computerUpdates } from "../../lib/computers/computer-updates";
 import { useMobileTokens } from "../../lib/native/native";
 import { GlassSurface } from "../native/glass-surface";
+import { glassFallbackStyle } from "../native/glass-surface-style";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import { PressableScale } from "../ui/pressable-scale";
 
 const sheetPadding = 24;
 
@@ -72,33 +74,28 @@ export function ComputerUpdateProgress() {
     <>
       <View pointerEvents="box-none" style={[styles.pills, { top: insets.top + 8 }]}>
         {updates.map((update) => (
-          <Pressable
+          <PressableScale
             key={update.id}
             accessibilityRole="button"
             onPress={() => {
               setError(false);
               computerUpdates.open(update.id);
             }}
-            style={dimOnPress()}
           >
-            <GlassSurface
-              style={styles.pill}
-              fallbackStyle={[
-                styles.pillFallback,
-                { backgroundColor: tokens.glassFill, borderColor: tokens.glassStroke },
-              ]}
-            >
+            <GlassSurface style={styles.pill} fallbackStyle={glassFallbackStyle(tokens)}>
               {!computerUpdateNeedsAttention(update) ? (
                 <ActivityIndicator color={tokens.foreground} />
               ) : null}
               <View>
-                <Text style={{ color: tokens.foreground }}>{title(update)}</Text>
+                <Text style={[styles.pillTitle, { color: tokens.foreground }]}>
+                  {title(update)}
+                </Text>
                 <Text style={[styles.secondary, { color: tokens.mutedForeground }]}>
                   {labels[COMPUTER_UPDATE_STAGES.indexOf(update.stage)]}
                 </Text>
               </View>
             </GlassSurface>
-          </Pressable>
+          </PressableScale>
         ))}
       </View>
       <Modal
@@ -123,7 +120,7 @@ export function ComputerUpdateProgress() {
               {title(selected)}
             </Text>
             {computerUpdateNeedsAttention(selected) ? (
-              <Text style={{ color: tokens.mutedForeground }}>
+              <Text style={[styles.body, { color: tokens.mutedForeground }]}>
                 {selected.status === "interrupted"
                   ? t`Recovery is unavailable until the previous operation has stopped.`
                   : t`Recovery restores the last saved workspace. Unsaved work may be lost.`}
@@ -145,9 +142,10 @@ export function ComputerUpdateProgress() {
                     )}
                     <Text
                       accessibilityLiveRegion={index === current ? "polite" : "none"}
-                      style={{
-                        color: index === current ? tokens.foreground : tokens.mutedForeground,
-                      }}
+                      style={[
+                        styles.body,
+                        { color: index === current ? tokens.foreground : tokens.mutedForeground },
+                      ]}
                     >
                       {labels[COMPUTER_UPDATE_STAGES.indexOf(stage)]}
                     </Text>
@@ -156,7 +154,7 @@ export function ComputerUpdateProgress() {
               })
             )}
             {error ? (
-              <Text accessibilityRole="alert" style={{ color: tokens.destructive }}>
+              <Text accessibilityRole="alert" style={[styles.body, { color: tokens.destructive }]}>
                 {t`Could not complete action`}
               </Text>
             ) : null}
@@ -193,15 +191,17 @@ export function ComputerUpdateProgress() {
 const styles = StyleSheet.create({
   pills: { position: "absolute", left: 16, right: 16, zIndex: 100, alignItems: "center", gap: 8 },
   pill: {
+    ...shape.pill,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 20,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
   },
-  pillFallback: { borderWidth: 1, borderRadius: 14, paddingHorizontal: 12 },
-  secondary: { fontSize: 12, textAlign: "center", marginTop: 3 },
+  pillTitle: { ...typeScale.label, textAlign: "center" },
+  secondary: { ...typeScale.footnote, textAlign: "center", marginTop: 2 },
   sheet: { flex: 1, padding: sheetPadding, gap: 24 },
-  title: { fontSize: 22, fontWeight: "600" },
-  step: { flexDirection: "row", alignItems: "center", gap: 16 },
+  title: { ...typeScale.title },
+  body: { ...typeScale.body },
+  step: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 28 },
 });

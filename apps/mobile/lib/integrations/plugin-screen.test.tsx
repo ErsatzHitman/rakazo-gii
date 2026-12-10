@@ -19,7 +19,12 @@ vi.mock("../spaces/organizations", () => ({
   activeOrganization: () => undefined,
 }));
 vi.mock("../../components/settings/settings-group", () => ({
-  SettingsGroup: () => null,
+  SettingsGroup: ({ children }: { children?: ReactNode }) => children,
+  SettingsRow: ({ title, onPress }: { title: string; onPress: () => void }) => (
+    <button type="button" onClick={onPress}>
+      {title}
+    </button>
+  ),
   SettingsSwitch: () => null,
 }));
 
