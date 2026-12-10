@@ -111,7 +111,11 @@ export default function SignIn() {
     setCode("");
     void passwordResetCapabilities()
       .then((capabilities) => {
-        if (active) setReset(capabilities);
+        if (!active) return;
+        setReset(capabilities);
+        if (capabilities.registrationOpen === false) {
+          setMode((current) => (current === "up" ? "in" : current));
+        }
       })
       .catch(() => {
         if (active) setCapabilityError(true);
@@ -645,41 +649,47 @@ export default function SignIn() {
                             </Text>
                           </Pressable>
                         ) : null}
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            justifyContent: "center",
-                            alignItems: "center",
-                            marginTop: 24,
-                          }}
-                        >
-                          <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
-                            {mode === "in"
-                              ? t`Don’t have an account?`
-                              : mode === "up"
-                                ? t`Already have an account?`
-                                : ""}
-                          </Text>
-                          <Pressable
-                            accessibilityRole="button"
-                            hitSlop={8}
-                            onPress={() => {
-                              setMode((current) => (current === "in" ? "up" : "in"));
-                              setError(null);
+                        {mode !== "in" || reset?.registrationOpen !== false ? (
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              justifyContent: "center",
+                              alignItems: "center",
+                              marginTop: 24,
                             }}
-                            style={{ marginLeft: 5 }}
                           >
-                            <Text
-                              style={{ color: tokens.foreground, fontSize: 15, fontWeight: "600" }}
-                            >
+                            <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
                               {mode === "in"
-                                ? t`Sign up`
+                                ? t`Don’t have an account?`
                                 : mode === "up"
-                                  ? t`Sign in`
-                                  : t`Back to sign in`}
+                                  ? t`Already have an account?`
+                                  : ""}
                             </Text>
-                          </Pressable>
-                        </View>
+                            <Pressable
+                              accessibilityRole="button"
+                              hitSlop={8}
+                              onPress={() => {
+                                setMode((current) => (current === "in" ? "up" : "in"));
+                                setError(null);
+                              }}
+                              style={{ marginLeft: 5 }}
+                            >
+                              <Text
+                                style={{
+                                  color: tokens.foreground,
+                                  fontSize: 15,
+                                  fontWeight: "600",
+                                }}
+                              >
+                                {mode === "in"
+                                  ? t`Sign up`
+                                  : mode === "up"
+                                    ? t`Sign in`
+                                    : t`Back to sign in`}
+                              </Text>
+                            </Pressable>
+                          </View>
+                        ) : null}
                       </>
                     ) : null}
                   </>
