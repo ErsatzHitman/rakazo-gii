@@ -36,6 +36,8 @@ vi.mock("react-native", () => ({
       return { remove: () => undefined };
     },
   },
+  Platform: { OS: "android" },
+  ScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   StyleSheet: { create: (styles: unknown) => styles },
   View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   TextInput: forwardRef((props: InputProps, ref) => {

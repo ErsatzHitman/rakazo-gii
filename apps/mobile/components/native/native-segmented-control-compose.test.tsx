@@ -130,7 +130,7 @@ it.each([
   expect(props("host")[0]).toMatchObject({
     colorScheme: scheme,
     seedColor: tokens.foreground,
-    style: { height: 40 },
+    style: { height: 48 },
   });
   expect(props("segment")[1]).toMatchObject({
     selected: true,
@@ -227,6 +227,6 @@ it.each([
         item.modifiers.some((modifier: { weight?: number }) => modifier.weight === 1),
       ),
     ).toBe(true);
-    expect(props("row")[0].modifiers).toContainEqual({ height: 40 });
+    expect(props("row")[0].modifiers).toContainEqual({ height: 48 });
   },
 );

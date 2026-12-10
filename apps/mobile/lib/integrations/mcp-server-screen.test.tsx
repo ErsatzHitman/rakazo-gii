@@ -43,7 +43,7 @@ vi.mock("../native/native", () => ({
 vi.mock("../api/user-error", () => ({
   errorText: (_: unknown, fallback = "Something went wrong. Try again.") => fallback,
 }));
-vi.mock("../native/native-controls", () => ({ iosAtLeast: () => false }));
+vi.mock("../native/native-controls", () => ({ nativeTouchTarget: 48, iosAtLeast: () => false }));
 vi.mock("../query/screen-query", async () => {
   const { queryClient } = await import("../query/query");
   return {

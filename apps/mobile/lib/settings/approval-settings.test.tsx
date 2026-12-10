@@ -48,6 +48,7 @@ vi.mock("expo-router", () => ({
   },
 }));
 vi.mock("react-native", () => ({
+  Platform: { OS: "android" },
   Alert: { alert: state.alert },
   StyleSheet: { create: <T,>(styles: T) => styles },
   View: element("div"),

@@ -21,6 +21,7 @@ export function NativeSwitch({
   const scheme = useResolvedAppearance();
   const fallback = (
     <Switch
+      style={{ minHeight: 48 }}
       accessibilityHint={accessibilityHint}
       accessibilityLabel={accessibilityLabel}
       disabled={disabled}

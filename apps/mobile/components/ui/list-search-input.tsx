@@ -1,6 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
-import { StyleSheet, TextInput } from "react-native";
+import { typeScale } from "@rakazo/ui-tokens";
+import { radius } from "@rakazo/ui-tokens/layout";
+import { StyleSheet, TextInput, View } from "react-native";
 import { native, useThemedStyles } from "../../lib/native/native";
+import { NativeSymbol } from "../native/native-symbol";
 
 export function ListSearchInput({
   query,
@@ -12,28 +15,47 @@ export function ListSearchInput({
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
   return (
-    <TextInput
-      accessibilityLabel={t`Search`}
-      placeholder={t`Search`}
-      placeholderTextColor={native.secondaryLabel}
-      value={query}
-      onChangeText={setQuery}
-      autoCapitalize="none"
-      autoCorrect={false}
-      returnKeyType="search"
-      style={styles.search}
-    />
+    <View style={styles.field}>
+      <NativeSymbol
+        ios="magnifyingglass"
+        android="search"
+        size={19}
+        color={native.secondaryLabel}
+      />
+      <TextInput
+        accessibilityLabel={t`Search`}
+        placeholder={t`Search`}
+        placeholderTextColor={native.secondaryLabel}
+        value={query}
+        onChangeText={setQuery}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        clearButtonMode="while-editing"
+        style={styles.search}
+      />
+    </View>
   );
 }
 function createStyles() {
   return StyleSheet.create({
-    search: {
-      color: native.label,
-      backgroundColor: native.fill,
-      borderRadius: 10,
-      padding: 12,
+    field: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingStart: 14,
+      paddingEnd: 8,
+      borderRadius: radius.row,
+      backgroundColor: native.groupedCell,
       marginBottom: 16,
-      fontSize: 17,
+    },
+    search: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: 48,
+      paddingVertical: 10,
+      color: native.label,
+      ...typeScale.body,
     },
   });
 }

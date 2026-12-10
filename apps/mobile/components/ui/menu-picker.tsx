@@ -9,6 +9,7 @@ import {
   useResolvedAppearance,
   useThemedStyles,
 } from "../../lib/native/native";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import { NativeSymbol } from "../native/native-symbol";
 import { Chevron } from "./row-accessories";
 
@@ -123,7 +124,7 @@ export function MenuPicker({
 }) {
   const styles = useThemedStyles(createStyles);
   const tokens = useMobileTokens();
-  const rowStyle = [styles.row, plain && { paddingHorizontal: 0, minHeight: 44 }];
+  const rowStyle = [styles.row, plain && { paddingHorizontal: 0, minHeight: nativeTouchTarget }];
   const current =
     choices.find((choice) => choice.key === value)?.label ?? placeholder ?? choices[0]?.label ?? "";
   const row = {
@@ -140,7 +141,6 @@ export function MenuPicker({
         </Text>
       ) : null}
       <Text
-        numberOfLines={1}
         style={[
           styles.value,
           plain && { color: tokens.foreground, fontSize: 14 },
@@ -193,6 +193,7 @@ function createStyles() {
     row: {
       minHeight: 52,
       paddingHorizontal: 16,
+      paddingVertical: 8,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
@@ -202,6 +203,7 @@ function createStyles() {
       borderTopColor: native.separator,
     },
     label: {
+      flexShrink: 1,
       color: native.label,
       fontSize: 16,
     },

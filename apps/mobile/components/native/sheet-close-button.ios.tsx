@@ -3,43 +3,42 @@ import {
   accessibilityLabel,
   background,
   buttonStyle,
+  contentShape,
   font,
   foregroundStyle,
   frame,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import { useLingui } from "@lingui/react/macro";
-import { View } from "react-native";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 
 export function SheetCloseButton({ onPress }: { onPress: () => void }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   return (
-    <View style={{ width: 30, height: 44 }}>
-      <Host
-        colorScheme={useResolvedAppearance()}
-        ignoreSafeArea="container"
-        style={{ width: 44, height: 44, transform: [{ translateX: -7 }] }}
-      >
-        <Button onPress={onPress} modifiers={[buttonStyle("plain"), accessibilityLabel(t`Close`)]}>
-          <ZStack
+    <Host
+      colorScheme={useResolvedAppearance()}
+      ignoreSafeArea="container"
+      style={{ width: 44, height: 44 }}
+    >
+      <Button onPress={onPress} modifiers={[buttonStyle("plain"), accessibilityLabel(t`Close`)]}>
+        <ZStack
+          modifiers={[
+            frame({ width: 30, height: 30 }),
+            background(tokens.accent, shapes.circle()),
+            frame({ width: 44, height: 44 }),
+            contentShape(shapes.rectangle()),
+          ]}
+        >
+          <Image
+            systemName="xmark"
             modifiers={[
-              frame({ width: 30, height: 30 }),
-              background(tokens.accent, shapes.circle()),
-              frame({ width: 44, height: 44 }),
+              font({ size: 13, weight: "semibold" }),
+              foregroundStyle(tokens.mutedForeground),
             ]}
-          >
-            <Image
-              systemName="xmark"
-              modifiers={[
-                font({ size: 13, weight: "semibold" }),
-                foregroundStyle(tokens.mutedForeground),
-              ]}
-            />
-          </ZStack>
-        </Button>
-      </Host>
-    </View>
+          />
+        </ZStack>
+      </Button>
+    </Host>
   );
 }

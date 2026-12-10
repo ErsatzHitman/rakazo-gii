@@ -1,7 +1,7 @@
 export function floatingHeaderOptions() {
-  return {};
+  return { headerTitleAlign: "left" as const, headerShadowVisible: false };
 }
 
 export function glassHeaderOptions(title: string) {
-  return { title };
+  return { ...floatingHeaderOptions(), title };
 }

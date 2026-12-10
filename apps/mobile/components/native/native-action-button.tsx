@@ -52,21 +52,14 @@ export function NativeActionButton({
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={actionAccessibilityState(inactive, selected)}
       disabled={inactive}
-      hitSlop={compact ? 8 : undefined}
       android_ripple={androidRipple(withAlpha(colors.label, 0.2))}
       onPress={press}
       style={({ pressed }) => [
         {
           flexDirection: "row",
           gap: icon && label ? 6 : undefined,
-          minHeight:
-            variant === "text" && prominence === "destructive"
-              ? 44
-              : variant === "text" || small || compact
-                ? undefined
-                : bar
-                  ? 40
-                  : 48,
+          minHeight: 48,
+          minWidth: 48,
           borderRadius: 12,
           alignItems: "center",
           justifyContent: "center",

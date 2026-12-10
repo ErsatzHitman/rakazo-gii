@@ -62,8 +62,7 @@ export function NativeActionButton({
                 : frame({ maxWidth: Infinity }),
             ]
           : []),
-        // The destructive text action (Disconnect) keeps a 44pt target.
-        ...(prominence === "destructive" ? [frame({ minHeight: 44 })] : []),
+        frame({ minHeight: 44 }),
       ]
     : [
         ...(stretches ? [frame({ maxWidth: Infinity, ...(small ? { minHeight: 16 } : {}) })] : []),
@@ -88,8 +87,8 @@ export function NativeActionButton({
       matchContents={stretches ? { vertical: true } : true}
       style={[
         stretches
-          ? { alignSelf: "stretch", minHeight: small ? undefined : 48 }
-          : { alignSelf: "flex-start" },
+          ? { alignSelf: "stretch", minHeight: 44 }
+          : { alignSelf: "flex-start", minHeight: 44 },
         style,
       ]}
     >
@@ -104,7 +103,7 @@ export function NativeActionButton({
           controlSize(
             small ? "small" : stretches ? "large" : prominence === "quiet" ? "small" : "regular",
           ),
-          ...(small ? [font({ size: 13 })] : []),
+          ...(small ? [font({ textStyle: "footnote" })] : []),
           ...(icon && !label ? [labelStyle("iconOnly")] : []),
           ...(selected === undefined
             ? []
@@ -114,7 +113,7 @@ export function NativeActionButton({
                   : accessibilityRemoveTraits(["isSelected"]),
               ]),
           ...(!variant && prominence === "quiet"
-            ? [font({ size: 15 }), foregroundStyle(tokens.mutedForeground)]
+            ? [font({ textStyle: "subheadline" }), foregroundStyle(tokens.mutedForeground)]
             : []),
           disable(inactive),
           ...(color ? [tint(color)] : []),

@@ -80,6 +80,7 @@ vi.mock("expo-router", () => ({
   useRouter: () => ({ push: state.push, back: state.back }),
 }));
 vi.mock("react-native", () => ({
+  Platform: { OS: "android" },
   Alert: { alert: state.alert },
   ScrollView: element("div"),
   View: element("div"),

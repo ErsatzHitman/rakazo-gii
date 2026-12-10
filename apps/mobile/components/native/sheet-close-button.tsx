@@ -10,17 +10,15 @@ export function SheetCloseButton({ onPress }: { onPress: () => void }) {
       accessibilityRole="button"
       accessibilityLabel={t`Close`}
       onPress={onPress}
-      hitSlop={7}
       style={dimOnPress({
-        width: 30,
-        height: 30,
-        borderRadius: 15,
-        backgroundColor: native.fillPressed,
+        width: 48,
+        height: 48,
+        borderRadius: 24,
         alignItems: "center",
         justifyContent: "center",
       })}
     >
-      <NativeSymbol ios="xmark" android="close" size={13} color={native.secondaryLabel} />
+      <NativeSymbol ios="xmark" android="close" size={22} color={native.label} />
     </Pressable>
   );
 }

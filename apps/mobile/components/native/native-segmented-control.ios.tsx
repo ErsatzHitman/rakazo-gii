@@ -1,5 +1,7 @@
 import { Host, Picker, Text } from "@expo/ui/swift-ui";
 import { disabled as disable, labelsHidden, pickerStyle, tag } from "@expo/ui/swift-ui/modifiers";
+import { useWindowDimensions } from "react-native";
+import { stacksAtTextScale } from "../../lib/appearance/text-scale";
 import { useResolvedAppearance } from "../../lib/native/native";
 import { selectionChangeHandler } from "../../lib/native/native-control-actions";
 import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
@@ -16,9 +18,11 @@ export function NativeSegmentedControl<T extends string>({
   const scheme = useResolvedAppearance();
   const selected = options.some((option) => option.value === value) ? value : undefined;
   const select = selectionChangeHandler(value, disabled, onChange);
-  if (selected === undefined) {
+  const stacked = stacksAtTextScale(useWindowDimensions().fontScale);
+  if (selected === undefined || stacked) {
     return (
       <SegmentedPills
+        stacked={stacked}
         accessibilityLabel={accessibilityLabel}
         disabled={disabled}
         onChange={select}
@@ -31,7 +35,7 @@ export function NativeSegmentedControl<T extends string>({
     <Host
       colorScheme={scheme}
       matchContents={{ vertical: true }}
-      style={{ alignSelf: "stretch", minHeight: 32 }}
+      style={{ alignSelf: "stretch", minHeight: 44, justifyContent: "center" }}
     >
       <Picker
         label={accessibilityLabel}

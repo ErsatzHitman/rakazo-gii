@@ -21,7 +21,12 @@ export function NativeSwitch({
 }: NativeSwitchProps) {
   const scheme = useResolvedAppearance();
   return (
-    <Host colorScheme={scheme} ignoreSafeArea="container" matchContents>
+    <Host
+      colorScheme={scheme}
+      ignoreSafeArea="container"
+      matchContents
+      style={{ minHeight: 44, justifyContent: "center" }}
+    >
       <Toggle
         isOn={value}
         label={accessibilityLabel}

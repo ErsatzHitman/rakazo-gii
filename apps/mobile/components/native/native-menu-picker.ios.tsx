@@ -10,7 +10,7 @@ export function NativeMenuPicker({ label, choices, value, onChange }: NativeMenu
   const tokens = useMobileTokens();
   const select = selectionChangeHandler(value, false, onChange);
   return (
-    <Host colorScheme={scheme} matchContents>
+    <Host colorScheme={scheme} matchContents style={{ minHeight: 44, justifyContent: "center" }}>
       <Picker
         label={label}
         modifiers={[pickerStyle("menu"), labelsHidden(), tint(tokens.foreground)]}

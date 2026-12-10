@@ -35,7 +35,7 @@ export default function ComposeSwitch({
       accessibilityState={{ checked: value, disabled: !!disabled }}
       disabled={disabled}
       onPress={disabled ? undefined : () => onValueChange(!value)}
-      style={{ flexShrink: 0 }}
+      style={{ minHeight: 48, justifyContent: "center", flexShrink: 0 }}
     >
       <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
         {/* Leave room for track rounding without increasing the row's height. */}

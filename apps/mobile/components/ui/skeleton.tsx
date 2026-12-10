@@ -90,7 +90,7 @@ function createStyles() {
       gap: 12,
     },
     divided: {
-      borderTopWidth: StyleSheet.hairlineWidth * 2,
+      borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: native.separator,
     },
     leading: { width: 32, height: 32, borderRadius: 16, backgroundColor: native.fillPressed },

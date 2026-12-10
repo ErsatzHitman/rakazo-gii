@@ -9,14 +9,20 @@ export function SegmentedPills<T extends string>({
   onChange,
   options,
   disabled = false,
-}: NativeSegmentedControlProps<T>) {
+  stacked = false,
+}: NativeSegmentedControlProps<T> & { stacked?: boolean }) {
   const tokens = useMobileTokens();
   // The selected segment sits lighter than the track in both palettes.
   const selectedFill = useResolvedAppearance() === "light" ? tokens.popover : tokens.chatUser;
   return (
     <View
       accessibilityLabel={accessibilityLabel}
-      style={{ flexDirection: "row", padding: 2, borderRadius: 10, backgroundColor: tokens.accent }}
+      style={{
+        flexDirection: stacked ? "column" : "row",
+        padding: 2,
+        borderRadius: 10,
+        backgroundColor: tokens.accent,
+      }}
     >
       {options.map((option) => {
         const selected = value === option.value;
@@ -28,11 +34,15 @@ export function SegmentedPills<T extends string>({
             disabled={disabled}
             onPress={() => onChange(option.value)}
             style={dimOnPress({
-              flex: 1,
+              flex: stacked ? undefined : 1,
+              minWidth: 0,
+              minHeight: 48,
+              justifyContent: "center",
               alignItems: "center",
               backgroundColor: selected ? selectedFill : "transparent",
               borderRadius: 8,
               paddingVertical: 8,
+              paddingHorizontal: 6,
               opacity: disabled ? 0.5 : 1,
             })}
           >

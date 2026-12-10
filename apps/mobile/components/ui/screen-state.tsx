@@ -52,7 +52,9 @@ export function EmptyState({ symbol, title, detail, action, inline, style, child
         </View>
       ) : null}
       <View style={styles.copy}>
-        <Text style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
         {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       </View>
       {children}
@@ -185,17 +187,17 @@ function createStyles() {
   const column = { alignItems: "center", gap: 16, paddingHorizontal: 32 } as const;
   return StyleSheet.create({
     fill: { ...column, justifyContent: "center" },
-    inline: { ...column, paddingVertical: 48 },
+    inline: { ...column, paddingVertical: 28 },
     mark: {
-      width: 56,
-      height: 56,
-      borderRadius: 28,
+      width: 44,
+      height: 44,
+      borderRadius: 14,
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: native.groupedCell,
     },
-    copy: { alignItems: "center", gap: 4 },
-    title: { color: native.label, ...typeScale.cardTitle, textAlign: "center" },
+    copy: { alignItems: "center", gap: 6, maxWidth: 420 },
+    title: { color: native.label, ...typeScale.headline, textAlign: "center" },
     detail: { color: native.secondaryLabel, ...typeScale.secondary, textAlign: "center" },
     // The button aligns itself to the start by default.
     action: { alignSelf: "center" },

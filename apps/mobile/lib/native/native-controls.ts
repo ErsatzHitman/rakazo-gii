@@ -11,6 +11,8 @@ export function iosAtLeast(major: number) {
   return Number.isFinite(parsed) && parsed >= major;
 }
 
+export const nativeTouchTarget = Platform.OS === "ios" ? 44 : 48;
+
 /** Height of an iOS 26 glass bar button; custom header titles match it. */
 export const HEADER_CONTROL_SIZE = 44;
 /** Header titles stop growing at Dynamic Type xxxLarge so they keep that height. */

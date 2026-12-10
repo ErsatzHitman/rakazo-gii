@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Alert, Pressable } from "react-native";
 import { dimOnPress } from "../../lib/appearance/press";
 import { native } from "../../lib/native/native";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import { NativeSymbol } from "../native/native-symbol";
 export function InfoButton({ label, children }: { label: string; children: string }) {
   const { t } = useLingui();
@@ -12,9 +13,8 @@ export function InfoButton({ label, children }: { label: string; children: strin
       accessibilityHint={children}
       onPress={() => Alert.alert(label, children)}
       style={dimOnPress({
-        marginStart: -4,
-        minWidth: 24,
-        minHeight: 24,
+        minWidth: nativeTouchTarget,
+        minHeight: nativeTouchTarget,
         alignItems: "center",
         justifyContent: "center",
       })}

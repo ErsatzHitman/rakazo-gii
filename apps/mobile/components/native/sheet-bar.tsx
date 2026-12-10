@@ -2,6 +2,7 @@ import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import { GlassIconButton } from "./glass-icon-button";
 import { GlassSurface } from "./glass-surface";
 
@@ -117,8 +118,13 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingBottom: 8,
   },
-  confirm: { height: 44, borderRadius: 22, justifyContent: "center" },
-  confirmPress: { height: 44, paddingHorizontal: 18, justifyContent: "center" },
+  confirm: { minHeight: nativeTouchTarget, borderRadius: 22, justifyContent: "center" },
+  confirmPress: {
+    minHeight: nativeTouchTarget,
+    paddingVertical: 8,
+    paddingHorizontal: 18,
+    justifyContent: "center",
+  },
   confirmLabel: { ...typeScale.body, fontWeight: fontWeight.semibold },
   pressed: { opacity: 0.6 },
   hidden: { opacity: 0 },

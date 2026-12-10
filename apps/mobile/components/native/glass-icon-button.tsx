@@ -3,7 +3,7 @@ import type { ColorValue, PressableProps, StyleProp, ViewStyle } from "react-nat
 import { Platform, Pressable } from "react-native";
 import { androidRipple, withAlpha } from "../../lib/appearance/ripple";
 import { useMobileTokens } from "../../lib/native/native";
-import { iosAtLeast } from "../../lib/native/native-controls";
+import { iosAtLeast, nativeTouchTarget } from "../../lib/native/native-controls";
 import { GlassSurface } from "./glass-surface";
 import { NativeSymbol } from "./native-symbol";
 
@@ -46,40 +46,41 @@ export function GlassIconButton({
     ? tokens.primaryForeground
     : (color ?? (iosAtLeast(26) ? tokens.foreground : tokens.mutedForeground));
   return (
-    <GlassSurface
-      shape="circle"
-      tint={selected ? tokens.primary : tint}
-      style={{ width: size, height: size }}
-      fallbackStyle={[
-        { borderRadius: size / 2 },
-        fallbackStyle,
-        selected && { backgroundColor: tokens.primary },
-      ]}
+    <Pressable
+      testID={testID}
+      accessibilityActions={accessibilityActions}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      onAccessibilityAction={onAccessibilityAction}
+      accessibilityState={
+        selected === undefined && disabled === undefined ? undefined : { selected, disabled }
+      }
+      disabled={disabled}
+      android_ripple={androidRipple(withAlpha(iconColor, 0.14))}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width: Math.max(size, nativeTouchTarget),
+        height: Math.max(size, nativeTouchTarget),
+        alignItems: "center",
+        justifyContent: "center",
+        ...(Platform.OS === "android"
+          ? { borderRadius: Math.max(size, nativeTouchTarget) / 2, overflow: "hidden" }
+          : null),
+        opacity: disabled ? 0.45 : pressed && Platform.OS !== "android" ? 0.6 : 1,
+      })}
     >
-      <Pressable
-        testID={testID}
-        accessibilityActions={accessibilityActions}
-        accessibilityRole="button"
-        accessibilityLabel={accessibilityLabel}
-        onAccessibilityAction={onAccessibilityAction}
-        accessibilityState={
-          selected === undefined && disabled === undefined ? undefined : { selected, disabled }
-        }
-        disabled={disabled}
-        // A small button still gets the 44-point tap target platforms recommend.
-        hitSlop={Math.max(4, (44 - size) / 2)}
-        android_ripple={androidRipple(withAlpha(iconColor, 0.14))}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          flex: 1,
-          alignItems: "center",
-          justifyContent: "center",
-          ...(Platform.OS === "android" ? { borderRadius: size / 2, overflow: "hidden" } : null),
-          opacity: disabled ? 0.45 : pressed && Platform.OS !== "android" ? 0.6 : 1,
-        })}
+      <GlassSurface
+        shape="circle"
+        tint={selected ? tokens.primary : tint}
+        style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}
+        fallbackStyle={[
+          { borderRadius: size / 2 },
+          fallbackStyle,
+          selected && { backgroundColor: tokens.primary },
+        ]}
       >
         <NativeSymbol ios={ios} android={android} size={iconSize} color={iconColor} />
-      </Pressable>
-    </GlassSurface>
+      </GlassSurface>
+    </Pressable>
   );
 }

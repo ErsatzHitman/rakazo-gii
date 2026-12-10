@@ -35,11 +35,11 @@ export default function ComposeSegmentedControl<T extends string>({
     disabledInactiveBorderColor: tokens.border,
   };
   return (
-    <View style={{ alignSelf: "stretch", height: 40 }}>
+    <View style={{ alignSelf: "stretch", height: 48 }}>
       <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
-        <Host colorScheme={scheme} seedColor={tokens.foreground} style={{ height: 40 }}>
+        <Host colorScheme={scheme} seedColor={tokens.foreground} style={{ height: 48 }}>
           <SingleChoiceSegmentedButtonRow
-            modifiers={[fillMaxWidth(), height(40), alpha(disabled ? 0.38 : 1)]}
+            modifiers={[fillMaxWidth(), height(48), alpha(disabled ? 0.38 : 1)]}
           >
             {options.map((option) => (
               <SegmentedButton

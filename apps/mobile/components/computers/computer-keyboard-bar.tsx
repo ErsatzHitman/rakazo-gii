@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
-import { StyleSheet, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, TextInput, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type {
@@ -13,6 +13,7 @@ import {
   computerKeyboardChanges,
 } from "../../lib/computers/computer-keyboard";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import { NativeActionButton } from "../native/native-action-button";
 
 // Some Android keyboards report a Backspace key press just after the change that deleted with it.
@@ -178,40 +179,47 @@ export function ComputerKeyboardBar({
         onPress={toggle}
         style={styles.toggle}
       />
-      {keys.slice(0, 2).map((key) => (
+      <ScrollView
+        horizontal
+        keyboardShouldPersistTaps="always"
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.keys}
+      >
+        {keys.slice(0, 2).map((key) => (
+          <NativeActionButton
+            key={key.name}
+            label={key.label}
+            accessibilityLabel={key.accessibilityLabel}
+            size="compact"
+            prominence="secondary"
+            fill
+            onPress={() => press(key.name)}
+            style={styles.key}
+          />
+        ))}
         <NativeActionButton
-          key={key.name}
-          label={key.label}
-          accessibilityLabel={key.accessibilityLabel}
+          label="Ctrl"
+          accessibilityLabel={t`Control`}
           size="compact"
           prominence="secondary"
           fill
-          onPress={() => press(key.name)}
+          selected={controlLatched}
+          onPress={() => latch(!control.current)}
           style={styles.key}
         />
-      ))}
-      <NativeActionButton
-        label="Ctrl"
-        accessibilityLabel={t`Control`}
-        size="compact"
-        prominence="secondary"
-        fill
-        selected={controlLatched}
-        onPress={() => latch(!control.current)}
-        style={styles.key}
-      />
-      {keys.slice(2).map((key) => (
-        <NativeActionButton
-          key={key.name}
-          label={key.label}
-          accessibilityLabel={key.accessibilityLabel}
-          size="compact"
-          prominence="secondary"
-          fill
-          onPress={() => press(key.name)}
-          style={styles.key}
-        />
-      ))}
+        {keys.slice(2).map((key) => (
+          <NativeActionButton
+            key={key.name}
+            label={key.label}
+            accessibilityLabel={key.accessibilityLabel}
+            size="compact"
+            prominence="secondary"
+            fill
+            onPress={() => press(key.name)}
+            style={styles.key}
+          />
+        ))}
+      </ScrollView>
     </View>
   );
 }
@@ -233,6 +241,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
   },
-  toggle: { width: 40 },
-  key: { flex: 1, minWidth: 0 },
+  toggle: { width: nativeTouchTarget },
+  keys: { flexGrow: 1, alignItems: "center", gap: 4, paddingEnd: 4 },
+  key: { flexGrow: 1, minWidth: nativeTouchTarget },
 });

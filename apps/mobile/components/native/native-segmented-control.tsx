@@ -1,5 +1,6 @@
 import { lazy, Suspense } from "react";
-import { Platform } from "react-native";
+import { Platform, useWindowDimensions } from "react-native";
+import { stacksAtTextScale } from "../../lib/appearance/text-scale";
 import { isComposeViewAvailable } from "../../lib/native/compose-available";
 import { selectionChangeHandler } from "../../lib/native/native-control-actions";
 import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
@@ -21,8 +22,10 @@ const requiredViews = [
 /** Android segmented control. iOS uses a SwiftUI segmented picker. */
 export function NativeSegmentedControl<T extends string>(props: NativeSegmentedControlProps<T>) {
   const select = selectionChangeHandler(props.value, props.disabled, props.onChange);
-  const fallback = <SegmentedPills {...props} onChange={select} />;
+  const stacked = stacksAtTextScale(useWindowDimensions().fontScale);
+  const fallback = <SegmentedPills {...props} onChange={select} stacked={stacked} />;
   if (
+    stacked ||
     props.options.length >= 4 ||
     Platform.OS !== "android" ||
     !requiredViews.every(isComposeViewAvailable)

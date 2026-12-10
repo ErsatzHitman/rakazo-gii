@@ -235,7 +235,7 @@ describe("iOS action styling", () => {
       modifiers: expect.arrayContaining([
         { name: "buttonStyle", value: "plain" },
         { name: "controlSize", value: "small" },
-        { name: "font", value: { size: 15 } },
+        { name: "font", value: { textStyle: "subheadline" } },
         { name: "foregroundStyle", value: tokensForAppearance("light").mutedForeground },
       ]),
     });
@@ -333,7 +333,7 @@ describe("fallback action styling", () => {
     const label = host.querySelector("span")!;
     expect(button.style.backgroundColor).toBe("transparent");
     expect(button.style.borderWidth).toBe("0px");
-    expect(button.style.minHeight).toBe("");
+    expect(button.style.minHeight).toBe("48px");
     expect(label.style.fontSize).toBe(prominence === "quiet" ? "15px" : "17px");
     expect(label.style.fontWeight).toBe("400");
     const expected = document.createElement("span");
@@ -377,7 +377,7 @@ describe("compact native actions", () => {
         { name: "foregroundStyle", value: tokensForAppearance("light").primaryForeground },
       ],
     });
-    expect(swiftHost.mock.lastCall?.[0].style[0].minHeight).toBeUndefined();
+    expect(swiftHost.mock.lastCall?.[0].style[0].minHeight).toBe(44);
     renderToStaticMarkup(
       <IosButton
         accessibilityLabel="Keyboard"
@@ -438,13 +438,13 @@ describe("compact native actions", () => {
       }
     },
   );
-  it("shows a selected fallback without a minimum height", () => {
+  it("keeps the full touch target on a selected compact action", () => {
     const host = document.createElement("div");
     host.innerHTML = renderToStaticMarkup(
       <FallbackButton label="Ctrl" size="compact" selected onPress={() => {}} />,
     );
     const button = host.querySelector("button")!;
-    expect(button.style.minHeight).toBe("");
+    expect(button.style.minHeight).toBe("48px");
     expect(button.getAttribute("aria-pressed")).toBe("true");
     const expected = document.createElement("div");
     expected.style.backgroundColor = tokensForAppearance("light").primary;
@@ -533,7 +533,7 @@ describe("destructive text actions", () => {
     );
     const button = host.querySelector("button")!;
     expect(button.getAttribute("aria-label")).toBe("Disconnect");
-    expect(button.style.minHeight).toBe("44px");
+    expect(button.style.minHeight).toBe("48px");
     expect(button.style.backgroundColor).toBe("transparent");
     expect(button.style.borderWidth).toBe("0px");
     const expected = document.createElement("span");

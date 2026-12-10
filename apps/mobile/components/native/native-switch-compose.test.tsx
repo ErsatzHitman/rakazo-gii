@@ -97,6 +97,7 @@ describe("guarded Android Compose switch", () => {
       expect(state.switch).not.toHaveBeenCalled();
       expect(getViewConfig).toHaveBeenCalledWith("ExpoUI", missing);
       expect(state.fallback.mock.lastCall?.[0]).toEqual({
+        style: { minHeight: 48 },
         ...props,
         disabled: true,
         accessibilityHint: "Updates",

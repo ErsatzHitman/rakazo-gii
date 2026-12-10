@@ -31,6 +31,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => {
 });
 const loading = deferred();
 vi.mock("react-native", () => ({
+  useWindowDimensions: () => ({ fontScale: 1 }),
   Platform: {
     get OS() {
       return state.os;
@@ -98,7 +99,7 @@ describe("Compose availability guard", () => {
     const container = await render(<NativeSegmentedControl {...props} />);
     expect(
       JSON.parse(container.firstElementChild?.getAttribute("data-fallback") ?? "null"),
-    ).toEqual(JSON.parse(JSON.stringify(props)));
+    ).toEqual({ ...JSON.parse(JSON.stringify(props)), stacked: false });
     expect(state.imports).toBe(0);
   });
   it("keeps non-Android platforms on the fallback", async () => {
@@ -122,7 +123,7 @@ describe("Compose availability guard", () => {
     const container = await render(<NativeSegmentedControl {...fallbackProps} />);
     expect(
       JSON.parse(container.firstElementChild?.getAttribute("data-fallback") ?? "null"),
-    ).toEqual(JSON.parse(JSON.stringify(fallbackProps)));
+    ).toEqual({ ...JSON.parse(JSON.stringify(fallbackProps)), stacked: false });
     expect(state.imports).toBe(0);
   });
   it("keeps the fallback while loading and then renders Compose", async () => {
