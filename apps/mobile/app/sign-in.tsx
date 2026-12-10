@@ -377,7 +377,7 @@ export default function SignIn() {
           />
         </View>
       ) : (
-        <AppMark />
+        <AppMark size={72} />
       )}
       <Text
         accessibilityRole="header"

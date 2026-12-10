@@ -120,7 +120,7 @@ export function NativeActionButton({
           gap: icon && label ? 6 : undefined,
           alignItems: "center",
           justifyContent: "center",
-          alignSelf: stretches ? "stretch" : "flex-start",
+          alignSelf: stretches ? "stretch" : small || text ? "center" : "flex-start",
           backgroundColor: look.background,
           borderWidth: 0,
           // Busy keeps full strength: the spinner already says the button is working.

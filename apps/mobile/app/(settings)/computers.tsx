@@ -11,9 +11,10 @@ import { computerName, computerSizeLabel } from "@rakazo/i18n/computer-usage";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { InkRefreshControl } from "../../components/ui/ink-refresh-control";
 import { RowIcon } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { listUserDevices, removeUserDevice } from "../../lib/account/user-devices";
@@ -151,7 +152,9 @@ export default function ComputersSettings() {
         style={sideInsets}
         contentContainerStyle={[styles.content, isEmpty && styles.contentFill]}
         contentInsetAdjustmentBehavior="automatic"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+        refreshControl={
+          <InkRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />
+        }
       >
         {cloudComputers.length ? (
           <SettingsGroup label={t`Cloud computers`}>{cloudComputers.map(cloudRow)}</SettingsGroup>

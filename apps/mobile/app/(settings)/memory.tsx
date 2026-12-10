@@ -2,9 +2,10 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { InkRefreshControl } from "../../components/ui/ink-refresh-control";
 import { RowTile } from "../../components/ui/row-accessories";
 import {
   EmptyState,
@@ -52,7 +53,7 @@ export default function MemoryScreen() {
         style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+        refreshControl={<InkRefreshControl refreshing={refreshing} onRefresh={refresh} />}
       >
         {!notes && !error ? <SkeletonList rows={3} tile detail /> : null}
         {notes?.length === 0 ? (

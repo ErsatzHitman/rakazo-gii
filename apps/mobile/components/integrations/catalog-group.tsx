@@ -53,13 +53,14 @@ export function CatalogGroup({
 }
 
 /**
- * One row of a `CatalogGroup`: its tile, a title, an optional one-line detail, and what it ends
- * with. With `onPress` the whole row is the button and highlights under the finger.
+ * One row of a `CatalogGroup`: its tile, a title, an optional detail (one line, or `detailLines`),
+ * and what it ends with. With `onPress` the whole row is the button and highlights under the finger.
  */
 export function CatalogRow({
   leading,
   title,
   detail,
+  detailLines = 1,
   trailing,
   onPress,
   testID,
@@ -69,6 +70,7 @@ export function CatalogRow({
   leading: ReactNode;
   title: string;
   detail?: string | null;
+  detailLines?: number;
   trailing?: ReactNode;
   onPress?: () => void;
   testID?: string;
@@ -84,7 +86,7 @@ export function CatalogRow({
           {title}
         </Text>
         {detail ? (
-          <Text numberOfLines={1} style={styles.secondary}>
+          <Text numberOfLines={detailLines} style={styles.secondary}>
             {detail}
           </Text>
         ) : null}

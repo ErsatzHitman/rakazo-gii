@@ -58,12 +58,13 @@ export function readableItem(item: BotSecretMetadata): VaultItem | null {
     : null;
 }
 
-/** The muted line under an item's title, the same as on web; an unreadable one shows its site. */
+/** The muted lines under an item's title, one value per line; an unreadable item shows its site. */
 export function vaultItemSubtitle(item: BotSecretMetadata): string {
   if (!item.auth) return item.origin;
   return sharedSubtitle(item, {
     apiKey: t`API key`,
     expires: (date) => t`Expires ${date}`,
+    separator: "\n",
   });
 }
 

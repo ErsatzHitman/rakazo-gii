@@ -167,6 +167,7 @@ export default function SkillsScreen() {
                 leading={<RowTile symbol={SKILL_SYMBOL} />}
                 title={skill.name}
                 detail={skill.description}
+                detailLines={2}
                 trailing={skill.organization ? organizationTrailing : <Chevron />}
               />
             ))}
@@ -240,6 +241,7 @@ export default function SkillsScreen() {
                   }
                   title={entry.displayName}
                   detail={entry.description}
+                  detailLines={2}
                   trailing={
                     installed.has(entry.installedSource) ? (
                       <Text style={styles.added}>{t`Added`}</Text>

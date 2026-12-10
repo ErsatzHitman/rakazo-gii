@@ -2,10 +2,10 @@ import { Image, StyleSheet } from "react-native";
 import appMark from "../../assets/app-mark.png";
 import { native, useThemedStyles } from "../../lib/native/native";
 
-const MARK = 60;
+const DEFAULT_SIZE = 60;
 
-/** The app icon as the home screen shows it, for the about footer. */
-export function AppMark() {
+/** The app icon as the home screen shows it: the about footer, and the sign-in hero larger. */
+export function AppMark({ size = DEFAULT_SIZE }: { size?: number }) {
   const styles = useThemedStyles(createAppMarkStyles);
   return (
     <Image
@@ -13,7 +13,7 @@ export function AppMark() {
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       source={appMark}
-      style={styles.icon}
+      style={[styles.icon, { width: size, height: size, borderRadius: size * 0.225 }]}
     />
   );
 }
@@ -21,10 +21,7 @@ export function AppMark() {
 function createAppMarkStyles() {
   return StyleSheet.create({
     icon: {
-      width: MARK,
-      height: MARK,
       // The iOS icon mask: about 22% corners on the continuous curve.
-      borderRadius: MARK * 0.225,
       borderCurve: "continuous",
       // Keeps the icon's dark edge from melting into a dark page.
       borderWidth: StyleSheet.hairlineWidth,

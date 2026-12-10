@@ -1,12 +1,13 @@
 import { MenuView } from "@expo/ui/community/menu";
 import { typeScale } from "@rakazo/ui-tokens";
-import type { ReactElement } from "react";
-import { cloneElement, useState } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { cloneElement, useContext, useState } from "react";
 import type { ViewProps } from "react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { shape } from "../../lib/appearance/shape";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
+import { LeadingWidthContext, ROW_GAP } from "../settings/leading-width";
 import { Chevron } from "./row-accessories";
 
 export type MenuPickerChoice = {
@@ -91,7 +92,8 @@ const menuStyles = StyleSheet.create({
 
 /**
  * A list row that opens a native menu of choices; the current one carries the system checkmark.
- * With `onPress` it pushes a list instead, for choices too many for a menu.
+ * With `onPress` it pushes a list instead, for choices too many for a menu. A `leading` mark
+ * sits in the same column as a `SettingsRow`'s, so the rows of a group line up.
  */
 export function MenuPicker({
   label,
@@ -105,6 +107,7 @@ export function MenuPicker({
   plain = false,
   showLabel = true,
   disabled = false,
+  leading,
 }: {
   label: string;
   choices: readonly MenuPickerChoice[];
@@ -117,9 +120,11 @@ export function MenuPicker({
   plain?: boolean;
   showLabel?: boolean;
   disabled?: boolean;
+  leading?: ReactNode;
 }) {
   const styles = useThemedStyles(createStyles);
-  const rowStyle = [styles.row, plain && styles.plainRow];
+  const leadingWidth = useContext(LeadingWidthContext);
+  const rowStyle = [styles.row, plain && styles.plainRow, leading ? styles.ledRow : null];
   const current =
     choices.find((choice) => choice.key === value)?.label ?? placeholder ?? choices[0]?.label ?? "";
   const row = {
@@ -130,6 +135,7 @@ export function MenuPicker({
   } as const;
   const content = (
     <>
+      {leading ? <View style={[styles.leading, { minWidth: leadingWidth }]}>{leading}</View> : null}
       {showLabel ? <Text style={[styles.label, plain && styles.plainText]}>{label}</Text> : null}
       <Text
         numberOfLines={1}
@@ -186,6 +192,8 @@ function createStyles() {
       gap: 8,
     },
     plainRow: { paddingHorizontal: 0, minHeight: 44 },
+    ledRow: { gap: ROW_GAP },
+    leading: { alignItems: "center", justifyContent: "center" },
     divider: {
       borderTopWidth: StyleSheet.hairlineWidth * 2,
       borderTopColor: native.separator,
@@ -198,7 +206,7 @@ function createStyles() {
       flex: 1,
       color: native.secondaryLabel,
       textAlign: "right",
-      ...typeScale.body,
+      ...typeScale.secondary,
     },
     plainText: { color: native.label, ...typeScale.secondary, fontWeight: "500" },
     leadingValue: { textAlign: "left" },

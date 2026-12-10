@@ -37,6 +37,7 @@ export function createIntegrationsStyles() {
     /** A row inside a group: tile, title and detail, then its trailing action or state. */
     row: {
       ...shape.row,
+      minHeight: 64,
       paddingVertical: 10,
       flexDirection: "row",
       alignItems: "center",

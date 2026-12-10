@@ -28,6 +28,7 @@ vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({ destructive: "#f00" }) }));
 vi.mock("../native/native", () => ({
   native: { groupedPage: "#fff", secondaryLabel: "#888" },
+  useMobileTokens: () => ({ foreground: "ink", glassFill: "glass", mutedForeground: "muted" }),
   useThemedStyles: (create: () => unknown) => create(),
 }));
 vi.mock("../api/api", () => ({

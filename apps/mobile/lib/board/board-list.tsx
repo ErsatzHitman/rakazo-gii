@@ -8,7 +8,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Platform,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -17,6 +16,7 @@ import {
 } from "react-native";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { useStackedSettings } from "../../components/settings/settings-group";
+import { InkRefreshControl } from "../../components/ui/ink-refresh-control";
 import { PressableScale } from "../../components/ui/pressable-scale";
 import type { ResolvedAppearance } from "../appearance/appearance";
 import { shape } from "../appearance/shape";
@@ -73,7 +73,7 @@ export function BoardList({
       contentContainerStyle={[styles.content, stacked && styles.compactContent]}
       contentInsetAdjustmentBehavior="automatic"
       refreshControl={
-        <RefreshControl
+        <InkRefreshControl
           refreshing={refreshing}
           onRefresh={() => {
             setRefreshing(true);

@@ -108,6 +108,7 @@ export default function WalletSettings() {
                 title={provider.name}
                 value={status.status === "connecting" ? status.userCode : t`Connected`}
                 valueEmphasis={status.status === "connecting"}
+                valueTone={status.status === "connecting" ? undefined : "success"}
               />
             )}
             {status.status === "connecting" ? (

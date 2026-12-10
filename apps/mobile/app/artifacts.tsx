@@ -17,13 +17,13 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
+import { InkRefreshControl } from "../components/ui/ink-refresh-control";
 import { PressableScale } from "../components/ui/pressable-scale";
 import type { RowSymbol } from "../components/ui/row-accessories";
 import { Chevron, RowTile } from "../components/ui/row-accessories";
@@ -388,11 +388,7 @@ export default function ArtifactsScreen() {
         ItemSeparatorComponent={ArtifactSeparator}
         indicatorStyle="default"
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void refresh()}
-            tintColor={native.secondaryLabel}
-          />
+          <InkRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />
         }
         onEndReachedThreshold={0.4}
         onEndReached={() => void loadMore()}

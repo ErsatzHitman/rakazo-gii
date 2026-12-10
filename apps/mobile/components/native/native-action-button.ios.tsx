@@ -90,7 +90,7 @@ export function NativeActionButton({
       style={[
         stretches
           ? { alignSelf: "stretch", minHeight: small ? undefined : 48 }
-          : { alignSelf: "flex-start" },
+          : { alignSelf: small || variant ? "center" : "flex-start" },
         style,
       ]}
     >

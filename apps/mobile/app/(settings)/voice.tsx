@@ -703,6 +703,7 @@ export default function VoiceSettings() {
             <MenuPicker
               key="provider"
               label={t`Provider`}
+              leading={<RowIcon ios="waveform" android="pulse-outline" />}
               disabled={pending !== null || !deviceVoiceReady}
               choices={providerChoices}
               value={deviceVoice ? DEVICE_CHOICE : provider}
@@ -715,6 +716,7 @@ export default function VoiceSettings() {
               <MenuPicker
                 key="voice"
                 label={t`Voice`}
+                leading={<RowIcon ios="person.wave.2" android="person-outline" />}
                 disabled={pending !== null}
                 choices={voices.map((voice) => ({ key: voice.id, label: voice.label }))}
                 value={voiceId}
@@ -725,6 +727,7 @@ export default function VoiceSettings() {
               <MenuPicker
                 key="speech-model"
                 label={t`Speech model`}
+                leading={<RowIcon ios="cpu" android="hardware-chip-outline" />}
                 disabled={pending !== null}
                 choices={[
                   { key: "", label: t`Default` },
@@ -747,7 +750,7 @@ export default function VoiceSettings() {
                 dimmed={pending !== null}
                 disabled={pending !== null}
                 onPress={() => void testVoice()}
-                trailing={<RowIcon ios="play.circle" android="play-circle-outline" />}
+                leading={<RowIcon ios="play.circle" android="play-circle-outline" />}
               />
             ) : null}
           </SettingsGroup>

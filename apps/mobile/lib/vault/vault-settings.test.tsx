@@ -855,7 +855,7 @@ it("opens an item's detail on tap, and edits it from there or from its menu", as
     title: "Renamed",
     note: "",
   });
-  expect(rows()[0]).toBe("Renamed: API key · api.github.com");
+  expect(rows()[0]).toBe("Renamed: API key\napi.github.com");
 
   await act(async () => button("Edit", menu("netbird-key"))!.click());
   expect(container.querySelector('dialog[aria-label="Edit variable netbird-key"]')).not.toBeNull();

@@ -1,6 +1,6 @@
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ReactElement, ReactNode } from "react";
-import { Children, createContext, Fragment, isValidElement, useContext } from "react";
+import { Children, Fragment, isValidElement, useContext } from "react";
 import type { PressableProps, TextInputProps } from "react-native";
 import {
   Platform,
@@ -19,12 +19,8 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeSwitch } from "../native/native-switch";
 import { PressableScale } from "../ui/pressable-scale";
 import { Chevron } from "../ui/row-accessories";
+import { LEADING_COLUMN, LeadingWidthContext, ROW_GAP } from "./leading-width";
 
-/** The column a row's leading mark sits in, so icons (`RowIcon`) line up down a group. */
-const LEADING_COLUMN = 28;
-/** Width of the leading column of the group being drawn; a group with 40pt tiles widens it. */
-const LeadingWidthContext = createContext(LEADING_COLUMN);
-const ROW_GAP = 12;
 const COMPACT_INSET = 12;
 const COMPACT_GAP = 8;
 
@@ -150,6 +146,8 @@ type SettingsRowProps = Omit<PressableProps, "children" | "style"> & {
   trailing?: ReactNode;
   /** The value reads in the primary label colour at a heavier weight, for what the row is about. */
   valueEmphasis?: boolean;
+  /** The value reads in the success colour, for a state that is working. */
+  valueTone?: "success";
 };
 
 function RowLeading({ leading }: { leading?: ReactNode }) {
@@ -171,6 +169,7 @@ function RowContent({
   leading,
   trailing,
   valueEmphasis,
+  valueTone,
 }: SettingsRowProps) {
   const styles = useThemedStyles(createSettingsStyles);
   const stacked = useStackedSettings();
@@ -183,6 +182,7 @@ function RowContent({
             styles.value,
             !stacked && styles.inlineValue,
             valueEmphasis && styles.valueEmphasis,
+            valueTone === "success" && styles.valueSuccess,
           ]}
         >
           {value}
@@ -255,6 +255,7 @@ export function SettingsRow({
   leading,
   trailing,
   valueEmphasis,
+  valueTone,
   ...props
 }: SettingsRowProps) {
   const styles = useThemedStyles(createSettingsStyles);
@@ -271,6 +272,7 @@ export function SettingsRow({
       trailing={trailing}
       value={value}
       valueEmphasis={valueEmphasis}
+      valueTone={valueTone}
     />
   );
   if (!props.onPress) {
@@ -316,6 +318,7 @@ export function CardRow({
   leading,
   trailing,
   valueEmphasis,
+  valueTone,
   ...props
 }: SettingsRowProps) {
   const styles = useThemedStyles(createSettingsStyles);
@@ -338,6 +341,7 @@ export function CardRow({
       trailing={trailing}
       value={value}
       valueEmphasis={valueEmphasis}
+      valueTone={valueTone}
     />
   );
   if (!props.onPress) {
@@ -453,9 +457,10 @@ function createSettingsStyles() {
     tinted: { color: tokens.link },
     value: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.secondary },
     valueEmphasis: { color: native.label, fontWeight: fontWeight.semibold },
+    valueSuccess: { color: tokens.success },
     // A long value truncates instead of pushing the title out of the row.
     inlineValue: { maxWidth: "60%" },
     pressed: { backgroundColor: native.fillPressed },
-    dimmed: { opacity: 0.45 },
+    dimmed: { opacity: 0.6 },
   });
 }
