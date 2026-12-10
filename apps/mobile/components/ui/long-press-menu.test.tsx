@@ -5,7 +5,13 @@ import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
 import { LongPressMenu } from "./long-press-menu";
 
-const state = vi.hoisted(() => ({ os: "android", show: vi.fn() }));
+const state = vi.hoisted(() => ({
+  os: "android",
+  show: vi.fn(),
+  layout: undefined as
+    | ((event: { nativeEvent: { layout: { width: number } } }) => void)
+    | undefined,
+}));
 
 vi.mock("react-native", () => ({
   Platform: {
@@ -13,6 +19,24 @@ vi.mock("react-native", () => ({
       return state.os;
     },
   },
+  View: ({
+    children,
+    style,
+    onLayout,
+  }: {
+    children: ReactNode;
+    style?: { width?: number };
+    onLayout?: (event: { nativeEvent: { layout: { width: number } } }) => void;
+  }) => (
+    <div
+      data-width={style?.width}
+      ref={(node) => {
+        if (node && onLayout) state.layout = onLayout;
+      }}
+    >
+      {children}
+    </div>
+  ),
 }));
 vi.mock("@expo/ui/community/menu", () => ({
   MenuView: ({
@@ -46,7 +70,7 @@ function render() {
       <LongPressMenu actions={[]} onPressAction={() => {}}>
         {(handler) => {
           onLongPress = handler;
-          return <span />;
+          return <span data-row />;
         }}
       </LongPressMenu>,
     ),
@@ -67,4 +91,13 @@ it("lets an Android row open the menu, since the row claims the long press", () 
 it("leaves iOS rows to the native context menu", () => {
   state.os = "ios";
   expect(render()).toBeUndefined();
+});
+
+it("gives an Android row the width of its list, not of its content", () => {
+  state.os = "android";
+  render();
+  act(() => state.layout?.({ nativeEvent: { layout: { width: 360 } } }));
+  expect(container.querySelector("[data-row]")?.parentElement?.getAttribute("data-width")).toBe(
+    "360",
+  );
 });

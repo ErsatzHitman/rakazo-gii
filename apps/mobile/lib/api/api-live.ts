@@ -150,6 +150,25 @@ export async function askPage(
 const threadEventFrame = (json: ThreadEvent) =>
   json.type && json.type !== "heartbeat" ? json : null;
 
+/** An error event ends the stream with a status, like an HTTP failure before it opened. */
+function streamError(procedure: string, data: string): Error {
+  let status: unknown;
+  let code: unknown;
+  try {
+    ({ status, code } =
+      (JSON.parse(data) as { json?: { status?: unknown; code?: unknown } }).json ?? {});
+  } catch {
+    // A malformed error frame still ends the stream, without a status.
+  }
+  return Object.defineProperties(
+    new Error(`rpc ${procedure} failed (${typeof status === "number" ? status : "stream error"})`),
+    {
+      status: { value: typeof status === "number" ? status : undefined },
+      code: { value: typeof code === "string" ? code : undefined },
+    },
+  );
+}
+
 async function subscribeRpcEvents<Event = ThreadEvent>(
   procedure: string,
   input: Record<string, unknown>,
@@ -214,13 +233,14 @@ async function subscribeRpcEvents<Event = ThreadEvent>(
       scratch.set(bytes, used);
       used = required;
     };
-    const emitFrame = (bytes: Uint8Array) => {
-      const data = decoder
-        .decode(bytes)
-        .split("\n")
+    /** Delivers one frame; returns the error the server ended the stream with, if any. */
+    const emitFrame = (bytes: Uint8Array): Error | undefined => {
+      const lines = decoder.decode(bytes).split("\n");
+      const data = lines
         .filter((line) => line.startsWith("data:"))
         .map((line) => line.slice(5).trim())
         .join("");
+      if (lines.some((line) => line.trim() === "event: error")) return streamError(procedure, data);
       if (!data || data === "[DONE]") return;
       try {
         const parsed = JSON.parse(data) as { json?: ThreadEvent; error?: { message?: string } };
@@ -274,7 +294,8 @@ async function subscribeRpcEvents<Event = ThreadEvent>(
             appendFrameBytes(frame);
             frame = scratch!.subarray(0, used);
           }
-          emitFrame(frame);
+          const failure = emitFrame(frame);
+          if (failure) throw failure;
           used = 0;
           previousLf = false;
           start = index + 1;

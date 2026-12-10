@@ -1,5 +1,6 @@
 import type { PluginMarketplaceCatalog, PluginMarketplaceEntry } from "@rakazo/contracts";
 import { comparePlugins, matchesPluginQuery, pluginCategory } from "@rakazo/core";
+import { bestEffort, getLogger } from "@rakazo/logging";
 import { z } from "zod";
 import type { PluginCompleteness, PluginTextReader } from "./plugin-connectors.js";
 import {
@@ -305,7 +306,7 @@ export function createPluginMarketplace(read: PluginTextReader = readPublicPlugi
     if (cached && cached.expires > Date.now()) return cached.data;
     // An expired catalog is still served while a fresh one loads, so browsing never waits on GitHub twice.
     if (cached) {
-      void refresh(registry).catch(() => undefined);
+      void bestEffort("refresh plugin registry", refresh(registry));
       return cached.data;
     }
     return refresh(registry);
@@ -347,7 +348,11 @@ export function createPluginMarketplace(read: PluginTextReader = readPublicPlugi
         if (result.status === "fulfilled") {
           entries.push(...result.value.entries);
           skippedEntries += result.value.skipped;
-        } else unavailableRegistries.push(REGISTRIES[i]!.name);
+        } else {
+          const registry = REGISTRIES[i]!.name;
+          getLogger().warn("plugin registry unavailable", { registry, error: result.reason });
+          unavailableRegistries.push(registry);
+        }
       }
       const now = Date.now();
       return {

@@ -138,7 +138,7 @@ export default function PagesScreen() {
   const rest = listed.items.filter((page) => !page.pinned);
   const displayedProblem = problem ?? (listed.paginationFailed ? t`Could not load pages.` : null);
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic">
+    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
       {displayedProblem ? (
         <Text accessibilityRole="alert" style={[styles.problem, { color: tokens.destructive }]}>
           {displayedProblem}
@@ -164,5 +164,6 @@ export default function PagesScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   message: { fontSize: 15, textAlign: "center" },
-  problem: { paddingHorizontal: 20, paddingTop: 12, fontSize: 13 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  problem: { paddingHorizontal: 16, fontSize: 13 },
 });

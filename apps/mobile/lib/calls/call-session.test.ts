@@ -6,6 +6,7 @@ import {
   callIdFromClientNonce,
   ensureAiDataConsent,
   INTERIM_BARGE_IN_MS,
+  resolvePersonaColorDef,
 } from "@rakazo/core";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred, flush } from "@rakazo/core/test-async";
@@ -3125,6 +3126,25 @@ describe("mobile call on a session change", () => {
       ["threads/send", "space-a"],
       ["threads/endCall", "space-a"],
     ]);
+  });
+
+  it("names the bot on the call's speech so the voice bar shows who is talking", async () => {
+    const fake = fakes();
+    vi.mocked(speakText).mockResolvedValue(true);
+    const { speak: _speak, ...deps } = fake.deps;
+    startCall({ botId: "bot-1", botName: "Ada", botColor: "" }, deps);
+    await flush();
+    fake.say("hello");
+    await flush();
+    fake.replyWith("reply-1", "Hello back", "run-1");
+    await flush();
+
+    expect(speakText).toHaveBeenCalledWith(
+      "Hello back",
+      expect.objectContaining({
+        speaker: { name: "Ada", color: resolvePersonaColorDef("bot-1", "").hex },
+      }),
+    );
   });
 });
 

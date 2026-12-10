@@ -1,3 +1,4 @@
+import { getLogger } from "@rakazo/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPluginMarketplace, parsePluginMarketplace } from "./plugin-marketplace.js";
 
@@ -325,6 +326,17 @@ describe("marketplace service", () => {
     const { entries, skippedEntries } = await createPluginMarketplace(read).catalog("");
     expect(entries.map((entry) => entry.name)).toEqual(["lookalike"]);
     expect(skippedEntries).toBe(4);
+  });
+  it("logs why a registry could not be read", async () => {
+    const warn = vi.spyOn(getLogger(), "warn");
+    const failure = new Error("private diagnostic");
+    await createPluginMarketplace(async () => {
+      throw failure;
+    }).catalog("");
+    expect(warn).toHaveBeenCalledWith("plugin registry unavailable", {
+      registry: "Cursor",
+      error: failure,
+    });
   });
   it("returns explicit unavailability without leaking provider errors", async () => {
     const service = createPluginMarketplace(async () => {
