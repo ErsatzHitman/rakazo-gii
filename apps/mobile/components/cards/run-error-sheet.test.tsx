@@ -20,7 +20,7 @@ vi.mock("../../lib/native/haptics", () => ({
 const viewProps = vi.hoisted(() => [] as { style?: unknown; accessibilityRole?: string }[]);
 vi.mock("react-native", () => ({
   useWindowDimensions: () => ({ width: 402, fontScale: 1 }),
-  StyleSheet: { create: (styles: unknown) => styles },
+  StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 0.5 },
   Pressable: ({
     children,
     onPress,
@@ -57,7 +57,7 @@ vi.mock("../../lib/api/verified-scope", () => ({
 vi.mock("../../lib/thread/saved-chats", () => ({ liveSavedChatsScope: async () => null }));
 vi.mock("../../lib/native/native", () => ({
   native: { fill: "native-fill" },
-  useMobileTokens: () => ({ card: "token-card" }),
+  useMobileTokens: () => ({ border: "token-border", card: "token-card" }),
   useResolvedAppearance: () => "light",
 }));
 
@@ -261,12 +261,12 @@ it("says the last loaded messages stay on screen when a refresh fails", () => {
   ).toBe("");
 });
 
-it("draws the error notice as a filled card without an outline", () => {
+it("separates the inline error notice from the preceding messages with a hairline", () => {
   viewProps.length = 0;
   mount(createElement(ThreadErrorNotice, { error: "Run failed", summary: null }));
   const card = viewProps.find((props) => props.accessibilityRole === "alert");
   const style = Object.assign({}, ...[card?.style].flat(2));
-  expect(style.backgroundColor).toBe("native-fill");
-  expect(style).not.toHaveProperty("borderWidth");
-  expect(style).not.toHaveProperty("borderColor");
+  expect(style.borderTopWidth).toBe(0.5);
+  expect(style.borderColor).toBe("token-border");
+  expect(style.backgroundColor).toBeUndefined();
 });

@@ -2,7 +2,7 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useDateLocale } from "../../lib/i18n/i18n";
-import { native, useMobileTokens } from "../../lib/native/native";
+import { useMobileTokens } from "../../lib/native/native";
 import { RunErrorAction, RunErrorTextAction } from "../cards/run-error-actions";
 import { NativeSymbol } from "../native/native-symbol";
 
@@ -44,7 +44,7 @@ export function ThreadErrorNotice({
     <View
       accessibilityRole="alert"
       accessibilityLiveRegion="assertive"
-      style={[styles.card, { backgroundColor: native.fill }]}
+      style={[styles.card, { borderColor: tokens.border }]}
     >
       <View style={styles.header}>
         <View
@@ -105,9 +105,8 @@ export function ThreadFetchErrorNotice({
 }
 
 const styles = StyleSheet.create({
-  // Fill only: cards in the thread read by tone, without an outline.
-  card: { borderRadius: 18, padding: 16, marginTop: 12, gap: 6 },
+  card: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 12, marginTop: 12, gap: 4 },
   header: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
   headline: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: "600" },
-  body: { marginLeft: 26, gap: 12 },
+  body: { gap: 4, alignItems: "flex-start" },
 });

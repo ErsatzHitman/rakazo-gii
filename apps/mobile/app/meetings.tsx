@@ -16,6 +16,7 @@ import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
 import { useDateLocale } from "../lib/i18n/i18n";
+import { groupedPageContent } from "../lib/layout/adaptive-layout";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useThemedStyles } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
@@ -91,11 +92,11 @@ export default function MeetingsScreen() {
             onPress={() => join.run(url.trim())}
           />
         </View>
-      ) : list.isFetching ? (
+      ) : list.isFetching && !list.data ? (
         <View accessible accessibilityLabel={t`Loading meetings…`} accessibilityRole="progressbar">
           <LoadingState inline />
         </View>
-      ) : list.data || !botId ? (
+      ) : !list.data?.meetings.length && (list.data || !botId) ? (
         <EmptyState
           symbol={{ ios: "video", android: "videocam-outline" }}
           title={t`Meeting joins are unavailable.`}
@@ -113,7 +114,12 @@ export default function MeetingsScreen() {
         </Text>
       ) : null}
       {!list.error && list.data?.meetings.length ? (
-        <SettingsGroup accessibilityLabel={t`Recent meetings`}>
+        <SettingsGroup
+          plain
+          label={t`Recent meetings`}
+          accessibilityLabel={t`Recent meetings`}
+          footer={list.data.enabled ? undefined : t`Meeting joins are unavailable.`}
+        >
           {list.data.meetings.map((meeting) => {
             const canRead = meeting.transcriptAvailable;
             const canLeave = canLeaveMeeting(meeting.status);
@@ -178,9 +184,9 @@ export default function MeetingsScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
     // The link field and the button that joins it read as one step.
-    join: { gap: 16 },
+    join: { gap: 8 },
     error: { color: mobileTokens().destructive, paddingHorizontal: 16 },
   });
 }

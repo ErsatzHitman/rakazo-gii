@@ -103,7 +103,7 @@ export function SocialSignInButtons({
           style={dimOnPress({
             alignSelf: "center",
             maxWidth: "100%",
-            minHeight: 44,
+            minHeight: 48,
             justifyContent: "center",
             marginTop: 8,
             opacity: disabled ? 0.45 : 1,

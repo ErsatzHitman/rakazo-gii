@@ -81,8 +81,6 @@ function VoiceControlButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      // A 44-point tap target around the 34-point circle.
-      hitSlop={5}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
@@ -115,9 +113,9 @@ function createStyles() {
     },
     name: { flexGrow: 1, flexShrink: 1, fontSize: 13, fontWeight: "600" },
     button: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
+      width: 48,
+      height: 48,
+      borderRadius: 24,
       alignItems: "center",
       justifyContent: "center",
     },

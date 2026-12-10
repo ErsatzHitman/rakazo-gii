@@ -1,5 +1,7 @@
+import { typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { READABLE_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
 import { native } from "../../lib/native/native";
 
 export const LOGO_SIZE = 32;
@@ -10,7 +12,13 @@ export function createIntegrationsStyles() {
   return StyleSheet.create({
     connectionStatus: { flexDirection: "row", alignItems: "center", gap: 4 },
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 20, gap: 14 },
+    content: {
+      alignSelf: "center",
+      width: "100%",
+      maxWidth: READABLE_COLUMN_WIDTH,
+      padding: 16,
+      gap: 16,
+    },
     explanation: { color: native.secondaryLabel, fontSize: 14, lineHeight: 20 },
     section: { color: native.secondaryLabel, fontSize: 14, fontWeight: "600", marginTop: 2 },
     card: { padding: 16, borderRadius: 16, backgroundColor: native.fill, gap: 12 },
@@ -22,15 +30,15 @@ export function createIntegrationsStyles() {
       paddingHorizontal: 14,
       fontSize: 15,
     },
-    catalogGrid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-    catalogStack: { gap: 8 },
+    catalogGrid: { flexDirection: "row", flexWrap: "wrap", columnGap: 12 },
+    catalogStack: { gap: 0 },
     catalogCell: { flexGrow: 1, flexBasis: "47%", maxWidth: "49%" },
     row: {
       minHeight: 56,
-      paddingHorizontal: 12,
+      paddingHorizontal: 4,
       paddingVertical: 12,
-      borderRadius: 14,
-      backgroundColor: native.fill,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: native.separator,
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
@@ -54,11 +62,19 @@ export function createIntegrationsStyles() {
       backgroundColor: native.fillPressed,
     },
     grow: { flex: 1, gap: 3, minWidth: 0 },
-    title: { color: native.label, fontSize: 15, fontWeight: "600" },
-    secondary: { color: native.secondaryLabel, fontSize: 13 },
+    title: { color: native.label, ...typeScale.cardTitle },
+    secondary: { color: native.secondaryLabel, ...typeScale.caption },
     inlineLink: { color: native.label, fontSize: 13, textDecorationLine: "underline" },
+    chatLink: { minHeight: 48, alignSelf: "flex-start", justifyContent: "center" },
     pressed: { backgroundColor: native.fillPressed },
-    rowLink: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 10 },
+    rowLink: {
+      flex: 1,
+      minHeight: 48,
+      minWidth: 0,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+    },
     dimmed: { opacity: 0.6 },
     categoryRow: {
       flexDirection: "row",
@@ -72,7 +88,7 @@ export function createIntegrationsStyles() {
       alignItems: "center",
       justifyContent: "space-between",
     },
-    sectionTitle: { color: native.label, fontSize: 16, fontWeight: "600" },
+    sectionTitle: { color: native.label, ...typeScale.headline, flexShrink: 1 },
     accountActions: {
       flexDirection: "row",
       flexWrap: "wrap",
@@ -87,7 +103,7 @@ export function createIntegrationsStyles() {
     },
     accountLabel: {
       flex: 1,
-      minHeight: 36,
+      minHeight: 48,
       borderRadius: 10,
       backgroundColor: native.fillPressed,
       color: native.label,
@@ -104,9 +120,10 @@ export function createIntegrationsStyles() {
       gap: 12,
     },
     detailTitleRow: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10, minWidth: 0 },
-    backButton: { paddingVertical: 4 },
+    backButton: { minWidth: 48, minHeight: 48, justifyContent: "center" },
     detailTitle: { flex: 1, color: native.label, fontSize: 17, fontWeight: "600" },
     toolsToggle: {
+      minHeight: 48,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",

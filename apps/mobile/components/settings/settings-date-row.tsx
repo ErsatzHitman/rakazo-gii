@@ -22,7 +22,7 @@ export function SettingsDateRow({ title, day, minimumDay, onChange }: SettingsDa
   const shown = formatCalendarDay(day, dateLocale);
   return (
     <>
-      <SettingsRow title={title} value={shown} onPress={() => setOpen(true)} />
+      <SettingsRow title={title} value={shown} chevron="down" onPress={() => setOpen(true)} />
       {open ? (
         <Suspense fallback={null}>
           <ComposeDateDialog

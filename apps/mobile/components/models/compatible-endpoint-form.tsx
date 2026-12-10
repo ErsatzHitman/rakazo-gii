@@ -179,7 +179,7 @@ export function CompatibleEndpointForm({
               onPress={() => {
                 onSelectModel(probeModels[0] ?? "");
               }}
-              style={({ pressed }) => [pressed && styles.pressed]}
+              style={({ pressed }) => [styles.manualAction, pressed && styles.pressed]}
             >
               <Text style={styles.textAction}>{t`Use a found model`}</Text>
             </Pressable>

@@ -18,6 +18,7 @@ import { ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import { errorText } from "../lib/api/user-error";
+import { groupedPageContent } from "../lib/layout/adaptive-layout";
 import {
   native,
   useMobileTokens,
@@ -177,7 +178,7 @@ export default function SpaceMembersScreen() {
         ) : null}
         {!members && !error ? <SkeletonList rows={4} detail /> : null}
         {members ? (
-          <SettingsGroup accessibilityLabel={t`Members`}>
+          <SettingsGroup plain accessibilityLabel={t`Members`}>
             {members.members.map((member) => {
               const display = accountDisplay(member, member.email);
               const row = (
@@ -312,6 +313,6 @@ export default function SpaceMembersScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
   });
 }

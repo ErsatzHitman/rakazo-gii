@@ -5,7 +5,7 @@ import {
   font,
   foregroundStyle,
   frame,
-  lineLimit,
+  listRowBackground,
   multilineTextAlignment,
   refreshable,
   shapes,
@@ -70,16 +70,28 @@ export function BoardList({
           {section.tickets.map((ticket) => (
             <Menu
               key={ticket.id}
-              modifiers={[disabled(moving)]}
+              modifiers={[disabled(moving), listRowBackground(native.groupedPage)]}
               label={
                 <VStack
                   alignment="leading"
-                  spacing={2}
+                  spacing={4}
                   modifiers={[
-                    frame({ maxWidth: Number.POSITIVE_INFINITY, alignment: "leading" }),
+                    frame({
+                      minHeight: 44,
+                      maxWidth: Number.POSITIVE_INFINITY,
+                      alignment: "leading",
+                    }),
                     contentShape(shapes.rectangle()),
                   ]}
                 >
+                  <Text
+                    modifiers={[
+                      multilineTextAlignment("leading"),
+                      foregroundStyle(tokens.foreground),
+                    ]}
+                  >
+                    {ticket.title}
+                  </Text>
                   <Text
                     modifiers={[
                       font({ textStyle: "footnote" }),
@@ -87,15 +99,6 @@ export function BoardList({
                     ]}
                   >
                     {ticket.ref}
-                  </Text>
-                  <Text
-                    modifiers={[
-                      lineLimit(2),
-                      multilineTextAlignment("leading"),
-                      foregroundStyle(tokens.foreground),
-                    ]}
-                  >
-                    {ticket.title}
                   </Text>
                 </VStack>
               }

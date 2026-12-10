@@ -11,6 +11,7 @@ import {
 } from "../../components/settings/settings-group";
 import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { accountRpcQuery, formRead, queryClient, useSave } from "../../lib/query/query";
@@ -140,6 +141,6 @@ export default function WalletSettings() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  content: groupedPageContent,
   compactContent: { paddingHorizontal: 8 },
 });

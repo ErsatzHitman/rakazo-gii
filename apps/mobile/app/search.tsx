@@ -134,7 +134,7 @@ export default function SearchSheet() {
           accessibilityLabel={t`Close`}
           ios="xmark"
           android="close"
-          size={44}
+          size={Platform.OS === "ios" ? 44 : 48}
           color={tokens.foreground}
           fallbackStyle={{ backgroundColor: tokens.muted }}
           onPress={() => {
@@ -156,7 +156,7 @@ export default function SearchSheet() {
             autoFocus
             value={query}
             onChangeText={setQuery}
-            placeholder={t`Search`}
+            placeholder={t`Search this Space`}
             placeholderTextColor={tokens.mutedForeground}
             autoCorrect={false}
             autoCapitalize="none"
@@ -169,7 +169,6 @@ export default function SearchSheet() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t`Clear`}
-              hitSlop={8}
               onPress={() => {
                 setQuery("");
                 field.current?.focus();
@@ -217,19 +216,16 @@ export default function SearchSheet() {
             style={({ pressed }) => [styles.row, pressed && styles.pressed]}
           >
             <View style={styles.neutralAvatar}>
-              <NativeSymbol {...kindIcons[item.kind]} color={tokens.mutedForeground} size={24} />
+              <NativeSymbol {...kindIcons[item.kind]} color={tokens.mutedForeground} size={20} />
             </View>
             <View style={styles.body}>
-              <View style={styles.rowTop}>
-                <Text numberOfLines={1} style={styles.name}>
-                  {item.title}
+              <Text style={styles.name}>{item.title}</Text>
+              <Text style={styles.kind}>{item.label}</Text>
+              {item.preview ? (
+                <Text numberOfLines={2} style={styles.preview}>
+                  {item.preview}
                 </Text>
-                <Text style={styles.time}>{item.label}</Text>
-              </View>
-              {/* Two lines, so the matched words fit after the text before them. */}
-              <Text numberOfLines={2} style={styles.preview}>
-                {item.preview}
-              </Text>
+              ) : null}
             </View>
           </Pressable>
         )}
@@ -242,19 +238,19 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    top: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 },
+    top: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
     fieldPill: {
       flex: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      borderRadius: 22,
+      borderRadius: 16,
       paddingHorizontal: 12,
       backgroundColor: tokens.muted,
     },
     field: {
       flex: 1,
-      minHeight: 44,
+      minHeight: Platform.OS === "ios" ? 44 : 48,
       paddingVertical: 10,
       color: native.label,
       fontSize: 17,
@@ -262,31 +258,28 @@ function createStyles() {
     },
     row: {
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "flex-start",
       paddingHorizontal: 16,
-      paddingVertical: 10,
+      paddingVertical: 12,
       gap: 12,
     },
     pressed: { opacity: 0.55 },
-    clear: { minWidth: 32, minHeight: 44, alignItems: "center", justifyContent: "center" },
+    clear: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
     neutralAvatar: {
-      width: 54,
-      height: 54,
-      borderRadius: 27,
+      width: 36,
+      height: 36,
+      borderRadius: 10,
       backgroundColor: tokens.muted,
       alignItems: "center",
       justifyContent: "center",
     },
     body: { flex: 1, minWidth: 0, gap: 2 },
-    rowTop: { flexDirection: "row", alignItems: "center", gap: 8 },
-    // Result rows match the inbox rows.
     name: {
-      flex: 1,
       color: native.label,
       ...typeScale.cardTitle,
       writingDirection: "auto",
     },
-    time: { color: native.secondaryLabel, ...typeScale.caption },
+    kind: { color: native.secondaryLabel, ...typeScale.caption },
     preview: {
       color: native.secondaryLabel,
       ...typeScale.secondary,

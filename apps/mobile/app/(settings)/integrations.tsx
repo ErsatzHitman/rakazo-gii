@@ -73,8 +73,8 @@ export default function Integrations() {
   const { t } = useLingui();
   const focused = useIsFocused();
   useLiveStream(focused);
-  const { width } = useWindowDimensions();
-  const catalogColumns = width >= 480 ? 2 : 1;
+  const { width, fontScale } = useWindowDimensions();
+  const catalogColumns = width >= 640 && fontScale <= 1.2 ? 2 : 1;
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(CONNECTION_CATALOG_PAGE_SIZE);
   const [category, setCategory] = useState("");
@@ -376,23 +376,21 @@ export default function Integrations() {
       <>
         <ConnectorIcon logo={item.logo} name={label} size={LOGO_SIZE} />
         <View style={styles.grow}>
-          <Text numberOfLines={1} style={styles.title}>
-            {label}
-          </Text>
+          <Text style={styles.title}>{label}</Text>
           {catalogItemAccounts(connections, item).some((row) => row.organization) ? (
             <Text style={styles.secondary}>{t`Organization`}</Text>
           ) : null}
           {item.chatApp && !connected ? (
-            <Text style={styles.secondary}>
-              {t`Tools for your bot.`}{" "}
-              <Text
+            <>
+              <Text style={styles.secondary}>{t`Tools for your bot.`}</Text>
+              <Pressable
                 accessibilityRole="link"
                 onPress={() => router.push("/messaging")}
-                style={styles.inlineLink}
+                style={dimOnPress(styles.chatLink)}
               >
-                {t`Chat from ${ph({ name: label })}`}
-              </Text>
-            </Text>
+                <Text style={styles.inlineLink}>{t`Chat from ${ph({ name: label })}`}</Text>
+              </Pressable>
+            </>
           ) : null}
         </View>
         {renderCatalogActions(item, label)}
@@ -592,9 +590,7 @@ export default function Integrations() {
                   .map((preset) => (
                     <View key={preset.id} style={styles.row}>
                       <ConnectorIcon name={preset.name} size={LOGO_SIZE} />
-                      <Text numberOfLines={1} style={[styles.title, styles.grow]}>
-                        {preset.name}
-                      </Text>
+                      <Text style={[styles.title, styles.grow]}>{preset.name}</Text>
                       {preset.url && addedEndpoints.has(preset.url) ? (
                         <Text style={styles.secondary}>{t`Added`}</Text>
                       ) : (
@@ -635,9 +631,7 @@ export default function Integrations() {
                             >
                               <ConnectorIcon logo={item?.logo} name={tile.label} size={LOGO_SIZE} />
                               <View style={styles.grow}>
-                                <Text numberOfLines={1} style={styles.title}>
-                                  {tile.label}
-                                </Text>
+                                <Text style={styles.title}>{tile.label}</Text>
                                 {disabled ? (
                                   <Text style={styles.secondary}>
                                     {t`Not in the plugin catalog`}

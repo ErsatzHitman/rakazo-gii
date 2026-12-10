@@ -14,6 +14,7 @@ import { ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { useLiveStream } from "../../../lib/api/roster-signals";
 import { errorText } from "../../../lib/api/user-error";
 import { mobileTokens } from "../../../lib/appearance/appearance";
+import { groupedPageContent } from "../../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../../lib/native/native";
 import { useSave } from "../../../lib/query/query";
@@ -217,7 +218,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
     error: { color: tokens.destructive, fontSize: 14 },
   });
 }

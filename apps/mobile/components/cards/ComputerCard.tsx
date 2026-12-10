@@ -134,7 +134,7 @@ export function ComputerCard({
           accessibilityRole="button"
           accessibilityState={{ expanded }}
           onPress={() => setExpanded((value) => !value)}
-          style={dimOnPress()}
+          style={dimOnPress({ minHeight: 48, justifyContent: "center" })}
         >
           {header}
         </Pressable>

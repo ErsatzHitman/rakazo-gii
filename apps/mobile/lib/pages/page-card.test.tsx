@@ -7,6 +7,7 @@ import { expect, it, vi } from "vitest";
 const host = vi.hoisted(() => ({
   detail: null as unknown,
   runtimeFails: false,
+  previewMessage: undefined as ((data: string) => void) | undefined,
   pressed: [] as unknown[],
   press: undefined as (() => void) | undefined,
 }));
@@ -28,22 +29,19 @@ vi.mock("react-native", () => ({
     return createElement("div", {}, children);
   },
   Text: ({ children }: { children?: ReactNode }) => createElement("p", {}, children),
-  View: ({ children }: { children?: ReactNode }) => createElement("div", {}, children),
+  View: ({ children, style }: { children?: ReactNode; style?: { height?: number } }) =>
+    createElement("div", { "data-height": style?.height }, children),
   StyleSheet: { create: (styles: unknown) => styles },
-}));
-vi.mock("react-native-svg", () => ({
-  default: () => null,
-  Defs: () => null,
-  LinearGradient: () => null,
-  Rect: () => null,
-  Stop: () => null,
 }));
 vi.mock("expo-router", () => ({
   useRouter: () => ({ push: (href: unknown) => host.pressed.push(href) }),
 }));
 vi.mock("@rakazo/chat-ui/native", () => ({ PageIcon: () => null }));
 vi.mock("../../components/media/sandboxed-html-preview", () => ({
-  SandboxedHtmlPreview: () => createElement("iframe"),
+  SandboxedHtmlPreview: ({ onMessage }: { onMessage: (data: string) => void }) => {
+    host.previewMessage = onMessage;
+    return createElement("iframe");
+  },
 }));
 vi.mock("../api/api", () => ({ currentApiBase: () => "https://app.example", rpc: vi.fn() }));
 vi.mock("../api/session", () => ({ registerSessionDiskCache: () => undefined }));
@@ -77,6 +75,19 @@ async function card() {
   );
   return { container, unmount: () => act(() => root.unmount()) };
 }
+
+it("expands the preview when the page reports rendered content", async () => {
+  host.detail = { id: "page-1", title: "Plan", code: "code", currentVersion: 1 };
+  host.runtimeFails = false;
+  const shown = await card();
+  const viewport = shown.container.querySelector("iframe")?.parentElement?.parentElement;
+  expect(Number(viewport?.dataset.height)).toBe(1);
+  await act(async () =>
+    host.previewMessage?.(JSON.stringify({ type: "rakazo-page:height", height: 300 })),
+  );
+  expect(Number(viewport?.dataset.height)).toBeGreaterThan(1);
+  await shown.unmount();
+});
 
 it("says a preview could not load instead of showing a blank card, and still opens the page", async () => {
   host.detail = { id: "page-1", title: "Plan", code: "code", currentVersion: 1 };

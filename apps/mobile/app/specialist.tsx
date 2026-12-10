@@ -12,6 +12,7 @@ import { mobileTokens } from "../lib/appearance/appearance";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
+import { specialistTranscriptTurns } from "../lib/specialists/specialist-transcript";
 import {
   specialistIsActive,
   specialistStatusWord,
@@ -39,6 +40,10 @@ export default function SpecialistScreen() {
     missing,
   } = useSpecialist({ runId, cardMessageId });
   const specialist = detail.data;
+  const turns = specialistTranscriptTurns(specialist?.transcript ?? []);
+  const lastTurn = turns.at(-1);
+  const resultInTranscript =
+    lastTurn?.role === "bot" && lastTurn.text === specialist?.result?.trim();
   const active = specialist ? specialistIsActive(specialist.status) : false;
   useScreenHeader({
     title: specialist?.name,
@@ -88,14 +93,14 @@ export default function SpecialistScreen() {
               {specialist.progress}
             </Text>
           ) : null}
-          {specialist.result ? (
+          {specialist.result && !resultInTranscript ? (
             <ChatMarkdown palette={palette} colorScheme={colorScheme} streaming={false}>
               {specialist.result}
             </ChatMarkdown>
           ) : null}
-          {specialist.transcript?.length ? (
+          {turns.length ? (
             <View style={styles.transcript}>
-              <SpecialistTranscript messages={specialist.transcript} />
+              <SpecialistTranscript turns={turns} />
             </View>
           ) : null}
         </>

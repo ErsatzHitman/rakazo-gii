@@ -18,7 +18,6 @@ import {
   frame,
   labelStyle,
   labelsHidden,
-  lineLimit,
   listRowBackground,
   listRowInsets,
   listRowSeparator,
@@ -97,19 +96,16 @@ export function RoutineList({
                     >
                       <VStack
                         alignment="leading"
-                        spacing={2}
+                        spacing={4}
                         modifiers={[
                           frame({ maxWidth: Number.POSITIVE_INFINITY, alignment: "leading" }),
                           contentShape(shapes.rectangle()),
                         ]}
                       >
-                        <Text modifiers={[lineLimit(1), foregroundStyle(tokens.foreground)]}>
-                          {routine.name}
-                        </Text>
+                        <Text modifiers={[foregroundStyle(tokens.foreground)]}>{routine.name}</Text>
                         {detail ? (
                           <Text
                             modifiers={[
-                              lineLimit(2),
                               font({ textStyle: "footnote" }),
                               foregroundStyle({ type: "hierarchical", style: "secondary" }),
                             ]}

@@ -63,7 +63,7 @@ export function useTextEditDialog(
               onChangeText={(draft) => setAsked({ ...asked, draft })}
               maxLength={maxLength}
               onSubmitEditing={() => commit(asked.draft, asked.onCommit)}
-              style={{ minHeight: 44, color: tokens.foreground }}
+              style={{ minHeight: 48, color: tokens.foreground }}
             />
             <NativeActionButton
               label={t`Save`}
@@ -106,10 +106,10 @@ export function ProfileEditDialog({
         accessibilityRole="button"
         accessibilityLabel={editLabel}
         style={dimOnPress({
-          minHeight: 44,
+          minHeight: 48,
           justifyContent: icon ? "center" : large ? "flex-end" : "flex-start",
           maxWidth: "100%",
-          minWidth: icon ? 44 : undefined,
+          minWidth: icon ? 48 : undefined,
           alignItems: icon ? "flex-end" : undefined,
         })}
         onPress={() => edit.ask(value, (next) => void onCommit(next))}

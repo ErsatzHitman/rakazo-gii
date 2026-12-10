@@ -7,6 +7,7 @@ import { NativeActionButton } from "../components/native/native-action-button";
 import { SettingsGroup, SettingsInputRow } from "../components/settings/settings-group";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { announceToScreenReader } from "../lib/native/announce";
 import { native, useThemedStyles } from "../lib/native/native";
 import { useSave } from "../lib/query/query";
@@ -91,8 +92,16 @@ export default function NewOrganization() {
 
 function createStyles() {
   return StyleSheet.create({
-    content: { paddingHorizontal: 20, paddingTop: 28, paddingBottom: 24, gap: 20 },
-    title: { ...typeScale.title, color: native.label, textAlign: "center" },
+    content: {
+      alignSelf: "center",
+      width: "100%",
+      maxWidth: FORM_COLUMN_WIDTH,
+      paddingHorizontal: 20,
+      paddingTop: 28,
+      paddingBottom: 24,
+      gap: 16,
+    },
+    title: { ...typeScale.title, color: native.label },
     error: { ...typeScale.caption, color: mobileTokens().destructive },
   });
 }

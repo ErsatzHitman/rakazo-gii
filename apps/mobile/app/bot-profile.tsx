@@ -1,6 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { displayName } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -66,13 +67,13 @@ function BotProfileScreen() {
           ...(Platform.OS === "ios" ? { headerTitle: "" } : null),
         }}
       />
-      <View style={styles.identity}>
+      <View style={[styles.identity, stacked && styles.identityStack]}>
         {bot ? (
           <BotAvatar
             color={bot.color}
             avatarSet={bot.avatarSet}
             identity={bot.id}
-            size={96}
+            size={60}
             status={bot.status}
           />
         ) : (
@@ -184,10 +185,11 @@ function createStyles() {
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     compactContent: { paddingHorizontal: 8 },
-    identity: { alignItems: "center", gap: 8 },
-    edit: { alignSelf: "center", marginTop: 4 },
-    avatarSpace: { width: 96, height: 96 },
-    name: { color: native.label, fontSize: 22, fontWeight: "600", textAlign: "center" },
+    identity: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 12 },
+    identityStack: { flexDirection: "column", alignItems: "flex-start" },
+    edit: { flexShrink: 0 },
+    avatarSpace: { width: 60, height: 60 },
+    name: { flexGrow: 1, flexShrink: 1, minWidth: 80, color: native.label, ...typeScale.title },
   });
 }
 

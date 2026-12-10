@@ -728,7 +728,7 @@ function LegalLink({ label, url }: { label: string; url: string }) {
       accessibilityRole="link"
       hitSlop={8}
       onPress={() => void openExternalUrl(url)}
-      style={dimOnPress()}
+      style={dimOnPress({ minHeight: 48, justifyContent: "center" })}
     >
       <Text style={[styles.legalLabel, { color: tokens.mutedForeground }]}>{label}</Text>
     </Pressable>

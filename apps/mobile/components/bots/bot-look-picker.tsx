@@ -95,10 +95,10 @@ export function BotLookPicker({
                 disabled={disabled}
                 onPress={() => onChange(botLookWithColor(value, option))}
                 style={dimOnPress({
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
-                  padding: 3,
+                  width: 48,
+                  height: 48,
+                  borderRadius: 24,
+                  padding: 7,
                   borderWidth: 2,
                   borderColor: selected ? tokens.foreground : "transparent",
                 })}

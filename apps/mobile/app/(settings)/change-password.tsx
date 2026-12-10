@@ -1,7 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
 import { MAX_PASSWORD_LENGTH, PASSWORD_RULES } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
-import { useContext, useEffect, useRef, useState } from "react";
+import { Fragment, useContext, useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,6 +18,7 @@ import { mobileTokens } from "../../lib/appearance/appearance";
 import { changePassword } from "../../lib/auth/api-auth";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
+import { FORM_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { announceToScreenReader } from "../../lib/native/announce";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -111,23 +113,23 @@ export default function ChangePassword() {
               current: false,
             },
           ].map((field) => (
-            <TextInput
-              key={field.label}
-              accessibilityLabel={field.label}
-              autoCapitalize="none"
-              autoComplete={field.current ? "current-password" : "new-password"}
-              textContentType={field.current ? "password" : "newPassword"}
-              passwordRules={field.current ? undefined : PASSWORD_RULES}
-              maxLength={MAX_PASSWORD_LENGTH}
-              autoCorrect={false}
-              editable={!pending}
-              onChangeText={field.onChange}
-              placeholder={field.label}
-              placeholderTextColor={native.tertiaryLabel}
-              secureTextEntry
-              style={styles.input}
-              value={field.value}
-            />
+            <Fragment key={field.label}>
+              <Text style={styles.label}>{field.label}</Text>
+              <TextInput
+                accessibilityLabel={field.label}
+                autoCapitalize="none"
+                autoComplete={field.current ? "current-password" : "new-password"}
+                textContentType={field.current ? "password" : "newPassword"}
+                passwordRules={field.current ? undefined : PASSWORD_RULES}
+                maxLength={MAX_PASSWORD_LENGTH}
+                autoCorrect={false}
+                editable={!pending}
+                onChangeText={field.onChange}
+                secureTextEntry
+                style={styles.input}
+                value={field.value}
+              />
+            </Fragment>
           ))}
           {error ? (
             <Text accessibilityRole="alert" style={styles.error}>
@@ -150,7 +152,16 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 },
+    content: {
+      width: "100%",
+      alignSelf: "center",
+      maxWidth: FORM_COLUMN_WIDTH,
+      paddingHorizontal: 16,
+      paddingTop: 16,
+      paddingBottom: 32,
+      gap: 8,
+    },
+    label: { color: native.secondaryLabel, ...typeScale.caption, marginTop: 8 },
     input: {
       minHeight: 48,
       borderRadius: 12,

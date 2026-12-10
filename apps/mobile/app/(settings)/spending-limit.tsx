@@ -19,6 +19,7 @@ import { spendingSpentSummary } from "../../lib/account/spending-limit";
 import { errorText } from "../../lib/api/user-error";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
 import { formatActivityRelativeTime } from "../../lib/i18n/relative-time";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native } from "../../lib/native/native";
 import { accountRpcQuery, formRead, queryClient, useSave } from "../../lib/query/query";
@@ -237,6 +238,6 @@ export default function SpendingLimitSettings() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  content: groupedPageContent,
   compactContent: { paddingHorizontal: 8 },
 });

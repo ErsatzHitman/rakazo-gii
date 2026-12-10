@@ -50,6 +50,7 @@ import { VaultTile } from "../../components/vault/vault-tile";
 import type { MobileBot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { presentMessageActionSheet } from "../../lib/messages/message-action-sheet";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
@@ -529,7 +530,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
               />
             ) : null}
             {shown.length ? (
-              <SettingsGroup>
+              <SettingsGroup plain>
                 {shown.map((item) => {
                   const readable = readableItem(item);
                   const symbol = readable
@@ -645,13 +646,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: {
-      width: "100%",
-      paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 28,
-    },
+    content: groupedPageContent,
     // Search, the kind filter and the items they narrow read as one group.
     list: { gap: 16 },
     error: { color: tokens.destructive, fontSize: 14 },
@@ -663,7 +658,6 @@ function createStyles() {
       alignItems: "center",
       justifyContent: "center",
       backgroundColor: native.fill,
-      marginEnd: 12,
     },
   });
 }

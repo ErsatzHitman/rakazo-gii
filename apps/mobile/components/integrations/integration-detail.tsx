@@ -172,9 +172,13 @@ export function IntegrationDetail({
         <ToolPermissions tools={tools} slug={item.slug} />
       ) : null}
       {item.chatApp ? (
-        <Text accessibilityRole="link" onPress={onOpenChatApp} style={styles.inlineLink}>
-          {t`Chat from ${ph({ name: item.name })}`}
-        </Text>
+        <Pressable
+          accessibilityRole="link"
+          onPress={onOpenChatApp}
+          style={dimOnPress(styles.chatLink)}
+        >
+          <Text style={styles.inlineLink}>{t`Chat from ${ph({ name: item.name })}`}</Text>
+        </Pressable>
       ) : null}
     </View>
   );

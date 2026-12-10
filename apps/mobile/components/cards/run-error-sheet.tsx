@@ -75,32 +75,28 @@ export function RunErrorSheet({
         accessibilityViewIsModal
         style={{
           flex: Platform.OS === "ios" ? undefined : 1,
-          backgroundColor: tokens.background,
+          backgroundColor: tokens.card,
           paddingTop: Platform.OS === "ios" ? 12 : insets.top + 12,
           paddingBottom: Platform.OS === "ios" ? 0 : insets.bottom,
         }}
       >
-        {/* Keep the close target inside the scroll bounds without moving the headline. */}
         {/* Android's native sheet wraps this in its own scroll view, so nested scrolling must be on. */}
         <ScrollView
           nestedScrollEnabled
-          style={{ flexGrow: 0, maxHeight: height * 0.9 - 28, marginTop: -11 }}
+          style={{ flexGrow: 0, maxHeight: height * 0.9 - 28 }}
           contentContainerStyle={{
             paddingHorizontal: 20,
-            paddingTop: 11,
             paddingBottom: 16,
             gap: 16,
           }}
         >
-          <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start", minHeight: 30 }}>
-            <View style={{ paddingTop: 2.5 * fontScale }}>
-              <NativeSymbol
-                ios="exclamationmark.triangle.fill"
-                android="warning"
-                size={17 * fontScale}
-                color={tokens.warning}
-              />
-            </View>
+          <View style={{ flexDirection: "row", gap: 8, alignItems: "center", minHeight: 48 }}>
+            <NativeSymbol
+              ios="exclamationmark.triangle.fill"
+              android="warning"
+              size={17 * fontScale}
+              color={tokens.warning}
+            />
             <Text
               style={{
                 flex: 1,
@@ -112,15 +108,7 @@ export function RunErrorSheet({
             >
               {summary ?? error.summary}
             </Text>
-            <View
-              style={{
-                height: 22 * fontScale,
-                justifyContent: "center",
-                transform: [{ translateY: 1.5 * fontScale }],
-              }}
-            >
-              <SheetCloseButton onPress={onClose} />
-            </View>
+            <SheetCloseButton onPress={onClose} />
           </View>
           {whatHappened ? (
             <Text style={{ color: tokens.mutedForeground, fontSize: 15, lineHeight: 21 }}>

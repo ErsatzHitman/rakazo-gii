@@ -458,6 +458,7 @@ function createStyles() {
     screen: { flex: 1, backgroundColor: native.page },
     pillRow: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
     pill: {
+      minHeight: 48,
       alignSelf: "flex-start",
       flexDirection: "row",
       alignItems: "center",

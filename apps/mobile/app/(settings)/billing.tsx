@@ -32,6 +32,7 @@ import { selectedSpaceId } from "../../lib/api/api";
 import { currentPlan, openBillingPage, planEndsAt } from "../../lib/billing/billing";
 import { rememberReferral } from "../../lib/billing/referral";
 import { useDateLocale } from "../../lib/i18n/i18n";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { analyticsClient } from "../../lib/native/analytics-surface";
 import { native } from "../../lib/native/native";
@@ -516,6 +517,6 @@ function BillingContent() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  content: groupedPageContent,
   compactContent: { paddingHorizontal: 8 },
 });

@@ -26,6 +26,7 @@ import { selectedSpaceId, subscribeSpaceSelection } from "../../lib/api/api";
 import { currentSessionGeneration, subscribeSessionGeneration } from "../../lib/api/session";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import type { SaveSend } from "../../lib/query/query";
 import { formRead, rpcQuery, useSave } from "../../lib/query/query";
@@ -631,7 +632,7 @@ function RowOptions({
 
 function createStyles() {
   return StyleSheet.create({
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
     actions: { flexDirection: "row", alignItems: "center", gap: 8 },
     code: { color: native.label, paddingHorizontal: 16, paddingVertical: 12 },
     link: { color: mobileTokens().link, fontSize: 16, fontWeight: "500" },

@@ -6,6 +6,7 @@ import { SettingsGroup, SettingsRow } from "../../components/settings/settings-g
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { rpcQuery } from "../../lib/query/query";
@@ -69,6 +70,6 @@ export default function SpecialistProfilesScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
   });
 }

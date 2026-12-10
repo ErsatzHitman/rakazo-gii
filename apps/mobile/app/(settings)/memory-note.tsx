@@ -11,6 +11,7 @@ import { NativeActionButton } from "../../components/native/native-action-button
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
@@ -242,7 +243,7 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     // Grows to the screen so the first load centres in it.
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 14 },
+    content: { ...groupedPageContent, flexGrow: 1, gap: 14 },
     editor: {
       minHeight: 320,
       borderRadius: 12,

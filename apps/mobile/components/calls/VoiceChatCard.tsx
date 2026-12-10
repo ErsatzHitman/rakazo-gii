@@ -137,7 +137,7 @@ export function VoiceChatCard({
                       onStartSelection(message);
                   }}
                   onLongPress={() => onStartSelection(message)}
-                  style={dimOnPress()}
+                  style={dimOnPress({ minHeight: 48, justifyContent: "center" })}
                 >
                   {turn}
                 </Pressable>
@@ -184,14 +184,13 @@ const styles = StyleSheet.create({
     maxWidth: "88%",
     borderRadius: 18,
   },
-  // 40 tall around the 22 pt title line, growing with it at larger text sizes.
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 9,
-    minHeight: 40,
+    minHeight: 48,
   },
   title: typeScale.cardTitle,
   duration: { ...typeScale.caption, fontVariant: ["tabular-nums"] },
@@ -203,7 +202,7 @@ const styles = StyleSheet.create({
     writingDirection: "auto",
   },
   transcript: { paddingHorizontal: 12, paddingBottom: 12, gap: 6 },
-  choosable: { flexDirection: "row", alignItems: "center", gap: 8 },
+  choosable: { minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8 },
   choosableTurn: { flex: 1 },
   user: {
     alignSelf: "flex-end",

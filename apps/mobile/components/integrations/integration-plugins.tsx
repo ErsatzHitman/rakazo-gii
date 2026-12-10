@@ -122,7 +122,7 @@ export function PluginSection({
                 accessibilityRole="button"
                 hitSlop={8}
                 onPress={() => onViewCategory(name)}
-                style={dimOnPress()}
+                style={dimOnPress({ minHeight: 48, justifyContent: "center" })}
               >
                 <Text style={styles.link}>{t`View all`}</Text>
               </Pressable>

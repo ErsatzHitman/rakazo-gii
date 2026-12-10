@@ -441,7 +441,7 @@ describe("bot settings device voice menu", () => {
       const trigger = container.querySelector<HTMLButtonElement>('[aria-label="Advanced"]')!;
       expect(trigger.getAttribute("role")).toBe("button");
       expect(trigger.getAttribute("aria-expanded")).toBe("false");
-      expect(JSON.parse(trigger.dataset.style!)).toMatchObject({ minHeight: 44 });
+      expect(JSON.parse(trigger.dataset.style!)).toMatchObject({ minHeight: 48 });
       expect(JSON.parse(trigger.dataset.style!)).not.toHaveProperty("backgroundColor");
       expect(JSON.parse(trigger.querySelector("span")!.dataset.style!)).toMatchObject({
         color: "muted",
@@ -452,7 +452,7 @@ describe("bot settings device voice menu", () => {
       )!;
       expect(heading).toBeDefined();
       expect(JSON.parse((heading.parentElement as HTMLElement).dataset.style!)).toMatchObject({
-        gap: 7,
+        gap: 8,
       });
       expect(
         container.querySelector('[role="switch"][aria-label="When it finishes or needs input"]'),
@@ -495,8 +495,7 @@ describe("bot settings device voice menu", () => {
       '[aria-label="Complete New task"]',
     )!;
     expect(complete.getAttribute("role")).toBe("checkbox");
-    expect(JSON.parse(complete.dataset.style!)).toMatchObject({ minHeight: 22, width: 22 });
-    expect(complete.dataset.hitSlop).toBe("11");
+    expect(JSON.parse(complete.dataset.style!)).toMatchObject({ minHeight: 48, width: 48 });
     mocks.rpc.mockResolvedValueOnce({});
     await act(async () => complete.click());
     expect(mocks.rpc).toHaveBeenCalledWith("scratchpad/update", { itemId: "new", status: "done" });
@@ -813,7 +812,7 @@ describe("bot settings device voice menu", () => {
     const trigger = container.querySelector<HTMLButtonElement>('[aria-label="Advanced"]')!;
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(trigger.getAttribute("role")).toBe("button");
-    expect(JSON.parse(trigger.dataset.style!)).toMatchObject({ marginTop: 24, minHeight: 44 });
+    expect(JSON.parse(trigger.dataset.style!)).toMatchObject({ marginTop: 24, minHeight: 48 });
     const headings = [...container.querySelectorAll<HTMLElement>('[role="header"]')];
     expect(headings.map((heading) => heading.textContent)).toEqual(["Notifications"]);
     expect(trigger.querySelector('[data-ios="chevron.right"]')).not.toBeNull();

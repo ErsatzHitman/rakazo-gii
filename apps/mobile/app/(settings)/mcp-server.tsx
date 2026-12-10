@@ -28,6 +28,7 @@ import {
   remoteMcpServerEdit,
   remoteMcpServerUpdate,
 } from "../../lib/integrations/mcp-server-edit";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { announceToScreenReader } from "../../lib/native/announce";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -488,7 +489,7 @@ function McpServerScreen({ id }: { id: string }) {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
     segment: { paddingHorizontal: 16, paddingVertical: 10 },
     error: { color: mobileTokens().destructive, fontSize: 13 },
   });

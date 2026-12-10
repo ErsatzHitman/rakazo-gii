@@ -363,7 +363,7 @@ it("retries focus after the sheet attaches and keeps the native search keyboard 
     returnKeyType: "search",
     keyboardAppearance: "dark",
     clearButtonMode: "while-editing",
-    placeholder: "Search",
+    placeholder: "Search this Space",
   });
 });
 

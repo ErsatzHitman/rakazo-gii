@@ -6,6 +6,7 @@ import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { announceToScreenReader } from "../lib/native/announce";
 import { native, useThemedStyles } from "../lib/native/native";
@@ -81,7 +82,13 @@ export default function NewTicketScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 16, gap: 14 },
+    content: {
+      width: "100%",
+      alignSelf: "center",
+      maxWidth: FORM_COLUMN_WIDTH,
+      padding: 16,
+      gap: 14,
+    },
     input: {
       borderRadius: 12,
       backgroundColor: native.fill,

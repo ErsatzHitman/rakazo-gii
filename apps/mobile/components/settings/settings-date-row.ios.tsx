@@ -1,5 +1,10 @@
 import { DatePicker, Host } from "@expo/ui/swift-ui";
-import { accessibilityLabel, datePickerStyle, labelsHidden } from "@expo/ui/swift-ui/modifiers";
+import {
+  accessibilityLabel,
+  datePickerStyle,
+  frame,
+  labelsHidden,
+} from "@expo/ui/swift-ui/modifiers";
 import { dayOfLocalDate, localDateOfDay } from "../../lib/native/calendar-day";
 import { useResolvedAppearance } from "../../lib/native/native";
 import type { SettingsDateRowProps } from "./settings-date-row-props";
@@ -22,7 +27,12 @@ export function SettingsDateRow({ title, day, minimumDay, onChange }: SettingsDa
             displayedComponents={["date"]}
             range={minimumDay ? { start: localDateOfDay(minimumDay) } : undefined}
             onDateChange={(date) => onChange(dayOfLocalDate(date))}
-            modifiers={[datePickerStyle("compact"), labelsHidden(), accessibilityLabel(title)]}
+            modifiers={[
+              datePickerStyle("compact"),
+              labelsHidden(),
+              frame({ minHeight: 44 }),
+              accessibilityLabel(title),
+            ]}
           />
         </Host>
       }

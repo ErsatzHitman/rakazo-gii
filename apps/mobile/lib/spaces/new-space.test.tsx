@@ -42,6 +42,18 @@ vi.mock("./organizations", () => ({ refreshOrganizations: state.refreshOrganizat
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
 vi.mock("../../components/native/sheet-header", () => ({ cancelHeaderOptions: () => ({}) }));
+vi.mock("../../components/settings/settings-group", async () => {
+  const { TextInput } = await import("react-native");
+  return {
+    SettingsGroup: ({ children, footer }: { children: ReactNode; footer?: string }) => (
+      <div>
+        {children}
+        <p>{footer}</p>
+      </div>
+    ),
+    SettingsInputRow: TextInput,
+  };
+});
 vi.mock("expo-router", () => ({
   useNavigation: () => ({ isFocused: () => state.focused }),
   Stack: { Screen: () => null },
@@ -138,6 +150,12 @@ async function type(value: string) {
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
+
+it("explains which resources a new Space keeps separate before creating it", () => {
+  expect(container.querySelector("p")?.textContent).toBe(
+    "Spaces keep work apart. Bots, chats, memory and computers never cross between them.",
+  );
+});
 
 it.each(["", "Work"])("keeps the Name label when the field contains %j", async (value) => {
   if (value) await type(value);

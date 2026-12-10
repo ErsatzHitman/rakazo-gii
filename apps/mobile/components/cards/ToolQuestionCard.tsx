@@ -24,7 +24,7 @@ const styles = StyleSheet.create({
   field: { gap: 4 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   input: {
-    minHeight: 42,
+    minHeight: 48,
     borderRadius: 12,
     borderWidth: 1,
     paddingHorizontal: 12,

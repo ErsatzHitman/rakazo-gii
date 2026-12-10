@@ -510,7 +510,7 @@ function BotSettings() {
           }}
           style={dimOnPress({
             marginTop: 24,
-            minHeight: 44,
+            minHeight: 48,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
@@ -645,8 +645,8 @@ function BotSettings() {
                         accessibilityRole="button"
                         accessibilityLabel={t`Instruction history`}
                         style={{
-                          minHeight: 44,
-                          minWidth: 44,
+                          minHeight: 48,
+                          minWidth: 48,
                           alignItems: "flex-end",
                           justifyContent: "center",
                         }}
@@ -727,7 +727,7 @@ function BotSettings() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setColor(botLookState(bot.color).color)}
-                style={dimOnPress({ marginTop: 12 })}
+                style={dimOnPress({ marginTop: 12, minHeight: 48, justifyContent: "center" })}
               >
                 <Text style={{ color: tokens.mutedForeground, fontSize: 15 }}>
                   {t`Remove photo`}

@@ -18,7 +18,7 @@ export function RunErrorSheetContainer({
       enableDynamicSizing
       enablePanDownToClose
       onClose={onClose}
-      backgroundStyle={{ backgroundColor: tokens.background }}
+      backgroundStyle={{ backgroundColor: tokens.card }}
     >
       {children}
     </BottomSheet>

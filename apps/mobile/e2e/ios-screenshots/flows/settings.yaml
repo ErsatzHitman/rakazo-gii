@@ -78,7 +78,8 @@ name: Settings
 - takeScreenshot: 06-models
 - openLink: "rakazo:///integrations"
 - extendedWaitUntil:
-    visible: "Search apps"
+    visible:
+      id: "connected-apps"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 3000

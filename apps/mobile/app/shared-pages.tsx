@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet } from "react-native";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
 import { EmptyState, SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { groupedPageContent } from "../lib/layout/adaptive-layout";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { usePageReviewSignals } from "../lib/pages/page-review-reads";
@@ -67,5 +68,5 @@ export default function SharedPagesScreen() {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  content: groupedPageContent,
 });

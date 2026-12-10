@@ -35,7 +35,7 @@ export function RunErrorSheetContainer({
   }
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: tokens.background }}>{children}</View>
+      <View style={{ flex: 1, backgroundColor: tokens.card }}>{children}</View>
     </Modal>
   );
 }

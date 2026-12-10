@@ -14,6 +14,7 @@ import {
 } from "../components/settings/settings-group";
 import { SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { groupedPageContent } from "../lib/layout/adaptive-layout";
 import { useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
@@ -272,6 +273,6 @@ export default function PageShareScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  content: groupedPageContent,
   error: { paddingHorizontal: 16, fontSize: 13 },
 });

@@ -1,6 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { artifactTypeLabel } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import {
   useFocusEffect,
   useIsFocused,
@@ -505,19 +506,17 @@ function ArtifactRow({
         />
       </View>
       <View style={styles.rowBody}>
-        <View style={styles.rowTop}>
-          <Text style={styles.rowName} numberOfLines={1}>
-            {item.name}
-          </Text>
-          {item.versionCount > 1 ? <Text style={styles.badge}>{`v${item.version}`}</Text> : null}
-          <Text style={styles.badge}>{artifactTypeLabel(item.mimeType)}</Text>
-        </View>
+        <Text style={styles.rowName} numberOfLines={2}>
+          {item.name}
+        </Text>
         {item.description ? (
-          <Text style={styles.rowDescription} numberOfLines={1}>
+          <Text style={styles.rowDescription} numberOfLines={2}>
             {item.description}
           </Text>
         ) : null}
         <View style={styles.rowFooter}>
+          <Text style={styles.rowMeta}>{artifactTypeLabel(item.mimeType)}</Text>
+          {item.versionCount > 1 ? <Text style={styles.rowMeta}>{`v${item.version}`}</Text> : null}
           {bot ? (
             <>
               <BotAvatar color={bot.color} avatarSet={bot.avatarSet} identity={bot.id} size={14} />
@@ -550,6 +549,7 @@ function createStyles() {
     chip: {
       flexDirection: "row",
       alignItems: "center",
+      minHeight: 48,
       flexGrow: 0,
       flexShrink: 0,
       gap: 6,
@@ -582,21 +582,10 @@ function createStyles() {
       justifyContent: "center",
     },
     rowBody: { flex: 1, minWidth: 0, gap: 3 },
-    rowTop: { flexDirection: "row", alignItems: "center", gap: 6 },
-    rowName: { flex: 1, minWidth: 0, color: native.label, fontSize: 15, fontWeight: "600" },
-    badge: {
-      color: native.secondaryLabel,
-      fontSize: 10.5,
-      fontWeight: "700",
-      backgroundColor: native.fill,
-      borderRadius: 6,
-      paddingHorizontal: 6,
-      paddingVertical: 2,
-      overflow: "hidden",
-    },
-    rowDescription: { color: native.secondaryLabel, fontSize: 12.5 },
-    rowFooter: { flexDirection: "row", alignItems: "center", gap: 6 },
-    rowBotName: { flexShrink: 1, color: native.secondaryLabel, fontSize: 11.5 },
-    rowMeta: { color: native.secondaryLabel, fontSize: 11.5 },
+    rowName: { color: native.label, ...typeScale.cardTitle },
+    rowDescription: { color: native.secondaryLabel, ...typeScale.secondary },
+    rowFooter: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 6 },
+    rowBotName: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.footnote },
+    rowMeta: { color: native.secondaryLabel, ...typeScale.footnote },
   });
 }

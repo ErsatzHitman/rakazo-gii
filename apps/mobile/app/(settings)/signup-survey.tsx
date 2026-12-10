@@ -21,6 +21,7 @@ import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import type { SignupSurveyTeamSize } from "../../lib/auth/signup-survey";
 import { SIGNUP_SURVEY_TEAM_SIZE_CHOICES, signupSurveyAnswers } from "../../lib/auth/signup-survey";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
@@ -161,7 +162,7 @@ function ChoiceRow<T extends string>({
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
     compactContent: { paddingHorizontal: 8 },
     input: {
       minHeight: 48,

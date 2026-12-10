@@ -25,6 +25,7 @@ export function createVoiceStyles() {
     cardTitle: { color: native.label, fontSize: 16 },
     fieldLabel: { color: native.label, marginTop: 16 },
     input: {
+      minHeight: 48,
       marginTop: 8,
       borderRadius: 12,
       backgroundColor: native.fill,

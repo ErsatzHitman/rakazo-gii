@@ -311,10 +311,7 @@ export default function Account() {
             title={account.label}
             onPress={() => router.push("/profile")}
           />
-          {focus !== "usage" ? usageBlock : null}
-          {focus !== "usage" ? creditsRow : null}
         </SettingsGroup>
-        {focus !== "usage" ? planGroups : null}
 
         <SettingsGroup>{shortcuts.map(settingsLink)}</SettingsGroup>
 
@@ -436,6 +433,16 @@ export default function Account() {
               })
             : null}
         </SettingsGroup>
+
+        {focus !== "usage" ? (
+          <>
+            <SettingsGroup>
+              {usageBlock}
+              {creditsRow}
+            </SettingsGroup>
+            {planGroups}
+          </>
+        ) : null}
 
         {writeReviewUrl() || selfHosted() ? (
           <SettingsGroup>

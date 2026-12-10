@@ -97,8 +97,8 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
               accessibilityRole="button"
               accessibilityLabel={t`Add open work`}
               style={dimOnPress({
-                minHeight: 44,
-                minWidth: 44,
+                minHeight: 48,
+                minWidth: 48,
                 justifyContent: "center",
                 alignItems: "flex-end",
               })}
@@ -111,16 +111,15 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
             {shownWork.map((item) => (
               <View
                 key={item.id}
-                style={{ minHeight: 44, flexDirection: "row", gap: 12, alignItems: "center" }}
+                style={{ minHeight: 48, flexDirection: "row", gap: 12, alignItems: "center" }}
               >
                 <Pressable
                   accessibilityLabel={`${t`Complete`} ${item.title}`}
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: false }}
-                  hitSlop={11}
                   style={dimOnPress({
-                    width: 22,
-                    minHeight: 22,
+                    width: 48,
+                    minHeight: 48,
                     alignItems: "center",
                     justifyContent: "center",
                   })}
@@ -153,10 +152,14 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
                   <Pressable
                     accessibilityLabel={`${t`Reopen`} ${item.title}`}
                     accessibilityRole="button"
-                    hitSlop={11}
                     disabled={busy}
                     onPress={() => change.run({ kind: "reopen", itemId: item.id })}
-                    style={dimOnPress()}
+                    style={dimOnPress({
+                      minWidth: 48,
+                      minHeight: 48,
+                      justifyContent: "center",
+                      alignItems: "center",
+                    })}
                   >
                     <NativeSymbol
                       ios="arrow.uturn.backward"
@@ -173,7 +176,7 @@ export function BotContextCards({ botId, section }: { botId: string; section: "w
                 accessibilityRole="button"
                 onPress={() => setAllWork(true)}
                 style={dimOnPress({
-                  minHeight: 44,
+                  minHeight: 48,
                   alignItems: "center",
                   justifyContent: "center",
                 })}

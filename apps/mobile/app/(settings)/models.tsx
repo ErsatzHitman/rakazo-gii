@@ -28,6 +28,7 @@ import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import type { MobileBot, MobileModel, MobileModelCredential } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import type { ModelConnectionRequest } from "../../lib/models/model-connection-request";
 import {
@@ -396,13 +397,7 @@ function createModelsStyles() {
       flex: 1,
       backgroundColor: native.page,
     },
-    content: {
-      width: "100%",
-      paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 28,
-    },
+    content: groupedPageContent,
     error: {
       color: tokens.destructive,
       fontSize: 14,

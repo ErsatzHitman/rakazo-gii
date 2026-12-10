@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { transcriptTime } from "@rakazo/i18n/meeting";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
@@ -71,8 +72,8 @@ export default function MeetingTranscriptScreen() {
       renderItem={({ item }) => (
         <View style={styles.turn}>
           <View style={styles.byline}>
-            <Text style={styles.time}>{transcriptTime(item.startMs)}</Text>
             <Text style={styles.speaker}>{item.speaker}</Text>
+            <Text style={styles.time}>{transcriptTime(item.startMs)}</Text>
           </View>
           <Text selectable style={styles.body}>
             {item.text}
@@ -132,12 +133,12 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 },
-    turn: { gap: 5, paddingVertical: 6 },
+    turn: { gap: 6, paddingVertical: 10 },
     actions: { gap: 10 },
     byline: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", gap: 8 },
-    time: { color: native.secondaryLabel, fontVariant: ["tabular-nums"] },
-    speaker: { color: native.label, fontWeight: "600" },
-    body: { color: native.label, fontSize: 16, lineHeight: 23 },
+    time: { color: native.secondaryLabel, ...typeScale.caption, fontVariant: ["tabular-nums"] },
+    speaker: { color: native.label, ...typeScale.cardTitle, flexShrink: 1 },
+    body: { color: native.label, ...typeScale.body, lineHeight: 25 },
     error: { color: mobileTokens().destructive },
   });
 }

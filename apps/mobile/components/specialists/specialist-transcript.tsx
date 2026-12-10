@@ -1,19 +1,18 @@
 import { ChatMarkdown } from "@rakazo/chat-ui/native";
-import type { ThreadMessage } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
-import { specialistTranscriptTurns } from "../../lib/specialists/specialist-transcript";
+import type { SpecialistTranscriptTurn } from "../../lib/specialists/specialist-transcript";
 
 /** What a specialist said and did in its own conversation, in order. */
-export function SpecialistTranscript({ messages }: { messages: readonly ThreadMessage[] }) {
+export function SpecialistTranscript({ turns }: { turns: readonly SpecialistTranscriptTurn[] }) {
   const styles = useThemedStyles(createStyles);
   const colorScheme = useResolvedAppearance();
   const palette = mobileTokens();
   return (
     <View style={styles.turns}>
-      {specialistTranscriptTurns(messages).map((turn) =>
+      {turns.map((turn) =>
         turn.role === "user" ? (
           <Text key={turn.id} selectable style={styles.user}>
             {turn.text}

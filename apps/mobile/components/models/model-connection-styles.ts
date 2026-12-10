@@ -57,7 +57,9 @@ export function createModelsStyles() {
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: native.fillPressed,
     },
+    manualAction: { minHeight: 48, justifyContent: "center" },
     modelRowChoice: {
+      minHeight: 48,
       flex: 1,
       alignSelf: "stretch",
       flexDirection: "row",

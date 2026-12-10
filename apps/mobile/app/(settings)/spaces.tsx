@@ -6,6 +6,7 @@ import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { ErrorState, Reveal, SkeletonList, useLoadedLate } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { rpcQuery } from "../../lib/query/query";
@@ -51,7 +52,7 @@ export default function SpacesSettings() {
           )
         ) : (
           <Reveal when={loadedLate} style={styles.groups}>
-            <SettingsGroup label={only?.name}>
+            <SettingsGroup plain={!only} label={only?.name}>
               {only ? (
                 <SettingsRow
                   key="members"
@@ -98,9 +99,7 @@ export default function SpacesSettings() {
                     />
                   ))}
             </SettingsGroup>
-            <SettingsGroup
-              footer={t`Spaces keep work apart. Bots, chats, memory and computers never cross between them.`}
-            >
+            <SettingsGroup>
               <SettingsRow
                 key="new-space"
                 accessibilityRole="button"
@@ -121,13 +120,7 @@ export default function SpacesSettings() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: {
-      width: "100%",
-      paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 28,
-    },
+    content: groupedPageContent,
     groups: { gap: 28 },
   });
 }

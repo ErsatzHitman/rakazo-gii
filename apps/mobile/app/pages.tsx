@@ -14,6 +14,7 @@ import { LongPressMenu } from "../components/ui/long-press-menu";
 import { EmptyState, Reveal, SkeletonList, useLoadedLate } from "../components/ui/screen-state";
 import { rpc } from "../lib/api/api";
 import { formatActivityRelativeTime } from "../lib/i18n/relative-time";
+import { groupedPageContent } from "../lib/layout/adaptive-layout";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { getLatestPage, removePage, renamePage } from "../lib/pages/pages";
@@ -151,8 +152,12 @@ export default function PagesScreen() {
             {displayedProblem}
           </Text>
         ) : null}
-        {pinned.length ? <SettingsGroup label={t`Pinned`}>{pinned.map(row)}</SettingsGroup> : null}
-        {rest.length ? <SettingsGroup>{rest.map(row)}</SettingsGroup> : null}
+        {pinned.length ? (
+          <SettingsGroup plain label={t`Pinned`}>
+            {pinned.map(row)}
+          </SettingsGroup>
+        ) : null}
+        {rest.length ? <SettingsGroup plain>{rest.map(row)}</SettingsGroup> : null}
         {rename.dialog}
         {listed.nextCursor ? (
           <SettingsGroup>
@@ -172,6 +177,6 @@ export default function PagesScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  content: groupedPageContent,
   problem: { paddingHorizontal: 16, fontSize: 13 },
 });

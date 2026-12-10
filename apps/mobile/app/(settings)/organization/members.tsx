@@ -16,6 +16,7 @@ import { LoadFailure } from "../../../components/ui/load-failure";
 import { ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { useLiveStream } from "../../../lib/api/roster-signals";
 import { errorText } from "../../../lib/api/user-error";
+import { groupedPageContent } from "../../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../../../lib/native/native";
 import { targetRpcQuery, useSave } from "../../../lib/query/query";
@@ -162,7 +163,7 @@ export default function OrganizationMembersScreen() {
         </SettingsGroup>
       ) : null}
       {members ? (
-        <SettingsGroup accessibilityLabel={t`Members`}>
+        <SettingsGroup plain accessibilityLabel={t`Members`}>
           {members.members.map((member) => {
             const display = accountDisplay(member, member.email);
             const row = (
@@ -262,6 +263,6 @@ export default function OrganizationMembersScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
   });
 }

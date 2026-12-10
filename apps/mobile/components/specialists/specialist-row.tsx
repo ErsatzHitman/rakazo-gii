@@ -30,9 +30,7 @@ export function SpecialistRow({
       style={({ pressed }) => [styles.row, pressed && Platform.OS !== "android" && styles.pressed]}
     >
       <View style={styles.top}>
-        <Text numberOfLines={1} style={styles.name}>
-          {specialist.name}
-        </Text>
+        <Text style={styles.name}>{specialist.name}</Text>
         <Text
           style={[styles.status, { color: specialistToneColor(specialistTone(specialist.status)) }]}
         >
@@ -40,7 +38,7 @@ export function SpecialistRow({
         </Text>
       </View>
       {task ? (
-        <Text numberOfLines={1} style={styles.task}>
+        <Text numberOfLines={2} style={styles.task}>
           {task}
         </Text>
       ) : null}
@@ -55,7 +53,14 @@ export function SpecialistRow({
 
 function createStyles() {
   return StyleSheet.create({
-    row: { paddingHorizontal: 20, paddingVertical: 12, gap: 2, minHeight: 56 },
+    row: {
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      gap: 4,
+      minHeight: 56,
+      borderBottomColor: native.separator,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
     pressed: { opacity: 0.55 },
     top: { flexDirection: "row", alignItems: "baseline", gap: 8 },
     name: { flex: 1, color: native.label, ...typeScale.cardTitle },

@@ -28,14 +28,14 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     minWidth: 44,
-    minHeight: 44,
+    minHeight: 48,
   },
   option: {
     alignItems: "center",
     borderRadius: 12,
     flexDirection: "row",
     gap: 10,
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: 14,
     paddingVertical: 11,
   },
@@ -106,7 +106,12 @@ export function AskActions({
           maxLength={BOT_INSTRUCTIONS_MAX_LENGTH}
           value={draft}
           onChangeText={setDraft}
-          style={{ color: tokens.foreground, backgroundColor: native.fill, padding: 12 }}
+          style={{
+            minHeight: 48,
+            color: tokens.foreground,
+            backgroundColor: native.fill,
+            padding: 12,
+          }}
         />
       ) : null}
       <View

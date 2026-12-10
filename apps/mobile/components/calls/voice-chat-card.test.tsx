@@ -87,7 +87,7 @@ function styleOf(element: Element | null) {
 }
 
 describe("VoiceChatCard", () => {
-  it("keeps its header 40pt tall and lets it grow with the title at larger text sizes", () => {
+  it("gives the header a full touch target and lets it grow with the title", () => {
     const html = renderToStaticMarkup(
       <VoiceChatCard group={{ kind: "voiceChat", key: "call:1", callId: "1", messages: [] }} />,
     );
@@ -96,7 +96,7 @@ describe("VoiceChatCard", () => {
     const title = styleOf(document.querySelector("button > span"));
 
     expect(header.height).toBeUndefined();
-    expect(header.minHeight).toBe(40);
+    expect(header.minHeight).toBe(48);
     expect(Number(header.paddingVertical) * 2 + Number(title.lineHeight)).toBe(40);
   });
 

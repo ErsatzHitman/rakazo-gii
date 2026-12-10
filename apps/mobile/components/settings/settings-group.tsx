@@ -52,11 +52,14 @@ export function SettingsGroup({
   label,
   accessibilityLabel,
   footer,
+  plain,
   children,
 }: {
   label?: string;
   accessibilityLabel?: string;
   footer?: string;
+  /** Repeated records share the page canvas. The group's row dividers still separate them. */
+  plain?: boolean;
   children: ReactNode;
 }) {
   const styles = useThemedStyles(createSettingsStyles);
@@ -66,7 +69,7 @@ export function SettingsGroup({
   return (
     <View accessibilityLabel={accessibilityLabel} style={styles.group}>
       {label ? <SettingsLabel>{label}</SettingsLabel> : null}
-      <View style={styles.card}>
+      <View style={plain ? undefined : styles.card}>
         {rows.map((row, index) => (
           <Fragment key={row.key}>
             {index > 0 ? (
@@ -239,10 +242,11 @@ export function SettingsSwitch({
 function createSettingsStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    group: { gap: 7 },
+    group: { gap: 8 },
     groupLabel: {
       color: native.secondaryLabel,
       ...typeScale.caption,
+      fontWeight: "600",
       paddingStart: 16,
     },
     footer: {
@@ -251,7 +255,7 @@ function createSettingsStyles() {
       paddingHorizontal: 16,
     },
     card: {
-      borderRadius: 16,
+      borderRadius: 14,
       borderCurve: "continuous",
       overflow: "hidden",
       backgroundColor: native.groupedCell,
@@ -273,17 +277,17 @@ function createSettingsStyles() {
     },
     compactLabel: { paddingStart: 12 },
     labelRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingStart: 16 },
-    labelBeside: { color: native.secondaryLabel, ...typeScale.caption },
+    labelBeside: { color: native.secondaryLabel, ...typeScale.caption, fontWeight: "600" },
     compactSeparator: { marginStart: 12 },
     compactRow: { paddingHorizontal: 12, gap: 8 },
     titleColumn: { flex: 1, flexShrink: 1, gap: 2 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
-    title: { color: native.label, fontSize: 17 },
-    prominent: { fontSize: 20, fontWeight: "600" },
+    title: { color: native.label, ...typeScale.body },
+    prominent: { ...typeScale.title },
     detail: { color: native.secondaryLabel, ...typeScale.caption },
     destructive: { color: tokens.destructive },
     tinted: { color: tokens.link },
-    value: { flexShrink: 1, color: native.secondaryLabel, fontSize: 17 },
+    value: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.secondary },
     // A long value truncates instead of pushing the title out of the row.
     inlineValue: { maxWidth: "60%" },
     pressed: { backgroundColor: native.fillPressed },

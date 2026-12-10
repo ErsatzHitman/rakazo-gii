@@ -30,6 +30,7 @@ import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import { ErrorState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
@@ -256,7 +257,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
 
 function createStyles() {
   return StyleSheet.create({
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
     // The label brings its own inset. The row is as tall as Reset, which leaves the label the
     // same 7 above the field as a group's label has above its card.
     labelRow: {
@@ -277,6 +278,7 @@ function createStyles() {
     },
     hours: { flexDirection: "row", alignItems: "center", gap: 6 },
     hoursInput: {
+      minHeight: 48,
       minWidth: 48,
       paddingVertical: 4,
       paddingHorizontal: 8,

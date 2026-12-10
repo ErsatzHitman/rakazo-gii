@@ -8,6 +8,7 @@ import {
   suggestEmailCorrection,
 } from "@rakazo/core";
 import { fetchFresh } from "@rakazo/core/query";
+import { typeScale } from "@rakazo/ui-tokens";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useState } from "react";
 import {
@@ -299,12 +300,7 @@ export default function SignIn() {
                   presented
                     ? {
                         marginTop: 8,
-                        borderWidth: 1,
-                        borderColor: tokens.border,
-                        backgroundColor: tokens.card,
-                        borderRadius: 20,
-                        paddingHorizontal: 20,
-                        paddingVertical: 24,
+                        paddingVertical: 16,
                       }
                     : undefined
                 }
@@ -322,7 +318,7 @@ export default function SignIn() {
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 2,
-                      minHeight: 32,
+                      minHeight: 48,
                       marginBottom: 8,
                     })}
                   >
@@ -346,9 +342,7 @@ export default function SignIn() {
                   accessibilityRole="header"
                   style={{
                     color: tokens.foreground,
-                    fontSize: 32,
-                    fontWeight: "500",
-                    textAlign: "center",
+                    ...typeScale.title,
                   }}
                 >
                   {resetSent || codeStep
@@ -365,18 +359,6 @@ export default function SignIn() {
                               ? t`Sign up for Rakazo`
                               : t`Reset your password`}
                 </Text>
-                {chooser ? (
-                  <Text
-                    style={{
-                      color: tokens.mutedForeground,
-                      fontSize: 15,
-                      textAlign: "center",
-                      marginTop: 8,
-                    }}
-                  >
-                    {t`Persistent AI teammates that do real work`}
-                  </Text>
-                ) : null}
                 {resetSent ? (
                   <View style={{ alignItems: "center", marginTop: 28 }}>
                     <Pressable
@@ -386,7 +368,7 @@ export default function SignIn() {
                         setResetSent(false);
                         setCodeSent(false);
                       }}
-                      style={dimOnPress()}
+                      style={dimOnPress({ minHeight: 48, justifyContent: "center" })}
                     >
                       <Text style={{ color: tokens.foreground, fontSize: 15, fontWeight: "600" }}>
                         {t`Back to sign in`}
@@ -396,7 +378,7 @@ export default function SignIn() {
                 ) : (
                   <>
                     {capabilityError ? (
-                      <View accessibilityRole="alert">
+                      <View accessibilityRole="alert" style={{ gap: 12, marginTop: 16 }}>
                         <Text style={{ color: tokens.destructive }}>
                           {t`Could not load sign-in options`}
                         </Text>
@@ -552,7 +534,12 @@ export default function SignIn() {
                             accessibilityRole="button"
                             hitSlop={8}
                             onPress={() => setEmail(emailSuggestion)}
-                            style={dimOnPress({ marginTop: 8, paddingHorizontal: 4 })}
+                            style={dimOnPress({
+                              marginTop: 8,
+                              minHeight: 48,
+                              justifyContent: "center",
+                              paddingHorizontal: 4,
+                            })}
                           >
                             <Text style={{ color: tokens.warning, fontSize: 14 }}>
                               {t`Did you mean ${ph({ email: emailSuggestion })}?`}
@@ -652,7 +639,12 @@ export default function SignIn() {
                               setMode("forgot");
                               setError(null);
                             }}
-                            style={dimOnPress({ alignSelf: "center", marginTop: 16 })}
+                            style={dimOnPress({
+                              alignSelf: "center",
+                              marginTop: 12,
+                              minHeight: 48,
+                              justifyContent: "center",
+                            })}
                           >
                             <Text
                               style={{ color: tokens.foreground, fontSize: 14, fontWeight: "600" }}
@@ -684,7 +676,11 @@ export default function SignIn() {
                                 setMode((current) => (current === "in" ? "up" : "in"));
                                 setError(null);
                               }}
-                              style={dimOnPress({ marginLeft: 5 })}
+                              style={dimOnPress({
+                                marginStart: 5,
+                                minHeight: 48,
+                                justifyContent: "center",
+                              })}
                             >
                               <Text
                                 style={{
@@ -707,38 +703,40 @@ export default function SignIn() {
                   </>
                 )}
               </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  custom
+                    ? t`Custom server ${ph({ host: displayApiHost(apiBase) })}`
+                    : t`Use a custom server`
+                }
+                onPress={() => router.push("/server")}
+                style={dimOnPress({
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minHeight: 48,
+                  marginTop: 12,
+                  paddingHorizontal: 24,
+                  paddingBottom: 12,
+                  paddingTop: 8,
+                })}
+              >
+                {custom ? (
+                  <>
+                    <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
+                      {t`Custom server`}
+                    </Text>
+                    <Text style={{ color: tokens.mutedForeground, fontSize: 13, marginTop: 2 }}>
+                      {displayApiHost(apiBase)}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
+                    {t`Use a custom server`}
+                  </Text>
+                )}
+              </Pressable>
             </ScrollView>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={
-                custom
-                  ? t`Custom server ${ph({ host: displayApiHost(apiBase) })}`
-                  : t`Use a custom server`
-              }
-              hitSlop={12}
-              onPress={() => router.push("/server")}
-              style={dimOnPress({
-                alignItems: "center",
-                paddingHorizontal: 24,
-                paddingBottom: 12,
-                paddingTop: 8,
-              })}
-            >
-              {custom ? (
-                <>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 12 }}>
-                    {t`Custom server`}
-                  </Text>
-                  <Text style={{ color: tokens.mutedForeground, fontSize: 13, marginTop: 2 }}>
-                    {displayApiHost(apiBase)}
-                  </Text>
-                </>
-              ) : (
-                <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
-                  {t`Use a custom server`}
-                </Text>
-              )}
-            </Pressable>
           </View>
         </TouchableWithoutFeedback>
       </KeyboardAvoidingView>

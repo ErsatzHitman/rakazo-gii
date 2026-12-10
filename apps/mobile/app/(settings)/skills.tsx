@@ -2,6 +2,7 @@ import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { CapabilityInstall } from "@rakazo/contracts";
 import { pluginSite } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -25,6 +26,7 @@ import {
   pluginSkillCount,
   skillPacks,
 } from "../../lib/integrations/plugin-marketplace";
+import { groupedPageContent } from "../../lib/layout/adaptive-layout";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
@@ -133,7 +135,7 @@ export default function SkillsScreen() {
                 <SkillSymbol size={17} />
               </View>
               <View style={styles.grow}>
-                <Text numberOfLines={1} style={styles.title}>
+                <Text numberOfLines={2} style={styles.title}>
                   {skill.name}
                 </Text>
                 {skill.organization || skill.description ? (
@@ -178,7 +180,7 @@ export default function SkillsScreen() {
                     size={LOGO_SIZE}
                   />
                   <View style={styles.grow}>
-                    <Text numberOfLines={1} style={styles.title}>
+                    <Text numberOfLines={2} style={styles.title}>
                       {params.name}
                     </Text>
                     <Text numberOfLines={1} style={styles.secondary}>
@@ -244,7 +246,7 @@ export default function SkillsScreen() {
                   size={LOGO_SIZE}
                 />
                 <View style={styles.grow}>
-                  <Text numberOfLines={1} style={styles.title}>
+                  <Text numberOfLines={2} style={styles.title}>
                     {entry.displayName}
                   </Text>
                   {entry.description ? (
@@ -270,10 +272,9 @@ export default function SkillsScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
     card: { gap: 10 },
-    // A label and its cards, each skill a card of its own.
-    list: { gap: 7 },
+    list: { gap: 4 },
     // A state between a label and the rows under it takes less room than one alone on a screen.
     sectionState: { paddingVertical: 12 },
     input: {
@@ -284,14 +285,12 @@ function createStyles() {
       paddingHorizontal: 14,
       fontSize: 15,
     },
-    // The same card, inset and gap as the grouped rows beside it.
     row: {
       minHeight: 56,
-      paddingHorizontal: 16,
+      paddingHorizontal: 8,
       paddingVertical: 10,
-      borderRadius: 16,
-      borderCurve: "continuous",
-      backgroundColor: native.groupedCell,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: native.separator,
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
@@ -306,7 +305,7 @@ function createStyles() {
       justifyContent: "center",
     },
     grow: { flex: 1, gap: 2, minWidth: 0 },
-    title: { color: native.label, fontSize: 15, fontWeight: "500" },
-    secondary: { color: native.secondaryLabel, fontSize: 13 },
+    title: { color: native.label, ...typeScale.cardTitle },
+    secondary: { color: native.secondaryLabel, ...typeScale.caption },
   });
 }

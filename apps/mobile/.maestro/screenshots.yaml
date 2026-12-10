@@ -99,7 +99,8 @@ tags:
 
 - openLink: "rakazo:///integrations"
 - extendedWaitUntil:
-    visible: "Search apps"
+    visible:
+      id: "connected-apps"
     timeout: 10000
 - takeScreenshot: "13-integrations"
 - tapOn: "Add custom"

@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 12 },
   header: { flexDirection: "row", alignItems: "center", gap: 8 },
   warning: { ...typeScale.secondary, borderStartWidth: 2, paddingStart: 10 },
-  input: { padding: 0 },
+  input: { minHeight: 48, paddingVertical: 6, paddingHorizontal: 0 },
   recipient: {
     flexDirection: "row",
     alignItems: "baseline",

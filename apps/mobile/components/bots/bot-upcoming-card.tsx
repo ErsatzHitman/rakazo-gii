@@ -55,7 +55,7 @@ export function BotUpcomingCard({ botId }: { botId: string }) {
         {shown.map((item) => (
           <View
             key={item.id}
-            style={{ minHeight: 44, flexDirection: "row", gap: 12, alignItems: "center" }}
+            style={{ minHeight: 48, flexDirection: "row", gap: 12, alignItems: "center" }}
           >
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={{ color: tokens.foreground, fontSize: 14 }}>
@@ -74,10 +74,14 @@ export function BotUpcomingCard({ botId }: { botId: string }) {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t`Cancel ${item.name}`}
-              hitSlop={11}
               disabled={cancel.pending}
               onPress={() => cancel.run(item.id)}
-              style={dimOnPress()}
+              style={dimOnPress({
+                minWidth: 48,
+                minHeight: 48,
+                justifyContent: "center",
+                alignItems: "center",
+              })}
             >
               <NativeSymbol ios="xmark" android="close" size={18} color={tokens.mutedForeground} />
             </Pressable>
@@ -87,7 +91,7 @@ export function BotUpcomingCard({ botId }: { botId: string }) {
           <Pressable
             accessibilityRole="button"
             onPress={() => setAll(true)}
-            style={dimOnPress({ minHeight: 44, alignItems: "center", justifyContent: "center" })}
+            style={dimOnPress({ minHeight: 48, alignItems: "center", justifyContent: "center" })}
           >
             <Text style={{ color: tokens.mutedForeground }}>{t`Show more`}</Text>
           </Pressable>

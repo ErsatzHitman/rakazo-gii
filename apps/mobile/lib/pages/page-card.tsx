@@ -7,12 +7,11 @@ import { pageSharingLabel } from "@rakazo/i18n/page-review";
 import { useRouter } from "expo-router";
 import { createContext, useContext, useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { SandboxedHtmlPreview } from "../../components/media/sandboxed-html-preview";
 import { currentApiBase } from "../api/api";
 import { useMobileTokens, useResolvedAppearance } from "../native/native";
 import { usePageCardDetail } from "./page-card-detail";
-import { pageCardState, pageDocument, pagePreviewLayout } from "./pages";
+import { pageCardState, pageDocument, pageMessage, pagePreviewLayout } from "./pages";
 
 type PageBlock = Extract<MessageBlock, { kind: "page" }>;
 
@@ -37,6 +36,7 @@ function PagePreview({
   const theme = useResolvedAppearance();
   const [document, setDocument] = useState<string | null>(null);
   const [documentFailed, setDocumentFailed] = useState(false);
+  const [drawnDocument, setDrawnDocument] = useState<string | null>(null);
   useEffect(() => {
     if (!detail) return;
     let active = true;
@@ -60,45 +60,57 @@ function PagePreview({
       active = false;
     };
   }, [detail, theme, t]);
-  const layout = pagePreviewLayout(width);
   // A newer version keeps the older preview while it builds, but never past a failure.
-  const unavailable = failed || documentFailed;
+  if (failed || documentFailed) {
+    return (
+      <Text
+        style={[styles.unavailable, { color: tokens.mutedForeground }]}
+      >{t`This page couldn't load`}</Text>
+    );
+  }
+  if (!document || width <= 0) return null;
+  const layout = pagePreviewLayout(width);
   return (
     <View
       pointerEvents="none"
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
-      style={{ height: layout.height, overflow: "hidden", backgroundColor: tokens.card }}
+      style={{
+        height: drawnDocument === document ? layout.height : 1,
+        overflow: "hidden",
+        backgroundColor: tokens.card,
+      }}
     >
-      {unavailable ? (
-        <Text style={[styles.unavailable, { color: tokens.mutedForeground }]}>
-          {t`This page couldn't load`}
-        </Text>
-      ) : null}
-      {document && !unavailable && width > 0 ? (
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width: layout.frameWidth,
-            height: layout.frameHeight,
-            transformOrigin: "0 0",
-            transform: [{ scale: layout.scale }],
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: layout.frameWidth,
+          height: layout.frameHeight,
+          transformOrigin: "0 0",
+          transform: [{ scale: layout.scale }],
+        }}
+      >
+        <SandboxedHtmlPreview
+          html={document}
+          background={tokens.card}
+          scrollEnabled={false}
+          onMessage={(data) => {
+            const message = pageMessage(data);
+            if (
+              message &&
+              typeof message === "object" &&
+              "type" in message &&
+              message.type === "rakazo-page:height" &&
+              "height" in message &&
+              typeof message.height === "number" &&
+              message.height > 0
+            )
+              setDrawnDocument(document);
           }}
-        >
-          <SandboxedHtmlPreview html={document} background={tokens.card} scrollEnabled={false} />
-        </View>
-      ) : null}
-      <Svg style={styles.fade} width="100%" height={100}>
-        <Defs>
-          <LinearGradient id="page-fade" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={tokens.card} stopOpacity={0} />
-            <Stop offset="1" stopColor={tokens.card} stopOpacity={1} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height={100} fill="url(#page-fade)" />
-      </Svg>
+        />
+      </View>
     </View>
   );
 }
@@ -127,7 +139,7 @@ export function PageCard({ block, messageId }: { block: PageBlock; messageId: st
         styles.card,
         {
           backgroundColor: tokens.card,
-          borderColor: `${tokens.foreground}1F`,
+          borderColor: tokens.border,
           opacity: pressed ? 0.85 : 1,
         },
       ]}
@@ -139,13 +151,11 @@ export function PageCard({ block, messageId }: { block: PageBlock; messageId: st
           width={width}
         />
       )}
-      <View style={[styles.footer, { borderTopColor: `${tokens.foreground}0A` }]}>
-        <PageIcon colors={tokens} style={styles.icon} />
+      <View style={styles.footer}>
+        <PageIcon colors={tokens} />
         <View style={styles.footerText}>
-          <Text numberOfLines={1} style={[styles.title, { color: tokens.foreground }]}>
-            {state.title}
-          </Text>
-          <Text numberOfLines={1} style={[styles.kind, { color: tokens.mutedForeground }]}>
+          <Text style={[styles.title, { color: tokens.foreground }]}>{state.title}</Text>
+          <Text style={[styles.kind, { color: tokens.mutedForeground }]}>
             {deleted ? t`Deleted` : updatedBelow ? t`Updated below` : (sharing ?? t`Page`)}
           </Text>
         </View>
@@ -157,22 +167,19 @@ export function PageCard({ block, messageId }: { block: PageBlock; messageId: st
 const styles = StyleSheet.create({
   card: {
     width: "100%",
-    borderRadius: 24,
-    borderWidth: 1,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },
-  fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
-  unavailable: { fontSize: 15, textAlign: "center", marginTop: 40, paddingHorizontal: 20 },
+  unavailable: { fontSize: 14, paddingTop: 12, paddingHorizontal: 14 },
   footer: {
-    height: 72,
+    minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
-    gap: 14.5,
-    paddingLeft: 15.5,
-    paddingRight: 20,
-    borderTopWidth: 1,
+    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  icon: { transform: [{ translateY: -3 }] },
   footerText: { flex: 1, minWidth: 0 },
   title: { fontSize: 17, lineHeight: 22 },
   kind: { fontSize: 15, lineHeight: 20, marginTop: 4 },

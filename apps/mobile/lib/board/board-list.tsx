@@ -18,6 +18,7 @@ import {
   useStackedSettings,
 } from "../../components/settings/settings-group";
 import type { ResolvedAppearance } from "../appearance/appearance";
+import { groupedPageContent } from "../layout/adaptive-layout";
 import { useSideInsets } from "../layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../native/native";
 import type { BoardSection } from "./board";
@@ -74,7 +75,7 @@ export function BoardList({
         </Text>
       ) : null}
       {sections.map((section) => (
-        <SettingsGroup key={section.status} label={ticketStatusLabel(section.status)}>
+        <SettingsGroup plain key={section.status} label={ticketStatusLabel(section.status)}>
           {section.tickets.map((ticket) => (
             <TicketMoveRow
               key={ticket.id}
@@ -129,7 +130,7 @@ function TicketMoveRow({
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: groupedPageContent,
     compactContent: { paddingHorizontal: 8 },
     error: { color: native.secondaryLabel, fontSize: 15, paddingHorizontal: 16 },
   });

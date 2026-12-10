@@ -25,6 +25,7 @@ import { removeSavedServer, savedServers } from "../lib/api/saved-servers";
 import { serverHeaders } from "../lib/api/server-headers";
 import { errorText } from "../lib/api/user-error";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
+import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { announceToScreenReader } from "../lib/native/announce";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
@@ -168,7 +169,14 @@ export default function ServerScreen() {
         <ScrollView
           style={sideInsets}
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24 }}
+          contentContainerStyle={{
+            width: "100%",
+            alignSelf: "center",
+            maxWidth: FORM_COLUMN_WIDTH,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: 24,
+          }}
           keyboardShouldPersistTaps="handled"
         >
           <TextInput
