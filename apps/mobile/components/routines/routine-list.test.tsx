@@ -40,6 +40,7 @@ vi.mock("@expo/ui/swift-ui", () => {
       return <div>{children}</div>;
     },
     HStack: wrap,
+    Image: () => null,
     List: Object.assign(
       ({ children, modifiers }: { children?: ReactNode; modifiers?: Modifier[] }) => {
         swift.listModifiers = modifiers ?? [];
@@ -67,6 +68,7 @@ vi.mock("@expo/ui/swift-ui", () => {
       return null;
     },
     VStack: wrap,
+    ZStack: wrap,
   };
 });
 vi.mock("@expo/ui/swift-ui/modifiers", () => {
@@ -77,6 +79,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => {
     ...Object.fromEntries(
       [
         "accessibilityLabel",
+        "background",
         "buttonStyle",
         "contentShape",
         "disabled",
@@ -92,13 +95,14 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => {
         "listRowSpacing",
         "listSectionMargins",
         "listStyle",
+        "opacity",
         "padding",
         "scrollContentBackground",
         "tint",
         "toggleStyle",
       ].map((name) => [name, modifier(name)]),
     ),
-    shapes: { rectangle: () => "rectangle" },
+    shapes: { rectangle: () => "rectangle", roundedRectangle: () => "roundedRectangle" },
   };
 });
 vi.mock("react-native", () => ({
@@ -123,7 +127,7 @@ vi.mock("../../lib/native/native", () => {
         return palette().groupedCell;
       },
     },
-    useMobileTokens: () => ({ foreground: "ink" }),
+    useMobileTokens: () => ({ foreground: "ink", glassFill: "glass" }),
     useResolvedAppearance: () =>
       useSyncExternalStore(
         (listener) => {

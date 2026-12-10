@@ -11,6 +11,7 @@ import ChangePassword from "../../app/(settings)/change-password";
 import { announceToScreenReader } from "../native/announce";
 
 vi.mock("../native/announce", () => ({ announceToScreenReader: vi.fn() }));
+vi.mock("../native/haptics", () => ({ hapticSuccess: vi.fn() }));
 
 const session = vi.hoisted(() => ({
   order: [] as string[],
@@ -59,7 +60,9 @@ vi.mock("react-native", () => {
     Platform: { OS: "ios" },
     ScrollView: View,
     StyleSheet: { create: <T,>(styles: T) => styles },
-    Text: ({ children }: { children?: ReactNode }) => createElement("p", null, children),
+    View,
+    Text: ({ accessibilityRole, children }: { accessibilityRole?: string; children?: ReactNode }) =>
+      createElement("p", { role: accessibilityRole }, children),
     TextInput: ({
       accessibilityLabel,
       editable,
@@ -153,7 +156,7 @@ it("announces every mismatch with the displayed text, including an identical ret
   expect(announceToScreenReader).not.toHaveBeenCalled();
   for (let attempt = 1; attempt <= 2; attempt++) {
     await submit();
-    const shown = container.querySelector("p")!.textContent;
+    const shown = container.querySelector('[role="alert"]')!.textContent;
     expect(shown).toBe("Passwords do not match");
     expect(announceToScreenReader).toHaveBeenCalledTimes(attempt);
     expect(announceToScreenReader).toHaveBeenLastCalledWith(shown);
@@ -167,7 +170,7 @@ it("announces every refused password change with the displayed error", async () 
   for (let attempt = 1; attempt <= 2; attempt++) {
     session.changePassword.mockRejectedValueOnce(new Error("Wrong current password"));
     await submit();
-    const shown = container.querySelector("p")!.textContent;
+    const shown = container.querySelector('[role="alert"]')!.textContent;
     // The existing errorText mock returns the user-facing fallback.
     expect(shown).toBe("Could not change password");
     expect(announceToScreenReader).toHaveBeenCalledTimes(attempt);
@@ -181,7 +184,7 @@ it("announces a call teardown failure without changing the password", async () =
   await submit();
   expect(session.changePassword).not.toHaveBeenCalled();
   expect(announceToScreenReader).toHaveBeenCalledExactlyOnceWith(
-    container.querySelector("p")!.textContent,
+    container.querySelector('[role="alert"]')!.textContent,
   );
 });
 
@@ -205,6 +208,6 @@ it("stays silent on success after an announced mismatch", async () => {
   type("Confirm password", "new-password");
   await submit();
   expect(session.changePassword).toHaveBeenCalledOnce();
-  expect(container.querySelector("p")).toBeNull();
+  expect(container.querySelector('[role="alert"]')).toBeNull();
   expect(announceToScreenReader).toHaveBeenCalledOnce();
 });

@@ -53,8 +53,9 @@ function InstalledPluginRow({
           fill={false}
           label={t`Sign in`}
           onPress={() => onOpenPlugin(params)}
-          prominence="quiet"
-          variant="text"
+          prominence="secondary"
+          size="compact"
+          style={styles.rowAction}
         />
       ) : (
         <Chevron />
@@ -139,6 +140,7 @@ export function SavedServerRow({
           ) : null}
         </View>
         <ConnectionStatus state={state} />
+        <Chevron />
       </Pressable>
       {server.manageable !== false &&
       server.enabled &&
@@ -150,8 +152,9 @@ export function SavedServerRow({
           fill={false}
           busy={pending === `oauth:${server.id}`}
           onPress={() => onAuthorize(server.id)}
-          prominence="quiet"
-          variant="text"
+          prominence="secondary"
+          size="compact"
+          style={styles.rowAction}
         />
       ) : null}
     </View>
@@ -201,7 +204,7 @@ export function ConnectedApps({
   return (
     <View testID="connected-apps" style={styles.section}>
       <Text accessibilityRole="header" style={styles.sectionLabel}>
-        {t`Apps`}
+        {t`Connected`}
       </Text>
       {mcpError ? (
         <View style={styles.errorRow}>

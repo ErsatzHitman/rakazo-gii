@@ -1609,7 +1609,7 @@ describe("thread composer isolation", () => {
         const fieldStyle = JSON.parse(field.dataset.style!);
         const wrapperStyle = JSON.parse(field.parentElement!.dataset.style!);
         // Padding belongs outside the native scroll viewport so it cannot scroll away.
-        expect(wrapperStyle.paddingVertical).toBe(11);
+        expect(wrapperStyle.paddingVertical).toBe(8);
         expect(fieldStyle.padding).toBe(0);
         expect(fieldStyle.paddingTop).toBeUndefined();
         expect(fieldStyle.paddingBottom).toBeUndefined();

@@ -75,7 +75,7 @@ export type ThreadComposerHandle = {
 const DRAFT_SAVE_DELAY_MS = 500;
 const MENTION_PICKER_MAX_ROWS = 5;
 /** The composer card's inset around its text and tools. */
-const CARD_INSET = 8;
+const CARD_INSET = 12;
 /** One line of text in the box, in points before Dynamic Type scales it. */
 const LINE_HEIGHT = 22;
 
@@ -560,7 +560,6 @@ export function ThreadComposer({
             flexWrap: "wrap",
             alignItems: "center",
             gap: 6,
-            paddingHorizontal: CARD_INSET,
             paddingTop: selectedSkill ? 6 : 0,
           }}
         >
@@ -573,7 +572,9 @@ export function ThreadComposer({
                 alignItems: "center",
                 gap: 6,
                 backgroundColor: tokens.secondary,
+                minHeight: 32,
                 paddingStart: 10,
+                paddingEnd: 4,
                 maxWidth: "100%",
               }}
             >
@@ -595,6 +596,7 @@ export function ThreadComposer({
                 ios="xmark"
                 android="close"
                 glyphSize={12}
+                size={28}
                 onPress={() => {
                   setSelectedSkill(null);
                   setSlashQuery(
@@ -618,7 +620,7 @@ export function ThreadComposer({
               minWidth: 96,
               // Keep the inset outside the scrolling native input: iOS can scroll its
               // padding out of view, leaving a partially visible line at the edge.
-              paddingVertical: 11,
+              paddingVertical: 8,
             })}
           >
             {!draft && !selectedSkill ? (
@@ -630,13 +632,12 @@ export function ThreadComposer({
                 pointerEvents="none"
                 style={{
                   position: "absolute",
-                  top: 11,
+                  top: 8,
                   start: 0,
                   end: 0,
-                  fontSize: 17,
+                  ...typeScale.body,
                   lineHeight: LINE_HEIGHT,
-                  color: tokens.foreground,
-                  opacity: 0.64,
+                  color: tokens.mutedForeground,
                 }}
               >
                 {composerPrompt}
@@ -749,18 +750,15 @@ export function ThreadComposer({
               accessible
               accessibilityRole="button"
               accessibilityLabel={t`Attach file`}
-              style={{ ...shape.circle, alignItems: "center", justifyContent: "center" }}
+              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+              style={{
+                ...shape.circleCompact,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: tokens.secondary,
+              }}
             >
-              <View
-                style={{
-                  ...shape.circleCompact,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: tokens.secondary,
-                }}
-              >
-                <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
-              </View>
+              <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
             </View>
           </MenuView>
           <ComposerToolRow

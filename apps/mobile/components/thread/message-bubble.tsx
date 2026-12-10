@@ -50,12 +50,14 @@ import { AskActions } from "../cards/AskActions";
 import { AskReceiptView } from "../cards/ask-receipt";
 import { ChoiceCard } from "../cards/ChoiceCard";
 import { ComputerCard } from "../cards/ComputerCard";
+import { CARD_PADDING } from "../cards/card-surface";
 import { ChangeUndo, isUndoableChange } from "../cards/change-undo";
 import { FeedbackReceiptCard } from "../cards/feedback-receipt-card";
 import { ImportSetupCard } from "../cards/ImportSetupCard";
 import { McpApprovalCard } from "../cards/McpApprovalCard";
 import { OutgoingDraftCard } from "../cards/OutgoingDraftCard";
 import { RoutineApprovalDetail } from "../cards/routine-approval-detail";
+import { StaleAskLine } from "../cards/stale-ask-line";
 import { ToolQuestionCard } from "../cards/ToolQuestionCard";
 import { AttachmentFile } from "../media/attachment-file";
 import { AudioAttachment } from "../media/audio-attachment";
@@ -471,58 +473,29 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     const selectedChoice = answeredQuestion
       ? resolveAskChoice(askBlock.answer ?? "", askBlock.actions)
       : undefined;
+    const actionable = canAnswer && (question || Boolean(onAnswer));
+    const stale =
+      !askBlock.outgoingDraft &&
+      !isUndoableChange(askBlock) &&
+      !answered &&
+      !actionable &&
+      !askBlock.receipt &&
+      !askBlock.routineUpdate;
     return (
       <View style={{ gap: 8, width: "100%" }}>
-        <View
-          style={{
-            // No percentage width: the iOS menu host has no definite width to resolve it against.
-            maxWidth: 576,
-            ...shape.card,
-            backgroundColor: askBlock.outgoingDraft ? undefined : tokens.card,
-            paddingHorizontal: askBlock.outgoingDraft ? 0 : 18,
-            paddingVertical: askBlock.outgoingDraft ? 0 : 16,
-          }}
-        >
-          {askBlock.outgoingDraft ? (
-            <OutgoingDraftCard
-              block={askBlock}
-              messageId={message.id}
-              runId={message.runId}
-              target={artifactTarget}
-              canAnswer={canAnswer}
-            />
-          ) : isUndoableChange(askBlock) ? (
-            <ChangeUndo block={askBlock} />
-          ) : (
-            <>
-              {askBlock.text ? (
+        {stale ? (
+          <StaleAskLine
+            maxWidth={576}
+            title={
+              askBlock.instructionUpdate ? t`Update instructions?` : plainAskTitle(askBlock.text)
+            }
+            textProps={actionProps}
+            detail={
+              askBlock.detail ? (
                 <Text
-                  {...actionProps}
                   style={{
-                    color: answeredQuestion ? tokens.mutedForeground : tokens.foreground,
-                    ...typeScale.cardTitle,
-                  }}
-                >
-                  {askBlock.instructionUpdate
-                    ? t`Update instructions?`
-                    : plainAskTitle(askBlock.text)}
-                </Text>
-              ) : null}
-              {askBlock.routineUpdate ? (
-                <RoutineApprovalDetail review={askBlock.routineUpdate} />
-              ) : askBlock.receipt ? (
-                <AskReceiptView receipt={askBlock.receipt} />
-              ) : askBlock.detail ? (
-                <Text
-                  {...(askBlock.text ? {} : actionProps)}
-                  style={{
-                    color:
-                      askBlock.detailFormat === "text" && !answeredQuestion
-                        ? tokens.foreground
-                        : tokens.mutedForeground,
-                    marginTop: askBlock.text ? 8 : 0,
-                    // Commands and an approval's tool arguments read as code; a bot's own note
-                    // under its question is text.
+                    color: tokens.mutedForeground,
+                    paddingTop: 4,
                     ...(askBlock.detailFormat === "code" ||
                     (!askBlock.detailFormat && askBlock.approvalEffectId)
                       ? { ...typeScale.caption, fontFamily: "Menlo" }
@@ -531,65 +504,127 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                 >
                   {askBlock.detail}
                 </Text>
-              ) : null}
-              {question && (answered || canAnswer) ? (
-                <AskActions
-                  actions={askOptions(askBlock)}
-                  approval={false}
-                  disabled={answered}
-                  selectedAnswer={answered ? askBlock.answer : undefined}
-                  accessibilityActions={actionProps.accessibilityActions}
-                  onAccessibilityAction={actionProps.onAccessibilityAction}
-                  onAnswer={(answer) => onAnswer(message, answer)}
-                />
-              ) : null}
-              {separateAnswers?.has(askBlock) || selectedChoice ? null : answered ? (
-                <Text
-                  {...actionProps}
-                  style={{
-                    color:
-                      question || askBlock.answer === "deny"
-                        ? tokens.mutedForeground
-                        : tokens.success,
-                    marginTop: 12,
-                    ...typeScale.secondary,
-                    fontWeight: fontWeight.medium,
-                  }}
-                >
-                  {askBlock.expired
-                    ? t`Expired`
-                    : askBlock.instructionUpdate
-                      ? askBlock.answer === "deny"
-                        ? t`Dismissed`
-                        : t`Allowed once`
-                      : formatApprovalAnswer(
-                          askBlock.answer,
-                          askBlock.actions,
-                          isApprovalAskBlock(askBlock),
-                        )}
-                </Text>
-              ) : question && canAnswer ? null : canAnswer && onAnswer ? (
-                <AskActions
-                  actions={askBlock.actions}
-                  site={askBlock.site}
-                  approval={isApprovalAskBlock(askBlock)}
-                  instructions={askBlock.instructionUpdate?.after}
-                  routineUpdate={Boolean(askBlock.routineUpdate)}
-                  accessibilityActions={actionProps.accessibilityActions}
-                  onAccessibilityAction={actionProps.onAccessibilityAction}
-                  onAnswer={(answer) => onAnswer(message, answer)}
-                />
-              ) : (
-                <Text
-                  {...actionProps}
-                  style={{ color: tokens.mutedForeground, marginTop: 12, ...typeScale.caption }}
-                >
-                  {t`No longer active`}
-                </Text>
-              )}
-            </>
-          )}
-        </View>
+              ) : undefined
+            }
+          />
+        ) : (
+          <View
+            style={{
+              // No percentage width: the iOS menu host has no definite width to resolve it against.
+              maxWidth: 576,
+              ...shape.card,
+              backgroundColor: askBlock.outgoingDraft ? undefined : tokens.card,
+              padding: askBlock.outgoingDraft ? 0 : CARD_PADDING,
+            }}
+          >
+            {askBlock.outgoingDraft ? (
+              <OutgoingDraftCard
+                block={askBlock}
+                messageId={message.id}
+                runId={message.runId}
+                target={artifactTarget}
+                canAnswer={canAnswer}
+              />
+            ) : isUndoableChange(askBlock) ? (
+              <ChangeUndo block={askBlock} />
+            ) : (
+              <>
+                {askBlock.text ? (
+                  <Text
+                    {...actionProps}
+                    style={{
+                      color: answeredQuestion ? tokens.mutedForeground : tokens.foreground,
+                      ...typeScale.cardTitle,
+                    }}
+                  >
+                    {askBlock.instructionUpdate
+                      ? t`Update instructions?`
+                      : plainAskTitle(askBlock.text)}
+                  </Text>
+                ) : null}
+                {askBlock.routineUpdate ? (
+                  <RoutineApprovalDetail review={askBlock.routineUpdate} />
+                ) : askBlock.receipt ? (
+                  <AskReceiptView receipt={askBlock.receipt} />
+                ) : askBlock.detail ? (
+                  <Text
+                    {...(askBlock.text ? {} : actionProps)}
+                    style={{
+                      color:
+                        askBlock.detailFormat === "text" && !answeredQuestion
+                          ? tokens.foreground
+                          : tokens.mutedForeground,
+                      marginTop: askBlock.text ? 8 : 0,
+                      // Commands and an approval's tool arguments read as code; a bot's own note
+                      // under its question is text.
+                      ...(askBlock.detailFormat === "code" ||
+                      (!askBlock.detailFormat && askBlock.approvalEffectId)
+                        ? { ...typeScale.caption, fontFamily: "Menlo" }
+                        : typeScale.secondary),
+                    }}
+                  >
+                    {askBlock.detail}
+                  </Text>
+                ) : null}
+                {question && (answered || canAnswer) ? (
+                  <AskActions
+                    actions={askOptions(askBlock)}
+                    approval={false}
+                    disabled={answered}
+                    selectedAnswer={answered ? askBlock.answer : undefined}
+                    accessibilityActions={actionProps.accessibilityActions}
+                    onAccessibilityAction={actionProps.onAccessibilityAction}
+                    onAnswer={(answer) => onAnswer(message, answer)}
+                  />
+                ) : null}
+                {separateAnswers?.has(askBlock) || selectedChoice ? null : answered ? (
+                  <Text
+                    {...actionProps}
+                    style={{
+                      color:
+                        question || askBlock.answer === "deny"
+                          ? tokens.mutedForeground
+                          : tokens.success,
+                      marginTop: 12,
+                      ...typeScale.secondary,
+                      fontWeight: fontWeight.medium,
+                    }}
+                  >
+                    {askBlock.expired
+                      ? t`Expired`
+                      : askBlock.instructionUpdate
+                        ? askBlock.answer === "deny"
+                          ? t`Dismissed`
+                          : t`Allowed once`
+                        : formatApprovalAnswer(
+                            askBlock.answer,
+                            askBlock.actions,
+                            isApprovalAskBlock(askBlock),
+                          )}
+                  </Text>
+                ) : question && canAnswer ? null : canAnswer && onAnswer ? (
+                  <AskActions
+                    actions={askBlock.actions}
+                    site={askBlock.site}
+                    approval={isApprovalAskBlock(askBlock)}
+                    instructions={askBlock.instructionUpdate?.after}
+                    routineUpdate={Boolean(askBlock.routineUpdate)}
+                    accessibilityActions={actionProps.accessibilityActions}
+                    onAccessibilityAction={actionProps.onAccessibilityAction}
+                    onAnswer={(answer) => onAnswer(message, answer)}
+                  />
+                ) : (
+                  <Text
+                    {...actionProps}
+                    style={{ color: tokens.mutedForeground, marginTop: 12, ...typeScale.caption }}
+                  >
+                    {t`No longer active`}
+                  </Text>
+                )}
+              </>
+            )}
+          </View>
+        )}
         {appConnectBlocks.map((block, index) => (
           <AppConnectCard
             key={`${block.provider}-${index}`}

@@ -12,6 +12,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { NativeSymbol } from "../../components/native/native-symbol";
@@ -22,7 +23,7 @@ import { shape } from "../appearance/shape";
 import { useSideInsets } from "../layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../native/native";
 import type { BoardSection } from "./board";
-import { boardRefreshFailure, ticketStatusLabel } from "./board";
+import { boardRefreshFailure, TICKET_STATUS_SYMBOLS, ticketStatusLabel } from "./board";
 
 export type BoardListProps = {
   sections: BoardSection[];
@@ -32,6 +33,8 @@ export type BoardListProps = {
   refreshFailures: number;
   /** A move is saving: no other is offered until it ends. */
   moving?: boolean;
+  /** The ticket being moved, the only card drawn dimmed while it saves. */
+  movingId?: string;
   onMove: (ticket: Ticket, status: TicketStatus) => void;
   onRefresh: () => Promise<void>;
 };
@@ -42,6 +45,7 @@ export function BoardList({
   error,
   refreshFailures,
   moving = false,
+  movingId,
   onMove,
   onRefresh,
 }: BoardListProps) {
@@ -50,7 +54,15 @@ export function BoardList({
   const sideInsets = useSideInsets();
   const colorScheme = useResolvedAppearance();
   const [refreshing, setRefreshing] = useState(false);
-  const [sectionWidth, setSectionWidth] = useState<number>();
+  const [measuredWidth, setMeasuredWidth] = useState<number>();
+  // Until Android measures the sections, the window less the padding already fills the first frame.
+  const { width: windowWidth } = useWindowDimensions();
+  const estimatedWidth =
+    windowWidth -
+    (Number(sideInsets.paddingLeft) || 0) -
+    (Number(sideInsets.paddingRight) || 0) -
+    (stacked ? 16 : 32);
+  const sectionWidth = measuredWidth ?? (estimatedWidth > 0 ? estimatedWidth : undefined);
   // A failed refresh leaves older tickets on screen, so tell screen readers it failed.
   useEffect(() => {
     if (error) AccessibilityInfo.announceForAccessibility(boardRefreshFailure(error));
@@ -78,7 +90,7 @@ export function BoardList({
       <View
         onLayout={
           Platform.OS === "android"
-            ? (event) => setSectionWidth(event.nativeEvent.layout.width)
+            ? (event) => setMeasuredWidth(event.nativeEvent.layout.width)
             : undefined
         }
         style={styles.sections}
@@ -86,6 +98,12 @@ export function BoardList({
         {sections.map((section) => (
           <View key={section.status} style={styles.section}>
             <View accessible accessibilityRole="header" style={styles.sectionHeader}>
+              <NativeSymbol
+                ios={TICKET_STATUS_SYMBOLS[section.status].ios}
+                android={TICKET_STATUS_SYMBOLS[section.status].android}
+                color={native.secondaryLabel}
+                size={16}
+              />
               <Text style={styles.sectionLabel}>{ticketStatusLabel(section.status)}</Text>
               <Text style={styles.sectionCount}>{section.tickets.length}</Text>
             </View>
@@ -95,6 +113,7 @@ export function BoardList({
                 ticket={ticket}
                 colorScheme={colorScheme}
                 moving={moving}
+                dimmed={ticket.id === movingId}
                 onMove={onMove}
                 width={sectionWidth}
               />
@@ -111,10 +130,12 @@ function TicketCard({
   ticket,
   onPress,
   disabled,
+  dimmed,
 }: {
   ticket: Ticket;
   onPress?: () => void;
   disabled?: boolean;
+  dimmed?: boolean;
 }) {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
@@ -125,16 +146,20 @@ function TicketCard({
       accessibilityState={disabled ? { disabled } : undefined}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.card, disabled && styles.dimmed]}
+      style={[styles.card, dimmed && styles.dimmed]}
     >
       <View style={styles.ticketCopy}>
         <Text style={styles.title}>{ticket.title}</Text>
         <Text style={styles.ref}>{ticket.ref}</Text>
       </View>
-      <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.moveMark}
+      >
         <NativeSymbol
-          ios="ellipsis"
-          android="ellipsis-horizontal"
+          ios="chevron.up.chevron.down"
+          android="swap-vertical-outline"
           color={native.secondaryLabel}
           size={18}
         />
@@ -147,19 +172,28 @@ function TicketMoveCard({
   ticket,
   colorScheme,
   moving,
+  dimmed,
   onMove,
   width,
 }: Pick<BoardListProps, "onMove"> & {
   ticket: Ticket;
   colorScheme: ResolvedAppearance;
   moving: boolean;
+  dimmed: boolean;
   width?: number;
 }) {
   const { t } = useLingui();
   const menu = useRef<MenuComponentRef>(null);
   // Android's menu host handles pointer input but is not itself accessible.
   const openMenu = Platform.OS === "android" ? () => menu.current?.show() : undefined;
-  if (moving) return <TicketCard ticket={ticket} disabled />;
+  // The menu stays off while a move saves, but the card keeps the width the menu's host gave it.
+  if (moving) {
+    return (
+      <View style={{ width }}>
+        <TicketCard ticket={ticket} disabled dimmed={dimmed} />
+      </View>
+    );
+  }
   return (
     <MenuView
       ref={menu}
@@ -191,14 +225,17 @@ function createStyles() {
     sectionHeader: {
       flexDirection: "row",
       flexWrap: "wrap",
-      alignItems: "baseline",
-      gap: 8,
+      alignItems: "center",
+      gap: 6,
       paddingHorizontal: inset,
     },
     sectionLabel: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.label },
     sectionCount: {
+      ...shape.pill,
+      paddingHorizontal: 8,
+      backgroundColor: native.groupedCell,
       color: native.secondaryLabel,
-      ...typeScale.label,
+      ...typeScale.footnote,
       fontVariant: ["tabular-nums"],
     },
     card: {
@@ -212,7 +249,13 @@ function createStyles() {
     },
     ticketCopy: { flex: 1, gap: 4 },
     title: { color: native.label, ...typeScale.cardTitle },
-    ref: { color: native.label, ...typeScale.caption, fontVariant: ["tabular-nums"] },
-    dimmed: { opacity: 0.45 },
+    moveMark: {
+      ...shape.circleCompact,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: native.fill,
+    },
+    ref: { color: native.secondaryLabel, ...typeScale.caption, fontVariant: ["tabular-nums"] },
+    dimmed: { opacity: 0.6 },
   });
 }

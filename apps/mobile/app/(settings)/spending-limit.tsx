@@ -21,7 +21,7 @@ import { errorText } from "../../lib/api/user-error";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
 import { formatActivityRelativeTime } from "../../lib/i18n/relative-time";
 import { useSideInsets } from "../../lib/layout/side-insets";
-import { native } from "../../lib/native/native";
+import { native, useThemedStyles } from "../../lib/native/native";
 import { accountRpcQuery, formRead, queryClient, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
@@ -32,6 +32,7 @@ export default function SpendingLimitSettings() {
   const locale = useUiLocale();
   const sideInsets = useSideInsets();
   const stacked = useStackedSettings();
+  const styles = useThemedStyles(createStyles);
   // A change is built from the limit on screen, so each visit reads it afresh.
   const statusRead = formRead(accountRpcQuery("spendingLimit/get"));
   const paymentsRead = accountRpcQuery("spendingLimit/payments");
@@ -154,7 +155,7 @@ export default function SpendingLimitSettings() {
   return (
     <>
       <ScrollView
-        style={sideInsets}
+        style={[styles.screen, sideInsets]}
         contentContainerStyle={[styles.content, stacked && styles.compactContent]}
         contentInsetAdjustmentBehavior="automatic"
       >
@@ -171,6 +172,7 @@ export default function SpendingLimitSettings() {
           <SettingsGroup>
             <SettingsRow
               accessibilityRole="button"
+              chevron="right"
               detail={limit ? spendingSpentSummary(locale, status.spent, limit) : undefined}
               dimmed={pending}
               onPress={askAmount}
@@ -197,6 +199,7 @@ export default function SpendingLimitSettings() {
           <SettingsGroup>
             <SettingsRow
               accessibilityRole="button"
+              accessibilityLabel={t`Remove spending limit`}
               destructive
               disabled={pending}
               leading={<RowIcon destructive ios="trash" android="trash-outline" />}
@@ -210,6 +213,7 @@ export default function SpendingLimitSettings() {
             {payments.map((payment) => (
               <SettingsRow
                 key={payment.id}
+                leading={<RowIcon ios="globe" android="globe-outline" />}
                 detail={[payment.botName, formatActivityRelativeTime(payment.createdAt)]
                   .filter(Boolean)
                   .join(" · ")}
@@ -238,7 +242,10 @@ export default function SpendingLimitSettings() {
   );
 }
 
-const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-  compactContent: { paddingHorizontal: 8 },
-});
+function createStyles() {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: native.groupedPage },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    compactContent: { paddingHorizontal: 8 },
+  });
+}

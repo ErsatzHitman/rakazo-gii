@@ -27,8 +27,8 @@ export function ModelChip({ model }: { model: ComposerModel }) {
         alignItems: "center",
         gap: 6,
         minHeight: shape.circleCompact.height,
-        paddingStart: 10,
-        paddingEnd: 12,
+        paddingStart: 12,
+        paddingEnd: 10,
         flexShrink: 1,
         minWidth: 0,
         backgroundColor: tokens.secondary,
@@ -51,8 +51,7 @@ export function ModelChip({ model }: { model: ComposerModel }) {
           numberOfLines={1}
           style={{
             ...typeScale.secondary,
-            color: tokens.foreground,
-            opacity: 0.64,
+            color: tokens.mutedForeground,
             flexShrink: 1,
           }}
         >
@@ -62,7 +61,7 @@ export function ModelChip({ model }: { model: ComposerModel }) {
       <NativeSymbol
         ios="chevron.down"
         android="chevron-down"
-        size={10}
+        size={12}
         color={tokens.mutedForeground}
       />
     </PressableScale>

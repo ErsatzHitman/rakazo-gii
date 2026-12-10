@@ -46,7 +46,7 @@ export function DictationBar({
           accessibilityRole="progressbar"
           accessibilityLabel={t`Transcribing…`}
           accessibilityLiveRegion="polite"
-          style={{ ...shape.circle, alignItems: "center", justifyContent: "center" }}
+          style={{ ...shape.circleCompact, alignItems: "center", justifyContent: "center" }}
         >
           <ActivityIndicator size="small" color={tokens.mutedForeground} />
         </View>

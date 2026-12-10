@@ -46,6 +46,7 @@ import { useConnectionActions } from "../../components/integrations/use-connecti
 import { useCustomSourceForm } from "../../components/integrations/use-custom-source-form";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeMenuPicker } from "../../components/native/native-menu-picker";
+import { Chevron } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
 import { useLiveStream, useSpaceChanges } from "../../lib/api/roster-signals";
@@ -306,6 +307,10 @@ export default function Integrations() {
     catalogApps.length + pluginMatches.length + brandMatches.length + savedServerMatches.length ===
       0;
   const connectorPlugins = pluginInstalls.filter(hasPluginConnector);
+  const showsConnectedApps =
+    !filtering &&
+    connectedCatalog.length + connectorPlugins.length + standaloneServers.length + sources.length >
+      0;
 
   const detailItem = useMemo(() => {
     if (!detailKey) return null;
@@ -370,8 +375,9 @@ export default function Integrations() {
         fill={false}
         label={connecting ? t`Working…` : t`Connect`}
         onPress={() => (organizationName ? openDetail(item) : connect(item))}
-        prominence="quiet"
-        variant="text"
+        prominence="secondary"
+        size="compact"
+        style={styles.rowAction}
       />
     );
   }
@@ -391,19 +397,18 @@ export default function Integrations() {
             <Text style={styles.secondary}>{t`Organization`}</Text>
           ) : null}
           {item.chatApp && !connected ? (
-            <Text style={styles.secondary}>
-              {t`Tools for your bot.`}{" "}
-              <Text
-                accessibilityRole="link"
-                onPress={() => router.push("/messaging")}
-                style={styles.inlineLink}
-              >
-                {t`Chat from ${ph({ name: label })}`}
-              </Text>
+            <Text
+              numberOfLines={1}
+              accessibilityRole="link"
+              onPress={() => router.push("/messaging")}
+              style={styles.link}
+            >
+              {t`Chat from ${ph({ name: label })}`}
             </Text>
           ) : null}
         </View>
         {renderCatalogActions(item, label)}
+        {connected ? <Chevron /> : null}
       </>
     );
     if (connected || brandPlugin) {
@@ -495,8 +500,9 @@ export default function Integrations() {
             label={t`Connect`}
             accessibilityLabel={t`Connect ${ph({ name: preset.name })}`}
             onPress={() => startAdding({ id: preset.id, label: preset.name, kind: "mcp", preset })}
-            prominence="quiet"
-            variant="text"
+            prominence="secondary"
+            size="compact"
+            style={styles.rowAction}
           />
         )}
       </View>
@@ -537,10 +543,9 @@ export default function Integrations() {
         fill={false}
         label={t`Submit a plugin`}
         onPress={() => void openExternalUrl(SUBMIT_PLUGIN_URL)}
-        prominence="quiet"
+        prominence="secondary"
         size="compact"
         style={styles.centered}
-        variant="text"
       />
     ) : null;
 
@@ -663,7 +668,7 @@ export default function Integrations() {
                   />
                 ) : null}
 
-                <CatalogGroup>
+                <CatalogGroup label={showsConnectedApps ? t`Apps` : undefined}>
                   {presetRows}
                   {featuredRows}
                   {appRows}

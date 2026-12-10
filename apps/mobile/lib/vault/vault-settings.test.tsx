@@ -4,7 +4,7 @@ import { i18n } from "@lingui/core";
 import { VAULT_ITEM_LIMIT } from "@rakazo/contracts";
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred, flush } from "@rakazo/core/test-async";
-import type { ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { act, createElement, useEffect, useState } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
@@ -32,6 +32,16 @@ type Credential = {
   createdAt: string;
   updatedAt: string;
 };
+type HeaderAction = {
+  Fallback: ComponentType<{
+    label: string;
+    items: { id: string; label: string }[];
+    onSelect: (id: string) => void;
+  }>;
+  label: string;
+  items: { id: string; label: string }[];
+  onSelect: (id: string) => void;
+};
 const state = vi.hoisted(() => ({
   rpc: vi.fn(),
   alert: vi.fn(),
@@ -43,9 +53,8 @@ const state = vi.hoisted(() => ({
   credentials: [] as Credential[],
   spaces: [] as { id: string }[],
   overrides: [] as string[],
-  setOptions: vi.fn(),
+  header: undefined as undefined | HeaderAction,
   pickCsv: vi.fn(),
-  ios26: false,
 }));
 const { element } = vi.hoisted(() => ({
   element:
@@ -58,6 +67,7 @@ vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
   native: { tertiaryLabel: "tertiary-label" },
+  useMobileTokens: () => ({}),
   useResolvedAppearance: () => "light",
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
@@ -77,19 +87,25 @@ vi.mock("../api/api", () => ({
 }));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("expo-router", () => {
-  // The same object on every render, as the app's navigation is.
-  const navigation = { setOptions: (options: unknown) => state.setOptions(options) };
   return {
     // Focus effects run while `state.focused` holds and clean up once a render clears it.
     useFocusEffect: (effect: () => undefined | (() => void)) =>
       useEffect(() => (state.focused ? effect() : undefined), [effect, state.focused]),
     useLocalSearchParams: () => ({ spaceId: state.spaceId }),
-    useNavigation: () => navigation,
   };
 });
-// Older iOS unless a test says otherwise: New sits above the list in a native menu instead of
-// the header.
-vi.mock("../native/native-controls", () => ({ iosAtLeast: () => state.ios26 }));
+// The header's New item menu is drawn by its fallback, as on Android, into a root of its own.
+vi.mock("../navigation/screen-header", () => ({
+  useScreenHeader: ({ action }: { action: HeaderAction }) => {
+    state.header = action;
+    useEffect(() => {
+      const { Fallback, label, items } = action;
+      headerRoot.render(
+        createElement(Fallback, { label, items, onSelect: (id) => state.header?.onSelect(id) }),
+      );
+    });
+  },
+}));
 vi.mock("react-native", () => ({
   Alert: { alert: state.alert },
   Platform: { OS: "ios" },
@@ -385,11 +401,9 @@ const variable = credential({
 
 let root: Root;
 let container: HTMLDivElement;
-// The vault's items. New is a row too, in its own menu above them.
-const rows = () =>
-  [...container.querySelectorAll('[role="row"]')]
-    .filter((node) => !node.closest('[aria-label="New item"]'))
-    .map((node) => node.textContent);
+let headerRoot: Root;
+let headerContainer: HTMLDivElement;
+const rows = () => [...container.querySelectorAll('[role="row"]')].map((node) => node.textContent);
 // The failure on screen, and the Retry offered with it.
 const failure = () => container.querySelector('[role="alert"]')?.textContent;
 const row = (text: string) =>
@@ -398,7 +412,8 @@ const row = (text: string) =>
   )!;
 const button = (label: string, scope: ParentNode = container) =>
   [...scope.querySelectorAll("button")].find((node) => node.textContent === label);
-const menu = (name: string) => container.querySelector(`[aria-label="${name}"]`)!;
+const menu = (name: string) =>
+  (name === "New item" ? headerContainer : container).querySelector(`[aria-label="${name}"]`)!;
 const dialog = () => container.querySelector("dialog")!;
 type AlertButton = { text: string; style?: string; onPress?: () => void };
 const alertButton = (text: string) =>
@@ -420,7 +435,6 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   queryClient.clear();
   state.spaceId = undefined;
-  state.ios26 = false;
   state.focused = true;
   state.alert.mockReset();
   state.actionSheet.mockReset();
@@ -471,10 +485,17 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+  headerContainer = document.createElement("div");
+  document.body.append(headerContainer);
+  headerRoot = createRoot(headerContainer);
 });
 afterEach(() => {
-  act(() => root.unmount());
+  act(() => {
+    root.unmount();
+    headerRoot.unmount();
+  });
   container.remove();
+  headerContainer.remove();
   vi.unstubAllGlobals();
 });
 
@@ -1286,7 +1307,7 @@ it.each([
       saving = alertButton("Import").onPress?.();
     });
     // The Space's vault, its list still on its way: the account's is not shown as its own, and
-    // nothing can be added or imported against it.
+    // nothing can be imported against it.
     state.spaceId = "space-work";
     state.credentials = [variable];
     let listed!: () => void;
@@ -1295,7 +1316,7 @@ it.each([
     );
     await render();
     expect(rows()).toEqual([]);
-    expect(menu("New item")).toBeNull();
+    expect(button("Import CSV", menu("New item"))?.disabled).toBe(true);
     await act(async () => listed());
     await settle();
     expect(rows()).toEqual(["netbird-key: $NETBIRD_KEY"]);
@@ -1573,37 +1594,6 @@ it("offers Import CSV again only once the Vault is read after a failed import", 
   state.pickCsv.mockClear();
   expect(button("Import CSV", menu("New item"))?.disabled).toBe(true);
   expect(state.pickCsv).not.toHaveBeenCalled();
-});
-
-it("turns the header's Import CSV on once the Vault is read, and off after a failed read", async () => {
-  state.ios26 = true;
-  type HeaderItem = { label: string; disabled?: boolean; onPress?: () => void };
-  const importItem = () => {
-    const options = state.setOptions.mock.lastCall?.[0] as {
-      unstable_headerRightItems: () => { menu: { items: HeaderItem[] } }[];
-    };
-    return options
-      .unstable_headerRightItems()[0]!
-      .menu.items.find((item) => item.label === "Import CSV")!;
-  };
-  const login = { title: "", origin: "https://shop.example.com", password: "fake-pass" };
-  state.pickCsv.mockResolvedValue({
-    rows: [{ ...login, username: "bob" }],
-    lines: [1],
-    skipped: { notHttps: 0, noPassword: 0, duplicate: 0, invalid: 0, limit: 0 },
-    problems: [],
-  });
-  await render();
-  expect(importItem().disabled).toBe(false);
-  await act(async () => importItem().onPress?.());
-  state.rpc.mockImplementationOnce(async () => {
-    throw new Error("Internal server error");
-  });
-  state.rpc.mockImplementationOnce(async () => {
-    throw new Error("offline");
-  });
-  await act(async () => alertButton("Import").onPress?.());
-  expect(importItem().disabled).toBe(true);
 });
 
 it("asks to update a server that can't import, which saved none", async () => {

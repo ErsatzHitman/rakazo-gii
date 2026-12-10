@@ -30,6 +30,9 @@ vi.mock("../api/api", () => ({
     headers: spaceId ? { "x-rakazo-space-id": spaceId } : {},
   }),
 }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("./organizations", () => ({
   useOrganizations: () => ({ data: state.organizations }),

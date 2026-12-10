@@ -2,13 +2,17 @@ import { useLingui } from "@lingui/react/macro";
 import { useRouter } from "expo-router";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { NativeSymbol } from "../../components/native/native-symbol";
 import { InitialAvatar } from "../../components/settings/initial-avatar";
-import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { CardRow, SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState, Reveal, SkeletonList, useLoadedLate } from "../../components/ui/screen-state";
+import { selectedSpaceId } from "../../lib/api/api";
 import { errorText } from "../../lib/api/user-error";
+import { iconSize } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
-import { native, useThemedStyles } from "../../lib/native/native";
+import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
+import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { openFromSettings } from "../../lib/settings/back-to-settings";
@@ -16,13 +20,16 @@ import { openFromSettingsSheet } from "../../lib/settings/settings-sheet";
 
 /**
  * One Space shows its members under its name, and its own settings only when some were customized
- * while there were others; several each open their own settings.
+ * while there were others; several each open their own settings, the one in use marked with a check.
+ * A new Space is the header's plus.
  */
 export default function SpacesSettings() {
   const { t } = useLingui();
   const router = useRouter();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
+  const tokens = useMobileTokens();
+  const currentSpaceId = selectedSpaceId();
   const query = useScreenQuery(rpcQuery("spaces/list"));
   const spaces = query.data?.spaces;
   const loadedLate = useLoadedLate(Boolean(spaces));
@@ -32,6 +39,16 @@ export default function SpacesSettings() {
   });
   // A failed read keeps the row, whose screen shows the failure and a retry.
   const customized = (overrides.data?.length ?? 0) > 0 || overrides.isError;
+
+  useScreenHeader({
+    action: spaces
+      ? {
+          label: t`New private space`,
+          icon: { ios: "plus", android: "add" },
+          onPress: () => openFromSettingsSheet(router, "/new-space"),
+        }
+      : null,
+  });
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
@@ -48,12 +65,12 @@ export default function SpacesSettings() {
               inline
             />
           ) : (
-            <SkeletonList rows={3} />
+            <SkeletonList rows={2} />
           )
         ) : (
-          <Reveal when={loadedLate} style={styles.groups}>
-            <SettingsGroup label={only?.name}>
-              {only ? (
+          <Reveal when={loadedLate} style={styles.list}>
+            {only ? (
+              <SettingsGroup label={only.name}>
                 <SettingsRow
                   key="members"
                   accessibilityRole="button"
@@ -68,51 +85,53 @@ export default function SpacesSettings() {
                     )
                   }
                 />
-              ) : null}
-              {only && customized ? (
-                <SettingsRow
-                  key="space-settings"
-                  accessibilityRole="button"
-                  chevron="right"
-                  leading={<RowIcon ios="slider.horizontal.3" android="options-outline" />}
-                  title={t`Settings for this Space`}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/space",
-                      params: { spaceId: only.id, name: only.name },
-                    })
-                  }
-                />
-              ) : null}
-              {only
-                ? null
-                : spaces.map((space) => (
-                    <SettingsRow
-                      key={space.id}
-                      accessibilityRole="button"
-                      chevron="right"
-                      leading={<InitialAvatar name={space.name} />}
-                      title={space.name}
-                      onPress={() =>
-                        router.push({
-                          pathname: "/space",
-                          params: { spaceId: space.id, name: space.name },
-                        })
-                      }
-                    />
-                  ))}
-            </SettingsGroup>
-            <SettingsGroup
-              footer={t`Spaces keep work apart. Bots, chats, memory and computers never cross between them.`}
-            >
-              <SettingsRow
-                key="new-space"
-                accessibilityRole="button"
-                leading={<RowIcon ios="plus" android="add" />}
-                title={t`New private space`}
-                onPress={() => openFromSettingsSheet(router, "/new-space")}
-              />
-            </SettingsGroup>
+                {customized ? (
+                  <SettingsRow
+                    key="space-settings"
+                    accessibilityRole="button"
+                    chevron="right"
+                    leading={<RowIcon ios="slider.horizontal.3" android="options-outline" />}
+                    title={t`Settings for this Space`}
+                    onPress={() =>
+                      router.push({
+                        pathname: "/space",
+                        params: { spaceId: only.id, name: only.name },
+                      })
+                    }
+                  />
+                ) : null}
+              </SettingsGroup>
+            ) : (
+              spaces.map((space) => {
+                const current = space.id === currentSpaceId;
+                return (
+                  <CardRow
+                    key={space.id}
+                    accessibilityRole="button"
+                    accessibilityState={current ? { selected: true } : undefined}
+                    chevron="right"
+                    leading={<InitialAvatar name={space.name} />}
+                    title={space.name}
+                    trailing={
+                      current ? (
+                        <NativeSymbol
+                          ios="checkmark"
+                          android="checkmark"
+                          size={iconSize.row}
+                          color={tokens.foreground}
+                        />
+                      ) : undefined
+                    }
+                    onPress={() =>
+                      router.push({
+                        pathname: "/space",
+                        params: { spaceId: space.id, name: space.name },
+                      })
+                    }
+                  />
+                );
+              })
+            )}
           </Reveal>
         )}
       </ScrollView>
@@ -130,6 +149,6 @@ function createStyles() {
       paddingBottom: 32,
       gap: 28,
     },
-    groups: { gap: 28 },
+    list: { gap: 12 },
   });
 }

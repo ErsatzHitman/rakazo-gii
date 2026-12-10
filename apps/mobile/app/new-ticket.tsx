@@ -3,11 +3,11 @@ import { TICKET_TITLE_MAX_LENGTH } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { FormField } from "../components/settings/form-field";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
-import { fieldFocusRing, shape } from "../lib/appearance/shape";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { announceToScreenReader } from "../lib/native/announce";
 import { native, useThemedStyles } from "../lib/native/native";
@@ -22,7 +22,6 @@ export default function NewTicketScreen() {
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const [title, setTitle] = useState("");
-  const [focused, setFocused] = useState(false);
   const bots = useScreenQuery(rpcQuery("bots/list"));
   const owner = bots.data?.[0];
   const listRead = rpcQuery("tickets/list", {});
@@ -40,14 +39,17 @@ export default function NewTicketScreen() {
       ? errorText(bots.error, t`Try again.`)
       : null;
 
+  function create() {
+    if (title.trim() && owner && !creation.pending)
+      creation.run({ title: title.trim(), assigneeBotId: owner.id });
+  }
+
   useScreenHeader({
     action: {
       label: t`Create`,
       disabled: !title.trim() || !owner,
       busy: creation.pending,
-      onPress: () => {
-        if (owner) creation.run({ title: title.trim(), assigneeBotId: owner.id });
-      },
+      onPress: create,
     },
   });
 
@@ -59,18 +61,15 @@ export default function NewTicketScreen() {
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
-        <TextInput
+        <FormField
           accessibilityLabel={t`Title`}
           autoFocus
           editable={!creation.pending}
           maxLength={TICKET_TITLE_MAX_LENGTH}
-          onBlur={() => setFocused(false)}
           onChangeText={setTitle}
-          onFocus={() => setFocused(true)}
+          onSubmitEditing={create}
           placeholder={t`Title`}
-          placeholderTextColor={native.tertiaryLabel}
           returnKeyType="done"
-          style={[styles.input, focused && styles.focused]}
           value={title}
         />
         {error ? (
@@ -87,19 +86,6 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     content: { padding: 16, gap: 10 },
-    input: {
-      ...shape.field,
-      backgroundColor: native.groupedCell,
-      color: native.label,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      // No line height: Android draws a single-line field's text off centre with one.
-      fontSize: typeScale.body.fontSize,
-      // The ring's width is always reserved, so focusing never shifts the text.
-      borderWidth: fieldFocusRing,
-      borderColor: "transparent",
-    },
-    focused: { borderColor: mobileTokens().foreground },
-    error: { color: mobileTokens().destructive, ...typeScale.caption, paddingHorizontal: 16 },
+    error: { ...typeScale.secondary, color: mobileTokens().destructive, paddingHorizontal: 16 },
   });
 }

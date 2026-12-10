@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type {
@@ -31,10 +30,9 @@ import {
 import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import * as Clipboard from "expo-clipboard";
-import type { NativeStackNavigationOptions } from "expo-router";
-import { useFocusEffect, useLocalSearchParams, useNavigation } from "expo-router";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BotEmailAddressesGroup } from "../../components/bots/bot-email";
 import { NativeSegmentedControl } from "../../components/native/native-segmented-control";
@@ -53,15 +51,18 @@ import {
 import { useIdentityConfirmation } from "../../components/vault/confirm-identity";
 import { VaultItemEditor } from "../../components/vault/vault-item-editor";
 import { VaultItemSheet } from "../../components/vault/vault-item-sheet";
+import { VaultKindChips } from "../../components/vault/vault-kind-chips";
+import { VaultNewMenu } from "../../components/vault/vault-new-menu";
 import { VaultTile } from "../../components/vault/vault-tile";
 import type { MobileBot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
-import { iconSize, shape } from "../../lib/appearance/shape";
+import { iconSize } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { presentMessageActionSheet } from "../../lib/messages/message-action-sheet";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
-import { iosAtLeast } from "../../lib/native/native-controls";
+import type { ScreenHeaderMenuProps } from "../../lib/navigation/screen-header";
+import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import { settingsRpc, settingsTarget } from "../../lib/query/settings-target";
 import type { VaultBots, VaultItem, VaultSave } from "../../lib/vault/vault";
@@ -81,6 +82,8 @@ import { pickVaultCsv } from "../../lib/vault/vault-import";
 type RowAction = "edit" | "remove";
 const IMPORT = "import";
 const IMPORT_TIMEOUT_MS = 120_000;
+// From this many options a segmented control clips its labels, so the filter becomes chips.
+const CHIP_OPTIONS = 4;
 type Editing = { kind: VaultKind; item?: VaultItem; revealed?: VaultRevealed };
 
 /**
@@ -97,7 +100,6 @@ export default function Vault() {
 }
 
 function VaultItems({ spaceId }: { spaceId: string | undefined }) {
-  const navigation = useNavigation();
   const target = useMemo(() => settingsTarget(spaceId), [spaceId]);
   const rpc = useMemo(() => settingsRpc(target), [target]);
   const scope = target.scope;
@@ -223,37 +225,6 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
     setEditing({ kind });
   }, []);
 
-  useLayoutEffect(() => {
-    if (!iosAtLeast(26)) return;
-    navigation.setOptions({
-      unstable_headerRightItems: () => [
-        {
-          type: "menu" as const,
-          label: t`New item`,
-          accessibilityLabel: t`New item`,
-          icon: { type: "sfSymbol" as const, name: "plus" },
-          menu: {
-            items: [
-              ...VAULT_KINDS.map((kind) => ({
-                type: "action" as const,
-                label: vaultKindLabel(kind),
-                icon: { type: "sfSymbol" as const, name: vaultKindSymbol(kind).ios as never },
-                onPress: () => startAdding(kind),
-              })),
-              {
-                type: "action" as const,
-                label: t`Import CSV`,
-                icon: { type: "sfSymbol" as const, name: "square.and.arrow.down" as never },
-                disabled: !listed,
-                onPress: () => importCsv.current(),
-              },
-            ],
-          },
-        },
-      ],
-    } satisfies NativeStackNavigationOptions);
-  }, [listed, navigation, startAdding, t]);
-
   // Read on this device: the export itself is never uploaded.
   async function reviewImport() {
     if (pending || !listed) return;
@@ -318,6 +289,27 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
   }
   const importCsv = useRef(reviewImport);
   importCsv.current = reviewImport;
+
+  // Import waits for a good read of the list it plans against.
+  const NewMenu = useMemo(
+    () => (props: ScreenHeaderMenuProps) => (
+      <VaultNewMenu {...props} importId={IMPORT} importDisabled={!listed} />
+    ),
+    [listed],
+  );
+  useScreenHeader({
+    action: {
+      kind: "menu",
+      label: t`New item`,
+      symbol: "plus",
+      items: [
+        ...VAULT_KINDS.map((kind) => ({ id: kind, label: vaultKindLabel(kind) })),
+        { id: IMPORT, label: t`Import CSV` },
+      ],
+      onSelect: (id) => (id === IMPORT ? importCsv.current() : startAdding(id as VaultKind)),
+      Fallback: NewMenu,
+    },
+  });
 
   async function save(change: VaultSave, policy?: VaultPolicy, access?: VaultBots) {
     setError(null);
@@ -451,6 +443,10 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
 
   const kinds = items ? vaultKindsPresent(items) : [];
   const activeFilter = filter !== "all" && !kinds.includes(filter) ? "all" : filter;
+  const kindOptions = [
+    { value: "all" as const, label: t`All` },
+    ...kinds.map((kind) => ({ value: kind, label: filterLabel(kind) })),
+  ];
   const shown = items ? filterVaultItems(items, activeFilter, query) : [];
   const failure = error ?? loadError;
   // A list that can't be read is always offered again, read before or not.
@@ -484,58 +480,22 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
         ) : (
           <ErrorState message={unread} onRetry={readAgain} inline />
         )}
-        {items && !iosAtLeast(26) ? (
-          // Older iOS and Android have no header menu, so New sits above the list.
-          <SettingsGroup>
-            <MenuView
-              colorScheme={colorScheme}
-              title={t`New item`}
-              actions={[
-                ...VAULT_KINDS.map((kind) => ({ id: kind, title: vaultKindLabel(kind) })),
-                { id: IMPORT, title: t`Import CSV`, attributes: { disabled: !listed } },
-              ]}
-              onPressAction={({ nativeEvent }) =>
-                nativeEvent.event === IMPORT
-                  ? void reviewImport()
-                  : startAdding(nativeEvent.event as VaultKind)
-              }
-            >
-              {/* A row that is not pressable: on Android the menu opens from its own Pressable,
-                  which a nested Pressable would take the touch from. */}
-              <SettingsRow
-                accessible
-                accessibilityRole="button"
-                accessibilityLabel={t`New item`}
-                leading={
-                  <View style={styles.tile}>
-                    <NativeSymbol
-                      ios="plus"
-                      android="add"
-                      size={iconSize.row}
-                      color={styles.tileGlyph.color}
-                    />
-                  </View>
-                }
-                title={t`New item`}
-              />
-            </MenuView>
-          </SettingsGroup>
-        ) : null}
         {items || ownVault ? (
           <Reveal when={loadedLate} style={styles.list}>
             {items && items.length >= VAULT_SEARCH_MIN_ITEMS ? (
               <ListSearchInput query={query} setQuery={setQuery} />
             ) : null}
             {kinds.length > 1 ? (
-              <NativeSegmentedControl
-                accessibilityLabel={t`Kind`}
-                value={activeFilter}
-                onChange={setFilter}
-                options={[
-                  { value: "all" as const, label: t`All` },
-                  ...kinds.map((kind) => ({ value: kind, label: filterLabel(kind) })),
-                ]}
-              />
+              kindOptions.length >= CHIP_OPTIONS ? (
+                <VaultKindChips value={activeFilter} onChange={setFilter} options={kindOptions} />
+              ) : (
+                <NativeSegmentedControl
+                  accessibilityLabel={t`Kind`}
+                  value={activeFilter}
+                  onChange={setFilter}
+                  options={kindOptions}
+                />
+              )
             ) : null}
             {ownVault ? <Text style={styles.note}>{vaultOwnSpaceNote()}</Text> : null}
             {items && items.length === 0 ? (
@@ -665,21 +625,14 @@ function createStyles() {
     content: {
       width: "100%",
       paddingHorizontal: 16,
-      paddingTop: 12,
+      paddingTop: 8,
       paddingBottom: 40,
       gap: 24,
     },
     // Search, the kind filter and the items they narrow read as one group.
-    list: { gap: 14 },
+    list: { gap: 16 },
     error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 4 },
     note: { ...typeScale.secondary, color: native.secondaryLabel, paddingHorizontal: 4 },
-    // The New item mark, shaped like the item tiles under it.
-    tile: {
-      ...shape.tile,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: tokens.glassFill,
-    },
     tileGlyph: { color: tokens.foreground },
   });
 }

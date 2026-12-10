@@ -392,7 +392,6 @@ it("leads from an app that is also a chat app here to messaging", async () => {
     button.textContent?.startsWith("Chat from"),
   );
   expect(links.map((link) => link.textContent)).toEqual(["Chat from Example app"]);
-  expect(container.textContent).toContain("Tools for your bot.");
   await act(async () => links[0]!.click());
   expect(state.push).toHaveBeenCalledWith("/messaging");
 });
@@ -1090,7 +1089,7 @@ it("opens a managed app's brand plugin as one page and keeps skill packs out", a
   });
 });
 
-it("lists a plugin connector under Apps, with its servers kept under the plugin", async () => {
+it("lists a plugin connector under Connected, with its servers kept under the plugin", async () => {
   state.marketplace.mockResolvedValue({
     entries: [plugin],
     unavailableRegistries: [],
@@ -1145,7 +1144,7 @@ it("lists a plugin connector under Apps, with its servers kept under the plugin"
   await settle();
   // An install from before parts could be chosen has both; its skills are listed in Skills.
   expect(container.querySelector('[data-testid="connected-apps"]')?.textContent).toBe(
-    "AppsExample appConnectedCCalcom1 connectorSign in",
+    "ConnectedExample appConnectedCCalcom1 connectorSign in",
   );
   expect(container.querySelector('[data-testid="connected-skills"]')).toBeNull();
   expect(container.querySelectorAll('[data-testid="registered-mcp-server"]')).toHaveLength(0);
@@ -1221,7 +1220,7 @@ it.each([
     await act(async () => catalog.resolve([item]));
     await settle();
     expect(container.querySelector('[data-testid="connected-apps"]')?.textContent).toBe(
-      `AppsExample appConnectedCCalcom1 connector${action}`,
+      `ConnectedExample appConnectedCCalcom1 connector${action}`,
     );
   },
 );
@@ -1761,11 +1760,11 @@ it("keeps an app open when its uninstall finishes on a later visit", async () =>
   expect(button("Back")).toBeDefined();
 });
 
-it("lists a connected app once, under Apps, until a search", async () => {
+it("lists a connected app once, under Connected, until a search", async () => {
   cached([item, { ...item, slug: "other", name: "Other app", connected: false }], [account]);
   await render();
   const apps = container.querySelector('[data-testid="connected-apps"]');
-  expect(apps?.textContent).toBe("AppsExample appConnected");
+  expect(apps?.textContent).toBe("ConnectedExample appConnected");
   expect(container.textContent?.match(/Example app/g)).toHaveLength(1);
   expect(button("Connect")).toBeDefined();
   await searchFor("example");

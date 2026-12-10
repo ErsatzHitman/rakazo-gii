@@ -12,7 +12,7 @@ import type { ModelPickerRequest } from "../../lib/models/model-picker-selection
 import { queryClient, useSave } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
-import { RowGlyph } from "./model-row-marks";
+import { ModelTile } from "./model-row-marks";
 
 const choiceKey = (choice: MediaModelChoice) =>
   JSON.stringify([choice.credentialId, choice.modelId]);
@@ -68,11 +68,13 @@ export function MediaModelSettings({
                 : t`Choose a model`,
             }}
             title={title}
-            value={shown?.label ?? t`Choose a model`}
+            detail={shown?.label ?? t`Choose a model`}
             leading={
-              <RowGlyph
-                ios={role === "image" ? "photo" : "video"}
-                android={role === "image" ? "image-outline" : "videocam-outline"}
+              <ModelTile
+                glyph={{
+                  ios: role === "image" ? "photo" : "video",
+                  android: role === "image" ? "image-outline" : "videocam-outline",
+                }}
               />
             }
             chevron="right"

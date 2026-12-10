@@ -8,10 +8,16 @@ import { NativeSymbol } from "../native/native-symbol";
 import { ModelMarkIcon } from "./model-mark";
 
 /**
- * The 40pt tile a model or provider row starts with: the maker's mark, or a chip glyph for a
- * maker without one. Decorative, since the row's title already names it.
+ * The 40pt tile a model or provider row starts with: the maker's mark, a chip glyph for a maker
+ * without one, or the given outline glyph. Decorative, since the row's title already names it.
  */
-export function ModelTile({ mark }: { mark?: ModelMark }) {
+export function ModelTile({
+  mark,
+  glyph,
+}: {
+  mark?: ModelMark;
+  glyph?: Pick<ComponentProps<typeof NativeSymbol>, "ios" | "android">;
+}) {
   const styles = useThemedStyles(createStyles);
   return (
     <View
@@ -19,27 +25,34 @@ export function ModelTile({ mark }: { mark?: ModelMark }) {
       importantForAccessibility="no-hide-descendants"
       style={styles.tile}
     >
-      <ModelMarkIcon mark={mark} size={iconSize.circle} color={native.label} />
+      {glyph ? (
+        <NativeSymbol
+          ios={glyph.ios}
+          android={glyph.android}
+          size={iconSize.circle}
+          color={native.label}
+        />
+      ) : (
+        <ModelMarkIcon mark={mark} size={iconSize.circle} color={native.label} />
+      )}
     </View>
   );
 }
 
-/** A row's leading outline glyph in ink, lined up with the tiles and marks of its group. */
-export function RowGlyph({
-  ios,
-  android,
-}: Pick<ComponentProps<typeof NativeSymbol>, "ios" | "android">) {
-  return <NativeSymbol ios={ios} android={android} size={iconSize.row} color={native.label} />;
-}
-
-/** The plus that starts a row adding an item to the list above it. */
+/** The plus that starts a row adding an item to the list above it, as wide as a tile. */
 export function AddRowMark() {
-  return <RowGlyph ios="plus" android="add" />;
+  const styles = useThemedStyles(createStyles);
+  return (
+    <View style={styles.slot}>
+      <NativeSymbol ios="plus" android="add" size={iconSize.row} color={native.label} />
+    </View>
+  );
 }
 
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
+    slot: { ...shape.tile, alignItems: "center", justifyContent: "center" },
     tile: {
       ...shape.tile,
       alignItems: "center",

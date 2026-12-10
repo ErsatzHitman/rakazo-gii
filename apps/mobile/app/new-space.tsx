@@ -64,19 +64,9 @@ export default function NewSpace() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         style={[{ flex: 1, backgroundColor: tokens.background }, sideInsets]}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 24, paddingBottom: 32 }}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
       >
-        <Text
-          style={{
-            ...typeScale.label,
-            color: tokens.mutedForeground,
-            paddingStart: 16,
-            marginBottom: 8,
-          }}
-        >
-          {t`Name`}
-        </Text>
         <FormField
           accessibilityLabel={t`Name`}
           autoFocus

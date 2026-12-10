@@ -24,10 +24,9 @@ import {
   View,
 } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
-import { NativeSegmentedControl } from "../components/native/native-segmented-control";
 import { PressableScale } from "../components/ui/pressable-scale";
 import type { RowSymbol } from "../components/ui/row-accessories";
-import { RowTile } from "../components/ui/row-accessories";
+import { Chevron, RowTile } from "../components/ui/row-accessories";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import type { MobileBot } from "../lib/api/mobile-types";
 import { useSpaceChanges } from "../lib/api/roster-signals";
@@ -310,17 +309,6 @@ export default function ArtifactsScreen() {
       <FlatList<MobileArtifactSummary>
         ListHeaderComponent={
           <View>
-            <View style={styles.sourceControl}>
-              <NativeSegmentedControl
-                accessibilityLabel={t`Filter by who made it`}
-                value={madeByBots ? "bots" : "all"}
-                onChange={(value) => setMadeByBots(value === "bots")}
-                options={[
-                  { value: "all" as const, label: t`All files` },
-                  { value: "bots" as const, label: t`Made by bots` },
-                ]}
-              />
-            </View>
             <ScrollView
               ref={chipsScrollRef}
               onLayout={(event) => {
@@ -337,6 +325,22 @@ export default function ArtifactsScreen() {
               style={styles.chipsScroll}
               contentContainerStyle={styles.chipsRow}
             >
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t`Filter by who made it`}
+                style={styles.sourceChips}
+              >
+                <Chip
+                  label={t`All files`}
+                  active={!madeByBots}
+                  onPress={() => setMadeByBots(false)}
+                />
+                <Chip
+                  label={t`Made by bots`}
+                  active={madeByBots}
+                  onPress={() => setMadeByBots(true)}
+                />
+              </View>
               <Chip
                 label={t`All bots`}
                 active={activeBotId === null}
@@ -361,7 +365,7 @@ export default function ArtifactsScreen() {
                       color={bot.color}
                       avatarSet={bot.avatarSet}
                       identity={bot.id}
-                      size={16}
+                      size={20}
                     />
                   }
                 />
@@ -483,8 +487,15 @@ function Chip({
   );
 }
 
+function isArchive(mimeType: string) {
+  return (
+    mimeType.includes("zip") || mimeType === "application/x-tar" || mimeType === "application/gzip"
+  );
+}
+
 /** The mark of what kind of file an artifact is. */
 function artifactSymbol(mimeType: string): RowSymbol {
+  if (isArchive(mimeType)) return { ios: "doc.zipper", android: "archive-outline" };
   switch (artifactPreviewKind(mimeType)) {
     case "html":
       return { ios: "chevron.left.forwardslash.chevron.right", android: "code-slash-outline" };
@@ -493,7 +504,7 @@ function artifactSymbol(mimeType: string): RowSymbol {
     case "video":
       return { ios: "play.rectangle", android: "videocam-outline" };
     case "pdf":
-      return { ios: "doc.richtext", android: "reader-outline" };
+      return { ios: "doc.richtext", android: "document-attach-outline" };
     case "markdown":
     case "text":
       return { ios: "doc.text", android: "document-text-outline" };
@@ -543,11 +554,18 @@ function ArtifactRow({
               </Text>
             </>
           ) : null}
-          <Text style={styles.rowMeta}>{artifactTypeLabel(item.mimeType)}</Text>
-          {item.versionCount > 1 ? <Text style={styles.rowMeta}>{`v${item.version}`}</Text> : null}
-          <Text style={styles.rowMeta}>{formatActivityRelativeTime(item.createdAt)}</Text>
+          <Text style={styles.rowMeta} numberOfLines={1}>
+            {[
+              artifactTypeLabel(item.mimeType),
+              item.versionCount > 1 ? `v${item.version}` : null,
+              formatActivityRelativeTime(item.createdAt),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Text>
         </View>
       </View>
+      <Chevron />
     </PressableScale>
   );
 }
@@ -556,7 +574,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    sourceControl: { paddingHorizontal: 16, paddingTop: 8 },
+    sourceChips: { flexDirection: "row", alignItems: "center", gap: 8, marginRight: 8 },
     chipsScroll: { flexGrow: 0, flexShrink: 0 },
     chipsRow: {
       flexDirection: "row",
@@ -565,7 +583,7 @@ function createStyles() {
       gap: 8,
       paddingHorizontal: 16,
       paddingTop: 12,
-      paddingBottom: 16,
+      paddingBottom: 12,
     },
     chip: {
       ...shape.pill,
@@ -573,7 +591,7 @@ function createStyles() {
       alignItems: "center",
       flexGrow: 0,
       flexShrink: 0,
-      gap: 6,
+      gap: 8,
       minHeight: 36,
       paddingHorizontal: 14,
       backgroundColor: tokens.card,
@@ -583,7 +601,7 @@ function createStyles() {
     chipLabelActive: { color: tokens.primaryForeground },
     listView: { flex: 1 },
     list: { paddingBottom: 32 },
-    separator: { height: 10 },
+    separator: { height: 12 },
     refreshError: {
       ...typeScale.secondary,
       color: tokens.destructive,
@@ -598,20 +616,18 @@ function createStyles() {
       minHeight: 72,
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
-      paddingHorizontal: 14,
+      gap: 14,
+      paddingHorizontal: 16,
       paddingVertical: 14,
       backgroundColor: tokens.card,
     },
-    rowBody: { flex: 1, minWidth: 0, gap: 2 },
+    rowBody: { flex: 1, minWidth: 0, gap: 3 },
     rowName: { ...typeScale.cardTitle, color: tokens.foreground },
     rowDescription: { ...typeScale.secondary, color: tokens.mutedForeground },
     rowFooter: {
       flexDirection: "row",
-      flexWrap: "wrap",
       alignItems: "center",
       gap: 6,
-      marginTop: 2,
     },
     rowBotName: { ...typeScale.footnote, flexShrink: 1, color: tokens.mutedForeground },
     rowMeta: { ...typeScale.footnote, flexShrink: 1, color: tokens.mutedForeground },

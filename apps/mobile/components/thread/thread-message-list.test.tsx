@@ -123,7 +123,7 @@ it("pads message content and leaves the live list frame on the screen edge", asy
   const frame = flatten(native.flat?.style);
   const content = flatten(native.flat?.contentContainerStyle);
   expect(frame).toEqual({ flex: 1 });
-  expect(content).toMatchObject({ paddingStart: 60, paddingEnd: 28, paddingBottom: 80 });
+  expect(content).toMatchObject({ paddingStart: 56, paddingEnd: 24, paddingBottom: 80 });
   await act(async () => root.unmount());
 });
 
@@ -135,8 +135,8 @@ it("pads a pinned page the same way and keeps the jump button on the column edge
   const frame = flatten(native.scroll?.style);
   const content = flatten(native.scroll?.contentContainerStyle);
   expect(frame).toEqual({ flex: 1 });
-  expect(content).toMatchObject({ paddingStart: 60, paddingEnd: 28, paddingTop: 80 });
-  expect(container.querySelector("[data-inset-end]")?.getAttribute("data-inset-end")).toBe("28");
+  expect(content).toMatchObject({ paddingStart: 56, paddingEnd: 24, paddingTop: 80 });
+  expect(container.querySelector("[data-inset-end]")?.getAttribute("data-inset-end")).toBe("24");
   await act(async () => root.unmount());
 });
 
@@ -145,11 +145,11 @@ it("swaps the live list's side padding for Android's mirrored inverted list only
   const root = createRoot(container);
   await act(async () => root.render(createElement(ThreadMessageList, listProps())));
   const live = flatten(native.flat?.contentContainerStyle);
-  expect(live).toMatchObject({ paddingStart: 28, paddingEnd: 60 });
+  expect(live).toMatchObject({ paddingStart: 24, paddingEnd: 56 });
   await act(async () =>
     root.render(createElement(ThreadMessageList, listProps({ showPinnedPage: true }))),
   );
   const pinned = flatten(native.scroll?.contentContainerStyle);
-  expect(pinned).toMatchObject({ paddingStart: 60, paddingEnd: 28 });
+  expect(pinned).toMatchObject({ paddingStart: 56, paddingEnd: 24 });
   await act(async () => root.unmount());
 });

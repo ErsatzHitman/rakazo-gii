@@ -54,6 +54,7 @@ import { MessageContextMenu } from "../messages/message-context-menu";
 import { NativeSymbol } from "../native/native-symbol";
 import type { MessageActionProps } from "./message-bubble";
 import { MessageBubble } from "./message-bubble";
+import { ReplyActions } from "./reply-actions";
 import { ReplyLine } from "./reply-line";
 import { TimeSeparator } from "./time-separator";
 import { UnreadDivider } from "./unread-divider";
@@ -99,6 +100,10 @@ type MessageRowProps = {
   groupId?: string;
   botName?: string;
   hideSenderLabel?: boolean;
+  /** The row above is from the same side, so this one reads as part of the same turn. */
+  followsSameRole?: boolean;
+  /** Draws the quiet copy and like row under this finished reply. */
+  showReplyActions?: boolean;
   showBotSenderName: boolean;
   bots: MobileBot[];
   members?: MobileSnapshot["members"];
@@ -145,6 +150,8 @@ export const MessageRow = memo(function MessageRow({
   groupId,
   botName,
   hideSenderLabel,
+  followsSameRole = false,
+  showReplyActions = false,
   showBotSenderName,
   bots,
   members,
@@ -213,11 +220,12 @@ export const MessageRow = memo(function MessageRow({
   }, [hasLike]);
   const displayedReactions = new Map(messageReactions);
   if (optimisticLike && !hasLike) displayedReactions.set("👍", 1);
-  const { actionProps, menu, onMenuAction, likeMessage } = useMemo<{
+  const { actionProps, menu, onMenuAction, likeMessage, copyMessage } = useMemo<{
     actionProps: MessageActionProps;
     menu: ReturnType<typeof buildMessageContextMenu>;
     onMenuAction: (id: string) => void;
     likeMessage?: () => void;
+    copyMessage?: () => void;
   }>(() => {
     const messageText = selectableMessageText(message);
     const includeQuote =
@@ -383,6 +391,7 @@ export const MessageRow = memo(function MessageRow({
       });
     return {
       menu,
+      copyMessage: copyableMessageText(message) ? copy : undefined,
       likeMessage: canDoubleTapReact(includeReact, message.blocks, waitingForUser)
         ? () => {
             if (hasLike || optimisticLike || likeInFlight.current) return;
@@ -451,7 +460,7 @@ export const MessageRow = memo(function MessageRow({
       style={{
         backgroundColor: highlighted || selected ? tokens.muted : undefined,
         ...(highlighted || selected ? shape.option : null),
-        marginTop: headerAdjacent ? 0 : hideSenderLabel ? 6 : 16,
+        marginTop: headerAdjacent ? 0 : followsSameRole ? 12 : 24,
         width: "100%",
       }}
     >
@@ -545,6 +554,13 @@ export const MessageRow = memo(function MessageRow({
               />
             </ThreadReadOnlyContext.Provider>
           </MessageContextMenu>
+          {showReplyActions ? (
+            <ReplyActions
+              onCopy={copyMessage}
+              onLike={likeMessage}
+              liked={hasLike || optimisticLike}
+            />
+          ) : null}
           {displayedReactions.size > 0 ? (
             <View
               style={{

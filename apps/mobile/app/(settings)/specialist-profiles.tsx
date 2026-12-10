@@ -3,6 +3,7 @@ import { useIsFocused, useRouter } from "expo-router";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { RowTile } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
@@ -23,12 +24,14 @@ export default function SpecialistProfilesScreen() {
 
   const active = profiles.data?.filter((profile) => !profile.retiredAt) ?? [];
   const retired = profiles.data?.filter((profile) => profile.retiredAt) ?? [];
-  const row = (profile: { id: string; name: string; description: string }) => (
+  const row = (profile: { id: string; name: string; description: string }, isRetired = false) => (
     <SettingsRow
       key={profile.id}
       accessibilityRole="button"
       chevron="right"
       detail={profile.description}
+      dimmed={isRetired}
+      leading={<RowTile symbol={{ ios: "person.2", android: "people-outline" }} />}
       onPress={() => router.push({ pathname: "/specialist-profile", params: { id: profile.id } })}
       title={profile.name}
     />
@@ -56,8 +59,10 @@ export default function SpecialistProfilesScreen() {
             title={t`No specialists yet`}
           />
         ) : null}
-        <SettingsGroup>{active.map(row)}</SettingsGroup>
-        <SettingsGroup label={t`Retired`}>{retired.map(row)}</SettingsGroup>
+        <SettingsGroup>{active.map((profile) => row(profile))}</SettingsGroup>
+        <SettingsGroup label={t`Retired`}>
+          {retired.map((profile) => row(profile, true))}
+        </SettingsGroup>
       </ScrollView>
     </SafeAreaView>
   );

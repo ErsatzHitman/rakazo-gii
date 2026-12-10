@@ -22,7 +22,7 @@ const state = vi.hoisted(() => ({
   held: null as Promise<void> | null,
   push: vi.fn(),
 }));
-vi.mock("../../components/calls/live-call-switch", () => ({ LiveCallSwitch: () => null }));
+vi.mock("../../components/calls/live-call-switch", () => ({ useLiveCallSwitch: () => null }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
@@ -61,6 +61,7 @@ vi.mock("../native/native", () => ({
 vi.mock("../../components/ui/row-accessories", () => ({
   Checkmark: () => <span data-testid="checkmark" />,
   Chevron: () => null,
+  RowIcon: () => null,
 }));
 vi.mock("../../components/ui/menu-picker", () => ({
   MenuPicker: ({
@@ -130,6 +131,7 @@ vi.mock("react-native", () => {
     Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
     ActivityIndicator: () => <span>Loading</span>,
     StyleSheet: { create: (styles: unknown) => styles },
+    Platform: { OS: "ios" },
     useWindowDimensions: () => ({ fontScale: 1 }),
     Pressable: ({ children, onPress, disabled, accessibilityState }: ButtonProps) => (
       <button

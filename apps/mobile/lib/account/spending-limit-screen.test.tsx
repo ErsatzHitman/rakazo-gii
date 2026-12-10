@@ -30,7 +30,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../i18n/i18n", () => ({ useUiLocale: () => "en", dateLocaleForUi: () => "en-US" }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
-vi.mock("../native/native", () => ({ native: {} }));
+vi.mock("../native/native", () => ({
+  native: {},
+  useThemedStyles: (create: () => unknown) => create(),
+}));
 vi.mock("expo-router", () => ({
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     useEffect(() => (mocks.focused ? callback() : undefined), [callback, mocks.focused]);

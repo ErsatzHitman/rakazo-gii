@@ -24,7 +24,7 @@ import { AccessibilityInfo } from "react-native";
 import { NativeInsetList, useInsetListEdges } from "../../components/native/native-inset-list";
 import { useFloatingHeaderInset } from "../layout/floating-header";
 import { native, useMobileTokens } from "../native/native";
-import { boardRefreshFailure, ticketStatusLabel } from "./board";
+import { boardRefreshFailure, TICKET_STATUS_SYMBOLS, ticketStatusLabel } from "./board";
 import type { BoardListProps } from "./board-list";
 
 /**
@@ -73,7 +73,13 @@ export function BoardList({
         <Section
           key={section.status}
           header={
-            <HStack spacing={8}>
+            <HStack spacing={6}>
+              <Image
+                systemName={TICKET_STATUS_SYMBOLS[section.status].ios}
+                color={tokens.mutedForeground}
+                size={16}
+                modifiers={[accessibilityHidden()]}
+              />
               <Text>{ticketStatusLabel(section.status)}</Text>
               <Text modifiers={[monospacedDigit(), foregroundStyle(tokens.mutedForeground)]}>
                 {String(section.tickets.length)}
@@ -120,14 +126,14 @@ export function BoardList({
                       modifiers={[
                         font({ textStyle: "footnote" }),
                         monospacedDigit(),
-                        foregroundStyle(tokens.cardForeground),
+                        foregroundStyle(tokens.mutedForeground),
                       ]}
                     >
                       {ticket.ref}
                     </Text>
                   </VStack>
                   <Image
-                    systemName="ellipsis"
+                    systemName="chevron.up.chevron.down"
                     color={tokens.mutedForeground}
                     size={18}
                     modifiers={[accessibilityHidden()]}

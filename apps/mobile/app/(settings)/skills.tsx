@@ -11,12 +11,18 @@ import { CatalogGroup, CatalogRow } from "../../components/integrations/catalog-
 import { LOGO_SIZE } from "../../components/integrations/integrations-styles";
 import { PluginIcon } from "../../components/integrations/plugin-icon";
 import { NativeActionButton } from "../../components/native/native-action-button";
+import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsLabel } from "../../components/settings/settings-group";
 import { ListSearchInput } from "../../components/ui/list-search-input";
 import type { RowSymbol } from "../../components/ui/row-accessories";
 import { Chevron, RowTile } from "../../components/ui/row-accessories";
-import { ErrorState, LoadingState, SkeletonList } from "../../components/ui/screen-state";
-import { shape } from "../../lib/appearance/shape";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  SkeletonList,
+} from "../../components/ui/screen-state";
+import { fieldFocusRing, iconSize, shape } from "../../lib/appearance/shape";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import {
   gitImportParams,
@@ -46,6 +52,7 @@ export default function SkillsScreen() {
   const [query, setQuery] = useState("");
   const [importing, setImporting] = useState(false);
   const [gitUrl, setGitUrl] = useState("");
+  const [urlFocused, setUrlFocused] = useState(false);
 
   // Plugin skills are listed by their plugin, not one by one.
   const ownSkills = (skills.data ?? []).filter((skill) => skill.source !== "plugin");
@@ -64,6 +71,7 @@ export default function SkillsScreen() {
   useScreenHeader({
     action: {
       label: t`From GitHub`,
+      icon: { ios: "arrow.down.circle", android: "download-outline" },
       prominence: "secondary",
       onPress: () => setImporting((open) => !open),
     },
@@ -99,7 +107,9 @@ export default function SkillsScreen() {
               autoFocus
               keyboardType="url"
               maxLength={2048}
-              style={styles.input}
+              onFocus={() => setUrlFocused(true)}
+              onBlur={() => setUrlFocused(false)}
+              style={[styles.input, urlFocused ? styles.inputFocused : styles.inputIdle]}
             />
             <NativeActionButton
               disabled={!gitUrl.trim()}
@@ -121,6 +131,22 @@ export default function SkillsScreen() {
             />
           ) : null}
           <CatalogGroup>
+            <CatalogRow
+              key="new"
+              onPress={() => router.push("/skill")}
+              leading={
+                <View style={styles.newTile}>
+                  <NativeSymbol
+                    ios="plus"
+                    android="add"
+                    color={native.page}
+                    size={iconSize.row}
+                    weight="regular"
+                  />
+                </View>
+              }
+              title={t`New skill`}
+            />
             {ownSkills.map((skill) => (
               <CatalogRow
                 key={skill.id}
@@ -133,12 +159,6 @@ export default function SkillsScreen() {
                 trailing={<Chevron />}
               />
             ))}
-            <CatalogRow
-              key="new"
-              onPress={() => router.push("/skill")}
-              leading={<RowTile symbol={{ ios: "plus", android: "add" }} />}
-              title={t`New skill`}
-            />
           </CatalogGroup>
         </View>
         <CatalogGroup testID="plugin-skill-sets" label={t`Plugins`}>
@@ -170,7 +190,7 @@ export default function SkillsScreen() {
             );
           })}
         </CatalogGroup>
-        <View style={styles.section}>
+        <View style={[styles.section, styles.browse]}>
           <SettingsLabel>{t`Browse`}</SettingsLabel>
           <ListSearchInput query={query} setQuery={setQuery} />
           {state === "partial" ? (
@@ -215,7 +235,7 @@ export default function SkillsScreen() {
                   detail={entry.description}
                   trailing={
                     installed.has(entry.installedSource) ? (
-                      <Text style={styles.secondary}>{t`Added`}</Text>
+                      <Text style={styles.added}>{t`Added`}</Text>
                     ) : (
                       <Chevron />
                     )
@@ -224,6 +244,14 @@ export default function SkillsScreen() {
               ))}
             </CatalogGroup>
           </View>
+          {state === "ready" && query.trim() && packs.length === 0 ? (
+            <EmptyState
+              inline
+              symbol={{ ios: "magnifyingglass", android: "search-outline" }}
+              title={t`No matches`}
+              style={styles.sectionState}
+            />
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -239,12 +267,33 @@ function createStyles() {
     section: { gap: 8 },
     // A state between a label and the rows under it takes less room than one alone on a screen.
     sectionState: { paddingVertical: 12 },
+    /** The search pill and the packs under it read as one unit. */
+    browse: { gap: 12 },
     input: {
       ...shape.field,
       backgroundColor: native.groupedCell,
       color: native.label,
       paddingHorizontal: 16,
       fontSize: typeScale.body.fontSize,
+    },
+    // Both states carry the ring's width so focusing does not move the field.
+    inputIdle: { borderWidth: fieldFocusRing, borderColor: "transparent" },
+    inputFocused: { borderWidth: fieldFocusRing, borderColor: native.label },
+    /** The ink tile marks the create row among the skills. */
+    newTile: {
+      ...shape.tile,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: native.label,
+    },
+    added: {
+      ...typeScale.label,
+      color: native.secondaryLabel,
+      backgroundColor: native.fillPressed,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      overflow: "hidden",
     },
     partial: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
     grow: { flex: 1, minWidth: 0 },

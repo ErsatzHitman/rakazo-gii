@@ -22,13 +22,20 @@ import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-nat
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { RowTile } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { selectedSpaceId, subscribeSpaceSelection } from "../../lib/api/api";
 import { currentSessionGeneration, subscribeSessionGeneration } from "../../lib/api/session";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
-import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
+import {
+  native,
+  useMobileTokens,
+  useResolvedAppearance,
+  useThemedStyles,
+} from "../../lib/native/native";
 import type { SaveSend } from "../../lib/query/query";
 import { formRead, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
@@ -244,17 +251,19 @@ export default function MessagingSettings() {
     });
   }
 
+  const appTile = (
+    <RowTile symbol={{ ios: "bubble.left.and.bubble.right", android: "chatbubbles-outline" }} />
+  );
   const textAction = (
     label: string,
     onPress: (send: SaveSend) => Promise<unknown>,
-    prominence: "primary" | "quiet" | "destructive" = "quiet",
+    prominence: "primary" | "secondary" = "secondary",
   ) => (
     <NativeActionButton
       label={label}
       prominence={prominence}
       size="compact"
       fill={false}
-      variant={prominence === "primary" ? undefined : "text"}
       disabled={busy || issuingLink}
       onPress={() => act(onPress)}
     />
@@ -280,10 +289,9 @@ export default function MessagingSettings() {
         <NativeActionButton
           label={label}
           accessibilityLabel={accessibilityLabel}
-          prominence="quiet"
+          prominence="secondary"
           size="compact"
           fill={false}
-          variant="text"
           disabled={disabled || !only}
           onPress={() => only && startLink(row, provider, only.id)}
         />
@@ -310,14 +318,21 @@ export default function MessagingSettings() {
     if (!link || link.row !== row || Date.parse(link.expiresAt) <= Date.now()) return null;
     const address = status?.addresses?.[link.provider];
     return (
-      <Text key={`code:${row}`} selectable style={styles.code}>
-        {address
-          ? t`Send ${ph({ code: link.code })} to ${ph({ address })} from ${ph({ app: messagingProviderName(link.provider) })} within 10 minutes.`
-          : t`Send ${ph({ code: link.code })} from ${ph({ app: messagingProviderName(link.provider) })} within 10 minutes.`}
-        {link.shared
-          ? `\n${t`Everyone in this bot's space can read the chats it gets from ${ph({ app: messagingProviderName(link.provider) })}.`}`
-          : ""}
-      </Text>
+      <View key={`code:${row}`} style={styles.codeBlock}>
+        <View style={styles.codeChip}>
+          <Text selectable style={styles.codeValue}>
+            {link.code}
+          </Text>
+        </View>
+        <Text selectable style={styles.code}>
+          {address
+            ? t`Send ${ph({ code: link.code })} to ${ph({ address })} from ${ph({ app: messagingProviderName(link.provider) })} within 10 minutes.`
+            : t`Send ${ph({ code: link.code })} from ${ph({ app: messagingProviderName(link.provider) })} within 10 minutes.`}
+          {link.shared
+            ? `\n${t`Everyone in this bot's space can read the chats it gets from ${ph({ app: messagingProviderName(link.provider) })}.`}`
+            : ""}
+        </Text>
+      </View>
     );
   };
   /** A connected row's one control: a native menu of its actions, the removing one last. */
@@ -356,6 +371,7 @@ export default function MessagingSettings() {
   const identityRow = (identity: MessagingStatus["identities"][number], movable = false) => [
     <SettingsRow
       key={identity.id}
+      leading={appTile}
       title={messagingProviderName(identity.provider)}
       detail={`${identity.address}, ${identity.botName}`}
       trailing={rowMenu(
@@ -383,10 +399,19 @@ export default function MessagingSettings() {
     />,
     linkCode(`identity:${identity.id}`),
   ];
-  const respond = (onRespond: (accept: boolean, send: SaveSend) => Promise<unknown>) => (
-    <View style={styles.actions}>
-      {textAction(t`Allow`, (send) => onRespond(true, send), "primary")}
-      {textAction(t`Decline`, (send) => onRespond(false, send))}
+  /** A request: its sentence, then the answers on their own line beneath it. */
+  const requestRow = (
+    key: string,
+    title: string,
+    detail: string | undefined,
+    onRespond: (accept: boolean, send: SaveSend) => Promise<unknown>,
+  ) => (
+    <View key={key}>
+      <SettingsRow title={title} detail={detail} />
+      <View style={styles.actions}>
+        {textAction(t`Allow`, (send) => onRespond(true, send), "primary")}
+        {textAction(t`Decline`, (send) => onRespond(false, send))}
+      </View>
     </View>
   );
 
@@ -423,9 +448,11 @@ export default function MessagingSettings() {
           inline
         />
       ) : shownError ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {shownError}
-        </Text>
+        <View style={styles.errorCard}>
+          <Text accessibilityRole="alert" style={styles.error}>
+            {shownError}
+          </Text>
+        </View>
       ) : !loaded ? (
         <LoadingState />
       ) : !hasRows ? (
@@ -435,30 +462,30 @@ export default function MessagingSettings() {
         />
       ) : null}
       <SettingsGroup label={t`Requests`}>
-        {invites.map(({ channel, agent }) => (
-          <SettingsRow
-            key={channel.id}
-            title={inviteTitle(channel, agent)}
-            detail={inviteDetail(channel)}
-            trailing={respond((accept, send) =>
+        {invites.map(({ channel, agent }) =>
+          requestRow(
+            channel.id,
+            inviteTitle(channel, agent),
+            inviteDetail(channel),
+            (accept, send) =>
               send("messaging/channels/respond", { membershipId: channel.id, accept }),
-            )}
-          />
-        ))}
-        {connectionRequests.map(({ connection, agent }) => (
-          <SettingsRow
-            key={connection.id}
-            title={connectionRequestTitle(connection, agent)}
-            trailing={respond((accept, send) =>
+          ),
+        )}
+        {connectionRequests.map(({ connection, agent }) =>
+          requestRow(
+            connection.id,
+            connectionRequestTitle(connection, agent),
+            undefined,
+            (accept, send) =>
               send("messaging/connections/respond", { connectionId: connection.id, accept }),
-            )}
-          />
-        ))}
+          ),
+        )}
       </SettingsGroup>
-      <SettingsGroup>
+      <SettingsGroup label={t`Apps`}>
         {slackInstallations.map((installation) => [
           <SettingsRow
             key={installation.id}
+            leading={appTile}
             title={messagingProviderName(installation.provider)}
             detail={[
               installation.workspaceName,
@@ -485,15 +512,15 @@ export default function MessagingSettings() {
         {slackInstall && slackInstallations.length === 0 ? (
           <SettingsRow
             key="slack"
+            leading={appTile}
             title={messagingProviderName("slack")}
             trailing={
               <NativeActionButton
                 label={t`Connect`}
                 accessibilityLabel={connectLabel("slack")}
-                prominence="quiet"
+                prominence="secondary"
                 size="compact"
                 fill={false}
-                variant="text"
                 disabled={busy || issuingLink}
                 onPress={installSlack}
               />
@@ -503,6 +530,7 @@ export default function MessagingSettings() {
         {memberLink ? (
           <SettingsRow
             key="member"
+            leading={appTile}
             title={messagingProviderName("slack")}
             trailing={linkAction("member", "slack", t`Link DMs`)}
           />
@@ -513,9 +541,7 @@ export default function MessagingSettings() {
             key="add-workspace"
             accessibilityRole="button"
             disabled={busy || issuingLink}
-            leading={
-              <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
-            }
+            leading={<RowTile symbol={{ ios: "plus", android: "add" }} />}
             onPress={installSlack}
             title={t`Add workspace`}
           />
@@ -526,6 +552,7 @@ export default function MessagingSettings() {
           return [
             <SettingsRow
               key={provider}
+              leading={appTile}
               title={messagingProviderName(provider)}
               trailing={linkAction(`app:${provider}`, provider, t`Connect`, connectLabel(provider))}
             />,
@@ -538,6 +565,7 @@ export default function MessagingSettings() {
         {joinedChannels.map((channel) => (
           <SettingsRow
             key={channel.id}
+            leading={<RowTile symbol={{ ios: "person.2", android: "people-outline" }} />}
             title={channel.name ?? t`Group`}
             detail={channelDetail(channel)}
             trailing={textAction(t`Leave`, (send) =>
@@ -548,6 +576,11 @@ export default function MessagingSettings() {
         {otherConnections.map((connection) => (
           <SettingsRow
             key={connection.id}
+            leading={
+              <RowTile
+                symbol={{ ios: "arrow.left.arrow.right", android: "swap-horizontal-outline" }}
+              />
+            }
             title={`${connection.peerOwnerLabel}'s ${connection.peerBotName}`}
             value={connection.status === "pending" ? t`Pending` : undefined}
             trailing={
@@ -562,6 +595,7 @@ export default function MessagingSettings() {
         {rooms.map((room) => (
           <SettingsRow
             key={room.id}
+            leading={<RowTile symbol={{ ios: "number", android: "chatbubble-outline" }} />}
             title={room.displayName || t`External conversation`}
             detail={messagingProviderName(room.provider)}
             chevron="right"
@@ -596,6 +630,7 @@ function MessagingRowMenu({
   const menu = useRef<MenuComponentRef>(null);
   const colorScheme = useResolvedAppearance();
   const styles = useThemedStyles(createStyles);
+  const tokens = useMobileTokens();
   return (
     <View pointerEvents={disabled ? "none" : "auto"} style={disabled && styles.disabled}>
       <MenuView
@@ -629,8 +664,8 @@ function MessagingRowMenu({
             <NativeSymbol
               ios="ellipsis"
               android="ellipsis-horizontal"
-              size={20}
-              color={mobileTokens().mutedForeground}
+              size={22}
+              color={tokens.foreground}
             />
           )}
         </View>
@@ -643,14 +678,36 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    actions: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
-    code: {
-      color: native.label,
-      ...typeScale.secondary,
+    actions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      alignItems: "center",
+      gap: 8,
       paddingHorizontal: 16,
-      paddingVertical: 12,
+      paddingBottom: 12,
     },
-    link: { color: native.label, ...typeScale.label },
+    codeBlock: { gap: 10, paddingTop: 12, paddingBottom: 16 },
+    codeChip: {
+      alignSelf: "flex-start",
+      marginHorizontal: 16,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 14,
+      borderCurve: "continuous",
+      backgroundColor: mobileTokens().glassFill,
+    },
+    codeValue: { color: mobileTokens().foreground, ...typeScale.headline, letterSpacing: 1 },
+    code: { color: native.secondaryLabel, ...typeScale.secondary, paddingHorizontal: 16 },
+    link: {
+      color: native.label,
+      ...typeScale.label,
+      fontWeight: "600",
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      overflow: "hidden",
+      backgroundColor: mobileTokens().secondary,
+      ...shape.pill,
+    },
     disabled: { opacity: 0.45 },
     menuButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
     menuText: {
@@ -660,6 +717,12 @@ function createStyles() {
       alignItems: "center",
       paddingHorizontal: 4,
     },
-    error: { color: mobileTokens().destructive, ...typeScale.secondary, padding: 12 },
+    errorCard: {
+      ...shape.card,
+      backgroundColor: native.groupedCell,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+    },
+    error: { color: mobileTokens().destructive, ...typeScale.secondary },
   });
 }

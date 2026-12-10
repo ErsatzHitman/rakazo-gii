@@ -36,6 +36,7 @@ vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
   native: {},
+  useMobileTokens: () => ({}),
   useResolvedAppearance: () => "light",
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
@@ -262,9 +263,15 @@ afterEach(async () => {
 });
 
 function button(row: string, label: string) {
-  const found = [...container.querySelectorAll(`[data-row="${row}"] button`)].find(
-    (candidate) => candidate.textContent === label,
-  );
+  // A request's answers sit in the element right after its row.
+  const controls = [...container.querySelectorAll(`[data-row="${row}"]`)].flatMap((element) => {
+    const answers = element.nextElementSibling;
+    return [
+      ...element.querySelectorAll("button"),
+      ...(answers && !answers.hasAttribute("data-row") ? answers.querySelectorAll("button") : []),
+    ];
+  });
+  const found = controls.find((candidate) => candidate.textContent === label);
   if (!found) throw new Error(`Missing ${label} on ${row}`);
   return found as HTMLButtonElement;
 }

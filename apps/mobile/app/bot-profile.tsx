@@ -10,7 +10,6 @@ import { useBotEmail, useBotEmailRows } from "../components/bots/bot-email";
 import { BotHalo } from "../components/bots/bot-halo";
 import { MorningBriefingGroup } from "../components/bots/morning-briefing";
 import { glassHeaderOptions } from "../components/native/glass-title";
-import { NativeActionButton } from "../components/native/native-action-button";
 import {
   SettingsGroup,
   SettingsRow,
@@ -24,6 +23,7 @@ import { mobileTokens } from "../lib/appearance/appearance";
 import { useNotifyOnFinish } from "../lib/bots/bot-setting";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useThemedStyles } from "../lib/native/native";
+import { useScreenHeader } from "../lib/navigation/screen-header";
 import { rpcQuery } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { useBotRoutines } from "../lib/routines/routine-store";
@@ -54,17 +54,22 @@ function BotProfileScreen() {
   const computer =
     computerRead.isFetchedAfterMount && !computerRead.isError ? computerRead.data : null;
   const name = displayName(bot?.name ?? nameParam, t`Bot`);
-  // Under the name: what the bot is doing while it works, otherwise what it is for.
-  const status = bot
-    ? isRunWorking(bot.status)
-      ? t`Working`
-      : (bot.description ?? "").trim()
-    : "";
+  const description = (bot?.description ?? "").trim();
+  const working = bot ? isRunWorking(bot.status) : false;
   const { routines } = useBotRoutines(botId);
   // The chat list's Silence notifications saves the same setting.
   const notify = useNotifyOnFinish(botId, bot?.notifyOnFinish ?? true, (error) =>
     Alert.alert(t`Could not update notifications`, errorText(error, t`Try again.`)),
   );
+
+  useScreenHeader({
+    action: {
+      label: t`Edit`,
+      icon: { ios: "pencil", android: "create-outline" },
+      prominence: "secondary",
+      onPress: () => router.push({ pathname: "/bot-settings", params: { botId } }),
+    },
+  });
 
   return (
     <ScrollView
@@ -99,19 +104,13 @@ function BotProfileScreen() {
           <Text accessibilityRole="header" style={styles.name}>
             {name}
           </Text>
-          {status ? (
+          {bot ? (
             <Text numberOfLines={2} style={styles.status}>
-              {status}
+              {description}
             </Text>
           ) : null}
+          {working ? <Text style={styles.working}>{t`Working`}</Text> : null}
         </View>
-        <NativeActionButton
-          label={t`Edit`}
-          prominence="secondary"
-          size="bar"
-          style={styles.edit}
-          onPress={() => router.push({ pathname: "/bot-settings", params: { botId } })}
-        />
       </View>
       <SettingsGroup>
         <SettingsRow
@@ -170,10 +169,8 @@ function BotProfileScreen() {
           />
         ) : null}
       </SettingsGroup>
-      <MorningBriefingGroup botId={botId} />
-      <BotEmailGroup botId={botId} botName={name} />
-      {bot ? (
-        <SettingsGroup footer={t`Get notified when this Bot finishes or needs input`}>
+      <MorningBriefingGroup botId={botId}>
+        {bot ? (
           <SettingsSwitch
             key="notifications"
             label={t`Notifications`}
@@ -181,8 +178,9 @@ function BotProfileScreen() {
             value={notify.value}
             onChange={notify.set}
           />
-        </SettingsGroup>
-      ) : null}
+        ) : null}
+      </MorningBriefingGroup>
+      <BotEmailGroup botId={botId} botName={name} />
     </ScrollView>
   );
 }
@@ -193,18 +191,18 @@ function createStyles() {
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40, gap: 24 },
     compactContent: { paddingHorizontal: 8 },
-    hero: { alignItems: "center", paddingBottom: 4 },
+    hero: { alignItems: "center", paddingBottom: 8 },
     avatarSpace: { width: AVATAR_SIZE, height: AVATAR_SIZE },
-    // The halo's outer disc fades out under the name, so the name sits into it a little.
-    identity: { alignItems: "center", gap: 4, marginTop: -8, paddingHorizontal: 24 },
+    identity: { alignItems: "center", gap: 6, marginTop: 8, paddingHorizontal: 24 },
     name: { ...typeScale.title, color: tokens.foreground, textAlign: "center" },
     status: {
       ...typeScale.secondary,
       color: native.secondaryLabel,
       textAlign: "center",
-      maxWidth: 320,
+      maxWidth: 280,
+      minHeight: 20,
     },
-    edit: { alignSelf: "center", marginTop: 16 },
+    working: { ...typeScale.caption, fontWeight: "500", color: tokens.statusWorking },
   });
 }
 

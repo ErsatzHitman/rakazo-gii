@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
   typed: {} as Record<string, (value: string) => void>,
   t: (text: string) => text,
 }));
-vi.mock("../../components/calls/live-call-switch", () => ({ LiveCallSwitch: () => null }));
+vi.mock("../../components/calls/live-call-switch", () => ({ useLiveCallSwitch: () => null }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void) => {
@@ -87,6 +87,7 @@ vi.mock("../native/native", () => ({
 vi.mock("../../components/ui/row-accessories", () => ({
   Checkmark: () => null,
   Chevron: () => null,
+  RowIcon: () => null,
 }));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) => (
@@ -170,6 +171,7 @@ vi.mock("react-native", () => {
       </button>
     ),
     StyleSheet: { create: (styles: unknown) => styles },
+    Platform: { OS: "ios" },
     useWindowDimensions: () => ({ fontScale: 1 }),
   };
 });

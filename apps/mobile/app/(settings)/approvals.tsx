@@ -13,7 +13,9 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { RowIcon } from "../../components/ui/row-accessories";
 import {
   EmptyState,
   ErrorState,
@@ -23,6 +25,7 @@ import {
 } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
@@ -30,6 +33,21 @@ import { queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import { settingsTarget } from "../../lib/query/settings-target";
 
 type RuleAction = ActionApprovalRule["effect"] | "remove";
+
+const RULE_SYMBOLS = {
+  site: { ios: "globe", android: "globe-outline" },
+  category: { ios: "checkmark.shield", android: "shield-checkmark-outline" },
+  tool: { ios: "wrench.and.screwdriver", android: "construct-outline" },
+} as const;
+
+/** A tool rule's "App · Action" label as a title and its action; other rules keep one line. */
+function ruleText(rule: ActionApprovalRule) {
+  const label = approvalRuleLabel(rule);
+  const [title, detail] = label.split(" · ");
+  return rule.matchKind === "tool" && title && detail
+    ? { label, title, detail }
+    : { label, title: label, detail: undefined };
+}
 
 /**
  * The apps, tools and sites allowed, asked about or blocked, grouped by which. Rules come from
@@ -110,17 +128,19 @@ export default function ApprovalRules() {
   const error = change.error ? errorText(change.error, t`Could not save that preference`) : null;
 
   const canAdd = rules !== null && !loadError;
+  const openAddRule = () =>
+    router.push({
+      pathname: "/approval-rule-add",
+      params: target.scope === "space" ? { spaceId: target.spaceId } : {},
+    });
   useScreenHeader({
+    title: t`Approval rules`,
     action: canAdd
       ? {
           label: t`Add rule`,
           prominence: "secondary",
           icon: { ios: "plus", android: "add" },
-          onPress: () =>
-            router.push({
-              pathname: "/approval-rule-add",
-              params: target.scope === "space" ? { spaceId: target.spaceId } : {},
-            }),
+          onPress: openAddRule,
         }
       : null,
   });
@@ -162,6 +182,7 @@ export default function ApprovalRules() {
           <EmptyState
             symbol={{ ios: "checkmark.shield", android: "shield-checkmark-outline" }}
             title={t`No rules yet`}
+            action={{ label: t`Add rule`, onPress: openAddRule }}
           />
         ) : null}
         {rules?.length ? (
@@ -171,7 +192,8 @@ export default function ApprovalRules() {
                 {rules
                   ?.filter((rule) => rule.effect === effect)
                   .map((rule) => {
-                    const title = approvalRuleLabel(rule);
+                    const { label, title, detail } = ruleText(rule);
+                    const symbol = RULE_SYMBOLS[rule.matchKind as keyof typeof RULE_SYMBOLS];
                     const effects = approvalRuleEffectChoices(rule);
                     return (
                       <MenuView
@@ -192,13 +214,28 @@ export default function ApprovalRules() {
                           const action = event.nativeEvent.event;
                           if (isRuleAction(action)) change.run({ rule, action });
                         }}
-                        title={title}
+                        title={label}
                       >
                         <SettingsRow
                           accessible
+                          // Named explicitly, so the menu symbol isn't read out with the row.
+                          accessibilityHint={t`Change or remove this rule`}
+                          accessibilityLabel={label}
                           accessibilityRole="button"
-                          dimmed={pending || !approvalRuleApplies(mode, effect)}
+                          accessibilityState={{ disabled: pending }}
+                          detail={detail}
+                          dimmed={!approvalRuleApplies(mode, effect)}
+                          leading={<RowIcon {...(symbol ?? RULE_SYMBOLS.tool)} />}
                           title={title}
+                          trailing={
+                            <NativeSymbol
+                              android="ellipsis-horizontal"
+                              color={native.tertiaryLabel}
+                              ios="ellipsis"
+                              size={20}
+                              weight="semibold"
+                            />
+                          }
                         />
                       </MenuView>
                     );
@@ -233,6 +270,12 @@ function createStyles() {
       gap: 24,
     },
     groups: { gap: 24 },
-    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 4 },
+    error: {
+      ...typeScale.secondary,
+      ...shape.card,
+      color: tokens.destructive,
+      backgroundColor: tokens.card,
+      padding: shape.row.paddingHorizontal,
+    },
   });
 }

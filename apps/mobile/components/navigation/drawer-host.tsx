@@ -201,5 +201,14 @@ export function DrawerHost({ active, children }: { active: boolean; children: Re
 const styles = StyleSheet.create({
   host: { flex: 1 },
   overlay: { ...StyleSheet.absoluteFill, zIndex: 1 },
-  panel: { position: "absolute", top: 0, bottom: 0, start: 0 },
+  panel: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    start: 0,
+    borderTopEndRadius: 28,
+    borderBottomEndRadius: 28,
+    borderCurve: "continuous",
+    overflow: "hidden",
+  },
 });

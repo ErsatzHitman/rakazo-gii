@@ -202,7 +202,7 @@ export default function Profile() {
           style={[styles.identity, namePending && styles.dimmed]}
         >
           <View>
-            <AccountAvatar label={account.label} size={80} />
+            <AccountAvatar label={account.label} size={72} />
             <View style={styles.editBadge}>
               <NativeSymbol
                 ios="pencil"
@@ -406,12 +406,12 @@ function createProfileStyles() {
       position: "absolute",
       end: -2,
       bottom: -2,
-      width: 28,
-      height: 28,
-      borderRadius: 14,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
       alignItems: "center",
       justifyContent: "center",
-      borderWidth: 2,
+      borderWidth: 3,
       borderColor: native.groupedPage,
       backgroundColor: tokens.glassFill,
     },

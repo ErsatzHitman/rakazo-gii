@@ -38,13 +38,14 @@ import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import { typeScale } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
 import type { RpcArgs } from "../../lib/api/api";
 import { captureApiRequestContext, currentApiBase, rpc } from "../../lib/api/api";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import type { ModelPickerRequest } from "../../lib/models/model-picker-selection";
 import {
   native,
@@ -443,54 +444,54 @@ export function ModelRoleSettings({
   // A list in order shows each row's place; a single model shows its maker instead.
   const number = (index: number) => (
     <View
-      style={styles.number}
+      style={styles.numberSlot}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Text style={styles.numberText}>{index + 1}</Text>
+      <View style={styles.number}>
+        <Text style={styles.numberText}>{index + 1}</Text>
+      </View>
     </View>
   );
   return (
     <SettingsGroup accessibilityLabel={title} label={hideHeading ? undefined : title}>
       {organizationId && settings ? (
-        <View key="organization" style={rowMenuStyles.row}>
-          <View style={rowMenuStyles.content}>
-            <SettingsRow
-              accessibilityRole="button"
-              leading={
-                ordered ? (
-                  number(0)
-                ) : (
-                  <ModelTile mark={organizationChoice ? markFor(organizationChoice) : undefined} />
-                )
-              }
-              title={organizationName}
-              detail={organizationChoice ? t`Organization` : undefined}
-              disabled={locked}
-              onPress={() => pick("empty")}
-              accessibilityActions={[{ name: "remove", label: t`Remove` }]}
-              onAccessibilityAction={() => {
-                if (!locked) selectOrganization.run(null);
-              }}
-            />
-          </View>
-          <RowMenuButton
-            title={organizationName}
-            connection={organizationChoice ? t`Organization` : ""}
-            actions={[{ id: "remove", title: t`Remove`, attributes: { destructive: true } }]}
-            disabled={locked}
-            onAction={() => selectOrganization.run(null)}
-          />
-        </View>
+        <RowWithMenu
+          key="organization"
+          accessibilityRole="button"
+          leading={
+            ordered ? (
+              number(0)
+            ) : (
+              <ModelTile mark={organizationChoice ? markFor(organizationChoice) : undefined} />
+            )
+          }
+          title={organizationName}
+          detail={organizationChoice ? t`Organization` : undefined}
+          disabled={locked}
+          onPress={() => pick("empty")}
+          accessibilityActions={[{ name: "remove", label: t`Remove` }]}
+          onAccessibilityAction={() => {
+            if (!locked) selectOrganization.run(null);
+          }}
+          menu={{
+            title: organizationName,
+            connection: organizationChoice ? t`Organization` : "",
+            actions: [{ id: "remove", title: t`Remove`, attributes: { destructive: true } }],
+            disabled: locked,
+            onAction: () => selectOrganization.run(null),
+          }}
+        />
       ) : null}
       {primary || organizationId || !settings ? null : (
         <SettingsRow
           key="empty"
           leading={
-            ordered ? number(0) : deployment ? <ModelTile mark={markFor(deployment)} /> : undefined
+            ordered ? number(0) : <ModelTile mark={deployment ? markFor(deployment) : undefined} />
           }
           title={deploymentName ?? defaultLabel}
           detail={deployment ? (included ?? namesFor(deployment).providerName) : undefined}
+          chevron="right"
           disabled={locked}
           onPress={() => pick("empty")}
         />
@@ -542,27 +543,24 @@ export function ModelRoleSettings({
             : []),
         ].join(", ");
         return (
-          <View key={modelRoleChoiceKey(choice)} style={rowMenuStyles.row}>
-            <View style={rowMenuStyles.content}>
-              <SettingsRow
-                accessibilityRole="button"
-                leading={ordered ? number(index + offset) : <ModelTile mark={markFor(choice)} />}
-                title={name}
-                detail={detail}
-                disabled={locked}
-                onPress={() => pick(index)}
-                accessibilityActions={accessibilityActions}
-                onAccessibilityAction={({ nativeEvent }) => act(index, nativeEvent.actionName)}
-              />
-            </View>
-            <RowMenuButton
-              title={name}
-              connection={connectionName(choice)}
-              actions={actions}
-              disabled={locked}
-              onAction={(id) => act(index, id)}
-            />
-          </View>
+          <RowWithMenu
+            key={modelRoleChoiceKey(choice)}
+            accessibilityRole="button"
+            leading={ordered ? number(index + offset) : <ModelTile mark={markFor(choice)} />}
+            title={name}
+            detail={detail}
+            disabled={locked}
+            onPress={() => pick(index)}
+            accessibilityActions={accessibilityActions}
+            onAccessibilityAction={({ nativeEvent }) => act(index, nativeEvent.actionName)}
+            menu={{
+              title: name,
+              connection: connectionName(choice),
+              actions,
+              disabled: locked,
+              onAction: (id) => act(index, id),
+            }}
+          />
         );
       })}
       {(primary || deployment || organizationId) && backups.length < MAX_MODEL_BACKUPS ? (
@@ -609,6 +607,24 @@ export function ModelRoleSettings({
         />
       ) : null}
     </SettingsGroup>
+  );
+}
+
+/**
+ * A row with its options menu at the end. `leading` is a prop of this element, so the group
+ * draws its separators at the row's text.
+ */
+function RowWithMenu({
+  menu,
+  ...row
+}: ComponentProps<typeof SettingsRow> & { menu: ComponentProps<typeof RowMenuButton> }) {
+  return (
+    <View style={rowMenuStyles.row}>
+      <View style={rowMenuStyles.content}>
+        <SettingsRow {...row} />
+      </View>
+      <RowMenuButton {...menu} />
+    </View>
   );
 }
 
@@ -709,13 +725,14 @@ const rowMenuStyles = StyleSheet.create({
   fullWidth: { width: "100%" },
   row: { flexDirection: "row", alignItems: "center" },
   content: { flex: 1 },
-  button: { borderRadius: 22, overflow: "hidden", marginEnd: 16 },
+  button: { borderRadius: 22, overflow: "hidden" },
   buttonInner: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
 });
 
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
+    numberSlot: { ...shape.tile, alignItems: "center", justifyContent: "center" },
     number: {
       width: 28,
       height: 28,

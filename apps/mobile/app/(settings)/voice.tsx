@@ -25,17 +25,21 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { LiveCallSwitch } from "../../components/calls/live-call-switch";
+import { useLiveCallSwitch } from "../../components/calls/live-call-switch";
 import { DisclosureRow } from "../../components/models/model-connection-fields";
 import { ModelTextField } from "../../components/models/model-text-field";
 import { VoiceModelConnectionActions } from "../../components/models/voice-model-connection-actions";
 import { NativeActionButton } from "../../components/native/native-action-button";
-import { SettingsGroup, SettingsSwitch } from "../../components/settings/settings-group";
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSwitch,
+} from "../../components/settings/settings-group";
 import { MenuPicker } from "../../components/ui/menu-picker";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
-import { shape } from "../../lib/appearance/shape";
 import {
   loadCallAutoLanguage,
   saveCallAutoLanguage,
@@ -642,6 +646,7 @@ export default function VoiceSettings() {
   const supportsSpeechModel = Boolean(credential && selected?.speechModel);
   const speechModelMenu = supportsSpeechModel && listsSpeechModels && speechModelChoices.length > 0;
   const connectionForm = managesConnection && !linked && showKeyForm;
+  const liveCallSwitch = useLiveCallSwitch(deviceSettings);
   const callSwitches = [
     { label: t`Call sounds`, value: callSounds, change: toggleCallSounds },
     { label: t`Waiting sound`, value: waitSound, change: toggleWaitSound },
@@ -720,16 +725,17 @@ export default function VoiceSettings() {
                 }}
               />
             ) : null}
+            {deviceSettings && (deviceVoice || status?.ready) ? (
+              <SettingsRow
+                key="sample"
+                title={t`Hear a sample`}
+                dimmed={pending !== null}
+                disabled={pending !== null}
+                onPress={() => void testVoice()}
+                trailing={<RowIcon ios="play.circle" android="play-circle-outline" />}
+              />
+            ) : null}
           </SettingsGroup>
-        ) : null}
-        {deviceSettings && (deviceVoice || status?.ready) ? (
-          <NativeActionButton
-            disabled={pending !== null}
-            fill
-            label={t`Hear a sample`}
-            onPress={() => void testVoice()}
-            prominence="secondary"
-          />
         ) : null}
         {/* Connections belong to the account, so a space never removes them. */}
         {hiddenSelfHosted && scope === "account" ? (
@@ -929,19 +935,18 @@ export default function VoiceSettings() {
           </View>
         ) : null}
         {deviceSettings ? (
-          <View style={styles.calls}>
-            <LiveCallSwitch />
-            {callSwitches.map(({ label, value, change }, index) => (
-              <View key={label} style={index > 0 && styles.divider}>
-                <SettingsSwitch
-                  label={label}
-                  value={value === true}
-                  disabled={value === null}
-                  onChange={(next) => void change(next)}
-                />
-              </View>
+          <SettingsGroup label={t`Calls`}>
+            {liveCallSwitch}
+            {callSwitches.map(({ label, value, change }) => (
+              <SettingsSwitch
+                key={label}
+                label={label}
+                value={value === true}
+                disabled={value === null}
+                onChange={(next) => void change(next)}
+              />
             ))}
-          </View>
+          </SettingsGroup>
         ) : null}
       </ScrollView>
     </SafeAreaView>
@@ -964,22 +969,10 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 16 },
-    loading: { paddingVertical: 8 },
+    loading: { minHeight: 44, paddingVertical: 0, justifyContent: "center" },
     error: { color: tokens.destructive, ...typeScale.secondary, paddingHorizontal: 16 },
     section: { gap: 12 },
     field: { gap: 8 },
     fieldLabel: { color: native.secondaryLabel, ...typeScale.label, paddingStart: 16 },
-    // The call settings read as their own card, further from the voice above them.
-    calls: {
-      ...shape.card,
-      marginTop: 12,
-      overflow: "hidden",
-      backgroundColor: native.groupedCell,
-    },
-    divider: {
-      borderTopWidth: StyleSheet.hairlineWidth * 2,
-      borderTopColor: native.separator,
-      marginStart: shape.row.paddingHorizontal,
-    },
   });
 }

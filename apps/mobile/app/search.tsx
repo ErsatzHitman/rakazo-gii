@@ -21,7 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeSymbol } from "../components/native/native-symbol";
 import { RowTile } from "../components/ui/row-accessories";
-import { EmptyState, ErrorState } from "../components/ui/screen-state";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
 import { shape } from "../lib/appearance/shape";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
@@ -160,6 +160,7 @@ export default function SearchSheet() {
             placeholderTextColor={tokens.mutedForeground}
             autoCorrect={false}
             autoCapitalize="none"
+            accessibilityRole="search"
             returnKeyType="search"
             keyboardAppearance={appearance}
             clearButtonMode="while-editing"
@@ -199,11 +200,13 @@ export default function SearchSheet() {
           paddingBottom: contentBottomInset + 16,
         }}
         ListEmptyComponent={
-          error || !query.trim() ? undefined : (
-            // One mark for both, so the line under it changes without the layout moving.
+          error || !query.trim() ? undefined : loading ? (
+            <LoadingState inline />
+          ) : (
             <EmptyState
+              inline
               symbol={{ ios: "magnifyingglass", android: "search-outline" }}
-              title={loading ? t`Searching…` : t`No results`}
+              title={t`No results`}
             />
           )
         }
@@ -219,26 +222,25 @@ export default function SearchSheet() {
           >
             <RowTile symbol={kindIcons[item.kind]} />
             <View style={styles.body}>
-              <View style={styles.rowTop}>
-                <HighlightedText
-                  numberOfLines={1}
-                  text={item.title}
-                  query={query}
-                  style={styles.name}
-                  highlightStyle={styles.nameMatch}
-                />
-                <Text style={styles.kind}>{item.label}</Text>
-              </View>
+              <HighlightedText
+                numberOfLines={1}
+                text={item.title}
+                query={query}
+                style={styles.name}
+                highlightStyle={styles.nameMatch}
+              />
               {/* Two lines, so the matched words fit after the text before them. */}
-              {item.preview ? (
-                <HighlightedText
-                  numberOfLines={2}
-                  text={item.preview}
-                  query={query}
-                  style={styles.preview}
-                  highlightStyle={styles.previewMatch}
-                />
-              ) : null}
+              <Text numberOfLines={2} style={styles.preview}>
+                <Text style={styles.kind}>{item.label}</Text>
+                {item.preview ? (
+                  <HighlightedText
+                    text={` · ${item.preview}`}
+                    query={query}
+                    style={styles.preview}
+                    highlightStyle={styles.previewMatch}
+                  />
+                ) : null}
+              </Text>
             </View>
           </Pressable>
         )}
@@ -259,13 +261,14 @@ function createStyles() {
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      paddingStart: 14,
+      paddingStart: 16,
       paddingEnd: 8,
       backgroundColor: tokens.card,
     },
     field: {
       flex: 1,
       minHeight: shape.circle.height,
+      paddingHorizontal: 0,
       paddingVertical: 10,
       color: tokens.foreground,
       fontSize: typeScale.body.fontSize,
@@ -285,7 +288,6 @@ function createStyles() {
     },
     rowPressed: { backgroundColor: tokens.card },
     body: { flex: 1, minWidth: 0, gap: 2 },
-    rowTop: { flexDirection: "row", alignItems: "baseline", gap: 8 },
     name: {
       flex: 1,
       ...typeScale.body,
@@ -293,7 +295,7 @@ function createStyles() {
       writingDirection: "auto",
     },
     nameMatch: { fontWeight: fontWeight.semibold },
-    kind: { ...typeScale.footnote, color: tokens.faintForeground },
+    kind: { ...typeScale.footnote, color: tokens.mutedForeground },
     preview: {
       ...typeScale.secondary,
       color: tokens.mutedForeground,

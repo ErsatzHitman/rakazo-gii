@@ -140,6 +140,21 @@ describe("morning briefing group", () => {
     expect(briefingSwitch()).toBeNull();
   });
 
+  it("keeps the rows it is given in its card, alone when there is no briefing", async () => {
+    const extra = createElement("p", null, "Extra row");
+    const renderWith = () =>
+      act(async () => root.render(createElement(MorningBriefingGroup, { botId: "bot-a" }, extra)));
+    rpc.mockResolvedValue({ ...off, available: false });
+    await renderWith();
+    expect(container.textContent).toBe("Extra row");
+
+    queryClient.clear();
+    rpc.mockResolvedValue(off);
+    await renderWith();
+    expect(briefingSwitch()).not.toBeNull();
+    expect(container.textContent).toContain("Extra row");
+  });
+
   it("turns on with one tap, held until the read is back, then offers the time", async () => {
     const state = { current: off as unknown };
     const done = deferred<unknown>();

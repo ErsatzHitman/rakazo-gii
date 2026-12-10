@@ -73,6 +73,8 @@ export default function ComputersSettings() {
   const loadError = loadFailure ? errorText(loadFailure, t`Could not load`) : null;
   const removeError = removal.error ? errorText(removal.error, t`Could not remove`) : null;
   const cloudComputers = cloud?.computers ?? [];
+  const loading = (!devices || cloud === undefined) && !loadError && !removeError;
+  const isEmpty = !loading && devices?.length === 0 && cloudComputers.length === 0 && !loadError;
 
   async function refresh() {
     setRefreshing(true);
@@ -147,21 +149,22 @@ export default function ComputersSettings() {
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
         style={sideInsets}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, isEmpty && styles.contentFill]}
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
         {cloudComputers.length ? (
           <SettingsGroup label={t`Cloud computers`}>{cloudComputers.map(cloudRow)}</SettingsGroup>
         ) : null}
-        {!devices && !loadError && !removeError ? <SkeletonList rows={3} leading /> : null}
-        {devices?.length === 0 && cloud !== undefined && cloudComputers.length === 0 ? (
+        {loading ? <SkeletonList rows={3} leading /> : null}
+        {isEmpty ? (
           <EmptyState
             symbol={{ ios: "laptopcomputer", android: "laptop-outline" }}
             title={t`No paired computers`}
+            style={styles.emptyState}
           />
         ) : null}
-        {devices?.length ? (
+        {!loading && devices?.length ? (
           <SettingsGroup label={cloudComputers.length ? t`Your devices` : undefined}>
             {devices.map((device) => {
               const status = device.connected ? t`Connected` : t`Offline`;
@@ -202,6 +205,9 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+    contentFill: { flexGrow: 1 },
+    // Centres in the scroll area that is left, a little above the middle.
+    emptyState: { flex: 1, minHeight: 0, paddingBottom: 72 },
     error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 16 },
   });
 }

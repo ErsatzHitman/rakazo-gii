@@ -15,7 +15,7 @@ import { isCancelledError, useQuery } from "@tanstack/react-query";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MediaModelSettings } from "../../components/models/media-model-settings";
 import { ModelProviders } from "../../components/models/model-providers";
@@ -277,7 +277,12 @@ export default function Models() {
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
         >
-          <SkeletonList rows={3} leading detail />
+          {[0, 1].map((group) => (
+            <View key={group} style={styles.skeletonGroup}>
+              <View style={styles.skeletonLabel} />
+              <SkeletonList rows={1} leading detail />
+            </View>
+          ))}
         </ScrollView>
       </SafeAreaView>
     );
@@ -403,6 +408,14 @@ function createModelsStyles() {
       paddingTop: 8,
       paddingBottom: 40,
       gap: 28,
+    },
+    skeletonGroup: { gap: 7 },
+    skeletonLabel: {
+      width: 96,
+      height: 13,
+      borderRadius: 6,
+      marginStart: 16,
+      backgroundColor: native.fillPressed,
     },
     error: {
       color: tokens.destructive,

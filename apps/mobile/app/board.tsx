@@ -3,16 +3,11 @@ import type { Ticket, TicketStatus } from "@rakazo/contracts";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, View } from "react-native";
-import {
-  EmptyState,
-  ErrorState,
-  Reveal,
-  SkeletonList,
-  useLoadedLate,
-} from "../components/ui/screen-state";
+import { EmptyState, ErrorState, Reveal, useLoadedLate } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { boardSections } from "../lib/board/board";
 import { BoardList } from "../lib/board/board-list";
+import { BoardSkeleton } from "../lib/board/board-skeleton";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useThemedStyles } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
@@ -74,7 +69,7 @@ export default function BoardScreen() {
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
         >
-          <SkeletonList rows={4} detail />
+          <BoardSkeleton />
         </ScrollView>
       );
     }
@@ -103,6 +98,7 @@ export default function BoardScreen() {
         error={error}
         refreshFailures={list.errorUpdateCount}
         moving={move.pending}
+        movingId={move.pending ? move.input?.ticket.id : undefined}
         onMove={(ticket, status) => move.run({ ticket, status })}
         onRefresh={async () => {
           await list.refetch();

@@ -60,6 +60,7 @@ vi.mock("react-native", () => {
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
 }));
+vi.mock("../../components/ui/row-accessories", () => ({ RowTile: () => null }));
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({ label, children }: { label?: string; children?: ReactNode }) =>
     createElement("section", { "aria-label": label }, children),
@@ -244,7 +245,7 @@ describe("specialist profiles list", () => {
     await render(() => createElement(ProfilesScreen));
     expect(buttons().map((row) => [row.textContent, row.dataset.dimmed])).toEqual([
       ["Vendor analyst|Compares vendor quotes", "false"],
-      ["Old writer|Drafts", "false"],
+      ["Old writer|Drafts", "true"],
     ]);
     expect(container.querySelector('section[aria-label="Retired"]')?.textContent).toContain(
       "Old writer",

@@ -3,6 +3,7 @@ import { MORNING_BRIEFING_UNAVAILABLE } from "@rakazo/contracts";
 import { errorCode, localizedClock, ROUTINE_SCHEDULE_TIMES } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useFocusEffect, useIsFocused } from "expo-router";
+import type { ReactNode } from "react";
 import { useCallback } from "react";
 import { Text } from "react-native";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
@@ -16,8 +17,11 @@ import { SettingsGroup, SettingsSwitch } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
 import { RowIcon } from "../ui/row-accessories";
 
-/** One switch, and its time of day while on, for the Chief of Staff's morning briefing. */
-export function MorningBriefingGroup({ botId }: { botId: string }) {
+/**
+ * One switch, and its time of day while on, for the Chief of Staff's morning briefing. Any
+ * `children` rows join the same card, and stand alone in it where there is no briefing.
+ */
+export function MorningBriefingGroup({ botId, children }: { botId: string; children?: ReactNode }) {
   const { t } = useLingui();
   const locale = useUiLocale();
   const tokens = useMobileTokens();
@@ -40,7 +44,7 @@ export function MorningBriefingGroup({ botId }: { botId: string }) {
   useFocusEffect(useCallback(() => reset(), [reset]));
 
   const briefing = query.data;
-  if (!briefing?.available) return null;
+  if (!briefing?.available) return children ? <SettingsGroup>{children}</SettingsGroup> : null;
   // The value being saved shows at once; a failed save falls back to what was read.
   const shown = save.pending && save.input ? save.input : null;
   const enabled = shown ? shown.enabled : briefing.enabled;
@@ -69,6 +73,7 @@ export function MorningBriefingGroup({ botId }: { botId: string }) {
             onChange={(next) => save.run({ enabled: true, time: next })}
           />
         ) : null}
+        {children}
       </SettingsGroup>
       {save.error ? (
         <Text

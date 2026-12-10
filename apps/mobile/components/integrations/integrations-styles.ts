@@ -16,7 +16,7 @@ export function createIntegrationsStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 24 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 48, gap: 24 },
     /** A label and the card under it. */
     section: { gap: 8 },
     sectionLabel: { color: native.secondaryLabel, ...typeScale.label, paddingStart: 16 },
@@ -92,7 +92,9 @@ export function createIntegrationsStyles() {
       justifyContent: "space-between",
       gap: 12,
     },
-    centered: { alignSelf: "center" },
+    centered: { alignSelf: "center", marginTop: 8 },
+    /** A row's trailing action, centred on the row however tall its text grows. */
+    rowAction: { alignSelf: "center", flexShrink: 0 },
     // An open app.
     detail: { gap: 24 },
     backPill: {

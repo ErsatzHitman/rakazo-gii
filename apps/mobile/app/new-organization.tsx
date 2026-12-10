@@ -3,6 +3,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { FormField } from "../components/settings/form-field";
 import { errorText } from "../lib/api/user-error";
@@ -22,6 +23,7 @@ export default function NewOrganization() {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const organizations = useOrganizations().data;
   const [name, setName] = useState("");
   const creationError = (failure: Error) => errorText(failure, t`Something went wrong. Try again.`);
@@ -58,7 +60,7 @@ export default function NewOrganization() {
   }
 
   return (
-    <View style={styles.content}>
+    <View style={[styles.content, { paddingBottom: Math.max(24, insets.bottom + 16) }]}>
       <Text accessibilityRole="header" style={styles.title}>
         {t`Create organization`}
       </Text>
@@ -92,7 +94,7 @@ export default function NewOrganization() {
 
 function createStyles() {
   return StyleSheet.create({
-    content: { paddingHorizontal: 16, paddingTop: 28, paddingBottom: 24, gap: 24 },
+    content: { paddingHorizontal: 16, paddingTop: 28, gap: 24 },
     title: { ...typeScale.title, color: native.label, textAlign: "center" },
     field: { gap: 10 },
     error: { ...typeScale.secondary, color: mobileTokens().destructive, paddingHorizontal: 16 },
