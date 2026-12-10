@@ -1,13 +1,21 @@
-import { Button, Menu, Section, Text, VStack } from "@expo/ui/swift-ui";
+import { Button, HStack, Image, Menu, Section, Text, VStack } from "@expo/ui/swift-ui";
 import {
+  accessibilityHidden,
+  accessibilityHint,
   contentShape,
   disabled,
   font,
   foregroundStyle,
   frame,
   lineLimit,
+  listRowBackground,
+  listRowSeparator,
+  listRowSpacing,
+  monospacedDigit,
   multilineTextAlignment,
+  padding,
   refreshable,
+  scrollContentBackground,
   shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import { useLingui } from "@lingui/react/macro";
@@ -16,11 +24,14 @@ import { useEffect } from "react";
 import { AccessibilityInfo } from "react-native";
 import { NativeInsetList, useInsetListEdges } from "../../components/native/native-inset-list";
 import { useFloatingHeaderInset } from "../layout/floating-header";
-import { native, useMobileTokens, useResolvedAppearance } from "../native/native";
-import { boardRefreshFailure, ticketStatusLabel } from "./board";
+import { native, useMobileTokens } from "../native/native";
+import { boardRefreshFailure, TICKET_STATUS_SYMBOLS, ticketStatusLabel } from "./board";
 import type { BoardListProps } from "./board-list";
 
-/** A SwiftUI inset list: a section per column, and a pull-down menu on each ticket to move it. */
+/**
+ * A SwiftUI inset list: a section per column with its count, each ticket spaced into its own card
+ * with a pull-down menu to move it.
+ */
 export function BoardList({
   sections,
   error,
@@ -33,8 +44,6 @@ export function BoardList({
   const headerInset = useFloatingHeaderInset();
   const edges = useInsetListEdges();
   const tokens = useMobileTokens();
-  // Re-rendered with the appearance, so the rows read the new theme's `native` colours.
-  useResolvedAppearance();
   const lastStatus = sections.at(-1)?.status;
   // A failed refresh leaves older tickets on screen, so tell VoiceOver it failed.
   useEffect(() => {
@@ -44,7 +53,7 @@ export function BoardList({
     <NativeInsetList
       background={native.groupedPage}
       seedColor={tokens.foreground}
-      modifiers={[refreshable(onRefresh)]}
+      modifiers={[refreshable(onRefresh), scrollContentBackground("hidden"), listRowSpacing(10)]}
     >
       {headerInset > 0 || error ? (
         <Section
@@ -64,40 +73,79 @@ export function BoardList({
       {sections.map((section) => (
         <Section
           key={section.status}
-          title={ticketStatusLabel(section.status)}
+          header={
+            <HStack spacing={6}>
+              <Image
+                systemName={TICKET_STATUS_SYMBOLS[section.status].ios}
+                color={tokens.mutedForeground}
+                size={16}
+                modifiers={[accessibilityHidden()]}
+              />
+              <Text>{ticketStatusLabel(section.status)}</Text>
+              <Text modifiers={[monospacedDigit(), foregroundStyle(tokens.mutedForeground)]}>
+                {String(section.tickets.length)}
+              </Text>
+            </HStack>
+          }
           footer={section.status === lastStatus ? edges.footer : undefined}
         >
           {section.tickets.map((ticket) => (
             <Menu
               key={ticket.id}
-              modifiers={[disabled(moving)]}
+              modifiers={[
+                disabled(moving),
+                accessibilityHint(t`Move to`),
+                listRowBackground(tokens.card),
+                listRowSeparator("hidden"),
+              ]}
               label={
-                <VStack
-                  alignment="leading"
-                  spacing={2}
+                <HStack
+                  spacing={12}
                   modifiers={[
+                    padding({ vertical: 4 }),
                     frame({ maxWidth: Number.POSITIVE_INFINITY, alignment: "leading" }),
                     contentShape(shapes.rectangle()),
                   ]}
                 >
-                  <Text
+                  <VStack
+                    alignment="leading"
+                    spacing={4}
                     modifiers={[
-                      font({ textStyle: "footnote" }),
-                      foregroundStyle({ type: "hierarchical", style: "secondary" }),
+                      frame({ maxWidth: Number.POSITIVE_INFINITY, alignment: "leading" }),
                     ]}
                   >
-                    {ticket.ref}
-                  </Text>
-                  <Text
-                    modifiers={[
-                      lineLimit(2),
-                      multilineTextAlignment("leading"),
-                      foregroundStyle(tokens.foreground),
-                    ]}
-                  >
-                    {ticket.title}
-                  </Text>
-                </VStack>
+                    <Text
+                      modifiers={[
+                        font({ textStyle: "body", weight: "semibold" }),
+                        multilineTextAlignment("leading"),
+                        lineLimit(2),
+                        foregroundStyle(
+                          ticket.status === "done" || ticket.status === "closed"
+                            ? tokens.mutedForeground
+                            : tokens.foreground,
+                        ),
+                      ]}
+                    >
+                      {ticket.title}
+                    </Text>
+                    <Text
+                      modifiers={[
+                        font({ textStyle: "footnote" }),
+                        monospacedDigit(),
+                        lineLimit(1),
+                        foregroundStyle(tokens.mutedForeground),
+                      ]}
+                    >
+                      {ticket.ref}
+                    </Text>
+                  </VStack>
+                  <Image
+                    systemName="chevron.up.chevron.down"
+                    color={tokens.mutedForeground}
+                    size={18}
+                    modifiers={[accessibilityHidden()]}
+                  />
+                </HStack>
               }
             >
               <Section title={t`Move to`}>

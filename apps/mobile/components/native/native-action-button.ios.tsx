@@ -4,6 +4,7 @@ import {
   accessibilityHidden,
   accessibilityLabel as accessibilityName,
   accessibilityRemoveTraits,
+  buttonBorderShape,
   buttonStyle,
   controlSize,
   disabled as disable,
@@ -53,7 +54,7 @@ export function NativeActionButton({
   const labelModifiers = variant
     ? [
         font({ textStyle: "callout", weight: "medium" }),
-        foregroundStyle(prominence === "destructive" ? tokens.destructive : tokens.link),
+        foregroundStyle(prominence === "destructive" ? tokens.destructive : tokens.foreground),
         padding({ horizontal: 0, vertical: 8 }),
         ...(stretches
           ? [
@@ -89,7 +90,7 @@ export function NativeActionButton({
       style={[
         stretches
           ? { alignSelf: "stretch", minHeight: small ? undefined : 48 }
-          : { alignSelf: "flex-start" },
+          : { alignSelf: small || variant ? "center" : "flex-start" },
         style,
       ]}
     >
@@ -101,6 +102,8 @@ export function NativeActionButton({
         modifiers={[
           ...(accessibilityActions?.length ? [accessibilityHidden(true)] : []),
           buttonStyle(variant ? "plain" : swiftStyle(effectiveProminence)),
+          // Buttons are pills, as on Android; iOS 26 glass is already one, older bordered styles round.
+          ...(variant ? [] : [buttonBorderShape("capsule")]),
           controlSize(
             small ? "small" : stretches ? "large" : prominence === "quiet" ? "small" : "regular",
           ),

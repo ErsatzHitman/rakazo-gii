@@ -44,6 +44,9 @@ vi.mock("../native/native", () => ({
 vi.mock("../../components/native/native-symbol", () => ({
   NativeSymbol: ({ ios }: { ios: string }) => <i data-symbol={ios} />,
 }));
+vi.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
@@ -138,7 +141,7 @@ it.each(["ru", "de", "zh-TW"] as const)(
     expect(i18n.setUiLocale).toHaveBeenCalledExactlyOnceWith(locale);
     expect(setItemAsync).toHaveBeenCalledExactlyOnceWith(UI_LOCALE_STORAGE_KEY, locale);
     expect(i18n.getActiveUiLocale()).toBe("en");
-    expectSelected("English");
+    expectSelected(APP_LOCALE_LABELS[locale]);
     expect([...container.querySelectorAll("button")].every((button) => button.disabled)).toBe(true);
 
     await act(async () => {

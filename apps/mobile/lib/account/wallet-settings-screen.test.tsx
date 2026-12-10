@@ -27,7 +27,12 @@ const mocks = vi.hoisted(() => ({
   t: (text: string, values?: Record<string, unknown>) =>
     text.replace(/\{(\w+)\}/g, (_, key: string) => String(values?.[key] ?? "")),
 }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
+vi.mock("../native/native", () => ({
+  native: {},
+  useThemedStyles: (create: () => unknown) => create(),
+}));
 vi.mock("expo-router", () => ({
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     useEffect(() => (mocks.focused ? callback() : undefined), [callback, mocks.focused]);
@@ -162,7 +167,7 @@ it("connects with a code, polls until connected, and disconnects after a native 
 
   mocks.status.mockResolvedValue({ status: "connected", connectedAt: "2026-10-27T12:01:00Z" });
   await act(async () => vi.advanceTimersByTimeAsync(3_000));
-  expect(code()).toBeNull();
+  expect(code()).toBe("Connected");
   expect(container.textContent).toContain("Link");
 
   // Settled: no more reads.

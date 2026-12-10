@@ -1,16 +1,16 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, View } from "react-native";
-import { GlassIconButton } from "../components/native/glass-icon-button";
+import { Alert, ScrollView, View } from "react-native";
 import { RoutineList } from "../components/routines/routine-list";
-import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
+import { useStackedSettings } from "../components/settings/settings-group";
+import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native } from "../lib/native/native";
-import { iosAtLeast } from "../lib/native/native-controls";
+import { useScreenHeader } from "../lib/navigation/screen-header";
 import { deviceTimeZone } from "../lib/routines/routine";
 import {
   loadBotRoutines,
@@ -23,6 +23,7 @@ export default function Routines() {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const router = useRouter();
+  const stacked = useStackedSettings();
   const { botId = "", name } = useLocalSearchParams<{ botId?: string; name?: string }>();
   const { routines, error } = useBotRoutines(botId);
   const [deleting, setDeleting] = useState(false);
@@ -52,66 +53,45 @@ export default function Routines() {
 
   const create = () =>
     router.push({ pathname: "/routine", params: { botId, botName: name, origin: "profile" } });
-  const header = (
-    <Stack.Screen
-      options={
-        iosAtLeast(26)
-          ? {
-              unstable_headerRightItems: () => [
-                {
-                  type: "button" as const,
-                  label: t`New routine`,
-                  icon: { type: "sfSymbol" as const, name: "plus" },
-                  onPress: create,
-                },
-              ],
-            }
-          : {
-              headerRight: () => (
-                <GlassIconButton
-                  accessibilityLabel={t`New routine`}
-                  ios="plus"
-                  android="add"
-                  color={native.label}
-                  onPress={create}
-                />
-              ),
-            }
-      }
-    />
-  );
+  // Only a list that has loaded and holds routines gets the plus; an empty one has its own pill.
+  useScreenHeader({
+    action: routines?.length
+      ? { label: t`New routine`, icon: { ios: "plus", android: "add" }, onPress: create }
+      : null,
+  });
 
   if (routines?.length) {
     return (
-      <>
-        {header}
-        <RoutineList
-          routines={routines}
-          timeZone={deviceTimeZone()}
-          canDelete={!deleting}
-          onOpen={(routine) =>
-            router.push({
-              pathname: "/routine",
-              params: { botId, botName: name, routineId: routine.id, origin: "profile" },
-            })
-          }
-          onToggle={(routine, active) =>
-            setRoutineActive(botId, routine, active, (cause) =>
-              Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
-            )
-          }
-          onDelete={confirmDelete}
-        />
-      </>
+      <RoutineList
+        routines={routines}
+        timeZone={deviceTimeZone()}
+        canDelete={!deleting}
+        onOpen={(routine) =>
+          router.push({
+            pathname: "/routine",
+            params: { botId, botName: name, routineId: routine.id, origin: "profile" },
+          })
+        }
+        onToggle={(routine, active) =>
+          setRoutineActive(botId, routine, active, (cause) =>
+            Alert.alert(t`Could not update routine`, errorText(cause, t`Try again.`)),
+          )
+        }
+        onDelete={confirmDelete}
+      />
     );
   }
   return (
-    <View style={[{ flex: 1 }, sideInsets]}>
-      {header}
-      {routines ? (
+    <ScrollView
+      style={[{ flex: 1, backgroundColor: native.groupedPage }, sideInsets]}
+      contentInsetAdjustmentBehavior="automatic"
+    >
+      {!botId ? (
+        <ErrorState message={t`Could not load routines`} />
+      ) : routines ? (
         <EmptyState
           symbol={{ ios: "clock.arrow.circlepath", android: "time-outline" }}
-          title={t`Ask this Bot in chat to set up a routine.`}
+          title={t`No routines yet`}
           action={{ label: t`New routine`, onPress: create }}
         />
       ) : error ? (
@@ -120,8 +100,13 @@ export default function Routines() {
           onRetry={() => void loadBotRoutines(botId)}
         />
       ) : (
-        <LoadingState />
+        // One card per routine, as the loaded rows are.
+        <View style={{ paddingHorizontal: stacked ? 8 : 16, paddingTop: 16, gap: 10 }}>
+          {[0, 1, 2].map((row) => (
+            <SkeletonList key={row} rows={1} detail />
+          ))}
+        </View>
       )}
-    </View>
+    </ScrollView>
   );
 }

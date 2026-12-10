@@ -1,12 +1,14 @@
 import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { botsWithOwnModel } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import type { MobileBot } from "../../lib/api/mobile-types";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
+import { RowIcon } from "../ui/row-accessories";
 import { SettingsGroup, SettingsRow } from "./settings-group";
 
 /**
@@ -91,9 +93,10 @@ export function SpaceBotsModel({
           <SettingsRow
             key="switch"
             accessibilityRole="button"
+            leading={<RowIcon ios="arrow.triangle.2.circlepath" android="sync-outline" />}
             title={pending ? t`Switching…` : t`Use space default`}
-            tinted
             disabled={pending}
+            dimmed={pending}
             onPress={confirm}
           />
         ) : null}
@@ -116,7 +119,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     section: { gap: 8 },
-    status: { color: native.secondaryLabel, fontSize: 13, paddingHorizontal: 16 },
+    status: { ...typeScale.caption, color: native.secondaryLabel, paddingHorizontal: 16 },
     error: { color: tokens.destructive },
   });
 }

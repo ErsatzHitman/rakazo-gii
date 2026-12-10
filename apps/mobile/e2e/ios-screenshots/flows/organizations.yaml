@@ -46,7 +46,7 @@ name: Organizations
 - tapOn: "Personal"
 - extendedWaitUntil:
     visible:
-      id: "organization-menu"
+      id: "drawer-open"
     timeout: 20000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -73,6 +73,8 @@ name: Organizations
     timeout: 3000
 - takeScreenshot: 07-organization-delete-confirm
 - openLink: "rakazo:///"
+- tapOn:
+    id: "drawer-open"
 - tapOn:
     id: "organization-menu"
 - extendedWaitUntil:

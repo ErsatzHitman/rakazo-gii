@@ -44,7 +44,7 @@ export default function ComposeNameDialog({
     >
       <AlertDialog
         onDismissRequest={onClose}
-        colors={{ containerColor: tokens.card, titleContentColor: tokens.foreground }}
+        colors={{ containerColor: tokens.dialog, titleContentColor: tokens.foreground }}
       >
         <AlertDialog.Title>
           <Text style={{ typography: "headlineSmall" }}>{t`Edit name`}</Text>

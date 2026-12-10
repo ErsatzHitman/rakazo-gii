@@ -17,14 +17,16 @@ import {
   selectableMessageText,
   speechFromBlocks,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
+import type { DimensionValue, GestureResponderEvent, LayoutChangeEvent } from "react-native";
 import { Platform, Pressable, View } from "react-native";
-import Animated, { FadeInDown, useReducedMotion, ZoomIn } from "react-native-reanimated";
+import Animated, { useReducedMotion, ZoomIn } from "react-native-reanimated";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mobile-types";
 import { blockText } from "../../lib/api/mobile-types";
-import { motion } from "../../lib/appearance/motion";
+import { riseIn } from "../../lib/appearance/motion";
+import { shape } from "../../lib/appearance/shape";
 import type { ImageArtifactPreviewTarget } from "../../lib/artifacts/artifact-gallery";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { useUiLocale } from "../../lib/i18n/i18n";
@@ -34,7 +36,11 @@ import {
   buildMessageContextMenu,
   messageMenuReaction,
 } from "../../lib/messages/message-context-menu";
-import { hasQuotableText, messageHasInlineControls } from "../../lib/messages/message-presentation";
+import {
+  hasQuotableText,
+  messageHasInlineControls,
+  THREAD_COLUMN_GUTTER,
+} from "../../lib/messages/message-presentation";
 import { messageRowLayout } from "../../lib/messages/message-row-layout";
 import { canSelectMessage } from "../../lib/messages/message-selection";
 import { selectableTextFromMarkdown } from "../../lib/messages/selectable-text";
@@ -48,6 +54,7 @@ import { MessageContextMenu } from "../messages/message-context-menu";
 import { NativeSymbol } from "../native/native-symbol";
 import type { MessageActionProps } from "./message-bubble";
 import { MessageBubble } from "./message-bubble";
+import { ReplyActions } from "./reply-actions";
 import { ReplyLine } from "./reply-line";
 import { TimeSeparator } from "./time-separator";
 import { UnreadDivider } from "./unread-divider";
@@ -93,6 +100,10 @@ type MessageRowProps = {
   groupId?: string;
   botName?: string;
   hideSenderLabel?: boolean;
+  /** The row above is from the same side, so this one reads as part of the same turn. */
+  followsSameRole?: boolean;
+  /** Draws the quiet copy and like row under this finished reply. */
+  showReplyActions?: boolean;
   showBotSenderName: boolean;
   bots: MobileBot[];
   members?: MobileSnapshot["members"];
@@ -139,6 +150,8 @@ export const MessageRow = memo(function MessageRow({
   groupId,
   botName,
   hideSenderLabel,
+  followsSameRole = false,
+  showReplyActions = false,
   showBotSenderName,
   bots,
   members,
@@ -195,8 +208,9 @@ export const MessageRow = memo(function MessageRow({
   const [optimisticLike, setOptimisticLike] = useState(false);
   const likeInFlight = useRef(false);
   const reducedMotion = useReducedMotion();
-  // Decided when the row mounts, so scrolling it away and back never replays it.
-  const [entrance] = useState(Boolean(onEntrance) && !reducedMotion);
+  // Decided when the row mounts, so scrolling it away and back never replays it. Only a message
+  // arriving while the chat is open rises in: streamed text and older pages never animate.
+  const [entrance] = useState(Boolean(onEntrance));
   useEffect(() => {
     if (message.seq !== undefined) onEntrance?.(message.seq);
   }, [message.seq, onEntrance]);
@@ -206,11 +220,12 @@ export const MessageRow = memo(function MessageRow({
   }, [hasLike]);
   const displayedReactions = new Map(messageReactions);
   if (optimisticLike && !hasLike) displayedReactions.set("👍", 1);
-  const { actionProps, menu, onMenuAction, likeMessage } = useMemo<{
+  const { actionProps, menu, onMenuAction, likeMessage, copyMessage } = useMemo<{
     actionProps: MessageActionProps;
     menu: ReturnType<typeof buildMessageContextMenu>;
     onMenuAction: (id: string) => void;
     likeMessage?: () => void;
+    copyMessage?: () => void;
   }>(() => {
     const messageText = selectableMessageText(message);
     const includeQuote =
@@ -376,6 +391,7 @@ export const MessageRow = memo(function MessageRow({
       });
     return {
       menu,
+      copyMessage: copyableMessageText(message) ? copy : undefined,
       likeMessage: canDoubleTapReact(includeReact, message.blocks, waitingForUser)
         ? () => {
             if (hasLike || optimisticLike || likeInFlight.current) return;
@@ -428,7 +444,12 @@ export const MessageRow = memo(function MessageRow({
     hasLike,
     optimisticLike,
   ]);
-  const layout = messageRowLayout(message.blocks, { activityBotId, inGroup, columnWidth });
+  const layout = messageRowColumn(
+    messageRowLayout(message.blocks, { activityBotId, inGroup, columnWidth }),
+    message.role,
+    Boolean(activityBotId),
+    columnWidth,
+  );
   const choosable = selecting && canSelectMessage(message);
   const selectionInset = choosable ? 30 : 0;
   const RowContent = entrance ? Animated.View : View;
@@ -438,20 +459,15 @@ export const MessageRow = memo(function MessageRow({
       onLayout={onLayout}
       style={{
         backgroundColor: highlighted || selected ? tokens.muted : undefined,
-        marginTop: headerAdjacent ? 0 : 12,
+        ...(highlighted || selected ? shape.option : null),
+        marginTop: headerAdjacent ? 0 : followsSameRole ? 12 : 24,
         width: "100%",
       }}
     >
       {separator ? <TimeSeparator createdAt={message.createdAt} /> : null}
       {unreadDivider ? <UnreadDivider afterSeparator={separator} /> : null}
       <RowContent
-        entering={
-          entrance
-            ? FadeInDown.duration(motion.duration.enter)
-                .easing(motion.easing.out)
-                .withInitialValues({ transform: [{ translateY: motion.enterOffset * 2 }] })
-            : undefined
-        }
+        entering={entrance ? riseIn(reducedMotion) : undefined}
         style={{
           width: "100%",
           // Room for the check mark, so it never sits on the bubble.
@@ -538,13 +554,20 @@ export const MessageRow = memo(function MessageRow({
               />
             </ThreadReadOnlyContext.Provider>
           </MessageContextMenu>
+          {showReplyActions ? (
+            <ReplyActions
+              onCopy={copyMessage}
+              onLike={likeMessage}
+              liked={hasLike || optimisticLike}
+            />
+          ) : null}
           {displayedReactions.size > 0 ? (
             <View
               style={{
                 flexDirection: "row",
                 flexWrap: "wrap",
-                gap: 4,
-                marginTop: 4,
+                gap: 6,
+                marginTop: 6,
                 justifyContent: message.role === "user" ? "flex-end" : "flex-start",
               }}
             >
@@ -557,12 +580,14 @@ export const MessageRow = memo(function MessageRow({
                   }
                   key={emoji}
                   style={{
+                    ...shape.pill,
+                    overflow: "hidden",
                     color: tokens.foreground,
                     backgroundColor: tokens.muted,
-                    borderRadius: 16,
-                    paddingHorizontal: 8,
-                    paddingVertical: 2,
-                    fontSize: 13,
+                    paddingHorizontal: 10,
+                    paddingVertical: 3,
+                    ...typeScale.caption,
+                    fontVariant: ["tabular-nums"],
                   }}
                 >
                   {emoji}
@@ -594,3 +619,20 @@ export const MessageRow = memo(function MessageRow({
     </View>
   );
 });
+
+/**
+ * A bot's prose spans the column on the canvas, and the person's turn keeps to the bubble's
+ * width. Cards, centred events and the working row keep the column the layout gave them.
+ */
+function messageRowColumn(
+  layout: ReturnType<typeof messageRowLayout>,
+  role: MobileMessage["role"],
+  working: boolean,
+  columnWidth: number,
+): Omit<ReturnType<typeof messageRowLayout>, "maxWidth"> & { maxWidth?: DimensionValue } {
+  if (working || layout.width !== undefined || layout.maxWidth === "100%") return layout;
+  const column = columnWidth - THREAD_COLUMN_GUTTER * 2;
+  if (role === "bot") return { ...layout, maxWidth: "100%", menuMaxWidth: column };
+  if (role !== "user") return layout;
+  return { ...layout, maxWidth: shape.bubble.maxWidth, menuMaxWidth: column * 0.82 };
+}

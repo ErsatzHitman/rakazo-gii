@@ -2,19 +2,21 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { MessageBlock } from "@rakazo/contracts";
 import { appConnectedInput, appConnectRequest, appConnectState, waitForSignIn } from "@rakazo/core";
-import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useState } from "react";
 import type { ViewProps } from "react-native";
 import { AppState, Linking, Text, View } from "react-native";
 import { rpc } from "../../lib/api/api";
 import { errorText } from "../../lib/api/user-error";
 import { appConnectPresentation } from "../../lib/cards/app-connect";
-import { native, useMobileTokens } from "../../lib/native/native";
+import { useMobileTokens } from "../../lib/native/native";
 import { refreshRpcQueries, rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { ConnectorIcon } from "../integrations/connector-icon";
 import { NativeActionButton } from "../native/native-action-button";
+import { CardOutcome } from "./card-outcome";
+import { cardSurface } from "./card-surface";
 
 export function AppConnectCard({
   botId,
@@ -95,14 +97,7 @@ export function AppConnectCard({
   return (
     <View
       accessibilityLabel={t`${ph({ name: block.name })} connection`}
-      style={{
-        width: "100%",
-        borderRadius: 18,
-        backgroundColor: native.fill,
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        gap: 8,
-      }}
+      style={[cardSurface(tokens), { width: "100%" }]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <ConnectorIcon name={block.name} logo={block.logo} size={40} />
@@ -118,29 +113,24 @@ export function AppConnectCard({
             {block.organizationConnectionId ? t`Organization` : view.description}
           </Text>
         </View>
-        {view.showAuthorize && !readOnly && threadId && canAuthorize ? (
-          <NativeActionButton
-            label={block.organizationConnectionId && !busy ? t`Reconnect` : view.actionLabel}
-            accessibilityLabel={
-              block.organizationConnectionId ? t`Reconnect` : t`Connect ${ph({ name: block.name })}`
-            }
-            fill={false}
-            busy={busy}
-            style={{ alignSelf: "center" }}
-            onPress={() => void authorize()}
-          />
-        ) : !view.showAuthorize ? (
-          <Text
-            style={{ color: tokens.success, ...typeScale.secondary, fontWeight: fontWeight.medium }}
-          >
-            {view.actionLabel}
-          </Text>
-        ) : block.organizationConnectionId && !canAuthorize ? (
-          <Text
-            style={{ color: tokens.mutedForeground, ...typeScale.secondary }}
-          >{t`Needs sign-in`}</Text>
-        ) : null}
       </View>
+      {view.showAuthorize && !readOnly && threadId && canAuthorize ? (
+        <NativeActionButton
+          label={block.organizationConnectionId && !busy ? t`Reconnect` : view.actionLabel}
+          accessibilityLabel={
+            block.organizationConnectionId ? t`Reconnect` : t`Connect ${ph({ name: block.name })}`
+          }
+          fill
+          busy={busy}
+          onPress={() => void authorize()}
+        />
+      ) : !view.showAuthorize ? (
+        <CardOutcome tokens={tokens} tone="done" label={view.actionLabel} />
+      ) : block.organizationConnectionId && !canAuthorize ? (
+        <Text
+          style={{ color: tokens.mutedForeground, ...typeScale.secondary }}
+        >{t`Needs sign-in`}</Text>
+      ) : null}
       {error ? (
         <Text style={{ color: tokens.destructive, ...typeScale.caption }}>{error}</Text>
       ) : null}

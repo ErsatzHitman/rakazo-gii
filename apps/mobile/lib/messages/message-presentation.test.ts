@@ -171,7 +171,7 @@ describe("mobile message presentation", () => {
   });
 
   it("sizes thread cards to the bot row, capped on wide screens", () => {
-    expect(threadCardWidth(393)).toBe(317);
+    expect(threadCardWidth(393)).toBe(324);
     expect(threadCardWidth(1024)).toBe(340);
   });
 

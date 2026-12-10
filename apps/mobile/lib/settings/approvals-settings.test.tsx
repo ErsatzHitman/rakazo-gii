@@ -42,6 +42,8 @@ const { element } = vi.hoisted(() => ({
 
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../../components/ui/row-accessories", () => ({ RowTile: () => null }));
 vi.mock("../native/native", () => ({
   native: {},
   useResolvedAppearance: () => "light",
@@ -154,18 +156,20 @@ vi.mock("../../components/settings/settings-group", () => ({
     onPress,
     dimmed,
     disabled,
+    accessibilityState,
   }: {
     title: string;
     onPress?: () => void;
     dimmed?: boolean;
     disabled?: boolean;
+    accessibilityState?: { disabled?: boolean };
   }) =>
     createElement(
       "span",
       {
         onClick: disabled ? undefined : onPress,
         "data-dimmed": dimmed || undefined,
-        "data-disabled": disabled || undefined,
+        "data-disabled": disabled || accessibilityState?.disabled || undefined,
       },
       title,
     ),
@@ -566,14 +570,14 @@ it("does not start a second save while one runs", async () => {
   await render();
   const finish = holdSave();
   await press(menuButton("example.com", "Blocked"));
-  expect(container.querySelectorAll("span[data-dimmed]")).toHaveLength(2);
+  expect(container.querySelectorAll("span[data-disabled]")).toHaveLength(2);
   await press(menuButton("Send email", "Remove"));
   await press(menuButton("example.com", "Always ask"));
   expect(saves()).toHaveLength(1);
 
   await act(async () => finish());
   expect(rows()).toEqual(["Always allow: Send email", "Blocked: example.com"]);
-  expect(container.querySelector("span[data-dimmed]")).toBeNull();
+  expect(container.querySelector("span[data-disabled]")).toBeNull();
 });
 
 it("shows no error for a save that fails after the screen has gone", async () => {
@@ -587,7 +591,7 @@ it("shows no error for a save that fails after the screen has gone", async () =>
   await render();
   expect(rows()).toEqual(["Always allow: example.com"]);
   expect(container.textContent).not.toContain("Could not save that preference");
-  expect(container.querySelector("span[data-dimmed]")).toBeNull();
+  expect(container.querySelector("span[data-disabled]")).toBeNull();
 });
 
 const outcomes = [
@@ -627,12 +631,12 @@ describe.each(owners)("%s rules", (_owner, spaceId) => {
       await press(menuButton("example.com", "Blocked"));
       state.selectedSpace = "space-elsewhere";
       await render();
-      expect(container.querySelectorAll("span[data-dimmed]")).toHaveLength(2);
+      expect(container.querySelectorAll("span[data-disabled]")).toHaveLength(2);
       await press(menuButton("Send email", "Remove"));
       expect(saves()).toHaveLength(1);
 
       await act(async () => finish(outcome));
-      expect(container.querySelector("span[data-dimmed]")).toBeNull();
+      expect(container.querySelector("span[data-disabled]")).toBeNull();
       if (outcome) expect(container.textContent).toContain("Could not save that preference");
       else expect(rows()).toEqual(["Always allow: Send email", "Blocked: example.com"]);
     },

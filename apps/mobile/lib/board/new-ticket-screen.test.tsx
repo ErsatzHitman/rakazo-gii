@@ -44,19 +44,26 @@ vi.mock("react-native", () => ({
   ScrollView: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
   StyleSheet: { create: <T,>(styles: T) => styles },
   Text: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
-  TextInput: ({
+}));
+vi.mock("../../components/settings/form-field", () => ({
+  FormField: ({
     accessibilityLabel,
     onChangeText,
+    onSubmitEditing,
     value,
   }: {
     accessibilityLabel: string;
     onChangeText: (text: string) => void;
+    onSubmitEditing: () => void;
     value: string;
   }) =>
     createElement("input", {
       "aria-label": accessibilityLabel,
       value,
       onChange: (event: { target: { value: string } }) => onChangeText(event.target.value),
+      onKeyDown: (event: { key: string }) => {
+        if (event.key === "Enter") onSubmitEditing();
+      },
     }),
 }));
 vi.mock("../native/native", () => ({

@@ -158,14 +158,14 @@ describe("ChoiceCard", () => {
     expect(style('[role="header"]')).toMatchObject({
       fontSize: 17,
       lineHeight: 22,
-      fontWeight: "500",
+      fontWeight: "600",
     });
     const subtitle = [...view.querySelectorAll<HTMLElement>("span")].find(
       (span) => span.textContent === "Pick one to start.",
     );
     expect(JSON.parse(subtitle?.dataset.style ?? "{}")).toMatchObject({
       fontSize: 15,
-      lineHeight: 19,
+      lineHeight: 20,
     });
   });
 

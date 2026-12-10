@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { OrganizationInvitation, OrganizationMember } from "@rakazo/contracts";
@@ -6,13 +5,15 @@ import { accountDisplay } from "@rakazo/core";
 import { useIsFocused, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, Platform, ScrollView, Share, StyleSheet } from "react-native";
-import { NativeSymbol } from "../../../components/native/native-symbol";
+import { InitialAvatar } from "../../../components/settings/initial-avatar";
+import { RowMenu } from "../../../components/settings/row-menu";
 import {
   SettingsGroup,
   SettingsInputRow,
   SettingsRow,
 } from "../../../components/settings/settings-group";
 import { LoadFailure } from "../../../components/ui/load-failure";
+import { RowIcon } from "../../../components/ui/row-accessories";
 import { ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { useLiveStream } from "../../../lib/api/roster-signals";
 import { errorText } from "../../../lib/api/user-error";
@@ -111,6 +112,8 @@ export default function OrganizationMembersScreen() {
     ]);
   }
 
+  const roleLabel = (role: OrganizationMember["role"]) =>
+    role === "owner" ? t`Owner` : role === "admin" ? t`Admin` : undefined;
   const canManage = members?.canManage === true;
   return (
     <ScrollView
@@ -146,14 +149,7 @@ export default function OrganizationMembersScreen() {
           <SettingsRow
             key="invite"
             title={t`Invite`}
-            leading={
-              <NativeSymbol
-                ios="person.badge.plus"
-                android="person-add-outline"
-                size={18}
-                color={native.secondaryLabel}
-              />
-            }
+            leading={<RowIcon ios="person.badge.plus" android="person-add-outline" />}
             disabled={change.pending || !email.trim()}
             dimmed={!email.trim()}
             accessibilityRole="button"
@@ -165,26 +161,19 @@ export default function OrganizationMembersScreen() {
         <SettingsGroup accessibilityLabel={t`Members`}>
           {members.members.map((member) => {
             const display = accountDisplay(member, member.email);
-            const row = (
-              <SettingsRow
-                key={member.userId}
-                title={display.label}
-                detail={display.label === member.email ? undefined : member.email}
-                value={
-                  member.role === "owner"
-                    ? t`Owner`
-                    : member.role === "admin"
-                      ? t`Admin`
-                      : undefined
-                }
-              />
-            );
-            if (!member.manageable) return row;
+            const shown = {
+              leading: <InitialAvatar round name={display.label} />,
+              title: display.label,
+              detail: display.label === member.email ? undefined : member.email,
+              value: roleLabel(member.role),
+            };
+            if (!member.manageable) return <SettingsRow key={member.userId} {...shown} />;
             const roleTitle = member.role === "admin" ? t`Make member` : t`Make admin`;
             const nextRole = member.role === "admin" ? "member" : "admin";
             return (
-              <MenuView
+              <RowMenu
                 key={member.userId}
+                leading
                 shouldOpenOnLongPress
                 colorScheme={appearance}
                 actions={[
@@ -204,9 +193,7 @@ export default function OrganizationMembersScreen() {
                 }}
               >
                 <SettingsRow
-                  title={display.label}
-                  detail={display.label === member.email ? undefined : member.email}
-                  value={member.role === "admin" ? t`Admin` : undefined}
+                  {...shown}
                   accessibilityActions={[
                     ...(member.roleChangeable ? [{ name: "role", label: roleTitle }] : []),
                     { name: "remove", label: t`Remove` },
@@ -216,12 +203,13 @@ export default function OrganizationMembersScreen() {
                     else change.run({ kind: "role", member, role: nextRole });
                   }}
                 />
-              </MenuView>
+              </RowMenu>
             );
           })}
           {members.invitations.map((invitation) => (
-            <MenuView
+            <RowMenu
               key={invitation.id}
+              leading
               shouldOpenOnLongPress
               colorScheme={appearance}
               actions={[
@@ -239,6 +227,7 @@ export default function OrganizationMembersScreen() {
               }}
             >
               <SettingsRow
+                leading={<InitialAvatar round name={invitation.email} />}
                 title={invitation.email}
                 value={t`Invited`}
                 accessibilityActions={[
@@ -251,7 +240,7 @@ export default function OrganizationMembersScreen() {
                   else void shareLink(invitation.url);
                 }}
               />
-            </MenuView>
+            </RowMenu>
           ))}
         </SettingsGroup>
       ) : null}

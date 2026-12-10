@@ -1,9 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import { TICKET_TITLE_MAX_LENGTH } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { FormField } from "../components/settings/form-field";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
 import { useSideInsets } from "../lib/layout/side-insets";
@@ -37,14 +39,17 @@ export default function NewTicketScreen() {
       ? errorText(bots.error, t`Try again.`)
       : null;
 
+  function create() {
+    if (title.trim() && owner && !creation.pending)
+      creation.run({ title: title.trim(), assigneeBotId: owner.id });
+  }
+
   useScreenHeader({
     action: {
       label: t`Create`,
       disabled: !title.trim() || !owner,
       busy: creation.pending,
-      onPress: () => {
-        if (owner) creation.run({ title: title.trim(), assigneeBotId: owner.id });
-      },
+      onPress: create,
     },
   });
 
@@ -56,16 +61,15 @@ export default function NewTicketScreen() {
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
-        <TextInput
+        <FormField
           accessibilityLabel={t`Title`}
           autoFocus
           editable={!creation.pending}
           maxLength={TICKET_TITLE_MAX_LENGTH}
           onChangeText={setTitle}
+          onSubmitEditing={create}
           placeholder={t`Title`}
-          placeholderTextColor={native.tertiaryLabel}
           returnKeyType="done"
-          style={styles.input}
           value={title}
         />
         {error ? (
@@ -81,14 +85,7 @@ export default function NewTicketScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 16, gap: 14 },
-    input: {
-      borderRadius: 12,
-      backgroundColor: native.fill,
-      color: native.label,
-      padding: 14,
-      fontSize: 17,
-    },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
+    content: { padding: 16, gap: 10 },
+    error: { ...typeScale.secondary, color: mobileTokens().destructive, paddingHorizontal: 16 },
   });
 }

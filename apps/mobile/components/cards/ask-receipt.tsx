@@ -4,6 +4,7 @@ import type { AskReceipt } from "@rakazo/contracts";
 import { receiptItems } from "@rakazo/core";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet, Text, View } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 import { useMobileTokens } from "../../lib/native/native";
 
 function ReceiptRow({ name, amount, strong }: { name: string; amount: string; strong?: boolean }) {
@@ -29,36 +30,48 @@ export function AskReceiptView({ receipt }: { receipt: AskReceipt }) {
   const items = receiptItems(receipt.items, [t`Total`, t`On the button`]);
   const lines = items.length > 0 || Boolean(more) || Boolean(total);
   return (
-    <View style={{ marginTop: 10, gap: 10 }}>
-      {lines ? (
+    <View style={{ marginTop: 12, gap: 10 }}>
+      {lines || amount ? (
         <View
           style={{
-            gap: 4,
-            paddingBottom: 10,
-            borderBottomWidth: StyleSheet.hairlineWidth,
-            borderBottomColor: tokens.border,
+            ...shape.option,
+            gap: 10,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            backgroundColor: tokens.glassFill,
           }}
         >
-          {items.map((item, index) => (
-            // Page lines can repeat, so their place is their key.
-            <ReceiptRow key={index} name={item.name} amount={item.amount} />
-          ))}
-          {more ? (
-            <Text style={{ color: tokens.mutedForeground, ...typeScale.secondary }}>
-              {t`${ph({ count: `${more.count}${more.atLeast ? "+" : ""}` })} more`}
-            </Text>
+          {lines ? (
+            <View
+              style={{
+                gap: 6,
+                paddingBottom: amount ? 10 : 0,
+                borderBottomWidth: amount ? StyleSheet.hairlineWidth : 0,
+                borderBottomColor: tokens.border,
+              }}
+            >
+              {items.map((item, index) => (
+                // Page lines can repeat, so their place is their key.
+                <ReceiptRow key={index} name={item.name} amount={item.amount} />
+              ))}
+              {more ? (
+                <Text style={{ color: tokens.mutedForeground, ...typeScale.secondary }}>
+                  {t`${ph({ count: `${more.count}${more.atLeast ? "+" : ""}` })} more`}
+                </Text>
+              ) : null}
+              {total ? <ReceiptRow name={t`Total`} amount={total} /> : null}
+            </View>
           ) : null}
-          {total ? <ReceiptRow name={t`Total`} amount={total} /> : null}
+          {amount ? (
+            <ReceiptRow
+              strong
+              name={receipt.amountSource === "button" ? t`On the button` : t`Total`}
+              amount={amount}
+            />
+          ) : null}
         </View>
       ) : null}
-      {amount ? (
-        <ReceiptRow
-          strong
-          name={receipt.amountSource === "button" ? t`On the button` : t`Total`}
-          amount={amount}
-        />
-      ) : null}
-      <Text style={{ color: tokens.mutedForeground, ...typeScale.caption }}>
+      <Text style={{ color: tokens.faintForeground, ...typeScale.caption }}>
         {button
           ? t`Button “${button}” · read from the page, not checked`
           : t`Read from the page, not checked`}

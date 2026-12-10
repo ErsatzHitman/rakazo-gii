@@ -1,4 +1,6 @@
-import { Text, TextInput, View } from "react-native";
+import { typeScale } from "@rakazo/ui-tokens";
+import { StyleSheet, Text, TextInput, View } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { SettingsRow } from "../settings/settings-group";
 import { createModelsStyles } from "./model-connection-styles";
@@ -27,7 +29,10 @@ export function DisclosureRow({
   );
 }
 
-/** A whole-number limit, such as maximum output tokens. */
+/**
+ * A whole-number limit, such as maximum output tokens, as a row of a `SettingsGroup`: its name on
+ * the left and the number on the right, with the value that applies while empty as placeholder.
+ */
 export function LimitField({
   label,
   value,
@@ -44,10 +49,10 @@ export function LimitField({
   /** The value that applies while the field is empty. */
   placeholder?: string;
 }) {
-  const styles = useThemedStyles(createModelsStyles);
+  const styles = useThemedStyles(createLimitStyles);
   return (
-    <View>
-      <Text style={styles.sectionTitle}>{label}</Text>
+    <View style={styles.row}>
+      <Text style={styles.label}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         editable={!busy}
@@ -56,9 +61,30 @@ export function LimitField({
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={native.tertiaryLabel}
-        style={styles.keyInput}
+        style={styles.input}
         value={value}
       />
     </View>
   );
+}
+
+function createLimitStyles() {
+  return StyleSheet.create({
+    row: {
+      ...shape.row,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+    },
+    label: { flex: 1, color: native.label, ...typeScale.body },
+    input: {
+      minWidth: 96,
+      alignSelf: "stretch",
+      color: native.label,
+      // No line height: Android draws a single-line field's text off centre with one.
+      fontSize: typeScale.body.fontSize,
+      textAlign: "right",
+      fontVariant: ["tabular-nums"],
+    },
+  });
 }

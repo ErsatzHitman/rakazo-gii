@@ -58,7 +58,7 @@ vi.mock("react-native", () => {
       { type: "button", "aria-label": accessibilityLabel, disabled, onClick: onPress },
       children,
     );
-  return { Pressable, Text: view, View: view };
+  return { Pressable, StyleSheet: { hairlineWidth: 1 }, Text: view, View: view };
 });
 
 notifyManager.setScheduler((callback) => callback());

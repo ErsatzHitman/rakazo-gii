@@ -1,10 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import { Stack, useNavigation } from "expo-router";
-import { HeaderBackButton } from "expo-router/react-navigation";
 import { useEffect } from "react";
 import { Platform } from "react-native";
 import { floatingHeaderOptions, glassHeaderOptions } from "../../components/native/glass-title";
+import { GlassBackButton, GlassCloseButton } from "../../components/native/sheet-header";
 import { native, useMobileTokens } from "../../lib/native/native";
+import { iosAtLeast } from "../../lib/native/native-controls";
 import { registerSettingsSheet, settingsSheetCloser } from "../../lib/settings/settings-sheet";
 
 /** Settings pages share one stack, which the root layout presents as a sheet on iOS. */
@@ -30,7 +31,7 @@ export default function SettingsLayout() {
         // The first page closes the sheet, or returns Home when opened by a cold deep link.
         // The inner stack has no native back arrow on its first page.
         ...(navigation.getState().routes[0]?.key === route.key
-          ? Platform.OS === "ios"
+          ? iosAtLeast(26)
             ? {
                 unstable_headerLeftItems: () => [
                   {
@@ -43,14 +44,13 @@ export default function SettingsLayout() {
               }
             : {
                 headerBackVisible: false,
-                headerLeft: ({ tintColor }) => (
-                  <HeaderBackButton
-                    accessibilityLabel={t`Back`}
-                    displayMode="minimal"
-                    tintColor={tintColor}
-                    onPress={close}
-                  />
-                ),
+                // iOS presents settings as a sheet, which closes; Android pushes it, which goes back.
+                headerLeft: () =>
+                  Platform.OS === "ios" ? (
+                    <GlassCloseButton label={t`Dismiss`} onPress={close} />
+                  ) : (
+                    <GlassBackButton label={t`Back`} onPress={close} />
+                  ),
               }
           : null),
       })}
@@ -102,7 +102,7 @@ export default function SettingsLayout() {
       <Stack.Screen
         name="approvals"
         options={{
-          ...glassHeaderOptions(t`Rules`),
+          ...glassHeaderOptions(t`Approval rules`),
           contentStyle: { backgroundColor: native.groupedPage },
         }}
       />
@@ -169,7 +169,10 @@ export default function SettingsLayout() {
       <Stack.Screen name="skills" options={glassHeaderOptions(t`Skills`)} />
       {/* Titled by the screen once the skill loads. */}
       <Stack.Screen name="skill" options={glassHeaderOptions("")} />
-      <Stack.Screen name="specialist-profiles" options={glassHeaderOptions(t`Specialists`)} />
+      <Stack.Screen
+        name="specialist-profiles"
+        options={glassHeaderOptions(t`Specialist profiles`)}
+      />
       {/* Titled by the screen once the specialist loads. */}
       <Stack.Screen name="specialist-profile" options={glassHeaderOptions("")} />
       <Stack.Screen

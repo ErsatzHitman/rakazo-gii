@@ -15,6 +15,7 @@ import {
 } from "@rakazo/core";
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -43,6 +44,7 @@ import { NativeActionButton } from "../components/native/native-action-button";
 import { currentApiBase, rpc } from "../lib/api/api";
 import { errorText } from "../lib/api/user-error";
 import { dimOnPress } from "../lib/appearance/press";
+import { shape } from "../lib/appearance/shape";
 import { stacksAtTextScale } from "../lib/appearance/text-scale";
 import {
   COMPUTER_LIFECYCLE_TIMEOUT_MS,
@@ -69,7 +71,6 @@ import { tabletopLayout } from "../lib/layout/fold-layout";
 import { useFoldRegions } from "../lib/layout/fold-regions";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
-import { iosAtLeast } from "../lib/native/native-controls";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { useAppForeground } from "../lib/platform/app-foreground";
 export default function Computer() {
@@ -483,24 +484,24 @@ function ComputerScreen({ botId }: { botId: string }) {
     // native keyboard bar, must never just dismiss the computer keyboard; only the bar closes it.
     <ScrollView
       style={[{ flex: 1, backgroundColor: tokens.background }, sideInsets]}
-      contentContainerStyle={{ padding: 24 }}
+      contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40 }}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="always"
     >
       {canRetry && computer?.state !== "running" ? (
         <View style={{ gap: 8, marginBottom: 16 }}>
-          <Text style={{ color: tokens.destructive, fontSize: 17, fontWeight: "600" }}>
+          <Text style={{ ...typeScale.cardTitle, color: tokens.destructive }}>
             {t`Couldn't start the computer`}
           </Text>
-          <Text style={{ color: tokens.mutedForeground }}>
+          <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }}>
             {t`Something went wrong while it was starting. Try again in a moment.`}
           </Text>
           {error ? (
-            <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>{error}</Text>
+            <Text style={{ ...typeScale.caption, color: tokens.mutedForeground }}>{error}</Text>
           ) : null}
         </View>
       ) : error || canRetry ? (
-        <Text style={{ color: tokens.mutedForeground, marginBottom: 12 }}>
+        <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground, marginBottom: 12 }}>
           {error ?? t`Something went wrong while it was starting. Try again in a moment.`}
         </Text>
       ) : null}
@@ -529,16 +530,18 @@ function ComputerScreen({ botId }: { botId: string }) {
       ) : null}
       <View
         style={{
+          ...shape.card,
           height: 360,
           minHeight: 220,
-          borderRadius: 14,
           overflow: "hidden",
           backgroundColor: tokens.card,
         }}
       >
         {computerOpen ? (
           <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ color: tokens.mutedForeground }}>{t`Open in full window`}</Text>
+            <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }}>
+              {t`Open in full window`}
+            </Text>
           </View>
         ) : foreground && computer?.state === "running" && embeddedScreenUrl && !screenError ? (
           <ScreenWebView
@@ -567,7 +570,9 @@ function ComputerScreen({ botId }: { botId: string }) {
             }}
           >
             {bootPending ? <ActivityIndicator size="large" color={tokens.mutedForeground} /> : null}
-            <Text style={{ color: tokens.mutedForeground, textAlign: "center" }}>
+            <Text
+              style={{ ...typeScale.secondary, color: tokens.mutedForeground, textAlign: "center" }}
+            >
               {placeholder}
             </Text>
           </View>
@@ -592,6 +597,7 @@ function ComputerScreen({ botId }: { botId: string }) {
       >
         <Text
           style={{
+            ...typeScale.secondary,
             color: tokens.mutedForeground,
             ...(stacked ? { alignSelf: "stretch" } : { flex: 1 }),
           }}
@@ -623,7 +629,11 @@ function ComputerScreen({ botId }: { botId: string }) {
           }}
         >
           <Text
-            style={{ color: tokens.warning, ...(stacked ? { alignSelf: "stretch" } : { flex: 1 }) }}
+            style={{
+              ...typeScale.secondary,
+              color: tokens.warning,
+              ...(stacked ? { alignSelf: "stretch" } : { flex: 1 }),
+            }}
           >
             {t`Computer is ${ph({ percent: computer.diskFullPercent })}% full`}
           </Text>
@@ -664,10 +674,8 @@ function ComputerScreen({ botId }: { botId: string }) {
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: 12,
-                borderBottomWidth: iosAtLeast(26) ? 0 : 1,
-                borderBottomColor: tokens.border,
-                paddingHorizontal: 14,
-                paddingVertical: 4,
+                paddingHorizontal: 16,
+                paddingVertical: 6,
               }}
             >
               <View
@@ -682,10 +690,9 @@ function ComputerScreen({ botId }: { botId: string }) {
                 <Text
                   numberOfLines={1}
                   style={{
+                    ...typeScale.cardTitle,
                     flexShrink: 1,
                     color: tokens.foreground,
-                    fontSize: 15.5,
-                    fontWeight: "500",
                   }}
                 >
                   {label}
@@ -757,7 +764,13 @@ function ComputerScreen({ botId }: { botId: string }) {
                 <View
                   style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}
                 >
-                  <Text style={{ color: tokens.mutedForeground, textAlign: "center" }}>
+                  <Text
+                    style={{
+                      ...typeScale.secondary,
+                      color: tokens.mutedForeground,
+                      textAlign: "center",
+                    }}
+                  >
                     {placeholder}
                   </Text>
                   {retryScreenAction}
@@ -913,5 +926,5 @@ function ScreenWebView({
 }
 
 const styles = StyleSheet.create({
-  sharedBrowser: { fontSize: 12, paddingHorizontal: 14, paddingBottom: 4 },
+  sharedBrowser: { ...typeScale.footnote, paddingHorizontal: 16, paddingBottom: 6 },
 });

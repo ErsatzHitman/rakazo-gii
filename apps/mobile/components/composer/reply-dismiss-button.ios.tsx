@@ -1,27 +1,33 @@
-import { Button, Host } from "@expo/ui/swift-ui";
+import { Button, Host, Image } from "@expo/ui/swift-ui";
 import {
   accessibilityLabel,
   buttonStyle,
-  controlSize,
-  labelStyle,
+  contentShape,
+  frame,
+  shapes,
 } from "@expo/ui/swift-ui/modifiers";
 import { t } from "@lingui/core/macro";
-import { useResolvedAppearance } from "../../lib/native/native";
+import { shape } from "../../lib/appearance/shape";
+import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 
 export function ReplyDismissButton({ onPress }: { onPress: () => void }) {
+  const tokens = useMobileTokens();
   return (
     <Host matchContents colorScheme={useResolvedAppearance()} ignoreSafeArea="container">
       <Button
-        label={t`Cancel reply`}
-        systemImage="xmark.circle.fill"
         onPress={onPress}
-        modifiers={[
-          buttonStyle("plain"),
-          controlSize("small"),
-          labelStyle("iconOnly"),
-          accessibilityLabel(t`Cancel reply`),
-        ]}
-      />
+        modifiers={[buttonStyle("plain"), accessibilityLabel(t`Cancel reply`)]}
+      >
+        <Image
+          systemName="xmark.circle.fill"
+          size={20}
+          color={tokens.mutedForeground}
+          modifiers={[
+            frame({ width: shape.circle.width, height: shape.circle.height }),
+            contentShape(shapes.rectangle()),
+          ]}
+        />
+      </Button>
     </Host>
   );
 }

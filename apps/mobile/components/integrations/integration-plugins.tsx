@@ -8,7 +8,8 @@ import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import { pluginParams } from "../../lib/integrations/plugin-marketplace";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
-import { Chevron } from "../ui/row-accessories";
+import { CatalogGroup } from "./catalog-group";
+import { RowChevron } from "./connected-apps";
 import { createIntegrationsStyles, LOGO_SIZE } from "./integrations-styles";
 import { PluginIcon } from "./plugin-icon";
 
@@ -30,7 +31,6 @@ export function PluginSection({
   categoryLabel,
   onViewCategory,
   installedSources,
-  columns,
   onOpenPlugin,
   renderAppTile,
 }: {
@@ -47,7 +47,6 @@ export function PluginSection({
   categoryLabel: (name: string) => string;
   onViewCategory: (name: string) => void;
   installedSources: Set<string>;
-  columns: number;
   onOpenPlugin: (params: PluginParams) => void;
   /** A managed app standing in for a plugin, shown as the catalog shows it. */
   renderAppTile: (item: ConnectionCatalogItem) => ReactNode;
@@ -61,13 +60,14 @@ export function PluginSection({
   }
   const failed =
     pluginsState === "partial" ? (
-      <View style={styles.catalogStack}>
-        <Text style={styles.secondary}>{t`Some plugins could not be loaded.`}</Text>
+      <View style={styles.errorRow}>
+        <Text style={[styles.secondary, styles.grow]}>{t`Some plugins could not be loaded.`}</Text>
         <NativeActionButton
           label={t`Retry`}
           fill={false}
           onPress={onRetry}
           prominence="secondary"
+          size="compact"
         />
       </View>
     ) : null;
@@ -75,25 +75,21 @@ export function PluginSection({
     return (
       <>
         {failed}
-        {pluginMatches.length || brandMatches.length ? (
-          <View
-            testID="plugin-results"
-            style={columns === 2 ? styles.catalogGrid : styles.catalogStack}
-          >
-            {brandMatches.map(({ item }) => renderAppTile(item))}
-            {pluginMatches.slice(0, pluginCount).map((entry) => (
-              <PluginRow
-                key={entry.id}
-                entry={entry}
-                installed={installedSources.has(entry.installedSource)}
-                columns={columns}
-                onOpen={onOpenPlugin}
-              />
-            ))}
-          </View>
-        ) : null}
+        <CatalogGroup testID="plugin-results">
+          {brandMatches.map(({ item }) => renderAppTile(item))}
+          {pluginMatches.slice(0, pluginCount).map((entry) => (
+            <PluginRow
+              key={entry.id}
+              entry={entry}
+              installed={installedSources.has(entry.installedSource)}
+              onOpen={onOpenPlugin}
+            />
+          ))}
+        </CatalogGroup>
         {pluginCount < pluginMatches.length ? (
-          <NativeActionButton label={t`Show more`} onPress={onShowMore} prominence="secondary" />
+          <View style={styles.centered}>
+            <NativeActionButton label={t`Show more`} onPress={onShowMore} prominence="secondary" />
+          </View>
         ) : null}
       </>
     );
@@ -112,34 +108,36 @@ export function PluginSection({
     <>
       {failed}
       {sections.map(([name, entries]) => (
-        <View key={name} testID="plugin-section" style={styles.catalogStack}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>
-              {name === OTHER_PLUGINS ? t`More` : categoryLabel(name)}
-            </Text>
-            {entries.length > SECTION_SIZE ? (
-              <Pressable
-                accessibilityRole="button"
-                hitSlop={8}
-                onPress={() => onViewCategory(name)}
-                style={dimOnPress()}
-              >
-                <Text style={styles.link}>{t`View all`}</Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <View style={columns === 2 ? styles.catalogGrid : styles.catalogStack}>
-            {entries.slice(0, SECTION_SIZE).map((entry) => (
-              <PluginRow
-                key={entry.id}
-                entry={entry}
-                installed={installedSources.has(entry.installedSource)}
-                columns={columns}
-                onOpen={onOpenPlugin}
-              />
-            ))}
-          </View>
-        </View>
+        <CatalogGroup
+          key={name}
+          testID="plugin-section"
+          header={
+            <View style={styles.sectionHeader}>
+              <Text accessibilityRole="header" style={styles.sectionLabel}>
+                {name === OTHER_PLUGINS ? t`More` : categoryLabel(name)}
+              </Text>
+              {entries.length > SECTION_SIZE ? (
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={12}
+                  onPress={() => onViewCategory(name)}
+                  style={dimOnPress()}
+                >
+                  <Text style={styles.link}>{t`View all`}</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          }
+        >
+          {entries.slice(0, SECTION_SIZE).map((entry) => (
+            <PluginRow
+              key={entry.id}
+              entry={entry}
+              installed={installedSources.has(entry.installedSource)}
+              onOpen={onOpenPlugin}
+            />
+          ))}
+        </CatalogGroup>
       ))}
     </>
   );
@@ -148,12 +146,10 @@ export function PluginSection({
 function PluginRow({
   entry,
   installed,
-  columns,
   onOpen,
 }: {
   entry: PluginMarketplaceEntry;
   installed: boolean;
-  columns: number;
   onOpen: (params: PluginParams) => void;
 }) {
   const styles = useThemedStyles(createIntegrationsStyles);
@@ -163,11 +159,7 @@ function PluginRow({
       accessibilityRole="button"
       accessibilityLabel={entry.displayName}
       onPress={() => onOpen(pluginParams(entry))}
-      style={({ pressed }) => [
-        styles.row,
-        columns === 2 ? styles.catalogCell : null,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       <PluginIcon
         logo={entry.logo}
@@ -185,7 +177,7 @@ function PluginRow({
           </Text>
         ) : null}
       </View>
-      {installed ? <Text style={styles.secondary}>{t`Added`}</Text> : <Chevron />}
+      {installed ? <Text style={styles.secondary}>{t`Added`}</Text> : <RowChevron />}
     </Pressable>
   );
 }

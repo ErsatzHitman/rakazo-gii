@@ -4,6 +4,7 @@ import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { BotEmailAddress } from "@rakazo/contracts";
 import { parseBotEmailName, suggestedEmailName } from "@rakazo/contracts";
 import { writeSaved } from "@rakazo/core/query";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
@@ -14,6 +15,7 @@ import { accountRpcQuery, queryClient, rpcQuery, useSave } from "../../lib/query
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { NativeSymbol } from "../native/native-symbol";
 import { SettingsGroup, SettingsInputRow, SettingsRow } from "../settings/settings-group";
+import { RowIcon } from "../ui/row-accessories";
 
 const COPY_CONFIRMATION_MS = 1500;
 
@@ -115,6 +117,7 @@ export function useBotEmailRows({
         accessibilityRole="button"
         accessibilityLabel={copied ? t`Copied` : t`Copy ${address}`}
         title={address}
+        leading={<RowIcon ios="envelope" android="mail-outline" />}
         trailing={
           <NativeSymbol
             ios={copied ? "checkmark" : "doc.on.doc"}
@@ -160,7 +163,12 @@ export function useBotEmailRows({
           <Text
             key="error"
             accessibilityRole="alert"
-            style={{ color: tokens.destructive, fontSize: 15, padding: 16 }}
+            style={{
+              ...typeScale.secondary,
+              color: tokens.destructive,
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+            }}
           >
             {claimError}
           </Text>,

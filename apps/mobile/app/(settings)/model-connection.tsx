@@ -36,7 +36,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -44,6 +43,7 @@ import { CompatibleEndpointForm } from "../../components/models/compatible-endpo
 import { ConnectionModelList } from "../../components/models/connection-model-list";
 import { DisclosureRow } from "../../components/models/model-connection-fields";
 import { createModelsStyles } from "../../components/models/model-connection-styles";
+import { ModelTextField } from "../../components/models/model-text-field";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import {
@@ -485,7 +485,9 @@ export default function ModelConnection() {
   }
 
   const feedback = error ? (
-    <Text style={styles.error}>{error}</Text>
+    <Text accessibilityRole="alert" style={styles.error}>
+      {error}
+    </Text>
   ) : savedNotice ? (
     <Text style={styles.secondary}>{savedNotice}</Text>
   ) : null;
@@ -526,7 +528,7 @@ export default function ModelConnection() {
           />
         )}
         {showApiKey || compatibleKeyRequired ? (
-          <TextInput
+          <ModelTextField
             accessibilityLabel={t`API key`}
             autoCapitalize="none"
             autoCorrect={false}
@@ -541,9 +543,7 @@ export default function ModelConnection() {
                   ? undefined
                   : t`Optional`
             }
-            placeholderTextColor={native.tertiaryLabel}
             secureTextEntry
-            style={styles.keyInput}
             textContentType="none"
             value={apiKey}
           />
@@ -620,17 +620,15 @@ export default function ModelConnection() {
                     fill
                     label={t`Open ${ph({ host: signInHost })}`}
                     onPress={() => void openSignInPage(oauth)}
-                    style={{ marginTop: 12 }}
                   />
-                  <TextInput
+                  <ModelTextField
+                    onPage
                     accessibilityLabel={t`Code from ${ph({ host: signInHost })}`}
                     placeholder={t`Paste code`}
-                    placeholderTextColor={native.tertiaryLabel}
                     value={pasteCode}
                     onChangeText={setPasteCode}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    style={[styles.keyInput, styles.nestedInput]}
                   />
                   <NativeActionButton
                     disabled={!pasteCode.trim()}
@@ -638,7 +636,6 @@ export default function ModelConnection() {
                     label={t`Submit`}
                     onPress={() => void submitOAuthCode()}
                     prominence="secondary"
-                    style={{ marginTop: 12 }}
                   />
                 </>
               ) : (
@@ -651,7 +648,6 @@ export default function ModelConnection() {
                     fill
                     label={t`Copy code and open`}
                     onPress={() => void openSignInPage(oauth)}
-                    style={{ marginTop: 12 }}
                   />
                   <Text style={styles.secondary}>
                     {t`Waiting for you to sign in. The code expires in about ${ph({ minutes: Math.ceil(oauth.expiresInSeconds / 60) })} minutes.`}
@@ -666,7 +662,6 @@ export default function ModelConnection() {
                   void startSubscriptionSignIn();
                 }}
                 prominence="secondary"
-                style={{ marginTop: 12 }}
               />
             </View>
           ) : credential?.authKind !== "oauth" || credential.reconnectRequired ? (
@@ -684,7 +679,7 @@ export default function ModelConnection() {
               }
               onPress={() => void startSubscriptionSignIn()}
               prominence={signInSetup ? "primary" : "secondary"}
-              style={{ marginTop: 12 }}
+              style={page.action}
             />
           ) : null
         ) : null}
@@ -695,7 +690,7 @@ export default function ModelConnection() {
                 <Text style={styles.sectionTitle}>
                   {needsProject ? t`Project ID` : t`Account ID`}
                 </Text>
-                <TextInput
+                <ModelTextField
                   accessibilityLabel={needsProject ? t`Project ID` : t`Account ID`}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -705,7 +700,6 @@ export default function ModelConnection() {
                     (needsProject ? setProjectId : setAccountId)(value);
                     clearFeedback();
                   }}
-                  style={styles.keyInput}
                   value={needsProject ? projectId : accountId}
                 />
                 {needsGateway || needsProject ? (
@@ -713,7 +707,7 @@ export default function ModelConnection() {
                     <Text style={styles.sectionTitle}>
                       {needsProject ? t`Region` : t`Gateway ID`}
                     </Text>
-                    <TextInput
+                    <ModelTextField
                       accessibilityLabel={needsProject ? t`Region` : t`Gateway ID`}
                       autoCapitalize="none"
                       autoCorrect={false}
@@ -723,7 +717,6 @@ export default function ModelConnection() {
                         (needsProject ? setRegion : setGatewayId)(value);
                         clearFeedback();
                       }}
-                      style={styles.keyInput}
                       value={needsProject ? region : gatewayId}
                     />
                   </>
@@ -735,7 +728,7 @@ export default function ModelConnection() {
                 <Text style={styles.sectionTitle}>
                   {!credential && subscriptionSignIn ? t`Or connect an API key` : t`API key`}
                 </Text>
-                <TextInput
+                <ModelTextField
                   accessibilityLabel={t`API key`}
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -744,26 +737,29 @@ export default function ModelConnection() {
                   importantForAutofill="no"
                   onChangeText={updateApiKey}
                   placeholder={credential?.hasKey ? t`Paste a replacement key` : t`sk-…`}
-                  placeholderTextColor={native.tertiaryLabel}
                   secureTextEntry
-                  style={styles.keyInput}
                   textContentType="none"
                   value={apiKey}
                 />
               </>
             ) : null}
             {!credential && acceptsKey && modelsForProvider.length ? (
-              <MenuPicker
-                label={t`Model`}
-                choices={modelsForProvider.map((entry) => ({ key: entry.id, label: entry.label }))}
-                value={modelId}
-                onChange={(id) => {
-                  setModelId(id);
-                  setThinkingLevel(null);
-                }}
-                disabled={busy}
-                plain
-              />
+              <SettingsGroup>
+                <MenuPicker
+                  key="model"
+                  label={t`Model`}
+                  choices={modelsForProvider.map((entry) => ({
+                    key: entry.id,
+                    label: entry.label,
+                  }))}
+                  value={modelId}
+                  onChange={(id) => {
+                    setModelId(id);
+                    setThinkingLevel(null);
+                  }}
+                  disabled={busy}
+                />
+              </SettingsGroup>
             ) : null}
             {selected.dataRetentionControl ? (
               <SettingsGroup>
@@ -796,7 +792,8 @@ export default function ModelConnection() {
               }
               onPress={() => void connectKey()}
               prominence={credential ? "secondary" : "primary"}
-              style={{ marginTop: 12 }}
+              fill
+              style={page.action}
             />
           </View>
         ) : null}
@@ -829,6 +826,7 @@ export default function ModelConnection() {
   const modelList = credential ? (
     <ConnectionModelList
       models={connectionModels(credential, catalog)}
+      provider={provider}
       onOpen={(id) =>
         router.push({
           pathname: "/model-settings",
@@ -853,7 +851,7 @@ export default function ModelConnection() {
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
-        contentContainerStyle={[styles.content, page.content]}
+        contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -866,7 +864,7 @@ export default function ModelConnection() {
                 disabled={busy || !openAiCompatibleReady}
                 label={pending === "connect" ? t`Saving…` : t`Save`}
                 onPress={() => void connectKey()}
-                style={{ marginTop: 12 }}
+                style={page.action}
               />
               {feedback}
               {modelList}
@@ -914,5 +912,5 @@ export default function ModelConnection() {
 }
 
 const page = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+  action: { marginTop: 8 },
 });

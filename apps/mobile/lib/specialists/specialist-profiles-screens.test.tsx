@@ -60,6 +60,7 @@ vi.mock("react-native", () => {
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
 }));
+vi.mock("../../components/ui/row-accessories", () => ({ RowTile: () => null }));
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({ label, children }: { label?: string; children?: ReactNode }) =>
     createElement("section", { "aria-label": label }, children),

@@ -9,6 +9,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AskActions } from "../../components/cards/AskActions";
 import type { MobileMessage } from "../api/mobile-types";
+import { THREAD_COLUMN_GUTTER } from "../messages/message-presentation";
 import { messageRowLayout } from "../messages/message-row-layout";
 import { answerThreadMessage } from "../thread/thread-answer";
 
@@ -618,17 +619,18 @@ it("uses the full column for wide asks and reserves only the visible avatar gutt
     const wide = measure("wide", avatar, inGroup);
     expect(wide.width).toBe("100%");
     expect(wide.maxWidth).toBe("100%");
-    expect(wide.menuMaxWidth).toBe(400 - 40 - gutter);
+    const column = 400 - THREAD_COLUMN_GUTTER * 2;
+    expect(wide.menuMaxWidth).toBe(column - gutter);
     const regular = measure("regular", avatar, inGroup);
     expect(regular.width).toBeUndefined();
     expect(regular.maxWidth).toBe(avatar ? undefined : "90%");
-    expect(regular.menuMaxWidth).toBe(avatar ? 360 - gutter : 324);
+    expect(regular.menuMaxWidth).toBe(avatar ? column - gutter : column * 0.9);
   }
   for (const kind of ["appConnect", "mcpApproval", "options", "page"] as const) {
     const card = measure(kind, false, false);
     expect(card.width).toBe("90%");
     expect(card.maxWidth).toBe("90%");
-    expect(card.menuMaxWidth).toBe(324);
+    expect(card.menuMaxWidth).toBe((400 - THREAD_COLUMN_GUTTER * 2) * 0.9);
     expect(card.menuFullWidth).toBe(true);
   }
   const allow = [

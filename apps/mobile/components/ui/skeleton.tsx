@@ -11,6 +11,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { motion } from "../../lib/appearance/motion";
+import { shape } from "../../lib/appearance/shape";
 import { native, useThemedStyles } from "../../lib/native/native";
 
 const WIDTHS: readonly DimensionValue[] = ["62%", "44%", "70%", "52%", "58%"];
@@ -23,12 +24,15 @@ const WIDTHS: readonly DimensionValue[] = ["62%", "44%", "70%", "52%", "58%"];
 export function SkeletonList({
   rows = 4,
   leading = false,
+  tile = false,
   detail = false,
   style,
 }: {
   rows?: number;
   /** Draw the round mark a row starts with (an avatar, an app's logo). */
   leading?: boolean;
+  /** Draw the 40pt rounded tile a catalog row starts with instead of the round mark. */
+  tile?: boolean;
   /** Draw a second, shorter line under each title. */
   detail?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -57,15 +61,30 @@ export function SkeletonList({
       style={[styles.card, breathing, style]}
     >
       {Array.from({ length: rows }, (_, index) => (
-        <View key={index} style={[styles.row, index > 0 && styles.divided]}>
-          {leading ? <View style={styles.leading} /> : null}
-          <View style={styles.lines}>
-            <View style={[styles.line, { width: WIDTHS[index % WIDTHS.length] }]} />
-            {detail ? (
-              <View
-                style={[styles.line, styles.detail, { width: WIDTHS[(index + 2) % WIDTHS.length] }]}
-              />
-            ) : null}
+        <View key={index}>
+          {index > 0 ? (
+            <View
+              style={[
+                styles.separator,
+                leading && styles.separatorBesideMark,
+                tile && styles.separatorBesideTile,
+              ]}
+            />
+          ) : null}
+          <View style={styles.row}>
+            {tile ? <View style={styles.tile} /> : leading ? <View style={styles.leading} /> : null}
+            <View style={styles.lines}>
+              <View style={[styles.line, { width: WIDTHS[index % WIDTHS.length] }]} />
+              {detail ? (
+                <View
+                  style={[
+                    styles.line,
+                    styles.detail,
+                    { width: WIDTHS[(index + 2) % WIDTHS.length] },
+                  ]}
+                />
+              ) : null}
+            </View>
           </View>
         </View>
       ))}
@@ -73,27 +92,38 @@ export function SkeletonList({
   );
 }
 
+// The same card, row height, mark and hairline inset as a settings group's rows.
+const MARK = 32;
+const GAP = 12;
+
 function createStyles() {
   return StyleSheet.create({
     card: {
-      borderRadius: 16,
-      borderCurve: "continuous",
+      ...shape.card,
       overflow: "hidden",
       backgroundColor: native.groupedCell,
     },
     row: {
-      minHeight: 52,
-      paddingHorizontal: 16,
+      ...shape.row,
       paddingVertical: 14,
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      gap: GAP,
     },
-    divided: {
-      borderTopWidth: StyleSheet.hairlineWidth * 2,
-      borderTopColor: native.separator,
+    separator: {
+      height: StyleSheet.hairlineWidth * 2,
+      marginStart: shape.row.paddingHorizontal,
+      backgroundColor: native.separator,
     },
-    leading: { width: 32, height: 32, borderRadius: 16, backgroundColor: native.fillPressed },
+    separatorBesideMark: { marginStart: shape.row.paddingHorizontal + MARK + GAP },
+    separatorBesideTile: { marginStart: shape.row.paddingHorizontal + shape.tile.width + GAP },
+    tile: { ...shape.tile, backgroundColor: native.fillPressed },
+    leading: {
+      width: MARK,
+      height: MARK,
+      borderRadius: MARK / 2,
+      backgroundColor: native.fillPressed,
+    },
     lines: { flex: 1, gap: 8 },
     line: { height: 12, borderRadius: 6, backgroundColor: native.fillPressed },
     detail: { height: 10, opacity: 0.6 },

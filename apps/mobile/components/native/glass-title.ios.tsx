@@ -14,6 +14,7 @@ import {
   HEADER_TITLE_MAX_FONT_SCALE,
   iosAtLeast,
 } from "../../lib/native/native-controls";
+import { fallbackHeaderOptions } from "./sheet-header";
 
 /**
  * Liquid Glass title capsule. The bar sizes its title view before SwiftUI measures,
@@ -52,8 +53,9 @@ export function GlassTitle({ title }: { title: string }) {
   );
 }
 
+/** Liquid Glass title on iOS 26; before it, the glass back circle and a centred title. */
 export function floatingHeaderOptions() {
-  if (!iosAtLeast(26)) return {};
+  if (!iosAtLeast(26)) return fallbackHeaderOptions();
   return {
     headerTransparent: true,
     headerStyle: { backgroundColor: "transparent" },
@@ -61,8 +63,9 @@ export function floatingHeaderOptions() {
   };
 }
 
+/** A route's title, with the Liquid Glass title capsule on iOS 26. */
 export function glassHeaderOptions(title: string) {
-  return { ...floatingHeaderOptions(), title };
+  return iosAtLeast(26) ? { ...floatingHeaderOptions(), title } : { title };
 }
 
 const styles = StyleSheet.create({

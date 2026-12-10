@@ -7,11 +7,13 @@ import { useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 import { Chevron } from "../ui/row-accessories";
+import { CatalogGroup } from "./catalog-group";
 import { ConnectorIcon } from "./connector-icon";
 import { createIntegrationsStyles, LOGO_SIZE } from "./integrations-styles";
 import { PluginIcon } from "./plugin-icon";
@@ -35,7 +37,7 @@ function InstalledPluginRow({
       accessibilityRole="button"
       accessibilityLabel={params.name}
       onPress={() => onOpenPlugin(params)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
     >
       <PluginIcon logo={params.logo} name={params.name} site={params.site} size={LOGO_SIZE} />
       <View style={styles.grow}>
@@ -52,13 +54,27 @@ function InstalledPluginRow({
           label={t`Sign in`}
           onPress={() => onOpenPlugin(params)}
           prominence="secondary"
+          size="compact"
+          style={styles.rowAction}
         />
-      ) : null}
+      ) : (
+        <RowChevron />
+      )}
     </Pressable>
   );
 }
 
-/** How a connection stands, as a colored label with its symbol. */
+/** The disclosure chevron, pulled out by its side bearing so it ends where trailing text does. */
+export function RowChevron() {
+  const styles = useThemedStyles(createIntegrationsStyles);
+  return (
+    <View style={styles.chevron}>
+      <Chevron />
+    </View>
+  );
+}
+
+/** How a connection stands: a quiet label after a small symbol in the status colour. */
 export function ConnectionStatus({ state }: { state: McpServerConnection }) {
   const styles = useThemedStyles(createIntegrationsStyles);
   const tokens = mobileTokens();
@@ -90,7 +106,12 @@ export function ConnectionStatus({ state }: { state: McpServerConnection }) {
           <NativeSymbol {...symbol} size={14} color={color} />
         </View>
       ) : null}
-      <Text style={[styles.secondary, { color }]}>{mcpServerStatusLabel(state)}</Text>
+      <Text
+        numberOfLines={1}
+        style={[styles.secondary, state === "not_working" && { color: tokens.destructive }]}
+      >
+        {mcpServerStatusLabel(state)}
+      </Text>
     </View>
   );
 }
@@ -118,7 +139,7 @@ export function SavedServerRow({
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: "/mcp-server", params: { id: server.id } })}
-        style={({ pressed }) => [styles.rowLink, pressed && styles.dimmed]}
+        style={dimOnPress(styles.rowLink)}
       >
         <ConnectorIcon name={server.name} size={LOGO_SIZE} />
         <View style={styles.grow}>
@@ -132,6 +153,7 @@ export function SavedServerRow({
           ) : null}
         </View>
         <ConnectionStatus state={state} />
+        <RowChevron />
       </Pressable>
       {server.manageable !== false &&
       server.enabled &&
@@ -144,6 +166,8 @@ export function SavedServerRow({
           busy={pending === `oauth:${server.id}`}
           onPress={() => onAuthorize(server.id)}
           prominence="secondary"
+          size="compact"
+          style={styles.rowAction}
         />
       ) : null}
     </View>
@@ -191,67 +215,72 @@ export function ConnectedApps({
     connectedCatalog.length + connectorPlugins.length + standaloneServers.length + sources.length;
   if (!apps && !mcpError) return null;
   return (
-    <View testID="connected-apps" style={styles.catalogStack}>
-      <Text style={styles.section}>{t`Apps`}</Text>
+    <View testID="connected-apps" style={styles.section}>
+      <Text accessibilityRole="header" style={styles.sectionLabel}>
+        {t`Connected`}
+      </Text>
       {mcpError ? (
-        <View>
-          <Text style={styles.error}>{mcpError}</Text>
+        <View style={styles.errorRow}>
+          <Text style={[styles.error, styles.grow]}>{mcpError}</Text>
           <NativeActionButton
             label={t`Retry`}
             fill={false}
             onPress={onRetry}
             prominence="secondary"
+            size="compact"
           />
         </View>
       ) : null}
-      {connectedCatalog}
-      {connectorPlugins.map((install) => {
-        const servers = mcpServers.filter((server) => server.installId === install.id);
-        return (
-          <InstalledPluginRow
-            key={install.id}
-            params={pluginParamsFor(install)}
-            summary={
-              install.organization
-                ? t`Organization`
-                : servers.length === 1
-                  ? t`1 connector`
-                  : t`${ph({ count: servers.length })} connectors`
-            }
-            signIn={install.manageable !== false && servers.some(mcpServerNeedsSignIn)}
-            onOpenPlugin={onOpenPlugin}
+      <CatalogGroup>
+        {connectedCatalog}
+        {connectorPlugins.map((install) => {
+          const servers = mcpServers.filter((server) => server.installId === install.id);
+          return (
+            <InstalledPluginRow
+              key={install.id}
+              params={pluginParamsFor(install)}
+              summary={
+                install.organization
+                  ? t`Organization`
+                  : servers.length === 1
+                    ? t`1 connector`
+                    : t`${ph({ count: servers.length })} connectors`
+              }
+              signIn={install.manageable !== false && servers.some(mcpServerNeedsSignIn)}
+              onOpenPlugin={onOpenPlugin}
+            />
+          );
+        })}
+        {standaloneServers.map((server) => (
+          <SavedServerRow
+            key={server.id}
+            server={server}
+            pending={pending}
+            oauthServerId={oauthServerId}
+            onAuthorize={onAuthorize}
           />
-        );
-      })}
-      {standaloneServers.map((server) => (
-        <SavedServerRow
-          key={server.id}
-          server={server}
-          pending={pending}
-          oauthServerId={oauthServerId}
-          onAuthorize={onAuthorize}
-        />
-      ))}
-      {sources.map((source) => (
-        <Pressable
-          key={source.id}
-          testID="tool-source"
-          accessibilityRole="button"
-          onPress={() => router.push({ pathname: "/tool-source", params: { id: source.id } })}
-          style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-        >
-          <ConnectorIcon name={source.name} size={LOGO_SIZE} />
-          <View style={styles.grow}>
-            <Text numberOfLines={1} style={styles.title}>
-              {source.name}
-            </Text>
-            <Text numberOfLines={1} style={styles.secondary}>
-              {sourceKindLabel(source)}
-            </Text>
-          </View>
-          <Chevron />
-        </Pressable>
-      ))}
+        ))}
+        {sources.map((source) => (
+          <Pressable
+            key={source.id}
+            testID="tool-source"
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: "/tool-source", params: { id: source.id } })}
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+          >
+            <ConnectorIcon name={source.name} size={LOGO_SIZE} />
+            <View style={styles.grow}>
+              <Text numberOfLines={1} style={styles.title}>
+                {source.name}
+              </Text>
+              <Text numberOfLines={1} style={styles.secondary}>
+                {sourceKindLabel(source)}
+              </Text>
+            </View>
+            <RowChevron />
+          </Pressable>
+        ))}
+      </CatalogGroup>
     </View>
   );
 }

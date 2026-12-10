@@ -2,9 +2,11 @@ import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import { RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { InkRefreshControl } from "../../components/ui/ink-refresh-control";
+import { RowTile } from "../../components/ui/row-accessories";
 import {
   EmptyState,
   ErrorState,
@@ -13,7 +15,8 @@ import {
   useLoadedLate,
 } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
-import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
+import { formatActivityRelativeTime } from "../../lib/i18n/relative-time";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { queryClient, rpcQuery } from "../../lib/query/query";
@@ -50,9 +53,9 @@ export default function MemoryScreen() {
         style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+        refreshControl={<InkRefreshControl refreshing={refreshing} onRefresh={refresh} />}
       >
-        {!notes && !error ? <SkeletonList rows={3} /> : null}
+        {!notes && !error ? <SkeletonList rows={3} tile detail /> : null}
         {notes?.length === 0 ? (
           <EmptyState
             symbol={{ ios: "doc.text", android: "document-text-outline" }}
@@ -61,23 +64,22 @@ export default function MemoryScreen() {
         ) : null}
         {notes?.length ? (
           <Reveal when={loadedLate}>
-            <SettingsGroup>
+            <SettingsGroup footer={error ?? undefined} leadingWidth={shape.tile.width}>
               {notes.map((note) => (
                 <SettingsRow
                   key={note.id}
                   accessibilityRole="button"
                   chevron="right"
+                  leading={
+                    <RowTile symbol={{ ios: "doc.text", android: "document-text-outline" }} />
+                  }
                   onPress={() => router.push({ pathname: "/memory-note", params: { id: note.id } })}
                   title={note.path}
+                  detail={formatActivityRelativeTime(note.updatedAt)}
                 />
               ))}
             </SettingsGroup>
           </Reveal>
-        ) : null}
-        {error && notes ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {error}
-          </Text>
         ) : null}
         {error && !notes ? (
           <ErrorState
@@ -95,7 +97,6 @@ export default function MemoryScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
+    content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
   });
 }

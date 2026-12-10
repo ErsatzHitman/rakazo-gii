@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   events: [] as unknown[],
   spaces: [] as { id: string; name: string }[],
   overrides: [] as string[] | Error,
+  header: undefined as { label: string; onPress: () => void } | null | undefined,
 }));
 const { element } = vi.hoisted(() => ({
   element:
@@ -32,6 +33,12 @@ vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("../native/native", () => ({
   native: {},
   useThemedStyles: (factory: () => unknown) => factory(),
+  useMobileTokens: () => ({ foreground: "ink" }),
+}));
+vi.mock("../navigation/screen-header", () => ({
+  useScreenHeader: ({ action }: { action?: { label: string; onPress: () => void } | null }) => {
+    state.header = action;
+  },
 }));
 vi.mock("../api/user-error", () => ({ errorText: (_: unknown, fallback = "Failed") => fallback }));
 vi.mock("../api/api", () => ({
@@ -65,7 +72,9 @@ vi.mock("react-native", () => ({
   Text: element("span"),
 }));
 vi.mock("react-native-safe-area-context", () => ({ SafeAreaView: element("div") }));
-vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../../components/native/native-symbol", () => ({
+  NativeSymbol: () => createElement("i", { "data-check": true }),
+}));
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({
     label,
@@ -85,6 +94,23 @@ vi.mock("../../components/settings/settings-group", () => ({
     ),
   SettingsRow: ({ title, onPress }: { title: string; onPress?: () => void }) =>
     createElement("button", { type: "button", onClick: onPress }, title),
+  CardRow: ({
+    title,
+    onPress,
+    trailing,
+    accessibilityState,
+  }: {
+    title: string;
+    onPress?: () => void;
+    trailing?: ReactNode;
+    accessibilityState?: { selected?: boolean };
+  }) =>
+    createElement(
+      "button",
+      { type: "button", onClick: onPress, "aria-selected": accessibilityState?.selected },
+      title,
+      trailing,
+    ),
 }));
 
 let root: Root;
@@ -108,6 +134,7 @@ beforeEach(() => {
   queryClient.clear();
   state.events = [];
   state.overrides = [];
+  state.header = undefined;
   unregister = registerSettingsSheet(() => state.events.push("close"));
   container = document.createElement("div");
   document.body.append(container);
@@ -120,15 +147,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("offers one Space's members under its name and a new Space, leaving settings for both and remembering the return from Members", async () => {
+it("offers one Space's members under its name and a header plus for a new Space, leaving settings for both and remembering the return from Members", async () => {
   state.spaces = [{ id: "space-1", name: "Personal" }];
   await render();
-  expect(rows()).toEqual(["Members", "New private space"]);
+  expect(rows()).toEqual(["Members"]);
   expect(container.querySelector("h2")?.textContent).toBe("Personal");
-  expect(container.querySelector("section")?.textContent).not.toContain("New private space");
-  expect(container.querySelector("p")?.textContent).toBe(
-    "Spaces keep work apart. Bots, chats, memory and computers never cross between them.",
-  );
+  expect(container.querySelector("p")).toBeNull();
 
   await press("Members");
   expect(state.events).toEqual([
@@ -136,7 +160,8 @@ it("offers one Space's members under its name and a new Space, leaving settings 
     { pathname: "/space-members", params: { spaceId: "space-1", fromSettings: "/spaces" } },
   ]);
   state.events = [];
-  await press("New private space");
+  await act(async () => state.header?.onPress());
+  expect(state.header?.label).toBe("New private space");
   expect(state.events).toEqual(["close", "/new-space"]);
 });
 
@@ -144,9 +169,7 @@ it("keeps a lone Space's customized settings reachable", async () => {
   state.spaces = [{ id: "space-1", name: "Personal" }];
   state.overrides = ["voice"];
   await render();
-  await vi.waitFor(() =>
-    expect(rows()).toEqual(["Members", "Settings for this Space", "New private space"]),
-  );
+  await vi.waitFor(() => expect(rows()).toEqual(["Members", "Settings for this Space"]));
 
   await press("Settings for this Space");
   expect(state.events).toEqual([
@@ -158,9 +181,7 @@ it("keeps a lone Space's settings reachable when its overrides cannot be read", 
   state.spaces = [{ id: "space-1", name: "Personal" }];
   state.overrides = new Error("offline");
   await render();
-  await vi.waitFor(() =>
-    expect(rows()).toEqual(["Members", "Settings for this Space", "New private space"]),
-  );
+  await vi.waitFor(() => expect(rows()).toEqual(["Members", "Settings for this Space"]));
 });
 
 it("lists each of several Spaces, opening its settings in place", async () => {
@@ -169,7 +190,10 @@ it("lists each of several Spaces, opening its settings in place", async () => {
     { id: "space-2", name: "Work" },
   ];
   await render();
-  expect(rows()).toEqual(["Personal", "Work", "New private space"]);
+  expect(rows()).toEqual(["Personal", "Work"]);
+  const selected = container.querySelectorAll('[aria-selected="true"]');
+  expect(Array.from(selected, (row) => row.textContent)).toEqual(["Personal"]);
+  expect(container.querySelectorAll("[data-check]")).toHaveLength(1);
 
   await press("Work");
   expect(state.events).toEqual([

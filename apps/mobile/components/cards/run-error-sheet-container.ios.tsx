@@ -1,5 +1,6 @@
 import { BottomSheet } from "@expo/ui/community/bottom-sheet";
 import type { ReactNode } from "react";
+import { shape } from "../../lib/appearance/shape";
 import { useMobileTokens } from "../../lib/native/native";
 
 export function RunErrorSheetContainer({
@@ -18,7 +19,7 @@ export function RunErrorSheetContainer({
       enableDynamicSizing
       enablePanDownToClose
       onClose={onClose}
-      backgroundStyle={{ backgroundColor: tokens.background }}
+      backgroundStyle={{ ...shape.sheet, backgroundColor: tokens.dialog }}
     >
       {children}
     </BottomSheet>

@@ -5,10 +5,16 @@ import type { Ticket } from "@rakazo/contracts";
 import type { ReactNode, Ref } from "react";
 import { act, useImperativeHandle, useState } from "react";
 import { createRoot } from "react-dom/client";
+import type { LayoutChangeEvent } from "react-native";
 import { expect, it, vi } from "vitest";
 import { BoardList } from "./board-list";
 
+const boardLayout = vi.hoisted(() => ({
+  onLayout: undefined as ((event: LayoutChangeEvent) => void) | undefined,
+}));
+
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ t: String.raw }) }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("@expo/ui/community/menu", () => ({
   MenuView: ({
     actions,
@@ -63,7 +69,18 @@ vi.mock("react-native", () => ({
   Text: ({ children }: { children?: ReactNode }) => <span>{children}</span>,
   TextInput: () => null,
   useWindowDimensions: () => ({ fontScale: 1 }),
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({
+    children,
+    onLayout,
+    style,
+  }: {
+    children?: ReactNode;
+    onLayout?: (event: LayoutChangeEvent) => void;
+    style?: { width?: number };
+  }) => {
+    if (onLayout) boardLayout.onLayout = onLayout;
+    return <div data-width={style?.width}>{children}</div>;
+  },
 }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
@@ -117,5 +134,49 @@ it("lets the Android ticket button open its menu without moving until a status i
     await act(async () => root.unmount());
     host.remove();
     vi.unstubAllGlobals();
+    boardLayout.onLayout = undefined;
+  }
+});
+
+it("stretches every Android ticket menu trigger to the measured board width", async () => {
+  const first = { id: "fixture-1", ref: "RZ-1", title: "Short", status: "todo" } as Ticket;
+  const second = {
+    id: "fixture-2",
+    ref: "RZ-2",
+    title: "A considerably longer ticket title",
+    status: "doing",
+  } as Ticket;
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+
+  try {
+    await act(async () =>
+      root.render(
+        <BoardList
+          sections={[
+            { status: "todo", tickets: [first] },
+            { status: "doing", tickets: [second] },
+          ]}
+          error=""
+          refreshFailures={0}
+          onMove={vi.fn()}
+          onRefresh={vi.fn()}
+        />,
+      ),
+    );
+    const onLayout = boardLayout.onLayout;
+    if (!onLayout) throw new Error("Missing board width measurement");
+    act(() => onLayout({ nativeEvent: { layout: { width: 320 } } } as LayoutChangeEvent));
+
+    const widths = [...host.querySelectorAll('button[role="button"]')].map((button) =>
+      button.parentElement?.getAttribute("data-width"),
+    );
+    expect(widths).toEqual(["320", "320"]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+    boardLayout.onLayout = undefined;
   }
 });

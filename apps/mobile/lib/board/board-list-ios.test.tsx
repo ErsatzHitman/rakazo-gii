@@ -14,6 +14,8 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("@expo/ui/swift-ui", () => ({
   Button: () => null,
+  HStack: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  Image: () => null,
   Menu: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   // The footer is the only text this list shows above its columns.
   Section: ({ children, footer }: { children?: ReactNode; footer?: ReactNode }) => (
@@ -26,13 +28,21 @@ vi.mock("@expo/ui/swift-ui", () => ({
   VStack: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@expo/ui/swift-ui/modifiers", () => ({
+  accessibilityHidden: () => undefined,
+  accessibilityHint: () => undefined,
   contentShape: () => undefined,
+  disabled: () => undefined,
   font: () => undefined,
   foregroundStyle: () => undefined,
   frame: () => undefined,
-  lineLimit: () => undefined,
+  listRowBackground: () => undefined,
+  listRowSeparator: () => undefined,
+  listRowSpacing: () => undefined,
+  monospacedDigit: () => undefined,
   multilineTextAlignment: () => undefined,
+  padding: () => undefined,
   refreshable: () => undefined,
+  scrollContentBackground: () => undefined,
   shapes: { rectangle: () => undefined },
 }));
 vi.mock("../../components/native/native-inset-list", () => ({

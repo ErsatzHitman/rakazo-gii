@@ -76,6 +76,7 @@ vi.mock("react-native-safe-area-context", () => ({
 vi.mock("../../components/integrations/header-rows-editor", () => ({
   HeaderRowsEditor: () => null,
 }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   SettingsRow: ({

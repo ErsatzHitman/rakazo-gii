@@ -8,11 +8,14 @@ import {
 } from "@rakazo/contracts";
 import { writeSaved } from "@rakazo/core/query";
 import { computerName, computerSizeLabel } from "@rakazo/i18n/computer-usage";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { InkRefreshControl } from "../../components/ui/ink-refresh-control";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { listUserDevices, removeUserDevice } from "../../lib/account/user-devices";
 import { errorText } from "../../lib/api/user-error";
@@ -71,6 +74,8 @@ export default function ComputersSettings() {
   const loadError = loadFailure ? errorText(loadFailure, t`Could not load`) : null;
   const removeError = removal.error ? errorText(removal.error, t`Could not remove`) : null;
   const cloudComputers = cloud?.computers ?? [];
+  const loading = (!devices || cloud === undefined) && !loadError && !removeError;
+  const isEmpty = !loading && devices?.length === 0 && cloudComputers.length === 0 && !loadError;
 
   async function refresh() {
     setRefreshing(true);
@@ -115,6 +120,7 @@ export default function ComputersSettings() {
         key={computer.id}
         title={computerName(computer)}
         value={computerSizeLabel(size)}
+        leading={<RowIcon ios="cloud" android="cloud-outline" />}
         detail={resized === computer.id ? t`Applies on its next start.` : undefined}
         chevron={cloud?.canManage ? "down" : undefined}
         disabled={resize.pending}
@@ -144,21 +150,24 @@ export default function ComputersSettings() {
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
         style={sideInsets}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, isEmpty && styles.contentFill]}
         contentInsetAdjustmentBehavior="automatic"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
+        refreshControl={
+          <InkRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />
+        }
       >
         {cloudComputers.length ? (
           <SettingsGroup label={t`Cloud computers`}>{cloudComputers.map(cloudRow)}</SettingsGroup>
         ) : null}
-        {!devices && !loadError && !removeError ? <SkeletonList rows={3} /> : null}
-        {devices?.length === 0 && cloud !== undefined && cloudComputers.length === 0 ? (
+        {loading ? <SkeletonList rows={3} leading /> : null}
+        {isEmpty ? (
           <EmptyState
             symbol={{ ios: "laptopcomputer", android: "laptop-outline" }}
             title={t`No paired computers`}
+            style={styles.emptyState}
           />
         ) : null}
-        {devices?.length ? (
+        {!loading && devices?.length ? (
           <SettingsGroup label={cloudComputers.length ? t`Your devices` : undefined}>
             {devices.map((device) => {
               const status = device.connected ? t`Connected` : t`Offline`;
@@ -171,6 +180,7 @@ export default function ComputersSettings() {
                   onPress={() => confirmRemove(device)}
                   title={device.name}
                   value={status}
+                  leading={<RowIcon ios="laptopcomputer" android="laptop-outline" />}
                 />
               );
             })}
@@ -197,7 +207,10 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    error: { color: tokens.destructive, fontSize: 15 },
+    content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+    contentFill: { flexGrow: 1 },
+    // Centres in the scroll area that is left, a little above the middle.
+    emptyState: { flex: 1, minHeight: 0, paddingBottom: 72 },
+    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 16 },
   });
 }

@@ -3,8 +3,8 @@
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
 import { notifyManager } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { act, useEffect } from "react";
+import type { ReactNode, Ref } from "react";
+import { act, useEffect, useImperativeHandle } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { Linking } from "react-native";
@@ -19,6 +19,7 @@ vi.mock(
 );
 
 const foreground = vi.hoisted(() => ({ active: true }));
+const menu = vi.hoisted(() => ({ platform: "ios", show: vi.fn() }));
 vi.mock("../api/api", () => ({
   rpc: vi.fn(),
   currentApiBase: () => "https://app.example.test",
@@ -31,9 +32,11 @@ vi.mock("../api/api", () => ({
   }),
 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => foreground.active }));
+vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
   native: {},
+  useMobileTokens: () => ({}),
   useResolvedAppearance: () => "light",
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
@@ -49,27 +52,32 @@ vi.mock("@expo/ui/community/menu", () => ({
     actions,
     onPressAction,
     children,
+    ref,
   }: {
     actions: MenuAction[];
     onPressAction: (event: { nativeEvent: { event: string } }) => void;
     children?: ReactNode;
-  }) => (
-    <>
-      {children}
-      {actions
-        .flatMap((action) => (action.subactions ? [action, ...action.subactions] : [action]))
-        .map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            disabled={action.attributes?.disabled}
-            onClick={() => onPressAction({ nativeEvent: { event: action.id } })}
-          >
-            {action.title}
-          </button>
-        ))}
-    </>
-  ),
+    ref?: Ref<{ show: () => void }>;
+  }) => {
+    useImperativeHandle(ref, () => ({ show: menu.show }));
+    return (
+      <>
+        {children}
+        {actions
+          .flatMap((action) => (action.subactions ? [action, ...action.subactions] : [action]))
+          .map((action) => (
+            <button
+              key={action.id}
+              type="button"
+              disabled={action.attributes?.disabled}
+              onClick={() => onPressAction({ nativeEvent: { event: action.id } })}
+            >
+              {action.title}
+            </button>
+          ))}
+      </>
+    );
+  },
 }));
 vi.mock("../api/user-error", () => ({
   errorText: (_: unknown, fallback = "Something went wrong. Try again.") => fallback,
@@ -127,33 +135,33 @@ vi.mock("../../components/settings/settings-group", () => ({
     </div>
   ),
 }));
-vi.mock("../../components/ui/menu-picker", () => {
-  const Choices = ({
-    choices,
-    onChange,
-  }: {
-    choices: { key: string; label: string; disabled?: boolean }[];
-    onChange: (key: string) => void;
-  }) => (
-    <>
-      {choices.map((choice) => (
-        <button
-          key={choice.key}
-          type="button"
-          disabled={choice.disabled}
-          onClick={() => onChange(choice.key)}
-        >
-          {choice.label}
-        </button>
-      ))}
-    </>
-  );
-  return { MenuPicker: Choices, MenuPickerMenu: Choices };
-});
 vi.mock("react-native", () => {
-  const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
+  const View = ({
+    children,
+    accessibilityLabel,
+    onAccessibilityAction,
+  }: {
+    children?: ReactNode;
+    accessibilityLabel?: string;
+    onAccessibilityAction?: (event: { nativeEvent: { actionName: string } }) => void;
+  }) =>
+    onAccessibilityAction ? (
+      <button
+        type="button"
+        aria-label={accessibilityLabel}
+        onClick={() => onAccessibilityAction({ nativeEvent: { actionName: "activate" } })}
+      >
+        {children}
+      </button>
+    ) : (
+      <div>{children}</div>
+    );
   return {
-    Platform: { OS: "ios" },
+    Platform: {
+      get OS() {
+        return menu.platform;
+      },
+    },
     View,
     ScrollView: View,
     Text: View,
@@ -173,6 +181,8 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   queryClient.clear();
   foreground.active = true;
+  menu.platform = "ios";
+  menu.show.mockClear();
   Object.assign(responses, {
     "bots/list": [{ id: "bot-1", name: "Chief" }],
     "spaces/list": {
@@ -253,9 +263,15 @@ afterEach(async () => {
 });
 
 function button(row: string, label: string) {
-  const found = [...container.querySelectorAll(`[data-row="${row}"] button`)].find(
-    (candidate) => candidate.textContent === label,
-  );
+  // A request's answers sit in the element right after its row.
+  const controls = [...container.querySelectorAll(`[data-row="${row}"]`)].flatMap((element) => {
+    const answers = element.nextElementSibling;
+    return [
+      ...element.querySelectorAll("button"),
+      ...(answers && !answers.hasAttribute("data-row") ? answers.querySelectorAll("button") : []),
+    ];
+  });
+  const found = controls.find((candidate) => candidate.textContent === label);
   if (!found) throw new Error(`Missing ${label} on ${row}`);
   return found as HTMLButtonElement;
 }
@@ -367,6 +383,21 @@ it("asks which bot a chat app links to when there are several", async () => {
   await press("Microsoft Teams", "Lead");
   expect(rpc).toHaveBeenCalledWith("messaging/link/start", { botId: "bot-2" }, expect.anything());
   expect(container.textContent).toContain("Send ABCD-2345 from Microsoft Teams within 10 minutes.");
+});
+
+it("opens the bot choice menu from an Android screen-reader activation", async () => {
+  menu.platform = "android";
+  responses["bots/list"] = [
+    { id: "bot-1", name: "Chief" },
+    { id: "bot-2", name: "Lead" },
+  ];
+  responses["messaging/status"] = { enabled: true, providers: ["teams"], identities: [] };
+
+  await act(async () => root.render(<MessagingSettings />));
+  const trigger = container.querySelector<HTMLElement>('[aria-label="Connect Microsoft Teams"]');
+  await act(async () => trigger?.click());
+
+  expect(menu.show).toHaveBeenCalledOnce();
 });
 
 it("opens a team conversation's room settings", async () => {

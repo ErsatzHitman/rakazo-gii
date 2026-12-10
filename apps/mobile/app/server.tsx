@@ -1,15 +1,17 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ModelHeaderRow } from "@rakazo/contracts";
 import { serverHeadersFromRows } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useContext, useEffect, useRef, useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, Text, TextInput } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { HeaderRowsEditor } from "../components/integrations/header-rows-editor";
-import { NativeActionButton } from "../components/native/native-action-button";
 import { cancelHeaderOptions, trailingHeaderOptions } from "../components/native/sheet-header";
+import { FormField } from "../components/settings/form-field";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
 import { LongPressMenu } from "../components/ui/long-press-menu";
+import { RowIcon } from "../components/ui/row-accessories";
 import { currentApiBase } from "../lib/api/api";
 import { resetApiBase, saveApiBase } from "../lib/api/api-server";
 import {
@@ -151,6 +153,9 @@ export default function ServerScreen() {
     }
   }
 
+  const recent = saved.filter((entry) => entry.apiBase !== current);
+  const offersDefault = usesCustomApiBase(current) || draft.trim() !== current;
+
   return (
     <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: tokens.background }}>
       <Stack.Screen
@@ -168,10 +173,10 @@ export default function ServerScreen() {
         <ScrollView
           style={sideInsets}
           contentInsetAdjustmentBehavior="automatic"
-          contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 24 }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 }}
           keyboardShouldPersistTaps="handled"
         >
-          <TextInput
+          <FormField
             testID="server-address"
             accessibilityLabel={t`Server`}
             autoCapitalize="none"
@@ -185,21 +190,16 @@ export default function ServerScreen() {
             }}
             onSubmitEditing={() => void save()}
             placeholder={defaultApiBase()}
-            placeholderTextColor={tokens.mutedForeground}
             returnKeyType="go"
-            style={{
-              backgroundColor: tokens.muted,
-              borderRadius: 13,
-              padding: 16,
-              color: tokens.foreground,
-              fontSize: 16,
-            }}
             textContentType="URL"
             value={draft}
           />
           {warning ? (
-            <Text style={{ color: tokens.mutedForeground, marginTop: 12, fontSize: 13 }}>
-              {warning}
+            <Text style={[styles.note, { color: tokens.mutedForeground }]}>{warning}</Text>
+          ) : null}
+          {error ? (
+            <Text accessibilityRole="alert" style={[styles.note, { color: tokens.destructive }]}>
+              {error}
             </Text>
           ) : null}
           <HeaderRowsEditor
@@ -210,46 +210,56 @@ export default function ServerScreen() {
             }}
             disabled={pending}
           />
-          {error ? (
-            <Text accessibilityRole="alert" style={{ color: tokens.destructive, marginTop: 12 }}>
-              {error}
-            </Text>
+          {recent.length ? (
+            <View style={styles.section}>
+              <SettingsGroup label={t`Recent servers`}>
+                {recent.map((entry) => (
+                  <LongPressMenu
+                    key={entry.apiBase}
+                    colorScheme={colorScheme}
+                    title={displaySavedServer(entry.apiBase)}
+                    actions={[
+                      { id: "remove", title: t`Remove`, attributes: { destructive: true } },
+                    ]}
+                    onPressAction={() => void forget(entry.apiBase)}
+                  >
+                    {(onLongPress) => (
+                      <SettingsRow
+                        accessibilityRole="button"
+                        title={displaySavedServer(entry.apiBase)}
+                        disabled={pending}
+                        dimmed={pending}
+                        onPress={() => void save(entry)}
+                        onLongPress={onLongPress}
+                      />
+                    )}
+                  </LongPressMenu>
+                ))}
+              </SettingsGroup>
+            </View>
           ) : null}
-          <SettingsGroup label={t`Recent servers`}>
-            {saved
-              .filter((entry) => entry.apiBase !== current)
-              .map((entry) => (
-                <LongPressMenu
-                  key={entry.apiBase}
-                  colorScheme={colorScheme}
-                  title={displaySavedServer(entry.apiBase)}
-                  actions={[{ id: "remove", title: t`Remove`, attributes: { destructive: true } }]}
-                  onPressAction={() => void forget(entry.apiBase)}
-                >
-                  {(onLongPress) => (
-                    <SettingsRow
-                      accessibilityRole="button"
-                      title={displaySavedServer(entry.apiBase)}
-                      disabled={pending}
-                      dimmed={pending}
-                      onPress={() => void save(entry)}
-                      onLongPress={onLongPress}
-                    />
-                  )}
-                </LongPressMenu>
-              ))}
-          </SettingsGroup>
-          {usesCustomApiBase(current) || draft.trim() !== current ? (
-            <NativeActionButton
-              disabled={pending}
-              label={t`Use default server`}
-              onPress={() => void restoreDefault()}
-              prominence="plain"
-              style={{ marginTop: 28, alignSelf: "center" }}
-            />
+          {offersDefault ? (
+            <View style={styles.section}>
+              <SettingsGroup>
+                <SettingsRow
+                  key="default"
+                  accessibilityRole="button"
+                  leading={<RowIcon ios="arrow.counterclockwise" android="refresh-outline" />}
+                  title={t`Use default server`}
+                  disabled={pending}
+                  dimmed={pending}
+                  onPress={() => void restoreDefault()}
+                />
+              </SettingsGroup>
+            </View>
           ) : null}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  note: { ...typeScale.secondary, paddingHorizontal: 16, marginTop: 10 },
+  section: { marginTop: 28 },
+});

@@ -48,6 +48,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => {
   };
 });
 vi.mock("../../lib/native/native", () => ({ useResolvedAppearance: () => "light" }));
+vi.mock("./sheet-header", () => ({ fallbackHeaderOptions: () => ({}) }));
 
 it.each(["", "   "])("omits glass chrome for an empty title %j", (title) => {
   expect(renderToStaticMarkup(<GlassTitle title={title} />)).toBe("");

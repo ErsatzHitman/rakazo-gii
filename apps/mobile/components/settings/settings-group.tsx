@@ -1,6 +1,6 @@
-import { typeScale } from "@rakazo/ui-tokens";
-import type { ReactNode } from "react";
-import { Children, Fragment, isValidElement } from "react";
+import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import type { ReactElement, ReactNode } from "react";
+import { Children, Fragment, isValidElement, useContext } from "react";
 import type { PressableProps, TextInputProps } from "react-native";
 import {
   Platform,
@@ -13,10 +13,19 @@ import {
 } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { androidRipple } from "../../lib/appearance/ripple";
+import { shape } from "../../lib/appearance/shape";
 import { stacksAtTextScale } from "../../lib/appearance/text-scale";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeSwitch } from "../native/native-switch";
+import { PressableScale } from "../ui/pressable-scale";
 import { Chevron } from "../ui/row-accessories";
+import {
+  COMPACT_GAP,
+  COMPACT_INSET,
+  LEADING_COLUMN,
+  LeadingWidthContext,
+  ROW_GAP,
+} from "./leading-width";
 
 export function useStackedSettings(): boolean {
   return stacksAtTextScale(useWindowDimensions().fontScale);
@@ -48,15 +57,28 @@ export function SettingsFooter({ children }: { children: string }) {
   return <Text style={[styles.footer, stacked && styles.compactLabel]}>{children}</Text>;
 }
 
+/** Whether a row starts with an icon or mark, so the separator under it starts at its text. */
+function startsWithMark(row: ReactElement): boolean {
+  const props = row.props as { leading?: unknown; marked?: unknown };
+  return Boolean(props.leading || props.marked);
+}
+
+/**
+ * Rows on one borderless card, with an optional sentence-case label above it and a footer below.
+ * Hairlines between rows start at the text, past any leading icon.
+ */
 export function SettingsGroup({
   label,
   accessibilityLabel,
   footer,
+  leadingWidth = LEADING_COLUMN,
   children,
 }: {
   label?: string;
   accessibilityLabel?: string;
   footer?: string;
+  /** The width of the leading mark column, for rows that lead with a larger tile. */
+  leadingWidth?: number;
   children: ReactNode;
 }) {
   const styles = useThemedStyles(createSettingsStyles);
@@ -66,16 +88,32 @@ export function SettingsGroup({
   return (
     <View accessibilityLabel={accessibilityLabel} style={styles.group}>
       {label ? <SettingsLabel>{label}</SettingsLabel> : null}
-      <View style={styles.card}>
-        {rows.map((row, index) => (
-          <Fragment key={row.key}>
-            {index > 0 ? (
-              <View style={[styles.separator, stacked && styles.compactSeparator]} />
-            ) : null}
-            {row}
-          </Fragment>
-        ))}
-      </View>
+      <LeadingWidthContext.Provider value={leadingWidth}>
+        <View style={styles.card}>
+          {rows.map((row, index) => {
+            const above = rows[index - 1];
+            const besideMark = above ? startsWithMark(above) : false;
+            return (
+              <Fragment key={row.key}>
+                {index > 0 ? (
+                  <View
+                    style={[
+                      styles.separator,
+                      stacked && styles.compactSeparator,
+                      besideMark && {
+                        marginStart: stacked
+                          ? COMPACT_INSET + leadingWidth + COMPACT_GAP
+                          : shape.row.paddingHorizontal + leadingWidth + ROW_GAP,
+                      },
+                    ]}
+                  />
+                ) : null}
+                {row}
+              </Fragment>
+            );
+          })}
+        </View>
+      </LeadingWidthContext.Provider>
       {footer ? <SettingsFooter>{footer}</SettingsFooter> : null}
     </View>
   );
@@ -89,7 +127,7 @@ export function SettingsInputRow(props: Omit<TextInputProps, "style">) {
     <TextInput
       placeholderTextColor={native.tertiaryLabel}
       {...props}
-      style={[styles.row, styles.title, stacked && styles.compactRow]}
+      style={[styles.row, styles.input, stacked && styles.compactRow]}
     />
   );
 }
@@ -103,10 +141,111 @@ type SettingsRowProps = Omit<PressableProps, "children" | "style"> & {
   destructive?: boolean;
   tinted?: boolean;
   dimmed?: boolean;
+  /**
+   * What the row starts with, in a column that lines up down the group: a `RowIcon`, or an
+   * avatar, `RowTile` or logo.
+   */
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** The value reads in the primary label colour at a heavier weight, for what the row is about. */
+  valueEmphasis?: boolean;
+  /** The value reads in the success colour, for a state that is working. */
+  valueTone?: "success";
 };
 
+function RowLeading({ leading }: { leading?: ReactNode }) {
+  const styles = useThemedStyles(createSettingsStyles);
+  const leadingWidth = useContext(LeadingWidthContext);
+  if (!leading) return null;
+  return <View style={[styles.leading, { minWidth: leadingWidth }]}>{leading}</View>;
+}
+
+/** The inside of a row: leading mark, title and detail, value, trailing control and chevron. */
+function RowContent({
+  title,
+  detail,
+  value,
+  chevron,
+  prominent,
+  destructive,
+  tinted,
+  leading,
+  trailing,
+  valueEmphasis,
+  valueTone,
+}: SettingsRowProps) {
+  const styles = useThemedStyles(createSettingsStyles);
+  const stacked = useStackedSettings();
+  const end = (
+    <>
+      {value ? (
+        <Text
+          numberOfLines={stacked ? undefined : 1}
+          style={[
+            styles.value,
+            !stacked && styles.inlineValue,
+            valueEmphasis && styles.valueEmphasis,
+            valueTone === "success" && styles.valueSuccess,
+          ]}
+        >
+          {value}
+        </Text>
+      ) : null}
+      {trailing}
+    </>
+  );
+  return (
+    <>
+      <RowLeading leading={leading} />
+      <View style={styles.titleColumn}>
+        <Text
+          ellipsizeMode="middle"
+          numberOfLines={stacked ? undefined : 1}
+          style={[
+            styles.title,
+            prominent && styles.prominent,
+            tinted && styles.tinted,
+            destructive && styles.destructive,
+          ]}
+        >
+          {title}
+        </Text>
+        {detail ? (
+          <Text numberOfLines={stacked ? undefined : 2} style={styles.detail}>
+            {detail}
+          </Text>
+        ) : null}
+        {stacked ? end : null}
+      </View>
+      {stacked ? null : end}
+      {chevron ? (
+        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Chevron expanded={chevron === "down"} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+function readOnlyProps(props: Omit<PressableProps, "children" | "style">) {
+  return {
+    accessible: props.accessible,
+    accessibilityActions: props.accessibilityActions,
+    accessibilityHint: props.accessibilityHint,
+    accessibilityLabel: props.accessibilityLabel,
+    accessibilityRole: props.accessibilityRole,
+    accessibilityState: props.accessibilityState,
+    accessibilityValue: props.accessibilityValue,
+    onAccessibilityAction: props.onAccessibilityAction,
+    testID: props.testID,
+  };
+}
+
+function defaultRole(props: Omit<PressableProps, "children" | "style">) {
+  return props.accessibilityRole ?? (props.role === undefined ? "button" : undefined);
+}
+
+/** A row of a `SettingsGroup`. Tapping highlights it (a ripple on Android). */
 export function SettingsRow({
   title,
   detail,
@@ -118,59 +257,31 @@ export function SettingsRow({
   dimmed,
   leading,
   trailing,
+  valueEmphasis,
+  valueTone,
   ...props
 }: SettingsRowProps) {
   const styles = useThemedStyles(createSettingsStyles);
   const stacked = useStackedSettings();
-  const end = (
-    <>
-      {value ? (
-        <Text
-          numberOfLines={stacked ? undefined : 1}
-          style={[styles.value, !stacked && styles.inlineValue]}
-        >
-          {value}
-        </Text>
-      ) : null}
-      {trailing}
-    </>
-  );
   const content = (
-    <>
-      {leading}
-      <View style={styles.titleColumn}>
-        <Text
-          style={[
-            styles.title,
-            prominent && styles.prominent,
-            tinted && styles.tinted,
-            destructive && styles.destructive,
-          ]}
-        >
-          {title}
-        </Text>
-        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
-        {stacked ? end : null}
-      </View>
-      {stacked ? null : end}
-      {chevron ? (
-        <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Chevron expanded={chevron === "down"} />
-        </View>
-      ) : null}
-    </>
+    <RowContent
+      chevron={chevron}
+      destructive={destructive}
+      detail={detail}
+      leading={leading}
+      prominent={prominent}
+      tinted={tinted}
+      title={title}
+      trailing={trailing}
+      value={value}
+      valueEmphasis={valueEmphasis}
+      valueTone={valueTone}
+    />
   );
   if (!props.onPress) {
     return (
       <View
-        accessible={props.accessible}
-        accessibilityActions={props.accessibilityActions}
-        accessibilityHint={props.accessibilityHint}
-        accessibilityLabel={props.accessibilityLabel}
-        accessibilityRole={props.accessibilityRole}
-        accessibilityState={props.accessibilityState}
-        accessibilityValue={props.accessibilityValue}
-        onAccessibilityAction={props.onAccessibilityAction}
+        {...readOnlyProps(props)}
         style={[styles.row, stacked && styles.compactRow, dimmed && styles.dimmed]}
       >
         {content}
@@ -180,9 +291,7 @@ export function SettingsRow({
   return (
     <Pressable
       {...props}
-      accessibilityRole={
-        props.accessibilityRole ?? (props.role === undefined ? "button" : undefined)
-      }
+      accessibilityRole={defaultRole(props)}
       android_ripple={androidRipple()}
       style={({ pressed }) => [
         styles.row,
@@ -196,10 +305,67 @@ export function SettingsRow({
   );
 }
 
+/**
+ * A row that is its own card, for list screens where each item stands alone (a routine, a
+ * meeting, a catalog entry). Same content props as `SettingsRow`; it shrinks under the finger.
+ */
+export function CardRow({
+  title,
+  detail,
+  value,
+  chevron,
+  prominent,
+  destructive,
+  tinted,
+  dimmed,
+  leading,
+  trailing,
+  valueEmphasis,
+  valueTone,
+  ...props
+}: SettingsRowProps) {
+  const styles = useThemedStyles(createSettingsStyles);
+  const stacked = useStackedSettings();
+  const style = [
+    styles.standaloneCard,
+    styles.row,
+    stacked && styles.compactRow,
+    dimmed && styles.dimmed,
+  ];
+  const content = (
+    <RowContent
+      chevron={chevron}
+      destructive={destructive}
+      detail={detail}
+      leading={leading}
+      prominent={prominent}
+      tinted={tinted}
+      title={title}
+      trailing={trailing}
+      value={value}
+      valueEmphasis={valueEmphasis}
+      valueTone={valueTone}
+    />
+  );
+  if (!props.onPress) {
+    return (
+      <View {...readOnlyProps(props)} style={style}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <PressableScale {...props} accessibilityRole={defaultRole(props)} style={style}>
+      {content}
+    </PressableScale>
+  );
+}
+
 export function SettingsSwitch({
   label,
   accessibilityLabel,
   detail,
+  leading,
   value,
   disabled,
   onChange,
@@ -207,6 +373,8 @@ export function SettingsSwitch({
   label: string;
   accessibilityLabel?: string;
   detail?: string;
+  /** A `RowIcon` in the leading column, lined up with the group's other rows. */
+  leading?: ReactNode;
   value: boolean;
   disabled?: boolean;
   onChange: (value: boolean) => void;
@@ -226,6 +394,7 @@ export function SettingsSwitch({
   );
   return (
     <View style={[styles.row, stacked && styles.compactRow]}>
+      <RowLeading leading={leading} />
       <View style={styles.titleColumn}>
         <Text style={styles.title}>{label}</Text>
         {detail ? <Text style={styles.detail}>{detail}</Text> : null}
@@ -238,55 +407,63 @@ export function SettingsSwitch({
 
 function createSettingsStyles() {
   const tokens = mobileTokens();
+  const inset = shape.row.paddingHorizontal;
   return StyleSheet.create({
     group: { gap: 7 },
     groupLabel: {
       color: native.secondaryLabel,
-      ...typeScale.caption,
-      paddingStart: 16,
+      ...typeScale.label,
+      paddingStart: inset,
     },
     footer: {
       color: native.secondaryLabel,
       ...typeScale.caption,
-      paddingHorizontal: 16,
+      paddingHorizontal: inset,
     },
     card: {
-      borderRadius: 16,
-      borderCurve: "continuous",
+      ...shape.card,
       overflow: "hidden",
+      backgroundColor: native.groupedCell,
+    },
+    standaloneCard: {
+      ...shape.card,
       backgroundColor: native.groupedCell,
     },
     separator: {
       // iOS draws sheets scaled down slightly, which makes a one-pixel line fall between
       // pixels and vanish at some offsets. Two pixels always leave at least one visible.
       height: StyleSheet.hairlineWidth * 2,
-      marginStart: 16,
+      marginStart: inset,
       backgroundColor: native.separator,
     },
     row: {
-      minHeight: 52,
-      paddingHorizontal: 16,
+      ...shape.row,
       paddingVertical: 12,
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      gap: ROW_GAP,
     },
-    compactLabel: { paddingStart: 12 },
-    labelRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingStart: 16 },
-    labelBeside: { color: native.secondaryLabel, ...typeScale.caption },
-    compactSeparator: { marginStart: 12 },
-    compactRow: { paddingHorizontal: 12, gap: 8 },
+    leading: { minWidth: LEADING_COLUMN, alignItems: "center", justifyContent: "center" },
+    compactLabel: { paddingStart: COMPACT_INSET },
+    labelRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingStart: inset },
+    labelBeside: { color: native.secondaryLabel, ...typeScale.label },
+    compactSeparator: { marginStart: COMPACT_INSET },
+    compactRow: { paddingHorizontal: COMPACT_INSET, gap: COMPACT_GAP },
     titleColumn: { flex: 1, flexShrink: 1, gap: 2 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
-    title: { color: native.label, fontSize: 17 },
-    prominent: { fontSize: 20, fontWeight: "600" },
-    detail: { color: native.secondaryLabel, ...typeScale.caption },
+    title: { color: native.label, ...typeScale.body },
+    // No line height: Android draws a single-line field's text off centre with one.
+    input: { color: native.label, fontSize: typeScale.body.fontSize },
+    prominent: { ...typeScale.headline },
+    detail: { color: native.secondaryLabel, ...typeScale.secondary },
     destructive: { color: tokens.destructive },
     tinted: { color: tokens.link },
-    value: { flexShrink: 1, color: native.secondaryLabel, fontSize: 17 },
+    value: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.secondary },
+    valueEmphasis: { color: native.label, fontWeight: fontWeight.semibold },
+    valueSuccess: { color: tokens.success },
     // A long value truncates instead of pushing the title out of the row.
     inlineValue: { maxWidth: "60%" },
     pressed: { backgroundColor: native.fillPressed },
-    dimmed: { opacity: 0.45 },
+    dimmed: { opacity: 0.6 },
   });
 }

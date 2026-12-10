@@ -10,16 +10,17 @@ import {
   pageReplyText,
   pageStateRequest,
 } from "@rakazo/core";
-import { webTokensForAppearance } from "@rakazo/ui-tokens";
+import { typeScale, webTokensForAppearance } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SandboxedHtmlPreview } from "../components/media/sandboxed-html-preview";
-import { NativeActionButton } from "../components/native/native-action-button";
+import { GlassIconButton } from "../components/native/glass-icon-button";
 import { LoadingState } from "../components/ui/screen-state";
 import { currentApiBase } from "../lib/api/api";
+import { shape } from "../lib/appearance/shape";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { HEADER_CONTROL_SIZE } from "../lib/native/native-controls";
 import { askPageBot } from "../lib/pages/page-ask";
@@ -60,10 +61,6 @@ export default function PageScreen() {
       focusedOnce.current = true;
     }, []),
   );
-
-  // iOS keeps the native glass button as it is; Android's bordered button becomes a card circle.
-  const round =
-    Platform.OS === "ios" ? undefined : [styles.round, { backgroundColor: tokens.card }];
 
   useEffect(() => {
     let active = true;
@@ -215,27 +212,24 @@ export default function PageScreen() {
         </Text>
       ) : null}
       <View pointerEvents="box-none" style={[styles.controls, { top: insets.top + 6 }]}>
-        <NativeActionButton
+        <GlassIconButton
           accessibilityLabel={t`Close`}
-          icon={{ ios: "xmark", android: "close", size: 20 }}
-          prominence="secondary"
-          style={round}
+          ios="xmark"
+          android="close"
           onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))}
         />
         {loaded.status === "ready" ? (
           <View style={styles.actions}>
-            <NativeActionButton
+            <GlassIconButton
               accessibilityLabel={t`Review page`}
-              icon={{ ios: "bubble", android: "chatbubble-outline", size: 20 }}
-              prominence="secondary"
-              style={round}
+              ios="bubble"
+              android="chatbubble-outline"
               onPress={() => router.push({ pathname: "/page-review", params: { pageId } })}
             />
-            <NativeActionButton
+            <GlassIconButton
               accessibilityLabel={t`Share`}
-              icon={{ ios: "square.and.arrow.up", android: "share-outline", size: 20 }}
-              prominence="secondary"
-              style={round}
+              ios="square.and.arrow.up"
+              android="share-outline"
               onPress={() => router.push({ pathname: "/page-share", params: { pageId } })}
             />
           </View>
@@ -255,27 +249,20 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   controls: {
     position: "absolute",
-    left: 12,
-    right: 12,
+    left: 16,
+    right: 16,
     flexDirection: "row",
     justifyContent: "space-between",
   },
-  actions: { flexDirection: "row", gap: 8 },
+  actions: { flexDirection: "row", gap: 10 },
   saveFailed: {
+    ...shape.pill,
+    ...typeScale.label,
     position: "absolute",
     alignSelf: "center",
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     overflow: "hidden",
     textAlign: "center",
-    fontSize: 13,
-  },
-  round: {
-    width: HEADER_CONTROL_SIZE,
-    minHeight: HEADER_CONTROL_SIZE,
-    borderRadius: HEADER_CONTROL_SIZE / 2,
-    paddingHorizontal: 0,
-    paddingVertical: 0,
   },
 });

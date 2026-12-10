@@ -24,11 +24,13 @@ export function PluginIcon({
   logo,
   site,
   size,
+  onCanvas,
 }: {
   name: string;
   logo?: string | null;
   site?: string | null;
   size?: number;
+  onCanvas?: boolean;
 }) {
   const [icon, setIcon] = useState<string | null>(null);
   useEffect(() => {
@@ -42,5 +44,5 @@ export function PluginIcon({
       cancelled = true;
     };
   }, [logo, site]);
-  return <ConnectorIcon logo={logo || icon} name={name} size={size} />;
+  return <ConnectorIcon logo={logo || icon} name={name} size={size} onCanvas={onCanvas} />;
 }

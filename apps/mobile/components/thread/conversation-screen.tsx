@@ -28,6 +28,7 @@ type ConversationOwner = { key: string; generation: number; userId: string; apiB
 
 /** The account the last conversation confirmed, so one opened later in the same session draws at once. */
 let confirmedOwner: ConversationOwner | null = null;
+const centered = { flex: 1, alignItems: "center", justifyContent: "center" } as const;
 
 export type ConversationParams = {
   /** The Space a notification or link names; the conversation waits for it to be selected. */
@@ -151,11 +152,16 @@ export function ConversationScreen({
     };
   }, [activeSpaceId, focused, spaceId, attempt]);
 
-  if (request.action === "show" && !focusSync.switchFailed)
+  if (request.action === "show" && !focusSync.switchFailed) {
+    const ownerConfirmed = owner?.generation === generation;
     return (
-      <>
-        {owner?.generation !== generation ? <ActivityIndicator color={tokens.foreground} /> : null}
-        <View style={{ flex: 1, display: owner?.generation === generation ? "flex" : "none" }}>
+      <View style={{ flex: 1, backgroundColor: tokens.background }}>
+        {!ownerConfirmed ? (
+          <View style={centered}>
+            <ActivityIndicator accessibilityLabel={lt`Loading…`} color={tokens.mutedForeground} />
+          </View>
+        ) : null}
+        <View style={{ flex: 1, display: ownerConfirmed ? "flex" : "none" }}>
           {owner ? (
             <Thread
               key={owner.key}
@@ -167,19 +173,13 @@ export function ConversationScreen({
             />
           ) : null}
         </View>
-      </>
+      </View>
     );
+  }
   return (
-    <View
-      style={{
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: tokens.background,
-      }}
-    >
+    <View style={[centered, { backgroundColor: tokens.background }]}>
       {request.action === "switch" && !focusSync.switchFailed ? (
-        <ActivityIndicator color={tokens.foreground} />
+        <ActivityIndicator accessibilityLabel={lt`Loading…`} color={tokens.mutedForeground} />
       ) : (
         <View style={{ alignItems: "center", gap: 12 }}>
           <Text style={{ color: tokens.foreground, fontSize: 16 }}>
@@ -188,7 +188,7 @@ export function ConversationScreen({
           <Pressable
             accessibilityRole="button"
             onPress={() => setAttempt((count) => count + 1)}
-            style={dimOnPress()}
+            style={dimOnPress({ minHeight: 44, justifyContent: "center" })}
           >
             <Text style={{ color: tokens.foreground, fontSize: 16 }}>{lt`Try again.`}</Text>
           </Pressable>

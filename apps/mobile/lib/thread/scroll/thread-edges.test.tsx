@@ -83,19 +83,19 @@ it("preserves Android clearance without a floating header", () => {
 
 it("pads the chat column inside the screen, including a cutout and a wide gutter", () => {
   expect(threadColumnPadding({ left: 0, right: 0 }, false)).toEqual({
-    paddingStart: 20,
-    paddingEnd: 20,
+    paddingStart: 16,
+    paddingEnd: 16,
   });
   expect(threadColumnPadding({ left: 40, right: 8 }, false)).toEqual({
-    paddingStart: 60,
-    paddingEnd: 28,
+    paddingStart: 56,
+    paddingEnd: 24,
   });
 });
 
 it("keeps a physical cutout on its own side when the layout is right to left", () => {
   // In RTL, start is the right edge and end (where the jump button sits) is the left edge.
   expect(threadColumnPadding({ left: 40, right: 8 }, true)).toEqual({
-    paddingStart: 28,
-    paddingEnd: 60,
+    paddingStart: 24,
+    paddingEnd: 56,
   });
 });

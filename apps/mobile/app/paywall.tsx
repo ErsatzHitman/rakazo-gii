@@ -13,30 +13,24 @@ import {
 import { canDeleteOrganization } from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
 import { formatBillingAmount } from "@rakazo/i18n/billing";
-import { botColors, botEyeColor, typeScale } from "@rakazo/ui-tokens";
+import { botColors, typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  BackHandler,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, BackHandler, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { GlassIconButton } from "../components/native/glass-icon-button";
+import { glassFallbackStyle } from "../components/native/glass-surface-style";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSegmentedControl } from "../components/native/native-segmented-control";
 import { NativeSymbol } from "../components/native/native-symbol";
 import { useAccountDeletion } from "../components/settings/account-deletion";
+import { ErrorState, LoadingState } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
-import { translucentColor } from "../lib/appearance/color";
+import { floatingShadow } from "../lib/appearance/elevation";
 import { dimOnPress } from "../lib/appearance/press";
+import { iconSize, shape } from "../lib/appearance/shape";
 import { signOut } from "../lib/auth/api-auth";
 import { replaceWithSignIn } from "../lib/auth/auth-routing";
 import type { Plan } from "../lib/billing/billing";
@@ -53,7 +47,7 @@ import { endCallBeforeSessionEnd } from "../lib/calls/call-session";
 import { useDateLocale } from "../lib/i18n/i18n";
 import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../lib/layout/content-bottom-inset";
-import { useMobileTokens } from "../lib/native/native";
+import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { openExternalUrl } from "../lib/platform/open-url";
 import { formRead, queryClient, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
@@ -87,6 +81,7 @@ export default function Paywall() {
   const { t } = useLingui();
   const dateLocale = useDateLocale();
   const tokens = useMobileTokens();
+  const appearance = useResolvedAppearance();
   const insets = useSafeAreaInsets();
   const contentBottomInset = useContentBottomInset();
   const router = useRouter();
@@ -252,13 +247,13 @@ export default function Paywall() {
             accessible
             accessibilityLabel={t`Account`}
             accessibilityRole="button"
-            style={styles.account}
+            style={[styles.account, glassFallbackStyle(tokens), floatingShadow(appearance)]}
           >
             <NativeSymbol
-              ios="person.crop.circle"
-              android="person-circle-outline"
-              size={24}
-              color={tokens.mutedForeground}
+              ios="person"
+              android="person-outline"
+              size={iconSize.circle}
+              color={tokens.foreground}
             />
           </View>
         </MenuView>
@@ -271,18 +266,11 @@ export default function Paywall() {
     return (
       <View style={[styles.screen, { backgroundColor: tokens.background }]}>
         {topBar}
-        <View style={[styles.screen, styles.center]}>
-          {loadFailed ? (
-            <View style={styles.failed}>
-              <Text style={[styles.lead, { color: tokens.mutedForeground }]}>
-                {t`Could not load billing`}
-              </Text>
-              <NativeActionButton label={t`Try again`} prominence="secondary" onPress={load} />
-            </View>
-          ) : (
-            <ActivityIndicator color={tokens.mutedForeground} accessibilityLabel={t`Loading…`} />
-          )}
-        </View>
+        {loadFailed ? (
+          <ErrorState message={t`Could not load billing`} onRetry={load} />
+        ) : (
+          <LoadingState />
+        )}
       </View>
     );
   }
@@ -304,12 +292,9 @@ export default function Paywall() {
         ]}
       >
         <View style={styles.done}>
-          <NativeSymbol
-            ios="checkmark.circle.fill"
-            android="checkmark-circle"
-            size={64}
-            color={tokens.success}
-          />
+          <View style={[styles.doneMark, { backgroundColor: tokens.muted }]}>
+            <NativeSymbol ios="checkmark" android="checkmark" size={32} color={tokens.success} />
+          </View>
           <Text accessibilityRole="header" style={[styles.title, { color: tokens.foreground }]}>
             {status.state === "trialing" ? t`Your free trial has started` : t`You're all set`}
           </Text>
@@ -371,24 +356,21 @@ export default function Paywall() {
   // What the chosen plan bills each period, as the terms and trial timeline state it.
   const ownKeyPrice = yearly ? usd(yearly) : monthlyPrice;
   const creditPrice = usd(amount);
-  const features: { label: string; ios: string; android: SymbolName; color: string }[] = [
+  const features: { label: string; ios: string; android: SymbolName }[] = [
     {
       label: t`Bots with their own computer`,
       ios: "desktopcomputer",
       android: "desktop-outline",
-      color: botColors[2],
     },
     {
       label: t`Routines that run while you're away`,
       ios: "clock.arrow.circlepath",
       android: "time-outline",
-      color: botColors[5],
     },
     {
       label: t`Web, desktop and mobile apps`,
       ios: "iphone",
       android: "phone-portrait-outline",
-      color: botColors[0],
     },
   ];
   const cta =
@@ -449,17 +431,12 @@ export default function Paywall() {
         <View style={styles.features}>
           {features.map((feature) => (
             <View key={feature.label} style={styles.feature}>
-              <View
-                style={[
-                  styles.featureIcon,
-                  { backgroundColor: translucentColor(feature.color, 0.16) },
-                ]}
-              >
+              <View style={[styles.featureIcon, { backgroundColor: tokens.muted }]}>
                 <NativeSymbol
                   ios={feature.ios}
                   android={feature.android}
-                  size={17}
-                  color={feature.color}
+                  size={iconSize.row}
+                  color={tokens.foreground}
                 />
               </View>
               <Text style={[styles.featureLabel, { color: tokens.foreground }]}>
@@ -556,7 +533,7 @@ export default function Paywall() {
               android="lock-open"
               title={t`Today`}
               detail={t`Full access, nothing to pay`}
-              color={botColors[0]}
+              current
               connected
             />
             <TimelineStep
@@ -575,11 +552,7 @@ export default function Paywall() {
       <View
         style={[
           styles.stickyFooter,
-          {
-            backgroundColor: tokens.background,
-            borderTopColor: tokens.border,
-            paddingBottom: contentBottomInset + 8,
-          },
+          { backgroundColor: tokens.background, paddingBottom: contentBottomInset + 8 },
         ]}
       >
         <View style={styles.footer}>
@@ -633,13 +606,8 @@ function PlanCard({
     <View
       style={[
         styles.plan,
-        {
-          backgroundColor: tokens.card,
-          borderColor: selected ? tokens.primary : tokens.border,
-          borderWidth: selected ? 2 : 1,
-          // The thicker border must not shift the content.
-          padding: selected ? 15 : 16,
-        },
+        // The ring's width is always held, so choosing a plan never shifts its content.
+        { backgroundColor: tokens.card, borderColor: selected ? tokens.primary : "transparent" },
       ]}
     >
       <Pressable
@@ -655,7 +623,7 @@ function PlanCard({
           <NativeSymbol
             ios={selected ? "checkmark.circle.fill" : "circle"}
             android={selected ? "checkmark-circle" : "ellipse-outline"}
-            size={22}
+            size={iconSize.row}
             color={selected ? tokens.primary : tokens.faintForeground}
           />
           <Text style={[styles.planTitle, { color: tokens.foreground }]}>{title}</Text>
@@ -688,27 +656,29 @@ function TimelineStep({
   android,
   title,
   detail,
-  color,
+  current = false,
   connected = false,
 }: {
   ios: string;
   android: SymbolName;
   title: string;
   detail: string;
-  /** A bot colour for the free step; the paid step stays ink. */
-  color?: string;
+  /** Today's step is ink; a later one sits in the muted fill. */
+  current?: boolean;
   connected?: boolean;
 }) {
   const tokens = useMobileTokens();
   return (
     <View style={styles.step}>
       <View style={styles.stepRail}>
-        <View style={[styles.stepIcon, { backgroundColor: color ?? tokens.primary }]}>
+        <View
+          style={[styles.stepIcon, { backgroundColor: current ? tokens.primary : tokens.muted }]}
+        >
           <NativeSymbol
             ios={ios}
             android={android}
-            size={13}
-            color={color ? botEyeColor : tokens.primaryForeground}
+            size={14}
+            color={current ? tokens.primaryForeground : tokens.foreground}
           />
         </View>
         {connected ? <View style={[styles.stepLine, { backgroundColor: tokens.border }]} /> : null}
@@ -742,70 +712,70 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "flex-end",
     alignItems: "center",
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
   },
-  account: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  account: { ...shape.circle, alignItems: "center", justifyContent: "center" },
   content: {
     width: "100%",
     maxWidth: FORM_COLUMN_WIDTH,
     alignSelf: "center",
-    paddingHorizontal: 24,
-    paddingTop: 12,
+    paddingHorizontal: 20,
+    paddingTop: 8,
     paddingBottom: 24,
     gap: 28,
   },
-  hero: { alignItems: "center", gap: 16 },
-  title: { fontSize: 30, lineHeight: 36, fontWeight: "600", textAlign: "center" },
-  lead: { ...typeScale.body, textAlign: "center" },
-  features: { gap: 14 },
-  feature: { flexDirection: "row", alignItems: "center", gap: 12 },
-  crew: { flexDirection: "row", alignItems: "flex-end", justifyContent: "center", height: 68 },
-  crewBot: { marginHorizontal: -5 },
-  featureIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    alignItems: "center",
+  hero: { alignItems: "center", gap: 14 },
+  title: { ...typeScale.display, textAlign: "center" },
+  lead: { ...typeScale.secondary, textAlign: "center" },
+  features: { gap: 14, paddingHorizontal: 4 },
+  feature: { flexDirection: "row", alignItems: "center", gap: 14 },
+  crew: {
+    flexDirection: "row",
+    alignItems: "flex-end",
     justifyContent: "center",
+    height: 68,
+    marginBottom: 6,
   },
+  crewBot: { marginHorizontal: -5 },
+  featureIcon: { ...shape.tile, alignItems: "center", justifyContent: "center" },
   featureLabel: { ...typeScale.body, flex: 1 },
   plans: { gap: 12 },
-  plan: { borderRadius: 18, gap: 8 },
+  plan: { ...shape.card, borderWidth: 2, padding: 16, gap: 10 },
   planHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
   planTitle: { ...typeScale.cardTitle, flex: 1 },
-  planBody: { paddingLeft: 32, gap: 2 },
+  planBody: { paddingStart: 32, gap: 2 },
   planPress: { gap: 8 },
-  planAccessory: { marginTop: 4, marginLeft: 32 },
-  price: { fontSize: 22, lineHeight: 28, fontWeight: "600" },
+  planAccessory: { marginTop: 4, marginStart: 32 },
+  price: { ...typeScale.headline },
   planDetail: typeScale.secondary,
   amount: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" },
   priceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  badge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
-  badgeLabel: { ...typeScale.footnote, fontWeight: "600" },
+  badge: { ...shape.pill, paddingHorizontal: 10, paddingVertical: 3 },
+  badgeLabel: typeScale.label,
   timeline: { paddingHorizontal: 4 },
-  step: { flexDirection: "row", gap: 12 },
-  stepRail: { alignItems: "center", width: 26 },
+  step: { flexDirection: "row", gap: 14 },
+  stepRail: { alignItems: "center", width: 32 },
   stepIcon: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
   },
   stepLine: { width: 2, flex: 1, minHeight: 18, marginVertical: 4 },
-  stepText: { flex: 1, gap: 2, paddingBottom: 16 },
-  stepTitle: { ...typeScale.body, fontWeight: "600" },
+  stepText: { flex: 1, gap: 2, paddingTop: 5, paddingBottom: 18 },
+  stepTitle: typeScale.cardTitle,
   footer: {
-    gap: 10,
+    gap: 12,
     width: "100%",
     maxWidth: FORM_COLUMN_WIDTH,
     alignSelf: "center",
-    paddingHorizontal: 24,
+    paddingHorizontal: 20,
   },
-  stickyFooter: { paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  stickyFooter: { paddingTop: 12 },
   terms: { ...typeScale.caption, textAlign: "center" },
   legal: { flexDirection: "row", justifyContent: "center", gap: 24 },
   legalLabel: { ...typeScale.footnote, textDecorationLine: "underline" },
-  failed: { alignItems: "center", gap: 14, paddingHorizontal: 32 },
-  done: { flex: 1, alignItems: "center", justifyContent: "center", gap: 14, paddingHorizontal: 32 },
+  done: { flex: 1, alignItems: "center", justifyContent: "center", gap: 16, paddingHorizontal: 32 },
+  doneMark: { ...shape.circleLarge, alignItems: "center", justifyContent: "center" },
 });

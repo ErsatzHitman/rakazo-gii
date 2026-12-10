@@ -3,6 +3,7 @@ import { isModelRequiredSendError } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Alert, Image, Platform, Pressable, Text, View } from "react-native";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import type { UserBubble } from "../../lib/messages/user-bubble";
 import { withUserBubble } from "../../lib/messages/user-bubble";
 import { openModelSettings } from "../../lib/models/model-settings";
@@ -107,16 +108,21 @@ export function FailedSendBubble({
         attempt.imageConfirmation ? () => showActions(false) : retryable ? onRetry : undefined
       }
       onLongPress={() => showActions()}
-      style={dimOnPress({ alignSelf: "flex-end", maxWidth: "90%", marginTop: 12, gap: 4 })}
+      style={dimOnPress({
+        alignSelf: "flex-end",
+        maxWidth: shape.bubble.maxWidth,
+        marginTop: 16,
+        gap: 4,
+      })}
     >
       <View
         style={{
-          borderRadius: 20,
+          borderRadius: shape.bubble.borderRadius,
+          borderCurve: shape.bubble.borderCurve,
           backgroundColor: tokens.chatUser,
-          paddingHorizontal: 14,
-          paddingVertical: 12,
+          paddingHorizontal: 16,
+          paddingVertical: 10,
           gap: 8,
-          opacity: 0.8,
         }}
       >
         {payload.replyPreview ? (
@@ -124,10 +130,10 @@ export function FailedSendBubble({
             numberOfLines={3}
             style={{
               color: tokens.chatUserForeground,
-              fontSize: 13,
-              borderLeftWidth: 2,
-              borderLeftColor: tokens.border,
-              paddingLeft: 8,
+              ...typeScale.footnote,
+              borderStartWidth: 2,
+              borderStartColor: tokens.chatUserForeground,
+              paddingStart: 8,
             }}
           >
             {payload.replyPreview}
@@ -143,10 +149,10 @@ export function FailedSendBubble({
             {attachment.previewUri ? (
               <Image
                 source={{ uri: attachment.previewUri }}
-                style={{ width: 180, height: 120, borderRadius: 12 }}
+                style={{ width: 180, maxWidth: "100%", height: 120, borderRadius: 12 }}
               />
             ) : null}
-            <Text style={{ color: tokens.chatUserForeground, fontSize: 13 }}>
+            <Text style={{ color: tokens.chatUserForeground, ...typeScale.caption }}>
               {attachment.name}
             </Text>
           </View>
@@ -163,7 +169,7 @@ export function FailedSendBubble({
             color={color}
           />
         ) : null}
-        <Text style={{ color, fontSize: 13 }}>{caption}</Text>
+        <Text style={{ color, ...typeScale.caption, flexShrink: 1 }}>{caption}</Text>
       </View>
     </Pressable>
   );

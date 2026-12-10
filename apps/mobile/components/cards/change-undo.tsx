@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { MessageBlock } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Alert, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
@@ -41,14 +42,15 @@ export function ChangeUndo({ block }: { block: AskBlock }) {
     onFailed: (error) => Alert.alert(errorText(error)),
   });
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <Text style={{ color: tokens.foreground }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 32 }}>
+      <Text style={{ ...typeScale.body, flex: 1, color: tokens.foreground }}>
         {instructionUpdate ? t`Instructions updated` : t`Settings updated`}
       </Text>
       <NativeActionButton
         label={restored ? t`Restored` : t`Undo`}
-        prominence="plain"
+        prominence="secondary"
         size="compact"
+        fill={false}
         disabled={undo.pending || restored}
         onPress={() => undo.run()}
       />

@@ -155,7 +155,7 @@ afterEach(() =>
 
 describe("Android sheet selection", () => {
   it.each(["light", "dark"] as const)(
-    "uses the elevated %s surface and a neutral handle",
+    "uses the %s dialog surface and a neutral handle",
     async (appearance) => {
       mocks.appearance = appearance;
       const tokens = tokensForAppearance(appearance);
@@ -166,13 +166,12 @@ describe("Android sheet selection", () => {
         </RunErrorSheetContainer>,
       );
       expect(mocks.sheet.mock.lastCall?.[0]).toMatchObject({
-        backgroundStyle: { backgroundColor: tokens.card },
+        backgroundStyle: { backgroundColor: tokens.dialog },
         handleComponent: null,
       });
       expect(mocks.styles).toContainEqual(
         expect.objectContaining({ backgroundColor: tokens.mutedForeground, opacity: 0.4 }),
       );
-      expect(tokens.card).not.toBe(tokens.background);
     },
   );
   it("removes only the native top inset and preserves bottom clearance", async () => {
@@ -187,7 +186,7 @@ describe("Android sheet selection", () => {
       flex: undefined,
       paddingTop: 0,
       paddingBottom: 24,
-      backgroundColor: tokensForAppearance("dark").card,
+      backgroundColor: tokensForAppearance("dark").dialog,
     });
   });
   it("preserves full-screen content padding on the fallback path", async () => {
@@ -269,7 +268,7 @@ describe("Android sheet selection", () => {
     expect(mocks.sheet.mock.lastCall?.[0]).toMatchObject({
       enableDynamicSizing: true,
       enablePanDownToClose: true,
-      backgroundStyle: { backgroundColor: tokensForAppearance("dark").card },
+      backgroundStyle: { backgroundColor: tokensForAppearance("dark").dialog },
     });
   });
   it("does not load a Compose sheet on iOS", async () => {

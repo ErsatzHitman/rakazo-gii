@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
-import { typeScale } from "@rakazo/ui-tokens";
+import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { NativeStackNavigationProp } from "expo-router";
 import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -20,13 +20,16 @@ import { KeyboardController } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeSymbol } from "../components/native/native-symbol";
-import { EmptyState, ErrorState } from "../components/ui/screen-state";
+import { RowTile } from "../components/ui/row-accessories";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
+import { shape } from "../lib/appearance/shape";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useUiLocale } from "../lib/i18n/i18n";
 import { readableGutters } from "../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../lib/layout/content-bottom-inset";
 import { native, useThemedStyles } from "../lib/native/native";
+import { HighlightedText } from "../lib/search/search-highlight";
 import type { SearchSheetRow } from "../lib/search/search-sheet";
 import { searchSheetRows } from "../lib/search/search-sheet";
 import { useSearch } from "../lib/search/use-search";
@@ -134,9 +137,6 @@ export default function SearchSheet() {
           accessibilityLabel={t`Close`}
           ios="xmark"
           android="close"
-          size={44}
-          color={tokens.foreground}
-          fallbackStyle={{ backgroundColor: tokens.muted }}
           onPress={() => {
             cancelOpen();
             router.back();
@@ -146,7 +146,7 @@ export default function SearchSheet() {
           <NativeSymbol
             ios="magnifyingglass"
             android="search"
-            size={17}
+            size={18}
             color={tokens.mutedForeground}
           />
           <TextInput
@@ -160,9 +160,11 @@ export default function SearchSheet() {
             placeholderTextColor={tokens.mutedForeground}
             autoCorrect={false}
             autoCapitalize="none"
+            accessibilityRole="search"
             returnKeyType="search"
             keyboardAppearance={appearance}
             clearButtonMode="while-editing"
+            selectionColor={tokens.foreground}
             style={styles.field}
           />
           {Platform.OS === "android" && query ? (
@@ -174,7 +176,7 @@ export default function SearchSheet() {
                 setQuery("");
                 field.current?.focus();
               }}
-              style={({ pressed }) => [styles.clear, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.clear, pressed && styles.dimmed]}
             >
               <NativeSymbol
                 ios="xmark.circle.fill"
@@ -193,16 +195,18 @@ export default function SearchSheet() {
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
-          paddingLeft: gutters.left,
-          paddingRight: gutters.right,
+          paddingLeft: 8 + gutters.left,
+          paddingRight: 8 + gutters.right,
           paddingBottom: contentBottomInset + 16,
         }}
         ListEmptyComponent={
-          error || !query.trim() ? undefined : (
-            // One mark for both, so the line under it changes without the layout moving.
+          error || !query.trim() ? undefined : loading ? (
+            <LoadingState inline />
+          ) : (
             <EmptyState
+              inline
               symbol={{ ios: "magnifyingglass", android: "search-outline" }}
-              title={loading ? t`Searching…` : t`No results`}
+              title={t`No results`}
             />
           )
         }
@@ -214,22 +218,29 @@ export default function SearchSheet() {
             accessibilityRole="button"
             accessibilityLabel={[item.title, item.label, item.preview].filter(Boolean).join(", ")}
             onPress={() => void open(item)}
-            style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
           >
-            <View style={styles.neutralAvatar}>
-              <NativeSymbol {...kindIcons[item.kind]} color={tokens.mutedForeground} size={24} />
-            </View>
+            <RowTile symbol={kindIcons[item.kind]} />
             <View style={styles.body}>
-              <View style={styles.rowTop}>
-                <Text numberOfLines={1} style={styles.name}>
-                  {item.title}
-                </Text>
-                <Text style={styles.time}>{item.label}</Text>
-              </View>
-              {/* Two lines, so the matched words fit after the text before them. */}
-              <Text numberOfLines={2} style={styles.preview}>
-                {item.preview}
+              <HighlightedText
+                numberOfLines={1}
+                text={item.title}
+                query={query}
+                style={styles.name}
+                highlightStyle={styles.nameMatch}
+              />
+              <Text numberOfLines={1} style={styles.kind}>
+                {item.label}
               </Text>
+              {item.preview ? (
+                <HighlightedText
+                  numberOfLines={2}
+                  text={item.preview}
+                  query={query}
+                  style={styles.preview}
+                  highlightStyle={styles.previewMatch}
+                />
+              ) : null}
             </View>
           </Pressable>
         )}
@@ -242,55 +253,54 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    top: { flexDirection: "row", alignItems: "center", gap: 12, marginBottom: 12 },
+    top: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 },
     fieldPill: {
+      ...shape.pill,
       flex: 1,
+      minHeight: shape.circle.height,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      borderRadius: 22,
-      paddingHorizontal: 12,
-      backgroundColor: tokens.muted,
+      paddingStart: 16,
+      paddingEnd: 8,
+      backgroundColor: tokens.card,
     },
     field: {
       flex: 1,
-      minHeight: 44,
+      minHeight: shape.circle.height,
+      paddingHorizontal: 0,
       paddingVertical: 10,
-      color: native.label,
-      fontSize: 17,
+      color: tokens.foreground,
+      fontSize: typeScale.body.fontSize,
       writingDirection: "auto",
     },
+    clear: { minWidth: 32, minHeight: 44, alignItems: "center", justifyContent: "center" },
+    dimmed: { opacity: 0.6 },
+    // Rows sit on the canvas; the press lights a rounded well behind the whole row.
     row: {
+      ...shape.card,
+      minHeight: shape.row.minHeight,
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: 16,
-      paddingVertical: 10,
       gap: 12,
+      paddingHorizontal: 8,
+      paddingVertical: 10,
     },
-    pressed: { opacity: 0.55 },
-    clear: { minWidth: 32, minHeight: 44, alignItems: "center", justifyContent: "center" },
-    neutralAvatar: {
-      width: 54,
-      height: 54,
-      borderRadius: 27,
-      backgroundColor: tokens.muted,
-      alignItems: "center",
-      justifyContent: "center",
-    },
+    rowPressed: { backgroundColor: tokens.card },
     body: { flex: 1, minWidth: 0, gap: 2 },
-    rowTop: { flexDirection: "row", alignItems: "center", gap: 8 },
-    // Result rows match the inbox rows.
     name: {
       flex: 1,
-      color: native.label,
-      ...typeScale.cardTitle,
+      ...typeScale.body,
+      color: tokens.foreground,
       writingDirection: "auto",
     },
-    time: { color: native.secondaryLabel, ...typeScale.caption },
+    nameMatch: { fontWeight: fontWeight.semibold },
+    kind: { ...typeScale.footnote, color: tokens.mutedForeground },
     preview: {
-      color: native.secondaryLabel,
       ...typeScale.secondary,
+      color: tokens.mutedForeground,
       writingDirection: "auto",
     },
+    previewMatch: { color: tokens.foreground, fontWeight: fontWeight.medium },
   });
 }

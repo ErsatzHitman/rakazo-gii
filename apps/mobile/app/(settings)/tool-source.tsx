@@ -1,5 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
 import { Alert, ScrollView, StyleSheet, Text } from "react-native";
@@ -48,7 +49,7 @@ export default function ToolSourceScreen() {
     if (gone) router.back();
   }, [gone, router]);
 
-  useScreenHeader({ title: source?.name ?? "" });
+  useScreenHeader({ title: source?.name ?? t`Source` });
 
   const error = remove.error
     ? errorText(remove.error, t`Could not remove source`)
@@ -77,7 +78,7 @@ export default function ToolSourceScreen() {
       {source ? null : installs.isFetching ? (
         <LoadingState />
       ) : error ? (
-        <ErrorState message={error} inline />
+        <ErrorState message={error} onRetry={() => void installs.refetch()} inline />
       ) : null}
       {source ? (
         <>
@@ -113,6 +114,6 @@ function createStyles() {
     screen: { flex: 1, backgroundColor: native.groupedPage },
     // Grows to the screen so the first load centres in it.
     content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
+    error: { color: mobileTokens().destructive, ...typeScale.secondary },
   });
 }

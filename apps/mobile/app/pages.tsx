@@ -1,18 +1,22 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { PageIcon } from "@rakazo/chat-ui/native";
 import type { PageSummary } from "@rakazo/contracts";
 import { PAGE_TITLE_MAX_LENGTH } from "@rakazo/contracts";
 import { pageSharingLabel } from "@rakazo/i18n/page-review";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useTextEditDialog } from "../components/bots/profile-edit-dialog";
+import { NativeActionButton } from "../components/native/native-action-button";
+import { NativeSymbol } from "../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
 import { LongPressMenu } from "../components/ui/long-press-menu";
+import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, Reveal, SkeletonList, useLoadedLate } from "../components/ui/screen-state";
 import { rpc } from "../lib/api/api";
+import { iconSize, shape } from "../lib/appearance/shape";
 import { formatActivityRelativeTime } from "../lib/i18n/relative-time";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
@@ -114,6 +118,7 @@ export default function PagesScreen() {
     return (
       <LongPressMenu
         key={page.id}
+        marked
         colorScheme={colorScheme}
         title={page.title}
         actions={[
@@ -129,10 +134,29 @@ export default function PagesScreen() {
         {(onLongPress) => (
           <SettingsRow
             accessibilityRole="button"
-            chevron="right"
+            // Android has no hint that a long press opens the menu, so the row offers it.
+            chevron={onLongPress ? undefined : "right"}
             title={page.title}
-            detail={sharing ? `${sharing} · ${updated}` : updated}
-            leading={<PageIcon colors={tokens} width={26} />}
+            detail={updated}
+            value={sharing}
+            leading={<RowTile symbol={{ ios: "doc.text", android: "document-text-outline" }} />}
+            trailing={
+              onLongPress ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t`Page actions`}
+                  onPress={onLongPress}
+                  style={styles.actions}
+                >
+                  <NativeSymbol
+                    ios="ellipsis"
+                    android="ellipsis-horizontal"
+                    size={iconSize.row}
+                    color={tokens.mutedForeground}
+                  />
+                </Pressable>
+              ) : undefined
+            }
             onPress={() => open(page)}
             onLongPress={onLongPress}
           />
@@ -147,22 +171,30 @@ export default function PagesScreen() {
     <Reveal when={loadedLate} style={styles.screen}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
         {displayedProblem ? (
-          <Text accessibilityRole="alert" style={[styles.problem, { color: tokens.destructive }]}>
+          <Text
+            accessibilityRole="alert"
+            style={[styles.problem, typeScale.secondary, { color: tokens.destructive }]}
+          >
             {displayedProblem}
           </Text>
         ) : null}
-        {pinned.length ? <SettingsGroup label={t`Pinned`}>{pinned.map(row)}</SettingsGroup> : null}
-        {rest.length ? <SettingsGroup>{rest.map(row)}</SettingsGroup> : null}
+        {pinned.length ? (
+          <SettingsGroup label={t`Pinned`} leadingWidth={shape.tile.width}>
+            {pinned.map(row)}
+          </SettingsGroup>
+        ) : null}
+        {rest.length ? (
+          <SettingsGroup leadingWidth={shape.tile.width}>{rest.map(row)}</SettingsGroup>
+        ) : null}
         {rename.dialog}
         {listed.nextCursor ? (
-          <SettingsGroup>
-            <SettingsRow
-              key="more"
-              accessibilityRole="button"
-              title={t`Show more`}
-              onPress={() => void showMore()}
-            />
-          </SettingsGroup>
+          <NativeActionButton
+            label={t`Show more`}
+            prominence="secondary"
+            fill={false}
+            style={styles.more}
+            onPress={() => void showMore()}
+          />
         ) : null}
       </ScrollView>
     </Reveal>
@@ -172,6 +204,13 @@ export default function PagesScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-  problem: { paddingHorizontal: 16, fontSize: 13 },
+  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+  problem: { paddingHorizontal: 16 },
+  more: { alignSelf: "center" },
+  actions: {
+    width: shape.circle.width,
+    height: shape.circle.height,
+    alignItems: "center",
+    justifyContent: "center",
+  },
 });

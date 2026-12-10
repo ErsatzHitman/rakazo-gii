@@ -9,6 +9,7 @@ import { BoardList } from "./board-list";
 const { announce } = vi.hoisted(() => ({ announce: vi.fn() }));
 
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ t: String.raw }) }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("@expo/ui/community/menu", () => ({
   MenuView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
@@ -21,6 +22,8 @@ vi.mock("react-native", () => ({
   Text: ({ children, accessibilityRole }: { children?: ReactNode; accessibilityRole?: string }) => (
     <p role={accessibilityRole}>{children}</p>
   ),
+  useWindowDimensions: () => ({ width: 400 }),
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../native/native", () => ({

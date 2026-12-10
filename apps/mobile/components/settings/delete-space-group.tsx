@@ -6,6 +6,7 @@ import { errorText } from "../../lib/api/user-error";
 import { queryClient, refreshRpcQueries, rpcQuery, useSave } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { canDeleteSpace, deleteSpaceTitle, removeSpace } from "../../lib/spaces/remove-space";
+import { RowIcon } from "../ui/row-accessories";
 import { SettingsGroup, SettingsRow } from "./settings-group";
 
 /** Deleting a Space, for the people who may: everyone in it loses it. */
@@ -32,6 +33,7 @@ export function DeleteSpaceGroup({ spaceId, target }: { spaceId: string; target:
       <SettingsRow
         accessibilityRole="button"
         destructive
+        leading={<RowIcon destructive ios="trash" android="trash-outline" />}
         title={t`Delete space`}
         disabled={remove.pending}
         onPress={() =>

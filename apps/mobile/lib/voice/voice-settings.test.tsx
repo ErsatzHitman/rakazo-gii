@@ -22,7 +22,7 @@ const state = vi.hoisted(() => ({
   held: null as Promise<void> | null,
   push: vi.fn(),
 }));
-vi.mock("../../components/calls/live-call-switch", () => ({ LiveCallSwitch: () => null }));
+vi.mock("../../components/calls/live-call-switch", () => ({ useLiveCallSwitch: () => null }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("expo-router", () => ({
   useFocusEffect: (callback: () => void) => useEffect(callback, [callback]),
@@ -60,6 +60,8 @@ vi.mock("../native/native", () => ({
 }));
 vi.mock("../../components/ui/row-accessories", () => ({
   Checkmark: () => <span data-testid="checkmark" />,
+  Chevron: () => null,
+  RowIcon: () => null,
 }));
 vi.mock("../../components/ui/menu-picker", () => ({
   MenuPicker: ({
@@ -129,6 +131,8 @@ vi.mock("react-native", () => {
     Text: ({ children }: { children: ReactNode }) => <span>{children}</span>,
     ActivityIndicator: () => <span>Loading</span>,
     StyleSheet: { create: (styles: unknown) => styles },
+    Platform: { OS: "ios" },
+    useWindowDimensions: () => ({ fontScale: 1 }),
     Pressable: ({ children, onPress, disabled, accessibilityState }: ButtonProps) => (
       <button
         type="button"
@@ -782,6 +786,30 @@ function withLinkedProvider(
   );
 }
 const keyField = () => container.querySelector<HTMLInputElement>('input[aria-label="API key"]');
+
+it("connects an unconfigured keyless voice provider without prompting for an API key", async () => {
+  state.load.mockResolvedValue(false);
+  const original = state.rpc.getMockImplementation()!;
+  const connection = { id: "keyless", provider: "keyless", voiceId: "fixture-voice" };
+  state.rpc.mockImplementation((proc: string, args?: { provider: string }) => {
+    if (proc === "voice/catalog") {
+      return [...catalog, { id: "keyless", name: "Keyless voice", keyless: true }];
+    }
+    if (proc === "voice/connect") return connection;
+    return original(proc, args);
+  });
+
+  await render();
+  await click("Keyless voice");
+  expect(keyField()).toBeNull();
+  await click("Connect");
+
+  expect(state.rpc).toHaveBeenCalledWith(
+    "voice/connect",
+    expect.objectContaining({ provider: "keyless", scope: "account", apiKey: "" }),
+  );
+});
+
 function expectOnlyDisconnect() {
   expect(keyField()).toBeNull();
   const labels = [...container.querySelectorAll("button")].map((item) => item.textContent);

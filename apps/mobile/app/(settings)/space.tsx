@@ -1,6 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { SpaceSetting } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
@@ -13,6 +14,8 @@ import {
 } from "../../components/settings/approval-settings-rows";
 import { DeleteSpaceGroup } from "../../components/settings/delete-space-group";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import type { RowSymbol } from "../../components/ui/row-accessories";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -88,6 +91,7 @@ export default function SpaceSettings() {
       <SettingsRow
         key={setting}
         accessibilityRole={opens ? "button" : undefined}
+        leading={<RowIcon {...SETTING_SYMBOLS[setting]} />}
         title={title}
         detail={overrides && !customized ? t`Same as your account` : undefined}
         chevron={opens ? "right" : undefined}
@@ -181,6 +185,13 @@ const SETTING_SCREENS = {
   credentials: "/vault",
 } as const satisfies Record<SpaceSetting, string>;
 
+const SETTING_SYMBOLS = {
+  models: { ios: "cpu", android: "hardware-chip-outline" },
+  voice: { ios: "waveform", android: "pulse-outline" },
+  confirmations: { ios: "checkmark.shield", android: "shield-checkmark-outline" },
+  credentials: { ios: "key", android: "key-outline" },
+} as const satisfies Record<SpaceSetting, RowSymbol>;
+
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
@@ -192,6 +203,6 @@ function createStyles() {
       paddingBottom: 32,
       gap: 28,
     },
-    error: { color: tokens.destructive, fontSize: 14 },
+    error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 16 },
   });
 }

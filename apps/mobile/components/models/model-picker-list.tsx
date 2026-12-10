@@ -8,6 +8,7 @@ import {
   modelChoiceSearchText,
   modelMark,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useNavigation } from "expo-router";
 import type { ReactElement } from "react";
 import {
@@ -29,6 +30,7 @@ import {
   Text,
   View,
 } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { useContentBottomInset } from "../../lib/layout/content-bottom-inset";
 import { useFloatingHeaderInset } from "../../lib/layout/floating-header";
@@ -39,6 +41,7 @@ import { ListSearchInput } from "../ui/list-search-input";
 import { Checkmark } from "../ui/row-accessories";
 import { TextOnlyMark } from "../ui/text-only-mark";
 import { ModelMarkIcon } from "./model-mark";
+import { ModelTile } from "./model-row-marks";
 
 /** Searchable grouped model cells shared by chat and connection settings. */
 export function ModelPickerList({
@@ -226,13 +229,15 @@ export function ModelPickerList({
     [],
   );
 
-  const noMatchesMessage = emptyMessage ?? t`No matching models`;
-  const noMatches = choices !== null && sections.length === 0;
+  const listMessage =
+    sections.length === 0
+      ? (error ?? (choices === null ? null : (emptyMessage ?? t`No matching models`)))
+      : null;
 
-  // The search field keeps focus, so tell screen readers once when the results run out.
+  // The search field keeps focus, so announce the visible empty state or error.
   useEffect(() => {
-    if (noMatches) AccessibilityInfo.announceForAccessibility(noMatchesMessage);
-  }, [noMatches, noMatchesMessage]);
+    if (listMessage) AccessibilityInfo.announceForAccessibility(listMessage);
+  }, [listMessage]);
 
   return (
     <SectionList
@@ -261,7 +266,7 @@ export function ModelPickerList({
                 sectionMark(section.data) ? (
                   <ModelMarkIcon
                     mark={sectionMark(section.data)}
-                    size={12}
+                    size={14}
                     color={native.secondaryLabel}
                   />
                 ) : undefined
@@ -289,9 +294,9 @@ export function ModelPickerList({
         </>
       )}
       keyExtractor={(choice) => choice.key || "space-default"}
-      ItemSeparatorComponent={() => (
+      ItemSeparatorComponent={({ section }: { section?: { connect?: boolean } }) => (
         <View style={styles.cell}>
-          <View style={styles.separator} />
+          <View style={[styles.separator, section?.connect && styles.separatorBesideTile]} />
         </View>
       )}
       ListHeaderComponent={
@@ -305,8 +310,8 @@ export function ModelPickerList({
         )
       }
       ListEmptyComponent={
-        error || noMatches ? (
-          <Text style={styles.empty}>{error ?? noMatchesMessage}</Text>
+        listMessage ? (
+          <Text style={styles.empty}>{listMessage}</Text>
         ) : (
           <ActivityIndicator color={native.secondaryLabel} />
         )
@@ -331,6 +336,11 @@ export function ModelPickerList({
               detail={item.detail}
               value={section.connect ? t`Connect` : undefined}
               chevron={section.connect ? "right" : undefined}
+              leading={
+                section.connect ? (
+                  <ModelTile mark={modelMark({ provider: item.provider ?? item.label })} />
+                ) : undefined
+              }
               trailing={
                 item.images === false || selected ? (
                   <View style={styles.trailing}>
@@ -347,26 +357,38 @@ export function ModelPickerList({
   );
 }
 
+const CARD_RADIUS = shape.card.borderRadius;
+
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     content: { paddingHorizontal: 16 },
     sectionHeading: { paddingBottom: 7 },
-    sectionGap: { height: 20 },
+    sectionGap: { height: 24 },
     trailing: { flexDirection: "row", alignItems: "center", gap: 10 },
-    cell: { backgroundColor: native.fill, overflow: "hidden" },
-    first: { borderTopLeftRadius: 16, borderTopRightRadius: 16, borderCurve: "continuous" },
-    last: { borderBottomLeftRadius: 16, borderBottomRightRadius: 16, borderCurve: "continuous" },
+    cell: { backgroundColor: native.groupedCell, overflow: "hidden" },
+    first: {
+      borderTopLeftRadius: CARD_RADIUS,
+      borderTopRightRadius: CARD_RADIUS,
+      borderCurve: "continuous",
+    },
+    last: {
+      borderBottomLeftRadius: CARD_RADIUS,
+      borderBottomRightRadius: CARD_RADIUS,
+      borderCurve: "continuous",
+    },
     separator: {
-      height: StyleSheet.hairlineWidth,
-      marginStart: 16,
+      height: StyleSheet.hairlineWidth * 2,
+      marginStart: shape.row.paddingHorizontal,
       backgroundColor: native.separator,
     },
+    // Past the provider tile, so the line starts at the row's text.
+    separatorBesideTile: { marginStart: shape.row.paddingHorizontal + shape.tile.width + 12 },
     empty: {
       color: native.secondaryLabel,
-      fontSize: 15,
+      ...typeScale.secondary,
       paddingHorizontal: 16,
-      paddingVertical: 10,
+      paddingVertical: 24,
       textAlign: "center",
     },
   });

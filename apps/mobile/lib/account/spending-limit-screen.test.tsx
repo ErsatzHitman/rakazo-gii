@@ -30,7 +30,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../i18n/i18n", () => ({ useUiLocale: () => "en", dateLocaleForUi: () => "en-US" }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
-vi.mock("../native/native", () => ({ native: {} }));
+vi.mock("../native/native", () => ({
+  native: {},
+  useThemedStyles: (create: () => unknown) => create(),
+}));
 vi.mock("expo-router", () => ({
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     useEffect(() => (mocks.focused ? callback() : undefined), [callback, mocks.focused]);
@@ -223,7 +226,7 @@ it("lists the payments that count under the limit", async () => {
   ]);
   await render();
   expect(button("shop.example.test").textContent).toBe(
-    "shop.example.test | $23.40 | Shopper · 2h ago",
+    "shop.example.test | $23.40 | Shopper\n2h ago",
   );
   expect(button("other.example.test").textContent).toBe("other.example.test | €5.00 | just now");
 });

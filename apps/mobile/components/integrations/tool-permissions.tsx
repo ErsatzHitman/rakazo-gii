@@ -12,7 +12,6 @@ import {
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
-import { dimOnPress } from "../../lib/appearance/press";
 import { useThemedStyles } from "../../lib/native/native";
 import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
@@ -70,7 +69,7 @@ export function ToolPermissions({
     const label = appToolLabel(tool.name, slug);
     const description = tool.description !== tool.name ? tool.description : undefined;
     return (
-      <View key={key ?? tool.name} style={styles.toolsToggle}>
+      <View key={key ?? tool.name} style={styles.toolRow}>
         <View style={styles.toolSummary}>
           <Text style={styles.toolName}>{label}</Text>
           {!compact && description ? (
@@ -100,38 +99,51 @@ export function ToolPermissions({
     );
   };
 
+  const notes = [
+    !compact && (open.reads || open.other) ? t`Other approval rules still apply.` : null,
+    mode === "never" ? t`Only Block rules apply in Never ask.` : null,
+  ].filter((note): note is string => Boolean(note));
+  const groups = (["reads", "other"] as const).filter((group) => grouped[group].length);
+
   return (
-    <View style={!compact && styles.card}>
-      {!compact ? <Text style={styles.section}>{t`Tool permissions`}</Text> : null}
-      {!compact && (open.reads || open.other) ? (
-        <Text style={styles.secondary}>{t`Other approval rules still apply.`}</Text>
+    <View style={styles.section}>
+      {!compact ? (
+        <Text accessibilityRole="header" style={styles.sectionLabel}>
+          {t`Tool permissions`}
+        </Text>
       ) : null}
-      {mode === "never" ? (
-        <Text style={styles.secondary}>{t`Only Block rules apply in Never ask.`}</Text>
-      ) : null}
-      {compact
-        ? [...grouped.other, ...grouped.reads].map(renderTool)
-        : (["reads", "other"] as const).map((group) => {
-            if (!grouped[group].length) return null;
-            return (
-              <View key={group}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: open[group] }}
-                  onPress={() => setOpen((current) => ({ ...current, [group]: !current[group] }))}
-                  style={dimOnPress(styles.toolsToggle)}
-                >
-                  <Text style={styles.title}>{titles[group]}</Text>
-                  <Chevron expanded={open[group]} />
-                </Pressable>
-                {open[group] ? (
-                  <View style={styles.toolsBody}>{grouped[group].map(renderTool)}</View>
-                ) : null}
-              </View>
-            );
-          })}
+      <View style={styles.group}>
+        {compact ? (
+          <View style={styles.toolsBody}>
+            {[...grouped.other, ...grouped.reads].map(renderTool)}
+          </View>
+        ) : (
+          groups.map((group, index) => (
+            <View key={group}>
+              {index > 0 ? <View style={styles.toolSeparator} /> : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ expanded: open[group] }}
+                onPress={() => setOpen((current) => ({ ...current, [group]: !current[group] }))}
+                style={({ pressed }) => [styles.toolsToggle, pressed && styles.rowPressed]}
+              >
+                <Text style={styles.title}>{titles[group]}</Text>
+                <Chevron expanded={open[group]} />
+              </Pressable>
+              {open[group] ? (
+                <View style={styles.toolsBody}>{grouped[group].map(renderTool)}</View>
+              ) : null}
+            </View>
+          ))
+        )}
+      </View>
+      {notes.map((note) => (
+        <Text key={note} style={[styles.secondary, styles.note]}>
+          {note}
+        </Text>
+      ))}
       {failure ? (
-        <Text accessibilityRole="alert" style={styles.error}>
+        <Text accessibilityRole="alert" style={[styles.error, styles.note]}>
           {errorText(
             failure,
             change.error ? t`Could not save permission` : t`Could not load permissions`,

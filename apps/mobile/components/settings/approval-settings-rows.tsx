@@ -83,7 +83,8 @@ export function ApprovalModeRow({
               android="chevron-expand"
               color={native.tertiaryLabel}
               ios="chevron.up.chevron.down"
-              size={13}
+              size={14}
+              weight="semibold"
             />
           }
           value={current}

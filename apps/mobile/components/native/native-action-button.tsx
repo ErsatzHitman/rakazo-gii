@@ -1,6 +1,9 @@
-import { ActivityIndicator, Platform, Pressable, Text } from "react-native";
+import { typeScale } from "@rakazo/ui-tokens";
+import type { ViewStyle } from "react-native";
+import { ActivityIndicator, Platform, Text, View } from "react-native";
 import type { mobileTokens } from "../../lib/appearance/appearance";
 import { androidRipple, withAlpha } from "../../lib/appearance/ripple";
+import { shape } from "../../lib/appearance/shape";
 import { native, useMobileTokens } from "../../lib/native/native";
 import { actionPressHandler } from "../../lib/native/native-control-actions";
 import type { ActionProminence, NativeActionButtonProps } from "../../lib/native/native-controls";
@@ -9,9 +12,17 @@ import {
   actionFills,
   actionProminence,
 } from "../../lib/native/native-controls";
+import { PressableScale } from "../ui/pressable-scale";
 import { NativeSymbol } from "./native-symbol";
 
-/** Android (and non-iOS) form buttons. iOS uses the SwiftUI button in the platform file. */
+/** Height of a pill in the top app bar, the same as a header circle. */
+const BAR_HEIGHT = shape.circle.height;
+
+/**
+ * Android (and non-iOS) form buttons: the primary is a 52pt ink pill, secondary and destructive
+ * are neutral pills (destructive with red text, filled red only when `fill` confirms it), and
+ * quiet, plain and text actions read as text. iOS uses the SwiftUI button in the platform file.
+ */
 export function NativeActionButton({
   label,
   accessibilityLabel,
@@ -36,84 +47,117 @@ export function NativeActionButton({
   const bar = size === "bar";
   const effectiveProminence = actionProminence(prominence, selected);
   const compact = prominence === "plain" || prominence === "quiet";
-  const colors =
-    variant === "text"
-      ? {
-          background: "transparent",
-          label: prominence === "destructive" ? tokens.destructive : tokens.link,
-          border: undefined,
-        }
-      : buttonColors(effectiveProminence, stretches, tokens);
+  const text = variant === "text";
+  const colors = text
+    ? {
+        background: "transparent",
+        label: prominence === "destructive" ? tokens.destructive : tokens.foreground,
+      }
+    : buttonColors(effectiveProminence, stretches, tokens);
+  // A disabled ink or red fill turns into a quiet muted pill, so it reads as unavailable
+  // without fading; a busy one keeps full strength.
+  const mutedFill =
+    disabled &&
+    !busy &&
+    (colors.background === tokens.primary || colors.background === tokens.destructiveFill);
+  const look = mutedFill ? { background: tokens.secondary, label: tokens.mutedForeground } : colors;
+  const frame: ViewStyle = text
+    ? {
+        // The destructive text action (Disconnect) keeps a 44pt target.
+        minHeight: prominence === "destructive" ? 44 : undefined,
+        paddingHorizontal: 0,
+        paddingVertical: 8,
+      }
+    : small
+      ? { paddingHorizontal: 10, paddingVertical: 6, borderRadius: shape.pill.borderRadius }
+      : compact
+        ? { paddingHorizontal: 0, paddingVertical: 8 }
+        : bar
+          ? {
+              minHeight: BAR_HEIGHT,
+              paddingHorizontal: 16,
+              paddingVertical: 8,
+              borderRadius: BAR_HEIGHT / 2,
+            }
+          : { ...shape.button, paddingHorizontal: 22, paddingVertical: 12 };
+  const labelStyle = text
+    ? { fontSize: 16, fontWeight: "500" as const }
+    : small
+      ? { ...typeScale.label, fontWeight: "600" as const }
+      : prominence === "quiet"
+        ? { fontSize: 15, fontWeight: "400" as const }
+        : prominence === "plain"
+          ? { fontSize: 17, fontWeight: "400" as const }
+          : bar
+            ? { fontSize: 15, fontWeight: "600" as const }
+            : { ...typeScale.cardTitle };
+  const content = (
+    <>
+      {icon ? (
+        <NativeSymbol {...icon} size={icon.size ?? (small ? 16 : 18)} color={look.label} />
+      ) : null}
+      {label ? (
+        <Text style={{ color: look.label, flexShrink: 1, textAlign: "center", ...labelStyle }}>
+          {label}
+        </Text>
+      ) : null}
+    </>
+  );
   return (
-    <Pressable
+    <PressableScale
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={actionAccessibilityState(inactive, selected)}
       disabled={inactive}
-      hitSlop={compact ? 8 : undefined}
-      android_ripple={androidRipple(withAlpha(colors.label, 0.2))}
+      hitSlop={compact || small ? 8 : undefined}
+      android_ripple={androidRipple(withAlpha(look.label, 0.2))}
       onPress={press}
-      style={({ pressed }) => [
+      style={[
         {
           flexDirection: "row",
           gap: icon && label ? 6 : undefined,
-          minHeight:
-            variant === "text" && prominence === "destructive"
-              ? 44
-              : variant === "text" || small || compact
-                ? undefined
-                : bar
-                  ? 40
-                  : 48,
-          borderRadius: 12,
           alignItems: "center",
           justifyContent: "center",
-          alignSelf: stretches ? "stretch" : "flex-start",
-          paddingHorizontal: variant === "text" ? 0 : small ? 6 : compact ? 0 : bar ? 14 : 16,
-          paddingVertical: variant === "text" ? 8 : small ? 6 : compact || bar ? 8 : 12,
-          backgroundColor: colors.background,
-          borderWidth: colors.border ? 1 : 0,
-          borderColor: colors.border,
-          opacity: inactive ? 0.45 : pressed && Platform.OS !== "android" ? 0.7 : 1,
+          alignSelf: stretches ? "stretch" : small || text ? "center" : "flex-start",
+          backgroundColor: look.background,
+          borderWidth: 0,
+          // Busy keeps full strength: the spinner already says the button is working.
+          opacity: disabled && !mutedFill ? 0.4 : 1,
+          ...frame,
         },
         style,
         Platform.OS === "android" && { overflow: "hidden" },
       ]}
     >
       {busy ? (
-        <ActivityIndicator color={colors.label} />
-      ) : (
         <>
-          {icon ? (
-            <NativeSymbol {...icon} size={icon.size ?? (small ? 16 : 18)} color={colors.label} />
-          ) : null}
-          {label ? (
-            <Text
-              style={{
-                color: colors.label,
-                flexShrink: 1,
-                textAlign: "center",
-                fontSize:
-                  variant === "text"
-                    ? 16
-                    : small
-                      ? 13
-                      : prominence === "quiet"
-                        ? 15
-                        : prominence === "plain"
-                          ? 17
-                          : 16,
-                fontWeight: variant === "text" ? "500" : compact ? "400" : "600",
-              }}
-            >
-              {label}
-            </Text>
-          ) : null}
+          {/* The hidden label keeps the button's width while the spinner sits over it. */}
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={{ flexDirection: "row", gap: icon && label ? 6 : undefined, opacity: 0 }}>
+              {content}
+            </View>
+          </View>
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              left: 0,
+              right: 0,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <ActivityIndicator color={look.label} />
+          </View>
         </>
+      ) : (
+        content
       )}
-    </Pressable>
+    </PressableScale>
   );
 }
 
@@ -123,23 +167,20 @@ function buttonColors(
   tokens: ReturnType<typeof mobileTokens>,
 ) {
   if (prominence === "primary") {
-    return { background: tokens.primary, label: tokens.primaryForeground, border: undefined };
+    return { background: tokens.primary, label: tokens.primaryForeground };
   }
+  // Red at rest only when the button is the confirming step; otherwise a neutral pill.
   if (prominence === "destructive" && fill) {
-    return {
-      background: tokens.destructiveFill,
-      label: tokens.destructiveForeground,
-      border: undefined,
-    };
+    return { background: tokens.destructiveFill, label: tokens.destructiveForeground };
   }
   if (prominence === "destructive") {
-    return { background: "transparent" as const, label: tokens.destructive, border: tokens.border };
+    return { background: tokens.secondary, label: tokens.destructive };
   }
   if (prominence === "secondary") {
-    return { background: "transparent" as const, label: native.label, border: tokens.border };
+    return { background: tokens.secondary, label: native.label };
   }
   if (prominence === "quiet") {
-    return { background: "transparent" as const, label: tokens.mutedForeground, border: undefined };
+    return { background: "transparent" as const, label: tokens.mutedForeground };
   }
-  return { background: "transparent" as const, label: native.label, border: undefined };
+  return { background: "transparent" as const, label: native.label };
 }

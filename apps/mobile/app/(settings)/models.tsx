@@ -10,11 +10,12 @@ import { isFirstModelConnection, popularModelProvidersFirst } from "@rakazo/core
 import { fetchFresh } from "@rakazo/core/query";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { bestEffort } from "@rakazo/logging/best-effort";
+import { typeScale } from "@rakazo/ui-tokens";
 import { isCancelledError, useQuery } from "@tanstack/react-query";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MediaModelSettings } from "../../components/models/media-model-settings";
 import { ModelProviders } from "../../components/models/model-providers";
@@ -276,7 +277,12 @@ export default function Models() {
           contentContainerStyle={styles.content}
           contentInsetAdjustmentBehavior="automatic"
         >
-          <SkeletonList rows={3} />
+          {[0, 1].map((group) => (
+            <View key={group} style={styles.skeletonGroup}>
+              <View style={styles.skeletonLabel} />
+              <SkeletonList rows={1} tile detail />
+            </View>
+          ))}
         </ScrollView>
       </SafeAreaView>
     );
@@ -399,13 +405,22 @@ function createModelsStyles() {
     content: {
       width: "100%",
       paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
+      paddingTop: 8,
+      paddingBottom: 40,
       gap: 28,
+    },
+    skeletonGroup: { gap: 7 },
+    skeletonLabel: {
+      width: 96,
+      height: 13,
+      borderRadius: 6,
+      marginStart: 16,
+      backgroundColor: native.fillPressed,
     },
     error: {
       color: tokens.destructive,
-      fontSize: 14,
+      ...typeScale.secondary,
+      paddingHorizontal: 16,
     },
   });
 }

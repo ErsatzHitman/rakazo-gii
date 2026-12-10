@@ -72,6 +72,7 @@ vi.mock("react-native", () => {
     );
   return {
     Pressable,
+    StyleSheet: { hairlineWidth: 1 },
     Text: view,
     View: view,
     Platform: { OS: "android" },

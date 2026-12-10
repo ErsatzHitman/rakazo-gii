@@ -25,6 +25,7 @@ import {
   catalogEntryFor,
   connectionForModelChoice,
   createModelRoleSettings,
+  modelMark,
   modelRoleListPatch,
   modelSettingsEditable,
   modelThinkingLevels,
@@ -35,14 +36,16 @@ import {
 } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
 import type { RpcArgs } from "../../lib/api/api";
 import { captureApiRequestContext, currentApiBase, rpc } from "../../lib/api/api";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import type { ModelPickerRequest } from "../../lib/models/model-picker-selection";
 import {
   native,
@@ -54,6 +57,7 @@ import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { NativeSymbol } from "../native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
+import { AddRowMark, ModelTile } from "./model-row-marks";
 
 export type ConnectableProvider = { id: string; name: string; baseUrl?: string };
 
@@ -178,6 +182,12 @@ export function ModelRoleSettings({
   const connectionName = (choice: ModelRoleChoice) =>
     choice.creditOfferingId ? t`Rakazo credits` : namesFor(choice).connectionName;
   const isPrimarySlot = (slot: Slot) => slot === "empty" || (slot === 0 && primary !== null);
+  const markFor = (choice: Pick<ModelRoleChoice, "provider" | "modelId">) =>
+    modelMark({
+      provider: choice.provider,
+      modelId: choice.modelId,
+      modelLabel: entryFor(choice)?.label,
+    });
 
   const organizationRead = rpcQuery("models/organizationConnections/available", undefined, spaceId);
   const organizationQuery = useScreenQuery(organizationRead, { enabled: role === "main" });
@@ -431,44 +441,61 @@ export function ModelRoleSettings({
   const organizationName = organizationChoice?.label ?? t`Unavailable organization model`;
   // Order only means something once there is more than one row.
   const ordered = rows.length + offset > 1;
+  // A list in order shows each row's place; a single model shows its maker instead.
   const number = (index: number) => (
-    <Text style={styles.number} accessibilityElementsHidden importantForAccessibility="no">
-      {index + 1}
-    </Text>
+    <View
+      style={styles.numberSlot}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View style={styles.number}>
+        <Text style={styles.numberText}>{index + 1}</Text>
+      </View>
+    </View>
   );
   return (
-    <SettingsGroup accessibilityLabel={title} label={hideHeading ? undefined : title}>
+    <SettingsGroup
+      accessibilityLabel={title}
+      label={hideHeading ? undefined : title}
+      leadingWidth={shape.tile.width}
+    >
       {organizationId && settings ? (
-        <View key="organization" style={rowMenuStyles.row}>
-          <View style={rowMenuStyles.content}>
-            <SettingsRow
-              accessibilityRole="button"
-              leading={ordered ? number(0) : undefined}
-              title={organizationName}
-              detail={organizationChoice ? t`Organization` : undefined}
-              disabled={locked}
-              onPress={() => pick("empty")}
-              accessibilityActions={[{ name: "remove", label: t`Remove` }]}
-              onAccessibilityAction={() => {
-                if (!locked) selectOrganization.run(null);
-              }}
-            />
-          </View>
-          <RowMenuButton
-            title={organizationName}
-            connection={organizationChoice ? t`Organization` : ""}
-            actions={[{ id: "remove", title: t`Remove`, attributes: { destructive: true } }]}
-            disabled={locked}
-            onAction={() => selectOrganization.run(null)}
-          />
-        </View>
+        <RowWithMenu
+          key="organization"
+          accessibilityRole="button"
+          leading={
+            ordered ? (
+              number(0)
+            ) : (
+              <ModelTile mark={organizationChoice ? markFor(organizationChoice) : undefined} />
+            )
+          }
+          title={organizationName}
+          detail={organizationChoice ? t`Organization` : undefined}
+          disabled={locked}
+          onPress={() => pick("empty")}
+          accessibilityActions={[{ name: "remove", label: t`Remove` }]}
+          onAccessibilityAction={() => {
+            if (!locked) selectOrganization.run(null);
+          }}
+          menu={{
+            title: organizationName,
+            connection: organizationChoice ? t`Organization` : "",
+            actions: [{ id: "remove", title: t`Remove`, attributes: { destructive: true } }],
+            disabled: locked,
+            onAction: () => selectOrganization.run(null),
+          }}
+        />
       ) : null}
       {primary || organizationId || !settings ? null : (
         <SettingsRow
           key="empty"
-          leading={ordered ? number(0) : undefined}
-          title={deploymentName ?? defaultLabel}
+          leading={
+            ordered ? number(0) : <ModelTile mark={deployment ? markFor(deployment) : undefined} />
+          }
+          title={deploymentName ? rowModelName(deploymentName) : defaultLabel}
           detail={deployment ? (included ?? namesFor(deployment).providerName) : undefined}
+          chevron="right"
           disabled={locked}
           onPress={() => pick("empty")}
         />
@@ -520,33 +547,31 @@ export function ModelRoleSettings({
             : []),
         ].join(", ");
         return (
-          <View key={modelRoleChoiceKey(choice)} style={rowMenuStyles.row}>
-            <View style={rowMenuStyles.content}>
-              <SettingsRow
-                accessibilityRole="button"
-                leading={ordered ? number(index + offset) : undefined}
-                title={name}
-                detail={detail}
-                disabled={locked}
-                onPress={() => pick(index)}
-                accessibilityActions={accessibilityActions}
-                onAccessibilityAction={({ nativeEvent }) => act(index, nativeEvent.actionName)}
-              />
-            </View>
-            <RowMenuButton
-              title={name}
-              connection={connectionName(choice)}
-              actions={actions}
-              disabled={locked}
-              onAction={(id) => act(index, id)}
-            />
-          </View>
+          <RowWithMenu
+            key={modelRoleChoiceKey(choice)}
+            accessibilityRole="button"
+            leading={ordered ? number(index + offset) : <ModelTile mark={markFor(choice)} />}
+            title={rowModelName(name)}
+            detail={detail}
+            disabled={locked}
+            onPress={() => pick(index)}
+            accessibilityActions={accessibilityActions}
+            onAccessibilityAction={({ nativeEvent }) => act(index, nativeEvent.actionName)}
+            menu={{
+              title: name,
+              connection: connectionName(choice),
+              actions,
+              disabled: locked,
+              onAction: (id) => act(index, id),
+            }}
+          />
         );
       })}
       {(primary || deployment || organizationId) && backups.length < MAX_MODEL_BACKUPS ? (
         <SettingsRow
           key="add"
           title={t`Add fallback`}
+          leading={<AddRowMark />}
           disabled={locked}
           onPress={() => pick("add")}
         />
@@ -589,6 +614,27 @@ export function ModelRoleSettings({
   );
 }
 
+/** The catalog prefixes some labels with their maker; the row's tile already shows it. */
+export const rowModelName = (label: string) => label.replace(/^[^:]{1,24}:\s+/, "");
+
+/**
+ * A row with its options menu at the end. `leading` is a prop of this element, so the group
+ * draws its separators at the row's text.
+ */
+function RowWithMenu({
+  menu,
+  ...row
+}: ComponentProps<typeof SettingsRow> & { menu: ComponentProps<typeof RowMenuButton> }) {
+  return (
+    <View style={rowMenuStyles.row}>
+      <View style={rowMenuStyles.content}>
+        <SettingsRow {...row} />
+      </View>
+      <RowMenuButton {...menu} />
+    </View>
+  );
+}
+
 function RowMenuButton({
   title,
   connection,
@@ -628,7 +674,7 @@ function RowMenuButton({
         ios="ellipsis"
         android="ellipsis-horizontal"
         color={tokens.mutedForeground}
-        size={20}
+        size={18}
       />
     </View>
   );
@@ -658,6 +704,8 @@ export function RowMenu({
   title: string;
   actions: MenuAction[];
   onAction: (id: string) => void;
+  /** Not rendered: a group reads it from this element to inset its separators at the row's text. */
+  leading?: ReactNode;
   children: ReactNode;
 }) {
   const colorScheme = useResolvedAppearance();
@@ -686,24 +734,39 @@ const rowMenuStyles = StyleSheet.create({
   fullWidth: { width: "100%" },
   row: { flexDirection: "row", alignItems: "center" },
   content: { flex: 1 },
-  button: { borderRadius: 22, overflow: "hidden", marginEnd: 16 },
-  buttonInner: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  button: { borderRadius: 22, overflow: "hidden" },
+  buttonInner: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    marginEnd: -4,
+  },
 });
 
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
+    numberSlot: { ...shape.tile, alignItems: "center", justifyContent: "center" },
     number: {
-      minWidth: 16,
-      color: native.secondaryLabel,
-      fontSize: 15,
+      width: 28,
+      height: 28,
+      borderRadius: 14,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: tokens.glassFill,
+    },
+    numberText: {
+      color: native.label,
+      ...typeScale.label,
+      fontWeight: "600",
       fontVariant: ["tabular-nums"],
     },
     error: {
       color: tokens.destructive,
-      fontSize: 15,
+      ...typeScale.secondary,
       paddingHorizontal: 16,
-      paddingVertical: 10,
+      paddingVertical: 12,
     },
   });
 }

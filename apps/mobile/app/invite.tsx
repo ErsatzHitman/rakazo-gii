@@ -8,9 +8,11 @@ import { useEffect } from "react";
 import { ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { NativeActionButton } from "../components/native/native-action-button";
-import { NativeSymbol } from "../components/native/native-symbol";
+import { RowTile } from "../components/ui/row-accessories";
+import { mobileTokens } from "../lib/appearance/appearance";
+import { shape } from "../lib/appearance/shape";
 import { useReferral } from "../lib/billing/referral";
-import { native, useMobileTokens, useThemedStyles } from "../lib/native/native";
+import { native, useThemedStyles } from "../lib/native/native";
 
 const AVATAR_SIZES = [44, 52, 64, 52, 44];
 
@@ -18,7 +20,6 @@ const AVATAR_SIZES = [44, 52, 64, 52, 44];
 export default function InviteScreen() {
   const { t } = useLingui();
   const router = useRouter();
-  const tokens = useMobileTokens();
   const styles = useThemedStyles(createStyles);
   const referral = useReferral();
 
@@ -59,46 +60,51 @@ export default function InviteScreen() {
       </Text>
       <View style={styles.rows}>
         <View style={styles.row}>
-          <NativeSymbol
-            ios="gift"
-            android="gift-outline"
-            size={22}
-            color={tokens.mutedForeground}
-          />
+          <RowTile symbol={{ ios: "gift", android: "gift-outline" }} />
           <Text style={styles.rowText}>
             {t`They get ${ph({ weeks: INVITED_TRIAL_WEEKS })} weeks free.`}
           </Text>
         </View>
         <View style={styles.row}>
-          <NativeSymbol
-            ios="calendar.badge.plus"
-            android="calendar-outline"
-            size={22}
-            color={tokens.mutedForeground}
-          />
+          <RowTile symbol={{ ios: "calendar.badge.plus", android: "calendar-outline" }} />
           <Text style={styles.rowText}>
             {t`You get a free month when they start their trial with a new card.`}
           </Text>
         </View>
       </View>
-      {rewards ? <Text style={styles.rewards}>{rewards}</Text> : null}
-      <NativeActionButton
-        label={t`Share link`}
-        onPress={() => void Share.share({ message: referral.url }).catch(() => undefined)}
-      />
+      <View style={styles.footer}>
+        {rewards ? (
+          <View style={styles.rewards}>
+            <Text style={styles.rewardsLabel}>{rewards}</Text>
+          </View>
+        ) : null}
+        <NativeActionButton
+          label={t`Share link`}
+          onPress={() => void Share.share({ message: referral.url }).catch(() => undefined)}
+        />
+      </View>
     </ScrollView>
   );
 }
 
 function createStyles() {
+  const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 24, paddingTop: 32, paddingBottom: 24, gap: 24 },
+    content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 32, paddingBottom: 24, gap: 28 },
     avatars: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
-    title: { ...typeScale.title, color: native.label, textAlign: "center" },
-    rows: { gap: 16 },
+    title: { ...typeScale.display, color: native.label, textAlign: "center" },
+    rows: { ...shape.card, backgroundColor: tokens.card, padding: 16, gap: 16 },
     row: { flexDirection: "row", alignItems: "center", gap: 14 },
     rowText: { ...typeScale.body, color: native.label, flexShrink: 1 },
-    rewards: { ...typeScale.caption, color: native.secondaryLabel, textAlign: "center" },
+    footer: { marginTop: "auto", gap: 16 },
+    rewards: {
+      ...shape.pill,
+      alignSelf: "center",
+      paddingHorizontal: 12,
+      paddingVertical: 4,
+      backgroundColor: tokens.muted,
+    },
+    rewardsLabel: { ...typeScale.label, color: native.secondaryLabel },
   });
 }

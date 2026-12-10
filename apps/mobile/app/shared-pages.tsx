@@ -1,10 +1,13 @@
 import { useLingui } from "@lingui/react/macro";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
+import { NativeActionButton } from "../components/native/native-action-button";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
-import { EmptyState, SkeletonList } from "../components/ui/screen-state";
+import { RowTile } from "../components/ui/row-accessories";
+import { EmptyState, Reveal, SkeletonList, useLoadedLate } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { shape } from "../lib/appearance/shape";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { usePageReviewSignals } from "../lib/pages/page-review-reads";
@@ -19,53 +22,81 @@ export default function SharedPagesScreen() {
   const list = useScreenQuery(targetRpcQuery(ACCOUNT_SETTINGS, "pageReviews/list", { cursor }));
   usePageReviewSignals();
   useScreenHeader({ title: t`Pages shared with you` });
+  const loadedLate = useLoadedLate(!list.isPending);
   const items = list.isError ? [] : (list.data?.items ?? []);
   const next = list.isError ? null : list.data?.nextCursor;
-  return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      {list.isPending ? <SkeletonList rows={4} /> : null}
-      {list.error ? (
+
+  if (list.isPending) {
+    return (
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <SkeletonList rows={4} leading />
+      </ScrollView>
+    );
+  }
+  if (list.error) {
+    return (
+      <View style={styles.center}>
         <PageLoadFailure
           error={list.error}
           fallback={errorText(list.error)}
           retrying={list.isFetching}
           onRetry={() => void list.refetch()}
         />
-      ) : null}
-      {list.isSuccess && !items.length ? (
-        <EmptyState
-          symbol={{ ios: "doc.text", android: "document-text-outline" }}
-          title={t`No pages shared with you yet.`}
-        />
-      ) : null}
-      <SettingsGroup>
-        {items.map(({ id, title }) => (
-          <SettingsRow
-            key={id}
-            title={title}
-            chevron="right"
-            onPress={() => router.push({ pathname: "/page-review", params: { pageId: id } })}
-          />
-        ))}
-      </SettingsGroup>
-      {cursor || next ? (
-        <SettingsGroup>
-          {cursor ? (
-            <SettingsRow
-              key="first"
-              title={t`Back to first page`}
-              onPress={() => setCursor(undefined)}
-            />
-          ) : null}
-          {next ? (
-            <SettingsRow key="more" title={t`Show more`} onPress={() => setCursor(next)} />
-          ) : null}
-        </SettingsGroup>
-      ) : null}
-    </ScrollView>
+      </View>
+    );
+  }
+  if (!items.length && !cursor) {
+    return (
+      <EmptyState
+        symbol={{ ios: "doc.text", android: "document-text-outline" }}
+        title={t`No pages shared with you`}
+      />
+    );
+  }
+  return (
+    <Reveal when={loadedLate} style={styles.screen}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        {items.length ? (
+          <SettingsGroup leadingWidth={shape.tile.width}>
+            {items.map(({ id, title }) => (
+              <SettingsRow
+                key={id}
+                title={title}
+                chevron="right"
+                leading={<RowTile symbol={{ ios: "doc.text", android: "document-text-outline" }} />}
+                onPress={() => router.push({ pathname: "/page-review", params: { pageId: id } })}
+              />
+            ))}
+          </SettingsGroup>
+        ) : null}
+        {cursor || next ? (
+          <View style={styles.paging}>
+            {cursor ? (
+              <NativeActionButton
+                label={t`Back to first page`}
+                prominence="secondary"
+                fill={false}
+                onPress={() => setCursor(undefined)}
+              />
+            ) : null}
+            {next ? (
+              <NativeActionButton
+                label={t`Show more`}
+                prominence="secondary"
+                fill={false}
+                onPress={() => setCursor(next)}
+              />
+            ) : null}
+          </View>
+        ) : null}
+      </ScrollView>
+    </Reveal>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  screen: { flex: 1 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+  paging: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 10 },
 });

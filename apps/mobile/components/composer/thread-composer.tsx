@@ -27,22 +27,15 @@ import {
   resolveComposerMentionEdit,
   resolveMentionPickerKey,
   serializeComposerPrompt,
-  truncateSlashDescription,
 } from "@rakazo/core";
-import { MAX_FONT_SCALE } from "@rakazo/ui-tokens";
+import { MAX_FONT_SCALE, typeScale } from "@rakazo/ui-tokens";
 import type { Ref } from "react";
-import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { ScrollViewInstance, TextInputInstance, ViewStyle } from "react-native";
-import {
-  AppState,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { AppState, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { floatingShadow } from "../../lib/appearance/elevation";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { useComposerDictation } from "../../lib/composer/composer-dictation";
 import type { ComposerDraftScope } from "../../lib/composer/composer-draft";
 import { readComposerDraft, writeComposerDraft } from "../../lib/composer/composer-draft";
@@ -52,10 +45,14 @@ import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native"
 import type { ComposerSnapshot } from "../../lib/thread/send/thread-feedback";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
+import { ComposerAccessory } from "./composer-accessory";
 import { ComposerActionSwap } from "./composer-action-swap";
+import { ComposerCircleButton } from "./composer-circle-button";
 import { ComposerKeyboard } from "./composer-keyboard";
 import { ComposerMentionPicker } from "./composer-mention-picker";
-import { ModelChip, TrailingControls } from "./composer-model-chip";
+import { ModelChip } from "./composer-model-chip";
+import { ComposerSlashPicker } from "./composer-slash-picker";
+import { ComposerToolRow } from "./composer-tool-row";
 import { DictationBar } from "./dictation-bar";
 
 type NativeEdit = {
@@ -77,6 +74,10 @@ export type ThreadComposerHandle = {
 
 const DRAFT_SAVE_DELAY_MS = 500;
 const MENTION_PICKER_MAX_ROWS = 5;
+/** The composer card's inset around its text and tools. */
+const CARD_INSET = 12;
+/** One line of text in the box, in points before Dynamic Type scales it. */
+const LINE_HEIGHT = 22;
 
 function samePickerQuery(first: ComposerMentionQuery | null, second: ComposerMentionQuery | null) {
   return (
@@ -149,9 +150,8 @@ export function ThreadComposer({
   const inputRef = useRef<TextInputInstance>(null);
   const [saved] = useState(() => readComposerDraft(draftScope));
   const [draft, setDraft] = useState(saved.text);
-  const [emptyRowHeight, setEmptyRowHeight] = useState<number>();
-  // Text past one line moves the model, dictation and send to a row under it until the box empties.
-  const [wrapped, setWrapped] = useState(false);
+  // The reply being written and the draft's attachments, shown in the card above the text.
+  const accessory = useContext(ComposerAccessory);
   const draftRef = useRef(saved.text);
   const nativeSelection = useRef({ start: saved.text.length, end: saved.text.length });
   const completedSelection = useRef<number | null>(null);
@@ -261,7 +261,6 @@ export function ThreadComposer({
       inputRef.current?.clear();
       draftRef.current = "";
       setDraft("");
-      setWrapped(false);
       nativeSelection.current = { start: 0, end: 0 };
       completedSelection.current = null;
       setSelection({ start: 0, end: 0 });
@@ -404,8 +403,6 @@ export function ThreadComposer({
     updateBindings(resolved.bindings);
     draftRef.current = resolved.text;
     setDraft(resolved.text);
-    // An emptied box goes back to one row even when its height did not change on the way.
-    if (!resolved.text) setWrapped(false);
     completedSelection.current = null;
     return resolved;
   }
@@ -450,25 +447,6 @@ export function ThreadComposer({
   function runSlashAction(action: SlashActionId) {
     if (removeSlashQuery()) onSlashAction(action);
   }
-
-  const composerPillStyle = {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: "center",
-    justifyContent: "center",
-  } as const;
-  // Each control keeps the 44-point tap target iOS asks for around its 32-point circle.
-  const pillHitSlop = (44 - composerPillStyle.width) / 2;
-
-  // One line of text with its padding, as measured while the box is empty. The pills and attach
-  // button centre on it: the bar can grow past 44 (font scale, Android text metrics), and a fixed
-  // bottom margin would leave them high.
-  const lineHeight = Math.max(44, emptyRowHeight ?? 22 + 22 * textScale);
-  // While dictating, the recording controls take a row under the text.
-  const stacked = recording || (Boolean(model) && wrapped);
-  // Lines the controls up with a single line of text; under the text they center on each other.
-  const pillInset = stacked ? 0 : (lineHeight - composerPillStyle.height) / 2;
 
   const canSend = Boolean(draft.trim()) || selectedSkill !== null || attachmentIds.length > 0;
   useEffect(() => {
@@ -519,27 +497,15 @@ export function ThreadComposer({
   }
 
   const sendButton = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t`Send`}
+    <ComposerCircleButton
+      tone="ink"
+      label={t`Send`}
+      ios="arrow.up"
+      android="arrow-up"
       disabled={sendBlocked}
-      hitSlop={pillHitSlop}
+      haptic
       onPress={sendOrFinish}
-      style={dimOnPress({ marginBottom: pillInset, opacity: sendBlocked ? 0.5 : 1 })}
-    >
-      <GlassSurface
-        tint={tokens.primary}
-        style={composerPillStyle}
-        fallbackStyle={{ backgroundColor: tokens.primary }}
-      >
-        <NativeSymbol
-          ios="arrow.up"
-          android="arrow-up"
-          size={15}
-          color={tokens.primaryForeground}
-        />
-      </GlassSurface>
-    </Pressable>
+    />
   );
 
   return (
@@ -556,434 +522,307 @@ export function ThreadComposer({
         />
       ) : null}
       {slashSkillOptions.length || slashActionOptions.length ? (
-        <ScrollView
-          ref={pickerScroll}
-          testID="slash-picker"
-          keyboardShouldPersistTaps="handled"
+        <ComposerSlashPicker
+          skills={slashSkillOptions}
+          actions={slashActionOptions}
+          actionLabel={slashActionLabel}
+          highlightedIndex={activePickerIndex}
+          scrollRef={pickerScroll}
+          onRowLayout={(index, y) => {
+            pickerRowOffsets.current[index] = y;
+          }}
+          onPickSkill={insertSkill}
+          onPickAction={runSlashAction}
+        />
+      ) : null}
+      {/* One card: what the message replies to or attaches, the text, then a row of tools. */}
+      <GlassSurface
+        shape="roundedRectangle"
+        cornerRadius={shape.composer.borderRadius}
+        style={{
+          ...shape.composer,
+          marginTop: 8,
+          paddingTop: accessory ? CARD_INSET : 4,
+          paddingStart: CARD_INSET,
+          paddingEnd: CARD_INSET,
+          paddingBottom: CARD_INSET,
+        }}
+        fallbackStyle={[styles.composerFill, floatingShadow(colorScheme)]}
+      >
+        {accessory}
+        <ComposerKeyboard
+          enterEnabled={enterToSend || optionCount > 0}
+          commandEnterEnabled={!sendBlocked}
+          pickerOpen={optionCount > 0}
+          onHardwareKey={(event) => onHardwareKey(event.nativeEvent.key)}
           style={{
-            flexGrow: 0,
-            flexShrink: 1,
-            marginTop: 12,
-            borderRadius: 14,
-            borderWidth: 1,
-            borderColor: tokens.border,
-            backgroundColor: tokens.card,
-            overflow: "hidden",
+            flexDirection: "row",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 6,
+            paddingTop: selectedSkill ? 6 : 0,
           }}
         >
-          {slashSkillOptions.map((skill, index) => (
-            <Pressable
-              accessibilityRole="button"
-              key={skill.id}
-              accessibilityLabel={t`Skill ${ph({ name: skill.name })}`}
-              onPress={() => insertSkill(skill)}
-              accessibilityState={{ selected: index === activePickerIndex }}
-              onLayout={(event) => {
-                pickerRowOffsets.current[index] = event.nativeEvent.layout.y;
-              }}
-              style={dimOnPress({
+          {selectedSkill ? (
+            <View
+              testID="skill-chip"
+              style={{
+                ...shape.pill,
                 flexDirection: "row",
-                alignItems: "flex-start",
-                gap: 10,
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-                backgroundColor: index === activePickerIndex ? tokens.muted : undefined,
-              })}
+                alignItems: "center",
+                gap: 6,
+                backgroundColor: tokens.secondary,
+                minHeight: 32,
+                paddingStart: 10,
+                paddingEnd: 4,
+                maxWidth: "100%",
+              }}
             >
               <NativeSymbol
                 ios="cube"
                 android="cube-outline"
-                size={16}
+                size={13}
                 color={tokens.mutedForeground}
               />
-              <View style={{ flex: 1, minWidth: 0 }}>
-                <Text style={{ color: tokens.foreground, fontSize: 14 }}>{skill.name}</Text>
-                <Text
-                  numberOfLines={1}
-                  style={{ color: tokens.mutedForeground, fontSize: 12.5, marginTop: 2 }}
-                >
-                  {truncateSlashDescription(skill.description)}
-                </Text>
-              </View>
-            </Pressable>
-          ))}
-          {slashActionOptions.map((action, index) => (
-            <Pressable
-              accessibilityRole="button"
-              key={action.id}
-              accessibilityLabel={slashActionLabel(action.id)}
-              onPress={() => runSlashAction(action.id)}
-              accessibilityState={{
-                selected: slashSkillOptions.length + index === activePickerIndex,
-              }}
-              onLayout={(event) => {
-                pickerRowOffsets.current[slashSkillOptions.length + index] =
-                  event.nativeEvent.layout.y;
-              }}
-              style={dimOnPress({
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10,
-                paddingHorizontal: 14,
-                paddingVertical: 10,
-                backgroundColor:
-                  slashSkillOptions.length + index === activePickerIndex ? tokens.muted : undefined,
-              })}
-            >
-              <NativeSymbol
-                ios="gearshape"
-                android="settings-outline"
-                size={16}
-                color={tokens.mutedForeground}
-              />
-              <Text style={{ color: tokens.foreground, fontSize: 14 }}>
-                {slashActionLabel(action.id)}
+              <Text
+                numberOfLines={1}
+                style={{ ...typeScale.label, color: tokens.foreground, flexShrink: 1 }}
+              >
+                {selectedSkill.name}
               </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      ) : null}
-      <GlassSurface
-        shape="roundedRectangle"
-        style={{
-          marginTop: 8,
-          minHeight: 44,
-          borderRadius: 22,
-          flexDirection: "row",
-          alignItems: "flex-end",
-          gap: 8,
-          // Inset the round buttons as far from the edge as from the top and bottom.
-          paddingStart: 6,
-          paddingEnd: 6,
-        }}
-        fallbackStyle={styles.composerFill}
-      >
-        <MenuView
-          actions={attachActions}
-          colorScheme={colorScheme}
-          onPressAction={(event) => attachFrom(event.nativeEvent.event)}
-          // The native menu host sizes to its child and drops the child's margin. The menu takes
-          // no hit slop, so its child is the full 44-point target, overlapping the space around it.
-          style={{
-            marginBottom: (stacked ? 8 : pillInset) - pillHitSlop,
-            marginHorizontal: -pillHitSlop,
-          }}
-        >
-          <View
-            accessible
-            accessibilityRole="button"
-            accessibilityLabel={t`Attach file`}
-            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+              <ComposerCircleButton
+                tone="plain"
+                label={t`Remove skill ${ph({ name: selectedSkill.name })}`}
+                ios="xmark"
+                android="close"
+                glyphSize={12}
+                size={28}
+                onPress={() => {
+                  setSelectedSkill(null);
+                  setSlashQuery(
+                    composerSlashQuery(
+                      draftRef.current,
+                      nativeSelection.current.start,
+                      nativeSelection.current.end,
+                      bindingsRef.current,
+                    ),
+                  );
+                }}
+              />
+            </View>
+          ) : null}
+          <Pressable
+            accessible={false}
+            onPress={() => inputRef.current?.focus()}
+            style={dimOnPress({
+              flexGrow: 1,
+              flexShrink: 1,
+              minWidth: 96,
+              // Keep the inset outside the scrolling native input: iOS can scroll its
+              // padding out of view, leaving a partially visible line at the edge.
+              paddingVertical: 8,
+            })}
           >
-            <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
-          </View>
-        </MenuView>
-        <View
-          style={{
-            flex: 1,
-            flexDirection: stacked ? "column" : "row",
-            alignItems: stacked ? "stretch" : "flex-end",
-            // Keeps text clear of the call/send button even when it runs to the trailing edge (RTL).
-            columnGap: 12,
-            rowGap: 8,
-          }}
-        >
-          <ComposerKeyboard
-            enterEnabled={enterToSend || optionCount > 0}
-            commandEnterEnabled={!sendBlocked}
-            pickerOpen={optionCount > 0}
-            onHardwareKey={(event) => onHardwareKey(event.nativeEvent.key)}
-            style={{
-              flex: stacked ? undefined : 1,
-              // Room for the text comes first; the model chip shrinks instead.
-              minWidth: stacked ? undefined : 96,
-              flexDirection: "row",
-              flexWrap: "wrap",
-              alignItems: "center",
-              gap: 6,
-            }}
-          >
-            {selectedSkill ? (
-              <View
-                testID="skill-chip"
+            {!draft && !selectedSkill ? (
+              <Text
+                numberOfLines={1}
+                importantForAccessibility="no"
+                accessibilityElementsHidden
+                accessible={false}
+                pointerEvents="none"
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  backgroundColor: tokens.muted,
-                  borderRadius: 999,
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  maxWidth: "100%",
+                  position: "absolute",
+                  top: 8,
+                  start: 0,
+                  end: 0,
+                  ...typeScale.body,
+                  lineHeight: LINE_HEIGHT,
+                  color: tokens.mutedForeground,
                 }}
               >
-                <NativeSymbol
-                  ios="cube"
-                  android="cube-outline"
-                  size={13}
-                  color={tokens.mutedForeground}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={{ color: tokens.foreground, fontSize: 13, flexShrink: 1 }}
-                >
-                  {selectedSkill.name}
-                </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t`Remove skill ${ph({ name: selectedSkill.name })}`}
-                  hitSlop={8}
-                  onPress={() => {
-                    setSelectedSkill(null);
-                    setSlashQuery(
-                      composerSlashQuery(
-                        draftRef.current,
-                        nativeSelection.current.start,
-                        nativeSelection.current.end,
-                        bindingsRef.current,
-                      ),
-                    );
-                  }}
-                  style={dimOnPress()}
-                >
-                  <NativeSymbol
-                    ios="xmark"
-                    android="close"
-                    size={12}
-                    color={tokens.mutedForeground}
-                  />
-                </Pressable>
-              </View>
+                {composerPrompt}
+              </Text>
             ) : null}
-            <Pressable
-              accessible={false}
-              onLayout={(event) => {
-                if (!draftRef.current) setEmptyRowHeight(event.nativeEvent.layout.height);
-              }}
-              onPress={() => inputRef.current?.focus()}
-              style={dimOnPress({
-                flexGrow: 1,
-                flexShrink: 1,
-                minWidth: 96,
-                // Keep the inset outside the scrolling native input: iOS can scroll its
-                // padding out of view, leaving a partially visible line at the edge.
-                paddingVertical: 11,
-              })}
-            >
-              {!draft && !selectedSkill ? (
-                <Text
-                  numberOfLines={1}
-                  importantForAccessibility="no"
-                  accessibilityElementsHidden
-                  accessible={false}
-                  pointerEvents="none"
-                  style={{
-                    position: "absolute",
-                    top: 11,
-                    start: 0,
-                    end: 0,
-                    fontSize: 17,
-                    lineHeight: 22,
-                    color: tokens.faintForeground,
-                  }}
-                >
-                  {composerPrompt}
-                </Text>
-              ) : null}
-              <TextInput
-                ref={inputRef}
-                // The iOS file-drop module attaches images pasted into this field only.
-                testID="chat-composer"
-                onChangeText={updateDraft}
-                selection={selection}
-                onSelectionChange={(event) => {
-                  const next = event.nativeEvent.selection;
-                  const pending = pendingNativeEdit.current;
-                  if (pending) {
-                    pendingNativeEdit.current = null;
-                    const shown = draftRef.current;
-                    const resolved = applyNativeEdit(pending, next);
-                    if (resolved.caret !== null || resolved.text !== shown) {
-                      nativeSelection.current =
-                        resolved.caret === null
-                          ? next
-                          : { start: resolved.caret, end: resolved.caret };
-                      selectionHistory.current = [nativeSelection.current];
-                      setSelection(nativeSelection.current);
-                      updatePickerQueries(
-                        resolved.text,
-                        nativeSelection.current.start,
-                        nativeSelection.current.end,
-                      );
-                      return;
-                    }
-                  }
-                  selectionHistory.current = [...selectionHistory.current.slice(-3), next];
-                  nativeSelection.current = next;
-                  // Moving the caret out of a selected mention and its trailing space deselects it. The
-                  // caret may still report the character a backspace is about to delete.
-                  const selectedBinding = bindingsRef.current.find(
-                    (binding) => binding.start === selectedMentionRef.current,
-                  );
-                  if (
-                    selectedBinding &&
-                    !(
-                      next.start === next.end &&
-                      next.start > selectedBinding.start &&
-                      next.start <=
-                        selectedBinding.end +
-                          (draftRef.current[selectedBinding.end] === " " ? 1 : 0)
-                    )
-                  ) {
-                    selectMention(null);
-                  }
-                  setSelection(undefined);
-                  if (
-                    next.start === completedSelection.current &&
-                    next.end === completedSelection.current
-                  ) {
+            <TextInput
+              ref={inputRef}
+              // The iOS file-drop module attaches images pasted into this field only.
+              testID="chat-composer"
+              onChangeText={updateDraft}
+              selection={selection}
+              onSelectionChange={(event) => {
+                const next = event.nativeEvent.selection;
+                const pending = pendingNativeEdit.current;
+                if (pending) {
+                  pendingNativeEdit.current = null;
+                  const shown = draftRef.current;
+                  const resolved = applyNativeEdit(pending, next);
+                  if (resolved.caret !== null || resolved.text !== shown) {
+                    nativeSelection.current =
+                      resolved.caret === null
+                        ? next
+                        : { start: resolved.caret, end: resolved.caret };
+                    selectionHistory.current = [nativeSelection.current];
+                    setSelection(nativeSelection.current);
+                    updatePickerQueries(
+                      resolved.text,
+                      nativeSelection.current.start,
+                      nativeSelection.current.end,
+                    );
                     return;
                   }
-                  completedSelection.current = null;
-                  updatePickerQueries(draftRef.current, next.start, next.end);
-                }}
-                accessibilityLabel={composerPrompt}
-                onKeyPress={(event) => {
-                  if (
-                    event.nativeEvent.key === "Backspace" &&
-                    draft.length === 0 &&
-                    selectedSkill !== null
-                  ) {
-                    setSelectedSkill(null);
-                  }
-                }}
-                keyboardAppearance={colorScheme}
-                // Tracked even before a model chip loads, so a long restored draft stacks once it does.
-                onContentSizeChange={(event) => {
-                  // The stacked layout gives the text more width, so it stays until the box
-                  // empties; going back as soon as the text fits would flip between the two.
-                  if (event.nativeEvent.contentSize.height > 22 * textScale * 1.5) setWrapped(true);
-                  else if (!draftRef.current) setWrapped(false);
-                }}
-                multiline
-                scrollEnabled
-                textAlignVertical="top"
-                blurOnSubmit={false}
-                style={{
-                  color: tokens.foreground,
-                  fontSize: 17,
-                  lineHeight: 22,
-                  padding: 0,
-                  // Native text and lineHeight scale with Dynamic Type; the viewport must too.
-                  minHeight: 22 * textScale,
-                  maxHeight: 110 * textScale,
-                  writingDirection: "auto",
-                }}
-              >
-                {composerMentionSegments(draft, mentionBindings).map((segment, index) => (
-                  <Text
-                    key={index}
-                    style={
-                      segment.binding
-                        ? mentionStyle(segment.binding.start === selectedMention)
-                        : undefined
-                    }
-                  >
-                    {segment.text}
-                  </Text>
-                ))}
-              </TextInput>
-            </Pressable>
-          </ComposerKeyboard>
-          {dictation.status !== "idle" ? (
-            <DictationBar
-              status={dictation.status}
-              onLevel={dictation.onLevel}
-              onCancel={discardDictation}
-              onStop={toggleDictation}
-              pillStyle={composerPillStyle}
+                }
+                selectionHistory.current = [...selectionHistory.current.slice(-3), next];
+                nativeSelection.current = next;
+                // Moving the caret out of a selected mention and its trailing space deselects it. The
+                // caret may still report the character a backspace is about to delete.
+                const selectedBinding = bindingsRef.current.find(
+                  (binding) => binding.start === selectedMentionRef.current,
+                );
+                if (
+                  selectedBinding &&
+                  !(
+                    next.start === next.end &&
+                    next.start > selectedBinding.start &&
+                    next.start <=
+                      selectedBinding.end + (draftRef.current[selectedBinding.end] === " " ? 1 : 0)
+                  )
+                ) {
+                  selectMention(null);
+                }
+                setSelection(undefined);
+                if (
+                  next.start === completedSelection.current &&
+                  next.end === completedSelection.current
+                ) {
+                  return;
+                }
+                completedSelection.current = null;
+                updatePickerQueries(draftRef.current, next.start, next.end);
+              }}
+              accessibilityLabel={composerPrompt}
+              onKeyPress={(event) => {
+                if (
+                  event.nativeEvent.key === "Backspace" &&
+                  draft.length === 0 &&
+                  selectedSkill !== null
+                ) {
+                  setSelectedSkill(null);
+                }
+              }}
+              keyboardAppearance={colorScheme}
+              multiline
+              scrollEnabled
+              textAlignVertical="top"
+              blurOnSubmit={false}
+              style={{
+                color: tokens.foreground,
+                fontSize: 17,
+                lineHeight: LINE_HEIGHT,
+                padding: 0,
+                // Native text and lineHeight scale with Dynamic Type; the viewport must too.
+                minHeight: LINE_HEIGHT * textScale,
+                maxHeight: 5 * LINE_HEIGHT * textScale,
+                writingDirection: "auto",
+              }}
             >
-              {sendButton}
-            </DictationBar>
-          ) : (
-            <TrailingControls stacked={stacked}>
-              {model ? (
-                <ModelChip
-                  model={model}
-                  // A mark beside the text; its name and thinking once the controls sit under it.
-                  full={stacked}
-                  style={{ marginBottom: pillInset }}
-                />
-              ) : null}
-              {onCall ? null : (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t`Dictate`}
-                  hitSlop={pillHitSlop}
-                  onPress={toggleDictation}
-                  style={dimOnPress({ marginBottom: pillInset })}
+              {composerMentionSegments(draft, mentionBindings).map((segment, index) => (
+                <Text
+                  key={index}
+                  style={
+                    segment.binding
+                      ? mentionStyle(segment.binding.start === selectedMention)
+                      : undefined
+                  }
                 >
-                  <View style={composerPillStyle}>
-                    <NativeSymbol
-                      ios="mic"
-                      android="mic-outline"
-                      size={18}
-                      color={tokens.foreground}
-                    />
-                  </View>
-                </Pressable>
-              )}
-              <ComposerActionSwap
-                kind={!canSend && !onCall ? (stop ? "stop" : botId ? "call" : "send") : "send"}
+                  {segment.text}
+                </Text>
+              ))}
+            </TextInput>
+          </Pressable>
+        </ComposerKeyboard>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+          <MenuView
+            actions={attachActions}
+            colorScheme={colorScheme}
+            onPressAction={(event) => attachFrom(event.nativeEvent.event)}
+          >
+            <View
+              accessible
+              accessibilityRole="button"
+              accessibilityLabel={t`Attach file`}
+              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+              style={{
+                ...shape.circleCompact,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: tokens.secondary,
+              }}
+            >
+              <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
+            </View>
+          </MenuView>
+          <ComposerToolRow
+            mode={recording ? "dictation" : "tools"}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+            }}
+          >
+            {dictation.status !== "idle" ? (
+              <DictationBar
+                status={dictation.status}
+                onLevel={dictation.onLevel}
+                onCancel={discardDictation}
+                onStop={toggleDictation}
               >
-                {!canSend && stop && !onCall ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t`Stop`}
-                    disabled={stop.pending}
-                    hitSlop={pillHitSlop}
-                    onPress={stop.onPress}
-                    style={dimOnPress({ marginBottom: pillInset, opacity: stop.pending ? 0.5 : 1 })}
-                  >
-                    <GlassSurface
-                      style={composerPillStyle}
-                      fallbackStyle={{ backgroundColor: tokens.muted }}
-                    >
-                      <NativeSymbol
-                        ios="stop.fill"
-                        android="stop"
-                        size={13}
-                        color={tokens.foreground}
-                      />
-                    </GlassSurface>
-                  </Pressable>
-                ) : !canSend && botId && !onCall ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t`Call`}
-                    hitSlop={pillHitSlop}
-                    onPress={() => void startVoiceCall()}
-                    style={dimOnPress({ marginBottom: pillInset })}
-                  >
-                    <GlassSurface
-                      tint={tokens.primary}
-                      style={composerPillStyle}
-                      fallbackStyle={{ backgroundColor: tokens.primary }}
-                    >
-                      <NativeSymbol
-                        ios="waveform"
-                        android="pulse-outline"
-                        size={15}
-                        color={tokens.primaryForeground}
-                      />
-                    </GlassSurface>
-                  </Pressable>
-                ) : (
-                  sendButton
+                {sendButton}
+              </DictationBar>
+            ) : (
+              <>
+                {model ? <ModelChip model={model} /> : null}
+                <View style={{ flex: 1 }} />
+                {onCall ? null : (
+                  <ComposerCircleButton
+                    tone="plain"
+                    label={t`Dictate`}
+                    ios="mic"
+                    android="mic-outline"
+                    glyphSize={20}
+                    haptic
+                    onPress={toggleDictation}
+                  />
                 )}
-              </ComposerActionSwap>
-            </TrailingControls>
-          )}
+                <ComposerActionSwap
+                  kind={!canSend && !onCall ? (stop ? "stop" : botId ? "call" : "send") : "send"}
+                >
+                  {!canSend && stop && !onCall ? (
+                    <ComposerCircleButton
+                      tone="ink"
+                      label={t`Stop`}
+                      ios="stop.fill"
+                      android="stop"
+                      glyphSize={14}
+                      disabled={stop.pending}
+                      onPress={stop.onPress}
+                    />
+                  ) : !canSend && botId && !onCall ? (
+                    <ComposerCircleButton
+                      tone="ink"
+                      label={t`Call`}
+                      ios="waveform"
+                      android="pulse-outline"
+                      onPress={() => void startVoiceCall()}
+                    />
+                  ) : (
+                    sendButton
+                  )}
+                </ComposerActionSwap>
+              </>
+            )}
+          </ComposerToolRow>
         </View>
       </GlassSurface>
     </>

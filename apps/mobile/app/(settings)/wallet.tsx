@@ -9,9 +9,11 @@ import {
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
+import { native, useThemedStyles } from "../../lib/native/native";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { accountRpcQuery, formRead, queryClient, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
@@ -25,6 +27,7 @@ export default function WalletSettings() {
   const { t } = useLingui();
   const sideInsets = useSideInsets();
   const stacked = useStackedSettings();
+  const styles = useThemedStyles(createStyles);
   // Connect, cancel and disconnect are offered from the status on screen, so each visit reads it
   // afresh. Returning from the provider's page reads again, which also finishes the sign-in.
   const statusRead = formRead(accountRpcQuery("paymentWallet/status"));
@@ -74,7 +77,7 @@ export default function WalletSettings() {
 
   return (
     <ScrollView
-      style={sideInsets}
+      style={[styles.screen, sideInsets]}
       contentContainerStyle={[styles.content, stacked && styles.compactContent]}
       contentInsetAdjustmentBehavior="automatic"
     >
@@ -85,61 +88,79 @@ export default function WalletSettings() {
           inline
         />
       ) : (
-        <SkeletonList rows={1} />
+        <SkeletonList rows={2} />
       )}
       {provider && status ? (
-        <SettingsGroup>
-          {status.status === "disconnected" ? (
-            <SettingsRow
-              accessibilityRole="button"
-              disabled={pending}
-              onPress={() => change.run("connect")}
-              title={t`Connect ${ph({ name: provider.name })}`}
-            />
-          ) : (
-            <SettingsRow
-              title={provider.name}
-              value={status.status === "connecting" ? status.userCode : undefined}
-            />
-          )}
-          {status.status === "connecting" ? (
-            <>
+        <>
+          <SettingsGroup>
+            {status.status === "disconnected" ? (
               <SettingsRow
                 accessibilityRole="button"
                 chevron="right"
                 disabled={pending}
+                leading={<RowIcon ios="wallet.pass" android="wallet-outline" />}
+                onPress={() => change.run("connect")}
+                title={t`Connect ${ph({ name: provider.name })}`}
+              />
+            ) : (
+              <SettingsRow
+                leading={<RowIcon ios="wallet.pass" android="wallet-outline" />}
+                title={provider.name}
+                value={status.status === "connecting" ? status.userCode : t`Connected`}
+                valueEmphasis={status.status === "connecting"}
+                valueTone={status.status === "connecting" ? undefined : "success"}
+              />
+            )}
+            {status.status === "connecting" ? (
+              <SettingsRow
+                accessibilityRole="link"
+                accessibilityLabel={t`Open ${ph({ name: provider.name })}`}
+                chevron="right"
+                disabled={pending}
+                leading={<RowIcon ios="arrow.up.right.square" android="open-outline" />}
                 onPress={() => void openExternalUrl(status.verificationUrl)}
                 title={t`Open`}
               />
+            ) : null}
+          </SettingsGroup>
+          {status.status === "connecting" ? (
+            <SettingsGroup>
               <SettingsRow
                 accessibilityRole="button"
                 disabled={pending}
+                leading={<RowIcon ios="xmark.circle" android="close-circle-outline" />}
                 onPress={disconnect}
                 title={t`Cancel`}
               />
-            </>
+            </SettingsGroup>
           ) : null}
           {status.status === "connected" ? (
-            <SettingsRow
-              accessibilityRole="button"
-              destructive
-              disabled={pending}
-              onPress={() =>
-                Alert.alert(t`Disconnect ${ph({ name: provider.name })}?`, undefined, [
-                  { text: t`Cancel`, style: "cancel" },
-                  { text: t`Disconnect`, style: "destructive", onPress: disconnect },
-                ])
-              }
-              title={t`Disconnect`}
-            />
+            <SettingsGroup>
+              <SettingsRow
+                accessibilityRole="button"
+                destructive
+                disabled={pending}
+                leading={<RowIcon destructive ios="trash" android="trash-outline" />}
+                onPress={() =>
+                  Alert.alert(t`Disconnect ${ph({ name: provider.name })}?`, undefined, [
+                    { text: t`Cancel`, style: "cancel" },
+                    { text: t`Disconnect`, style: "destructive", onPress: disconnect },
+                  ])
+                }
+                title={t`Disconnect`}
+              />
+            </SettingsGroup>
           ) : null}
-        </SettingsGroup>
+        </>
       ) : null}
     </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-  compactContent: { paddingHorizontal: 8 },
-});
+function createStyles() {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: native.groupedPage },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    compactContent: { paddingHorizontal: 8 },
+  });
+}

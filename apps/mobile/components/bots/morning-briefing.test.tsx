@@ -65,6 +65,7 @@ vi.mock("../settings/settings-group", () => ({
       onClick: () => onChange(!value),
     }),
 }));
+vi.mock("../ui/row-accessories", () => ({ RowIcon: () => null }));
 vi.mock("../ui/menu-picker", () => ({
   MenuPicker: ({
     label,
@@ -137,6 +138,21 @@ describe("morning briefing group", () => {
     await render();
     expect(container.textContent).toBe("");
     expect(briefingSwitch()).toBeNull();
+  });
+
+  it("keeps the rows it is given in its card, alone when there is no briefing", async () => {
+    const extra = createElement("p", null, "Extra row");
+    const renderWith = () =>
+      act(async () => root.render(createElement(MorningBriefingGroup, { botId: "bot-a" }, extra)));
+    rpc.mockResolvedValue({ ...off, available: false });
+    await renderWith();
+    expect(container.textContent).toBe("Extra row");
+
+    queryClient.clear();
+    rpc.mockResolvedValue(off);
+    await renderWith();
+    expect(briefingSwitch()).not.toBeNull();
+    expect(container.textContent).toContain("Extra row");
   });
 
   it("turns on with one tap, held until the read is back, then offers the time", async () => {

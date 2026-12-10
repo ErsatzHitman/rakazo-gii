@@ -31,6 +31,7 @@ vi.mock("react-native", () => ({
     <span data-role={accessibilityRole}>{children}</span>
   ),
 }));
+vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../native/native-action-button", () => ({
   NativeActionButton: ({
     label,

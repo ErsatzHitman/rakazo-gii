@@ -4,20 +4,17 @@ import { errorCode } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SpecialistState } from "../components/specialists/specialist-row";
 import { SpecialistTranscript } from "../components/specialists/specialist-transcript";
 import { LoadFailure } from "../components/ui/load-failure";
 import { ErrorState, LoadingState } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { shape } from "../lib/appearance/shape";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
-import {
-  specialistIsActive,
-  specialistStatusWord,
-  specialistTone,
-  specialistToneColor,
-} from "../lib/specialists/specialists";
+import { specialistIsActive } from "../lib/specialists/specialists";
 import { useSpecialist } from "../lib/specialists/use-specialist";
 
 /** One specialist: its task, what it is doing or its report, and its own conversation. */
@@ -67,27 +64,24 @@ export default function SpecialistScreen() {
     >
       {specialist ? (
         <>
-          <Text
-            style={[
-              styles.status,
-              { color: specialistToneColor(specialistTone(specialist.status)) },
-            ]}
-          >
-            {specialistStatusWord(specialist.status)}
-          </Text>
-          {specialist.profileName && specialist.profileName !== specialist.name ? (
-            <Text style={styles.progress}>{specialist.profileName}</Text>
-          ) : null}
-          {specialist.task ? (
-            <Text selectable style={styles.task}>
-              {specialist.task}
-            </Text>
-          ) : null}
-          {active && specialist.progress ? (
-            <Text selectable style={styles.progress}>
-              {specialist.progress}
-            </Text>
-          ) : null}
+          <View style={styles.summary}>
+            <View style={styles.meta}>
+              <SpecialistState status={specialist.status} />
+              {specialist.profileName && specialist.profileName !== specialist.name ? (
+                <Text style={styles.profile}>{specialist.profileName}</Text>
+              ) : null}
+            </View>
+            {specialist.task ? (
+              <Text selectable style={styles.task}>
+                {specialist.task}
+              </Text>
+            ) : null}
+            {active && specialist.progress ? (
+              <Text selectable style={styles.progress}>
+                {specialist.progress}
+              </Text>
+            ) : null}
+          </View>
           {specialist.result ? (
             <ChatMarkdown palette={palette} colorScheme={colorScheme} streaming={false}>
               {specialist.result}
@@ -119,14 +113,22 @@ export default function SpecialistScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 14 },
-    status: { ...typeScale.caption },
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 20 },
+    // What it was asked and how far it got, on one card above its report.
+    summary: {
+      ...shape.card,
+      padding: 16,
+      gap: 10,
+      backgroundColor: native.groupedCell,
+    },
+    meta: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 8 },
+    profile: { flexShrink: 1, color: native.label, ...typeScale.secondary },
     task: { color: native.label, ...typeScale.body },
-    progress: { color: native.secondaryLabel, ...typeScale.secondary },
+    progress: { color: native.label, ...typeScale.secondary },
     transcript: {
-      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopWidth: StyleSheet.hairlineWidth * 2,
       borderTopColor: native.separator,
-      paddingTop: 14,
+      paddingTop: 20,
     },
   });
 }

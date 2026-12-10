@@ -64,7 +64,10 @@ vi.mock("../native/native-action-button", () => ({
     createElement("button", { type: "button" }, label),
 }));
 vi.mock("../native/native-segmented-control", () => ({ NativeSegmentedControl: () => null }));
-vi.mock("../settings/settings-group", () => ({ SettingsRow: () => null }));
+vi.mock("../settings/settings-group", () => ({
+  SettingsGroup: element("section"),
+  SettingsRow: () => null,
+}));
 
 const apiKey = {
   name: "stripe",

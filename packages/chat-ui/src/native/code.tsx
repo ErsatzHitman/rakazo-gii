@@ -97,7 +97,7 @@ export function CodeFence({
       <CodeScrollView code={code}>
         <Highlight theme={theme} code={code} language={language || "text"}>
           {({ tokens, getTokenProps }) => (
-            <View style={styles.fence_code}>
+            <View style={[styles.fence_code, layout.codeScrollEnd]}>
               {tokens.map((line, lineIndex) => {
                 const visible = line.filter((token) => !token.empty);
                 // One Text per line, its tokens as spans: a Text per token made a long block

@@ -23,7 +23,12 @@ type Options = {
 };
 const state = vi.hoisted(() => ({
   ios26: false,
+  platform: { OS: "android" },
   setOptions: vi.fn(),
+}));
+vi.mock("react-native", () => ({ Platform: state.platform }));
+vi.mock("../../components/native/glass-surface-style", () => ({
+  glassFallbackStyle: () => ({ backgroundColor: "glass-token" }),
 }));
 vi.mock("../native/native-controls", () => ({ iosAtLeast: () => state.ios26 }));
 vi.mock("../appearance/appearance", () => ({
@@ -37,16 +42,22 @@ vi.mock("expo-router", () => {
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({
     label,
+    accessibilityLabel,
     onPress,
     disabled,
     fill,
     prominence,
+    icon,
+    style,
   }: {
-    label: string;
+    style?: { width?: number; backgroundColor?: string };
+    label?: string;
+    accessibilityLabel?: string;
     onPress: () => void;
     disabled: boolean;
     fill: boolean;
     prominence: string;
+    icon?: { ios: string };
   }) =>
     createElement(
       "button",
@@ -54,8 +65,12 @@ vi.mock("../../components/native/native-action-button", () => ({
         type: "button",
         // A disabled DOM button would swallow the click; the hook itself must ignore the press.
         "aria-disabled": disabled,
+        "aria-label": accessibilityLabel ?? label,
         "data-fill": fill,
         "data-prominence": prominence,
+        "data-icon": icon?.ios,
+        "data-width": style?.width,
+        "data-background": style?.backgroundColor,
         onClick: onPress,
       },
       label,
@@ -75,6 +90,7 @@ let headerContainer: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   state.ios26 = false;
+  state.platform.OS = "android";
   state.setOptions.mockReset();
   container = document.createElement("div");
   headerContainer = document.createElement("div");
@@ -123,6 +139,36 @@ it("sets the title and a primary action button", () => {
   expect(shown?.getAttribute("aria-disabled")).toBe("false");
   expect(shown?.dataset.fill).toBe("false");
   expect(shown?.dataset.prominence).toBe("primary");
+});
+
+it("draws an action with an icon as an icon button named by its label", () => {
+  const onPress = vi.fn();
+  const icon = { ios: "plus", android: "add" } as const;
+  render({ title: "Board", action: save({ label: "New ticket", icon, onPress }) });
+  const shown = button();
+  expect(shown?.dataset.icon).toBe("plus");
+  expect(shown?.textContent).toBe("");
+  expect(shown?.getAttribute("aria-label")).toBe("New ticket");
+  // Android floats it as a glass circle; older iOS keeps the system button.
+  expect(shown?.dataset.width).toBe("44");
+  expect(shown?.dataset.background).toBe("glass-token");
+  state.platform.OS = "ios";
+  expect(button()?.dataset.background).toBeUndefined();
+  state.platform.OS = "android";
+  act(() => shown?.click());
+  expect(onPress).toHaveBeenCalledTimes(1);
+
+  // A new icon object with the same glyph sets nothing again.
+  render({ title: "Board", action: save({ label: "New ticket", icon: { ...icon }, onPress }) });
+  expect(state.setOptions).toHaveBeenCalledTimes(1);
+
+  state.ios26 = true;
+  render({ title: "Tickets", action: save({ label: "New ticket", icon, onPress }) });
+  expect(item()).toMatchObject({
+    label: "New ticket",
+    accessibilityLabel: "New ticket",
+    icon: { type: "sfSymbol", name: "plus" },
+  });
 });
 
 it("sets a native bar button on iOS 26, styled by its prominence", () => {

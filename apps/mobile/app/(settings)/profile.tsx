@@ -2,11 +2,21 @@ import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { AccountSecurity, SignInProvider } from "@rakazo/contracts";
 import { accountDisplay, displayName } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Platform, ScrollView, Text } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeSymbol } from "../../components/native/native-symbol";
+import { AccountAvatar } from "../../components/settings/account-avatar";
 import { useAccountDeletion } from "../../components/settings/account-deletion";
 import {
   SettingsGroup,
@@ -14,6 +24,8 @@ import {
   useStackedSettings,
 } from "../../components/settings/settings-group";
 import { NameDialog } from "../../components/ui/name-dialog";
+import { PressableScale } from "../../components/ui/pressable-scale";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { createAccountNameEditor } from "../../lib/account/account-name-editor";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -34,7 +46,12 @@ import { promptPasskeyName } from "../../lib/auth/passkey-name-prompt";
 import { continueWithSso } from "../../lib/auth/sso";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
-import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
+import {
+  native,
+  useMobileTokens,
+  useResolvedAppearance,
+  useThemedStyles,
+} from "../../lib/native/native";
 import { accountRpcQuery, queryClient } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { createSettingsPageStyles } from "../../lib/settings/settings-page-styles";
@@ -50,7 +67,8 @@ export default function Profile() {
   const { t } = useLingui();
   const dateLocale = useDateLocale();
   const router = useRouter();
-  const styles = useThemedStyles(createSettingsPageStyles);
+  const styles = useThemedStyles(createProfileStyles);
+  const tokens = useMobileTokens();
   const stacked = useStackedSettings();
   const colorScheme = useResolvedAppearance();
   const [providers, setProviders] = useState<SignInProvider[]>([]);
@@ -170,25 +188,40 @@ export default function Profile() {
         contentContainerStyle={[styles.content, stacked && styles.compactContent]}
         contentInsetAdjustmentBehavior="automatic"
       >
-        <SettingsGroup>
-          <SettingsRow
-            accessibilityRole="button"
-            accessibilityLabel={t`Edit name`}
-            accessibilityValue={{
-              text:
-                me?.email && account.label !== me.email
-                  ? `${account.label}, ${me.email}`
-                  : account.label,
-            }}
-            chevron="right"
-            disabled={!me}
-            detail={me?.email && account.label !== me.email ? me.email : undefined}
-            prominent
-            title={account.label}
-            dimmed={namePending}
-            onPress={editName}
-          />
-        </SettingsGroup>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={t`Edit name`}
+          accessibilityValue={{
+            text:
+              me?.email && account.label !== me.email
+                ? `${account.label}, ${me.email}`
+                : account.label,
+          }}
+          disabled={!me || namePending}
+          onPress={editName}
+          style={[styles.identity, namePending && styles.dimmed]}
+        >
+          <View>
+            <AccountAvatar label={account.label} size={72} />
+            <View style={styles.editBadge}>
+              <NativeSymbol
+                ios="pencil"
+                android="pencil"
+                size={14}
+                weight="semibold"
+                color={tokens.foreground}
+              />
+            </View>
+          </View>
+          <Text numberOfLines={2} style={styles.name}>
+            {account.label}
+          </Text>
+          {me?.email && account.label !== me.email ? (
+            <Text numberOfLines={1} style={styles.email}>
+              {me.email}
+            </Text>
+          ) : null}
+        </PressableScale>
 
         {(security?.sso && !security.ssoLinked) ||
         unlinkedProviders.length > 0 ||
@@ -200,6 +233,7 @@ export default function Profile() {
                 chevron="right"
                 disabled={pending}
                 dimmed={pending}
+                leading={<RowIcon ios="link" android="link-outline" />}
                 title={t`Link ${security.sso.name === "SSO" ? t`SSO` : security.sso.name}`}
                 onPress={() =>
                   void securityAction(async () => {
@@ -214,6 +248,7 @@ export default function Profile() {
                 accessibilityRole="button"
                 chevron="right"
                 disabled={pending}
+                leading={<RowIcon ios="link" android="link-outline" />}
                 title={t`Link ${provider.name}`}
                 onPress={() =>
                   void securityAction(async () => {
@@ -227,6 +262,7 @@ export default function Profile() {
               <SettingsRow
                 accessibilityRole="button"
                 chevron="right"
+                leading={<RowIcon ios="lock" android="lock-closed-outline" />}
                 onPress={() => router.push("/change-password")}
                 title={t`Change password`}
               />
@@ -264,6 +300,7 @@ export default function Profile() {
                         : undefined
                     }
                     dimmed={passkeyPending}
+                    leading={<RowIcon ios="person.badge.key" android="finger-print-outline" />}
                     title={name}
                   />
                 </MenuView>
@@ -273,9 +310,7 @@ export default function Profile() {
               accessibilityRole="button"
               disabled={passkeyPending}
               dimmed={passkeyPending}
-              leading={
-                <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
-              }
+              leading={<RowIcon ios="plus" android="add" />}
               onPress={() => void passkeyAction(addPasskey)}
               title={t`Add passkey`}
             />
@@ -309,7 +344,12 @@ export default function Profile() {
                 onPressAction={() => removeTrustedSite(site)}
                 title={site}
               >
-                <SettingsRow accessible accessibilityRole="button" title={site} />
+                <SettingsRow
+                  accessible
+                  accessibilityRole="button"
+                  leading={<RowIcon ios="globe" android="globe-outline" />}
+                  title={site}
+                />
               </MenuView>
             ))}
           </SettingsGroup>
@@ -321,6 +361,7 @@ export default function Profile() {
             destructive
             dimmed={pending}
             disabled={pending}
+            leading={<RowIcon destructive ios="trash" android="trash-outline" />}
             onPress={() => void deletion.request()}
             title={t`Delete account`}
             trailing={
@@ -350,4 +391,41 @@ export default function Profile() {
       {deletion.dialog}
     </SafeAreaView>
   );
+}
+
+function createProfileStyles() {
+  const tokens = mobileTokens();
+  return StyleSheet.create({
+    ...createSettingsPageStyles(),
+    identity: {
+      alignItems: "center",
+      gap: 4,
+      paddingTop: 8,
+    },
+    editBadge: {
+      position: "absolute",
+      end: -2,
+      bottom: -2,
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      alignItems: "center",
+      justifyContent: "center",
+      borderWidth: 3,
+      borderColor: native.groupedPage,
+      backgroundColor: tokens.glassFill,
+    },
+    name: {
+      ...typeScale.title,
+      color: native.label,
+      textAlign: "center",
+      marginTop: 10,
+    },
+    email: {
+      ...typeScale.secondary,
+      color: native.secondaryLabel,
+      textAlign: "center",
+    },
+    dimmed: { opacity: 0.45 },
+  });
 }

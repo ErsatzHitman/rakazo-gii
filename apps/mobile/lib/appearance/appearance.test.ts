@@ -71,7 +71,7 @@ describe("mobile appearance", () => {
   });
 
   it("notifies mounted navigation when the saved preference loads", async () => {
-    const { UI_APPEARANCE_STORAGE_KEY, lightTokens } = await import("@rakazo/ui-tokens");
+    const { UI_APPEARANCE_STORAGE_KEY, mobileLightTokens } = await import("@rakazo/ui-tokens");
     const { loadAppearancePreference, mobileTokens, subscribeAppearance } = await import(
       "./appearance"
     );
@@ -82,7 +82,7 @@ describe("mobile appearance", () => {
     await loadAppearancePreference();
 
     expect(listener).toHaveBeenCalledOnce();
-    expect(mobileTokens()).toEqual(lightTokens);
+    expect(mobileTokens()).toEqual(mobileLightTokens);
   });
 
   it("notifies subscribers when the OS scheme flips under System preference", async () => {

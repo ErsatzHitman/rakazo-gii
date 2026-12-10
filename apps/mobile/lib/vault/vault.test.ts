@@ -67,12 +67,12 @@ describe("vault list", () => {
     expect(vaultKind("card")).toBe("card");
   });
 
-  it("shows the same subtitles as the web vault", () => {
+  it("shows the web vault's subtitles with each value on its own line", () => {
     expect(vaultItemSubtitle(login)).toBe("octo@example.com");
-    expect(vaultItemSubtitle(card)).toBe("Expires 08/28 · For travel");
-    expect(vaultItemSubtitle(home)).toBe("Alex Rivera · 12 Elm St, Springfield");
+    expect(vaultItemSubtitle(card)).toBe("Expires 08/28\nFor travel");
+    expect(vaultItemSubtitle(home)).toBe("Alex Rivera\n12 Elm St, Springfield");
     expect(vaultItemSubtitle(item({}))).toBe("API key");
-    expect(vaultItemSubtitle(item({ title: "GitHub" }))).toBe("API key · api.github.com");
+    expect(vaultItemSubtitle(item({ title: "GitHub" }))).toBe("API key\napi.github.com");
     expect(vaultItemSubtitle(variable)).toBe("$DEPLOY_TOKEN");
     expect(vaultItemSubtitle(item({ auth: null }))).toBe("https://api.github.com");
   });

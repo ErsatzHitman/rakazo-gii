@@ -45,6 +45,7 @@ vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: () => null,
   SettingsRow: () => null,
 }));
+vi.mock("../../components/ui/row-accessories", () => ({ RowIcon: () => null }));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) => (
     <button type="button" onClick={onPress}>

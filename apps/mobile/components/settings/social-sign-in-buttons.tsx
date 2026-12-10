@@ -2,12 +2,22 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { SignInProvider } from "@rakazo/contracts";
 import { signInProviderGroups } from "@rakazo/contracts";
+import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { Pressable, Text, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { dimOnPress } from "../../lib/appearance/press";
+import { iconSize, shape } from "../../lib/appearance/shape";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { NativeProviderButton } from "../native/native-provider-button";
+import { NativeSymbol } from "../native/native-symbol";
+import { PressableScale } from "../ui/pressable-scale";
+
+/**
+ * The ways in, as 52pt pills: each provider (a solid provider in ink, an outline one in the
+ * neutral fill), then email and passkey in the neutral fill. Organization SSO beside personal
+ * providers is a quiet text action below them.
+ */
 export function SocialSignInButtons({
   providers,
   disabled,
@@ -29,13 +39,14 @@ export function SocialSignInButtons({
   const { primary, secondary } = signInProviderGroups(providers);
   const row = primary.length > 1 && width >= 720;
   const dark = scheme === "dark";
-  const outline = providerStyle("outline", tokens);
+  const neutral = providerColors("outline", tokens);
   return (
-    <View style={{ marginTop: 24 }}>
-      <View style={{ gap: 12 }}>
-        {primary.length > 0 ? (
-          <View style={{ flexDirection: row ? "row" : "column", gap: 12 }}>
-            {primary.map((provider) => (
+    <View style={{ gap: 12 }}>
+      {primary.length > 0 ? (
+        <View style={{ flexDirection: row ? "row" : "column", gap: 12 }}>
+          {primary.map((provider) => {
+            const colors = providerColors(provider.presentation?.variant, tokens);
+            return (
               <NativeProviderButton
                 key={provider.id}
                 provider={provider}
@@ -49,51 +60,60 @@ export function SocialSignInButtons({
                   disabled={disabled}
                   onPress={() => onPress(provider.id)}
                   fill={!row}
-                  style={providerStyle(provider.presentation?.variant, tokens)}
+                  colors={colors}
                   mark={
                     provider.presentation?.mark ? (
-                      <Svg width={20} height={20} viewBox={provider.presentation.mark.viewBox}>
+                      <Svg
+                        width={iconSize.circle}
+                        height={iconSize.circle}
+                        viewBox={provider.presentation.mark.viewBox}
+                      >
                         {provider.presentation.mark.paths.map((path) => (
-                          <Path
-                            key={path.d}
-                            d={path.d}
-                            fill={
-                              path.fill ??
-                              (provider.presentation?.variant === "outline"
-                                ? tokens.foreground
-                                : tokens.primaryForeground)
-                            }
-                          />
+                          <Path key={path.d} d={path.d} fill={path.fill ?? colors.label} />
                         ))}
                       </Svg>
                     ) : null
                   }
                 />
               </NativeProviderButton>
-            ))}
-          </View>
-        ) : null}
-        {onEmail ? (
-          <Choice
-            label={t`Continue with email`}
-            mark={<MailMark color={tokens.foreground} />}
-            disabled={disabled}
-            onPress={onEmail}
-            fill
-            style={outline}
-          />
-        ) : null}
-        {onPasskey ? (
-          <Choice
-            label={t`Continue with passkey`}
-            mark={<KeyMark color={tokens.foreground} />}
-            disabled={disabled}
-            onPress={onPasskey}
-            fill
-            style={outline}
-          />
-        ) : null}
-      </View>
+            );
+          })}
+        </View>
+      ) : null}
+      {onEmail ? (
+        <Choice
+          label={t`Continue with email`}
+          mark={
+            <NativeSymbol
+              ios="envelope"
+              android="mail-outline"
+              size={iconSize.circle}
+              color={neutral.label}
+            />
+          }
+          disabled={disabled}
+          onPress={onEmail}
+          fill
+          colors={neutral}
+        />
+      ) : null}
+      {onPasskey ? (
+        <Choice
+          label={t`Continue with passkey`}
+          mark={
+            <NativeSymbol
+              ios="key"
+              android="key-outline"
+              size={iconSize.circle}
+              color={neutral.label}
+            />
+          }
+          disabled={disabled}
+          onPress={onPasskey}
+          fill
+          colors={neutral}
+        />
+      ) : null}
       {secondary.map((provider) => (
         <Pressable
           key={provider.id}
@@ -105,17 +125,17 @@ export function SocialSignInButtons({
             maxWidth: "100%",
             minHeight: 44,
             justifyContent: "center",
-            marginTop: 8,
+            paddingHorizontal: 8,
             opacity: disabled ? 0.45 : 1,
           })}
         >
           <Text
             numberOfLines={1}
             style={{
+              ...typeScale.secondary,
               flexShrink: 1,
+              fontWeight: fontWeight.medium,
               color: tokens.mutedForeground,
-              fontSize: 14,
-              fontWeight: "500",
             }}
           >
             {t`Continue with ${ph({ name: provider.name })}`}
@@ -126,14 +146,16 @@ export function SocialSignInButtons({
   );
 }
 
-function providerStyle(variant: string | undefined, tokens: ReturnType<typeof useMobileTokens>) {
+type ChoiceColors = { background: string; label: string };
+
+/** A solid provider is the ink pill; everything else sits in the neutral fill. */
+function providerColors(
+  variant: string | undefined,
+  tokens: ReturnType<typeof useMobileTokens>,
+): ChoiceColors {
   return variant === "outline"
-    ? { backgroundColor: tokens.background, borderColor: tokens.border, color: tokens.foreground }
-    : {
-        backgroundColor: tokens.primary,
-        borderColor: tokens.primary,
-        color: tokens.primaryForeground,
-      };
+    ? { background: tokens.secondary, label: tokens.foreground }
+    : { background: tokens.primary, label: tokens.primaryForeground };
 }
 
 function Choice({
@@ -142,68 +164,41 @@ function Choice({
   onPress,
   mark,
   fill,
-  style,
+  colors,
 }: {
   label: string;
   disabled?: boolean;
   onPress: () => void;
   mark: ReactNode;
   fill?: boolean;
-  style: { backgroundColor: string; borderColor: string; color: string };
+  colors: ChoiceColors;
 }) {
   return (
-    <Pressable
+    <PressableScale
       accessibilityRole="button"
+      accessibilityState={disabled ? { disabled } : undefined}
       disabled={disabled}
       onPress={onPress}
-      style={dimOnPress({
+      style={{
+        ...shape.button,
         flex: fill ? undefined : 1,
         alignSelf: fill ? "stretch" : undefined,
-        minHeight: 48,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: style.borderColor,
-        backgroundColor: style.backgroundColor,
+        backgroundColor: colors.background,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
-        gap: 8,
-        paddingHorizontal: 16,
+        gap: 10,
+        paddingHorizontal: 22,
         opacity: disabled ? 0.45 : 1,
-      })}
+      }}
     >
       {mark}
-      <Text numberOfLines={1} style={{ color: style.color, fontSize: 16, fontWeight: "600" }}>
+      <Text
+        numberOfLines={1}
+        style={{ ...typeScale.cardTitle, flexShrink: 1, color: colors.label }}
+      >
         {label}
       </Text>
-    </Pressable>
-  );
-}
-
-function KeyMark({ color }: { color: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4M21 2l-9.6 9.6"
-        stroke={color}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <Path d="M7.5 21a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11Z" stroke={color} strokeWidth="1.8" />
-    </Svg>
-  );
-}
-
-function MailMark({ color }: { color: string }) {
-  return (
-    <Svg width={20} height={20} viewBox="0 0 24 24" fill="none">
-      <Path
-        d="M4 7.2C4 6 5 5 6.2 5h11.6C19 5 20 6 20 7.2v9.6c0 1.2-1 2.2-2.2 2.2H6.2C5 19 4 18 4 16.8V7.2Z"
-        stroke={color}
-        strokeWidth="1.8"
-      />
-      <Path d="M4.6 7.4 12 13l7.4-5.6" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
-    </Svg>
+    </PressableScale>
   );
 }

@@ -55,10 +55,20 @@ function routineSchedule(routine: Routine, zone: string | undefined): string {
   return triggers && zone ? `${triggers} (${zone})` : triggers || zone || "";
 }
 
+const UTC_ALIASES = new Set(["utc", "etc/utc", "gmt", "etc/gmt", "z"]);
+
+/** Whether two zone names are the same zone, treating the spellings of UTC (as an emulator reports them) alike. */
+function sameZone(a: string, b: string | undefined): boolean {
+  return (
+    a === b ||
+    (b !== undefined && UTC_ALIASES.has(a.toLowerCase()) && UTC_ALIASES.has(b.toLowerCase()))
+  );
+}
+
 /** One line per trigger for a routine's detail; schedules name their zone when it isn't the device's. */
 export function routineTriggerRows(routine: Routine, deviceTimeZone: string | undefined): string[] {
   const labels = cronLabels(getActiveUiLocale());
-  const zone = routine.timezone === deviceTimeZone ? "" : ` (${routine.timezone})`;
+  const zone = sameZone(routine.timezone, deviceTimeZone) ? "" : ` (${routine.timezone})`;
   return [
     ...routine.crons.map((cron) => `${formatCron(cron, labels)}${zone}`),
     ...routineTriggerNames(routine),
@@ -66,13 +76,17 @@ export function routineTriggerRows(routine: Routine, deviceTimeZone: string | un
 }
 
 /**
- * A list row: the schedule, its zone only when it isn't the device's, "Paused" only when paused,
+ * A list row: the schedule, its zone only when it isn't the device's, "Schedule delayed" only
+ * for an active routine that is late (a paused one shows its off switch instead),
  * and its owner's name only when it is another member's.
  */
 export function routineRowDetail(routine: Routine, deviceTimeZone: string | undefined): string {
   return [
-    routineSchedule(routine, routine.timezone === deviceTimeZone ? undefined : routine.timezone),
-    routine.active ? (routine.scheduleDelayed ? t`Schedule delayed` : "") : t`Paused`,
+    routineSchedule(
+      routine,
+      sameZone(routine.timezone, deviceTimeZone) ? undefined : routine.timezone,
+    ),
+    routine.active && routine.scheduleDelayed ? t`Schedule delayed` : "",
     routine.runsAs && !routine.runsAs.isViewer ? routine.runsAs.name : "",
   ]
     .filter(Boolean)

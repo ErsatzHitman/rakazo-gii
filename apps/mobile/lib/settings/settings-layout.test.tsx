@@ -1,20 +1,15 @@
 // @vitest-environment jsdom
 
-import { HeaderBackButton } from "expo-router/react-navigation";
 import type { ReactElement, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { Platform } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SettingsLayout from "../../app/(settings)/_layout";
+import { GlassBackButton, GlassCloseButton } from "../../components/native/sheet-header";
 
 type HeaderItem = { label: string; onPress: () => void };
-type BackButtonProps = {
-  accessibilityLabel: string;
-  displayMode: string;
-  tintColor?: string;
-  onPress: () => void;
-};
+type BackButtonProps = { label: string; onPress: () => void };
 type ScreenOptions = (props: {
   navigation: { getState: () => { routes: { key: string }[] } };
   route: { key: string };
@@ -24,8 +19,9 @@ type ScreenOptions = (props: {
   headerLeft?: (props: { tintColor?: string }) => ReactElement<BackButtonProps>;
 };
 
-const { stack, sheet } = vi.hoisted(() => ({
+const { stack, sheet, controls } = vi.hoisted(() => ({
   stack: { screenOptions: undefined as ScreenOptions | undefined },
+  controls: { ios26: true },
   sheet: { canGoBack: vi.fn(), goBack: vi.fn(), dispatch: vi.fn() },
 }));
 
@@ -42,7 +38,11 @@ vi.mock("../../components/native/glass-title", () => ({
   floatingHeaderOptions: () => ({}),
   glassHeaderOptions: (title: string) => ({ title }),
 }));
-vi.mock("expo-router/react-navigation", () => ({ HeaderBackButton: () => null }));
+vi.mock("../../components/native/sheet-header", () => ({
+  GlassBackButton: () => null,
+  GlassCloseButton: () => null,
+}));
+vi.mock("../native/native-controls", () => ({ iosAtLeast: () => controls.ios26 }));
 vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
 
 function headerOptions(page: string, pages: string[]) {
@@ -60,6 +60,7 @@ describe("settings sheet header", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     Platform.OS = "ios";
+    controls.ios26 = true;
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const root = createRoot(document.createElement("div"));
     await act(async () => root.render(<SettingsLayout />));
@@ -86,40 +87,51 @@ describe("settings sheet header", () => {
     expect(sheet.dispatch).toHaveBeenCalledWith({ type: "REPLACE", payload: { name: "index" } });
   });
 
-  it("shows an Android back arrow from the inbox that dismisses through the parent", () => {
-    Platform.OS = "android";
+  it("closes the sheet with a glass close circle before iOS 26", () => {
+    controls.ios26 = false;
     sheet.canGoBack.mockReturnValue(true);
     const options = headerOptions("account", ["account"]);
-    const back = options.headerLeft!({ tintColor: "ink" });
+    const close = options.headerLeft!({});
+
+    expect(options.unstable_headerLeftItems).toBeUndefined();
+    expect(options.headerBackVisible).toBe(false);
+    expect(close.type).toBe(GlassCloseButton);
+    expect(close.props.label).toBe("Dismiss");
+    close.props.onPress();
+    expect(sheet.goBack).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows an Android back circle from the inbox that dismisses through the parent", () => {
+    Platform.OS = "android";
+    controls.ios26 = false;
+    sheet.canGoBack.mockReturnValue(true);
+    const options = headerOptions("account", ["account"]);
+    const back = options.headerLeft!({});
 
     expect(options.headerBackVisible).toBe(false);
-    expect(back.type).toBe(HeaderBackButton);
-    expect(back.props).toMatchObject({
-      accessibilityLabel: "Back",
-      displayMode: "minimal",
-      tintColor: "ink",
-    });
+    expect(back.type).toBe(GlassBackButton);
+    expect(back.props.label).toBe("Back");
     back.props.onPress();
     expect(sheet.goBack).toHaveBeenCalledTimes(1);
     expect(sheet.dispatch).not.toHaveBeenCalled();
   });
 
   it.each(["account", "change-password"])(
-    "shows an Android back arrow for a cold link to %s that returns Home",
+    "shows an Android back circle for a cold link to %s that returns Home",
     (page) => {
       Platform.OS = "android";
+      controls.ios26 = false;
       sheet.canGoBack.mockReturnValue(false);
       const back = headerOptions(page, [page]).headerLeft!({});
-      expect(back.type).toBe(HeaderBackButton);
-      expect(back.props.accessibilityLabel).toBe("Back");
-      expect(back.props.displayMode).toBe("minimal");
+      expect(back.type).toBe(GlassBackButton);
+      expect(back.props.label).toBe("Back");
       back.props.onPress();
       expect(sheet.goBack).not.toHaveBeenCalled();
       expect(sheet.dispatch).toHaveBeenCalledWith({ type: "REPLACE", payload: { name: "index" } });
     },
   );
 
-  it("leaves the nested Android page's native back button unchanged", () => {
+  it("leaves a nested Android page to the stack's default back circle", () => {
     Platform.OS = "android";
     const options = headerOptions("models", ["account", "models"]);
     expect(options.headerLeft).toBeUndefined();

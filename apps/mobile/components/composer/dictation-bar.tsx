@@ -1,13 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import type { ViewStyle } from "react-native";
-import { ActivityIndicator, Pressable, View } from "react-native";
-import { dimOnPress } from "../../lib/appearance/press";
+import { ActivityIndicator, View } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 import type { ComposerDictationStatus } from "../../lib/composer/composer-dictation";
 import { useMobileTokens } from "../../lib/native/native";
-import { GlassSurface } from "../native/glass-surface";
-import { NativeSymbol } from "../native/native-symbol";
+import { ComposerCircleButton } from "./composer-circle-button";
 
 const BAR_WIDTH = 3;
 const BAR_GAP = 3;
@@ -21,51 +19,46 @@ export function DictationBar({
   onLevel,
   onCancel,
   onStop,
-  pillStyle,
   children,
 }: {
   status: Exclude<ComposerDictationStatus, "idle">;
   onLevel: LevelSource;
   onCancel: () => void;
   onStop: () => void;
-  pillStyle: ViewStyle;
   children: ReactNode;
 }) {
   const tokens = useMobileTokens();
   const { t } = useLingui();
   const transcribing = status === "transcribing";
-  // The 44-point tap target iOS asks for around each circle.
-  const hitSlop = (44 - Number(pillStyle.width)) / 2;
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 8 }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t`Cancel dictation`}
-        hitSlop={hitSlop}
+    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4 }}>
+      <ComposerCircleButton
+        label={t`Cancel dictation`}
+        ios="xmark"
+        android="close"
+        glyphSize={15}
         onPress={onCancel}
-        style={dimOnPress()}
-      >
-        <GlassSurface style={pillStyle} fallbackStyle={{ backgroundColor: tokens.muted }}>
-          <NativeSymbol ios="xmark" android="close" size={15} color={tokens.foreground} />
-        </GlassSurface>
-      </Pressable>
+      />
       {transcribing ? <View style={{ flex: 1 }} /> : <DictationLevels onLevel={onLevel} />}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t`Stop dictating`}
-        disabled={transcribing}
-        hitSlop={hitSlop}
-        onPress={onStop}
-        style={dimOnPress()}
-      >
-        <GlassSurface style={pillStyle} fallbackStyle={{ backgroundColor: tokens.muted }}>
-          {transcribing ? (
-            <ActivityIndicator size="small" color={tokens.foreground} />
-          ) : (
-            <NativeSymbol ios="stop.fill" android="stop" size={13} color={tokens.foreground} />
-          )}
-        </GlassSurface>
-      </Pressable>
+      {transcribing ? (
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel={t`Transcribing…`}
+          accessibilityLiveRegion="polite"
+          style={{ ...shape.circleCompact, alignItems: "center", justifyContent: "center" }}
+        >
+          <ActivityIndicator size="small" color={tokens.mutedForeground} />
+        </View>
+      ) : (
+        <ComposerCircleButton
+          label={t`Stop dictating`}
+          ios="stop.fill"
+          android="stop"
+          glyphSize={13}
+          onPress={onStop}
+        />
+      )}
       {children}
     </View>
   );

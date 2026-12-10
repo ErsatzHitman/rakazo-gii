@@ -46,6 +46,8 @@ vi.mock("./ai-consent", () => ({
   aiDataDisclosure: (use: string) => `About ${use}`,
   promptAiConsent: mocks.prompt,
 }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../../components/ui/row-accessories", () => ({ RowIcon: () => null }));
 vi.mock("../../components/settings/settings-group", () => ({
   useStackedSettings: () => false,
   SettingsGroup: ({ children }: { children?: ReactNode }) => <section>{children}</section>,

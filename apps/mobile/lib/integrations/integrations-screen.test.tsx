@@ -109,7 +109,7 @@ vi.mock("../../components/native/native-symbol", () => ({
 }));
 vi.mock("../../components/ui/row-accessories", () => ({ Chevron: () => null }));
 vi.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock("../../components/ui/menu-picker", () => ({
   MenuPicker: ({
@@ -248,6 +248,7 @@ vi.mock("react-native", () => {
       createElement("img", { src: source.uri, onError }),
     StyleSheet: { create: (styles: unknown) => styles },
     useWindowDimensions: () => ({ width: 390 }),
+    I18nManager: { isRTL: false },
     Alert: { alert: vi.fn() },
     Linking: { openURL: vi.fn() },
   };
@@ -353,7 +354,7 @@ const listed = () => queryClient.getQueryData(rpcQuery("connections/list").query
 /** A connected app's row, which opens it. */
 const appRow = (name = "Example app") =>
   [...container.querySelectorAll("button")].find(
-    (entry) => entry.textContent === `${name}Connected`,
+    (entry) => entry.textContent === name || entry.textContent === `${name}Connected`,
   );
 const button = (label: string) =>
   [...container.querySelectorAll("button")].find((entry) => entry.textContent === label);
@@ -373,7 +374,7 @@ it("keeps Search visible and shows rows on a cold load until the first success",
   await act(async () => catalog.resolve([item]));
   await settle();
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
-  expect(container.textContent).toContain("Example appConnected");
+  expect(container.textContent).toContain("ConnectedExample app");
 });
 it("leads from an app that is also a chat app here to messaging", async () => {
   state.rpc.mockImplementation((proc: string) =>
@@ -391,25 +392,24 @@ it("leads from an app that is also a chat app here to messaging", async () => {
     button.textContent?.startsWith("Chat from"),
   );
   expect(links.map((link) => link.textContent)).toEqual(["Chat from Example app"]);
-  expect(container.textContent).toContain("Tools for your bot.");
   await act(async () => links[0]!.click());
   expect(state.push).toHaveBeenCalledWith("/messaging");
 });
 it("paints the cached list and Added state before replacing it in the background", async () => {
   cached([item], [account]);
   await render();
-  expect(container.textContent).toContain("Example appConnected");
+  expect(container.textContent).toContain("ConnectedExample app");
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
   await act(async () => catalog.resolve([{ ...item, name: "Refreshed app" }]));
   await settle();
-  expect(container.textContent).toContain("Refreshed appConnected");
+  expect(container.textContent).toContain("ConnectedRefreshed app");
 });
 it("keeps cached rows after a refresh failure and offers Retry", async () => {
   cached([item], [account]);
   await render();
   await act(async () => catalog.reject(new Error("Unavailable")));
   await settle();
-  expect(container.textContent).toContain("Example appConnected");
+  expect(container.textContent).toContain("ConnectedExample app");
   expect(button("Retry")).toBeDefined();
   state.rpc.mockImplementation((proc: string) =>
     Promise.resolve(
@@ -427,6 +427,36 @@ it("offers Retry on a cold failure without leaving a loading placeholder", async
   expect(container.textContent).toContain("Retry");
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
 });
+
+it("shows one retry when every first read fails and retries the integrations screen", async () => {
+  const offline = new Error("Could not reach the server");
+  state.rpc.mockRejectedValue(offline);
+  state.marketplace.mockRejectedValue(offline);
+  await render();
+
+  const retries = [...container.querySelectorAll("button")].filter(
+    (entry) => entry.textContent === "Retry",
+  );
+  expect(retries).toHaveLength(1);
+  expect(container.textContent?.match(/Could not reach the server/g)).toHaveLength(1);
+  expect(button("MCP server")).toBeDefined();
+  expect(button("Submit a plugin")).toBeDefined();
+
+  state.rpc.mockImplementation(async (proc: string) =>
+    proc === "connections/catalog" ? [item] : proc === "connections/list" ? [account] : [],
+  );
+  state.marketplace.mockResolvedValue({
+    entries: [],
+    unavailableRegistries: [],
+    skippedEntries: 0,
+  });
+  await act(async () => retries[0]?.click());
+  await settle();
+
+  expect(appRow()).toBeDefined();
+  expect(button("Retry")).toBeUndefined();
+});
+
 it("never shows an answer for a Space that is no longer selected", async () => {
   await render();
   state.space = "space-b";
@@ -738,7 +768,7 @@ it("shows a completed connection before refreshing", async () => {
   await act(async () => button("Connect")?.click());
   await settle();
   expect(queryClient.getQueryData(rpcQuery("connections/catalog").queryKey)).toEqual([item]);
-  expect(container.textContent).toContain("Example appConnected");
+  expect(container.textContent).toContain("ConnectedExample app");
   expect(container.textContent).toContain("Could not load integrations");
   expect(container.textContent).not.toContain("Could not connect");
 });
@@ -982,6 +1012,21 @@ const plugin = {
   skillCount: 1,
 };
 
+it("keeps available plugins visible when other integration reads fail", async () => {
+  state.rpc.mockRejectedValue(new Error("Could not reach the server"));
+  state.marketplace.mockResolvedValue({
+    entries: [plugin],
+    unavailableRegistries: ["registry"],
+    skippedEntries: 0,
+  });
+  await render();
+
+  expect(container.querySelector('[data-testid="plugin-section"]')?.textContent).toContain(
+    "Calcom",
+  );
+  expect(container.textContent).toContain("Some plugins could not be loaded.");
+});
+
 it("lists plugins by category, hides ones named like a managed app, and opens one", async () => {
   state.marketplace.mockResolvedValue({
     entries: [
@@ -1044,7 +1089,7 @@ it("opens a managed app's brand plugin as one page and keeps skill packs out", a
   });
 });
 
-it("lists a plugin connector under Apps, with its servers kept under the plugin", async () => {
+it("lists a plugin connector under Connected, with its servers kept under the plugin", async () => {
   state.marketplace.mockResolvedValue({
     entries: [plugin],
     unavailableRegistries: [],
@@ -1099,7 +1144,7 @@ it("lists a plugin connector under Apps, with its servers kept under the plugin"
   await settle();
   // An install from before parts could be chosen has both; its skills are listed in Skills.
   expect(container.querySelector('[data-testid="connected-apps"]')?.textContent).toBe(
-    "AppsExample appConnectedCCalcom1 connectorSign in",
+    "ConnectedExample appCCalcom1 connectorSign in",
   );
   expect(container.querySelector('[data-testid="connected-skills"]')).toBeNull();
   expect(container.querySelectorAll('[data-testid="registered-mcp-server"]')).toHaveLength(0);
@@ -1175,7 +1220,7 @@ it.each([
     await act(async () => catalog.resolve([item]));
     await settle();
     expect(container.querySelector('[data-testid="connected-apps"]')?.textContent).toBe(
-      `AppsExample appConnectedCCalcom1 connector${action}`,
+      `ConnectedExample appCCalcom1 connector${action}`,
     );
   },
 );
@@ -1715,11 +1760,11 @@ it("keeps an app open when its uninstall finishes on a later visit", async () =>
   expect(button("Back")).toBeDefined();
 });
 
-it("lists a connected app once, under Apps, until a search", async () => {
+it("lists a connected app once, under Connected, until a search", async () => {
   cached([item, { ...item, slug: "other", name: "Other app", connected: false }], [account]);
   await render();
   const apps = container.querySelector('[data-testid="connected-apps"]');
-  expect(apps?.textContent).toBe("AppsExample appConnected");
+  expect(apps?.textContent).toBe("ConnectedExample app");
   expect(container.textContent?.match(/Example app/g)).toHaveLength(1);
   expect(button("Connect")).toBeDefined();
   await searchFor("example");

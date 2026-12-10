@@ -71,6 +71,7 @@ vi.mock("expo-router", () => ({
 }));
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
 vi.mock("@rakazo/chat-ui/native", () => ({
+  PageIcon: () => null,
   useNativeLinkConfirm: () => (url: string) => host.opened.push(url),
 }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
@@ -91,6 +92,20 @@ vi.mock("../../components/native/native-action-button", () => ({
       },
       props.label,
     ),
+}));
+vi.mock("../../components/native/glass-icon-button", () => ({
+  GlassIconButton: (props: {
+    accessibilityLabel: string;
+    ios: string;
+    android: string;
+    onPress: () => void;
+  }) =>
+    createElement("button", {
+      type: "button",
+      "aria-label": props.accessibilityLabel,
+      "data-icon": `${props.ios} ${props.android}`,
+      onClick: props.onPress,
+    }),
 }));
 vi.mock("../../components/media/sandboxed-html-preview", () => ({
   SandboxedHtmlPreview: ({ html, onMessage }: { html: string; onMessage: typeof host.message }) => {
@@ -402,7 +417,7 @@ it("says a page that could not load in the user's words, with Try again unless i
   await act(async () => gone.root.unmount());
 });
 
-it("closes and shares the page with the native icon buttons", async () => {
+it("closes and shares the page with the glass icon buttons", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   host.went = [];
   const container = document.createElement("div");

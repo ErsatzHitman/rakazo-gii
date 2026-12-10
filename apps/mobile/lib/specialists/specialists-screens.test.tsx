@@ -13,6 +13,8 @@ vi.mock(
   () => import("../../components/ui/screen-state.test-support"),
 );
 
+vi.mock("../../components/ui/row-accessories", () => ({ RowTile: () => null }));
+
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   push: vi.fn(),
@@ -46,15 +48,18 @@ vi.mock("react-native", () => {
     FlatList: ({
       data,
       renderItem,
+      ListHeaderComponent,
       ListEmptyComponent,
     }: {
       data?: unknown[];
       renderItem: (info: { item: unknown }) => ReactNode;
+      ListHeaderComponent?: ReactNode;
       ListEmptyComponent?: ReactNode;
     }) =>
       createElement(
         "div",
         null,
+        ListHeaderComponent,
         data?.length
           ? data.map((item, index) => createElement("div", { key: index }, renderItem({ item })))
           : ListEmptyComponent,
@@ -64,6 +69,7 @@ vi.mock("react-native", () => {
     ScrollView: node("div"),
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
     Text: node("span"),
+    useWindowDimensions: () => ({ fontScale: 1 }),
     View: node("div"),
   };
 });
@@ -265,6 +271,22 @@ describe("specialists list", () => {
     expect(text()).toBe("OfflineRetry");
     await act(async () => container.querySelector("button")!.click());
     expect(text()).toContain("Researcher");
+  });
+
+  it("keeps loaded specialist rows accessible when a refresh fails", async () => {
+    await render(() => createElement(SpecialistsScreen));
+    mocks.rpc.mockRejectedValueOnce(new Error("Offline"));
+    await signal("specialists");
+
+    expect(text()).toContain("OfflineRetry");
+    const row = container.querySelector('button[aria-label^="Researcher"]');
+    expect(row?.getAttribute("aria-label")).toContain("Reading the second quote");
+    await act(async () =>
+      [...container.querySelectorAll("button")]
+        .find((button) => button.textContent === "Retry")
+        ?.click(),
+    );
+    expect(text()).not.toContain("Offline");
   });
 });
 

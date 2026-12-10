@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { PageVisibility } from "@rakazo/contracts";
 import { accountDisplay } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -12,6 +13,7 @@ import {
   SettingsInputRow,
   SettingsRow,
 } from "../components/settings/settings-group";
+import { RowIcon } from "../components/ui/row-accessories";
 import { SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { useMobileTokens } from "../lib/native/native";
@@ -61,7 +63,7 @@ export default function PageShareScreen() {
   if (page.isPending) {
     return (
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-        <SkeletonList rows={4} />
+        <SkeletonList rows={4} leading />
       </ScrollView>
     );
   }
@@ -112,9 +114,6 @@ export default function PageShareScreen() {
   ] as const;
   return (
     <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
-      <SettingsGroup>
-        <SettingsRow title={owner.label} value={t`Owner`} />
-      </SettingsGroup>
       <SettingsGroup label={t`Who can view`}>
         {options.map(({ value, title, ios, android, detail }) => (
           <SettingsRow
@@ -124,15 +123,14 @@ export default function PageShareScreen() {
             accessibilityRole="radio"
             accessibilityState={{ checked: shown === value }}
             disabled={save.pending}
-            leading={
-              <NativeSymbol ios={ios} android={android} size={18} color={tokens.foreground} />
-            }
+            leading={<RowIcon ios={ios} android={android} />}
             trailing={
               shown === value ? (
                 <NativeSymbol
                   ios="checkmark"
                   android="checkmark"
-                  size={16}
+                  size={17}
+                  weight="semibold"
                   color={tokens.foreground}
                 />
               ) : null
@@ -169,6 +167,7 @@ export default function PageShareScreen() {
           <SettingsRow
             key="add"
             title={t`Add`}
+            leading={<RowIcon ios="plus" android="add" />}
             disabled={!email.trim() || save.pending}
             onPress={() => save.run({ kind: "add", value: email.trim() })}
           />
@@ -178,6 +177,7 @@ export default function PageShareScreen() {
                 <SettingsRow
                   key={person.id}
                   title={person.email}
+                  leading={<RowIcon ios="person" android="person-outline" />}
                   disabled={save.pending}
                   onPress={() =>
                     Alert.alert(t`Remove access?`, person.email, [
@@ -194,7 +194,10 @@ export default function PageShareScreen() {
         </SettingsGroup>
       ) : null}
       {save.error || linkProblem || grantsError ? (
-        <Text accessibilityRole="alert" style={[styles.error, { color: tokens.destructive }]}>
+        <Text
+          accessibilityRole="alert"
+          style={[styles.error, typeScale.secondary, { color: tokens.destructive }]}
+        >
           {linkProblem ??
             (save.error && save.input?.kind === "visibility"
               ? t`Could not change who can view this page. Try again.`
@@ -208,11 +211,9 @@ export default function PageShareScreen() {
             key="copy"
             title={shown === "people" ? t`Copy review link` : t`Copy link`}
             leading={
-              <NativeSymbol
+              <RowIcon
                 ios={copied ? "checkmark" : "doc.on.doc"}
                 android={copied ? "checkmark" : "copy-outline"}
-                size={18}
-                color={tokens.foreground}
               />
             }
             onPress={() => {
@@ -229,14 +230,7 @@ export default function PageShareScreen() {
           <SettingsRow
             key="share"
             title={t`Share`}
-            leading={
-              <NativeSymbol
-                ios="square.and.arrow.up"
-                android="share-outline"
-                size={18}
-                color={tokens.foreground}
-              />
-            }
+            leading={<RowIcon ios="square.and.arrow.up" android="share-outline" />}
             onPress={() => {
               setLinkProblem(null);
               void Share.share(Platform.OS === "ios" ? { url: link } : { message: link }).catch(
@@ -248,14 +242,7 @@ export default function PageShareScreen() {
             <SettingsRow
               key="open"
               title={t`Open in browser`}
-              leading={
-                <NativeSymbol
-                  ios="arrow.up.right"
-                  android="open-outline"
-                  size={18}
-                  color={tokens.foreground}
-                />
-              }
+              leading={<RowIcon ios="arrow.up.right" android="open-outline" />}
               onPress={() => {
                 setLinkProblem(null);
                 void WebBrowser.openBrowserAsync(link).catch(() =>
@@ -266,12 +253,19 @@ export default function PageShareScreen() {
           ) : null}
         </SettingsGroup>
       ) : null}
+      <SettingsGroup>
+        <SettingsRow
+          title={owner.label}
+          value={t`Owner`}
+          leading={<RowIcon ios="person.crop.circle" android="person-circle-outline" />}
+        />
+      </SettingsGroup>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-  error: { paddingHorizontal: 16, fontSize: 13 },
+  content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+  error: { paddingHorizontal: 16 },
 });

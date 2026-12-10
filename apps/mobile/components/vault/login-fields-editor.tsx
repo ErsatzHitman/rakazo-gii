@@ -2,11 +2,13 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { LoginFieldInput } from "@rakazo/contracts";
 import { LOGIN_FIELD_LIMIT } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { useThemedStyles } from "../../lib/native/native";
 import { loginFieldTraits } from "../../lib/vault/secret-field-traits";
 import { NativeActionButton } from "../native/native-action-button";
@@ -185,13 +187,24 @@ export function LoginFieldsEditor({
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    group: { backgroundColor: tokens.muted, borderRadius: 13, overflow: "hidden" },
-    row: { flexDirection: "row", alignItems: "center", minHeight: 52, paddingHorizontal: 16 },
-    separated: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: tokens.border },
-    input: { flex: 1, minWidth: 0, paddingVertical: 16, color: tokens.foreground },
+    group: { ...shape.card, backgroundColor: tokens.card, overflow: "hidden" },
+    row: { flexDirection: "row", alignItems: "center", minHeight: 56, paddingHorizontal: 16 },
+    separated: {
+      // Doubled: iOS draws sheets scaled down slightly, where a one-pixel line can vanish.
+      borderBottomWidth: StyleSheet.hairlineWidth * 2,
+      borderBottomColor: tokens.border,
+    },
+    // No line height: Android draws a single-line field's text off centre with one.
+    input: {
+      flex: 1,
+      minWidth: 0,
+      paddingVertical: 16,
+      color: tokens.foreground,
+      fontSize: typeScale.body.fontSize,
+    },
     remove: { minWidth: 44, minHeight: 44, marginRight: -8 },
     reveal: { marginRight: -4, alignSelf: "center" },
-    switchLabel: { flex: 1, color: tokens.foreground, fontSize: 17 },
+    switchLabel: { flex: 1, ...typeScale.body, color: tokens.foreground },
     placeholder: { color: tokens.faintForeground },
   });
 }

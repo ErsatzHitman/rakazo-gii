@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { AccountSecurity } from "@rakazo/contracts";
 import { identityConfirmationProviders } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useRef, useState } from "react";
 import {
   Modal,
@@ -16,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { promptAccountDeletion } from "../../lib/account/delete-account-prompt";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { fieldFocusRing, shape } from "../../lib/appearance/shape";
 import {
   deleteAccount,
   fetchAccountSecurity,
@@ -47,6 +49,7 @@ export function useAccountDeletion({
   const [password, setPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldFocused, setFieldFocused] = useState(false);
   const busy = useRef(false);
   const disabled =
     pending ||
@@ -182,7 +185,9 @@ export function useAccountDeletion({
           keyboardShouldPersistTaps="handled"
           style={Platform.OS === "ios" ? styles.sheetScroll : styles.dialogScroll}
         >
-          <Text style={styles.dialogTitle}>{t`Delete your account?`}</Text>
+          <Text accessibilityRole="header" style={styles.dialogTitle}>
+            {t`Delete your account?`}
+          </Text>
           <Text style={styles.dialogBody}>
             {t`This permanently deletes your account, bots, conversations, memories, files, and saved connections. This cannot be undone.`}
           </Text>
@@ -221,6 +226,8 @@ export function useAccountDeletion({
               autoCorrect={false}
               autoFocus
               editable={!pending}
+              onFocus={() => setFieldFocused(true)}
+              onBlur={() => setFieldFocused(false)}
               onChangeText={(next) => {
                 setPassword(next);
                 setError(null);
@@ -228,7 +235,7 @@ export function useAccountDeletion({
               placeholder={security?.hasPassword ? t`Current password` : t`Deletion code`}
               placeholderTextColor={native.tertiaryLabel}
               secureTextEntry={security?.hasPassword}
-              style={styles.dialogInput}
+              style={[styles.dialogInput, fieldFocused && styles.dialogInputFocused]}
               textContentType={security?.hasPassword ? "password" : "oneTimeCode"}
               value={password}
             />
@@ -243,7 +250,8 @@ export function useAccountDeletion({
               label={t`Cancel`}
               disabled={pending}
               onPress={close}
-              prominence="plain"
+              prominence="secondary"
+              style={styles.dialogAction}
             />
             <NativeActionButton
               label={t`Delete`}
@@ -251,6 +259,7 @@ export function useAccountDeletion({
               onPress={() => void submit(password)}
               prominence="destructive"
               fill={false}
+              style={styles.dialogAction}
             />
           </View>
         </ScrollView>
@@ -261,7 +270,7 @@ export function useAccountDeletion({
   return { request, run, pending, error: open ? null : error, dialog };
 }
 
-const DIALOG_PADDING = 18;
+const DIALOG_PADDING = 24;
 
 function createStyles() {
   const tokens = mobileTokens();
@@ -269,7 +278,7 @@ function createStyles() {
     sheet: {
       flex: 1,
       paddingTop: 12,
-      backgroundColor: native.page,
+      backgroundColor: tokens.dialog,
     },
     sheetScroll: {
       flex: 1,
@@ -281,43 +290,47 @@ function createStyles() {
       backgroundColor: tokens.overlay,
     },
     dialogScroll: {
+      ...shape.dialog,
       flexGrow: 0,
       flexShrink: 1,
       maxHeight: "100%",
-      borderRadius: 14,
-      backgroundColor: native.page,
+      backgroundColor: tokens.dialog,
     },
     dialog: {
       padding: DIALOG_PADDING,
-      gap: 12,
+      gap: 14,
     },
     dialogTitle: {
-      color: native.label,
-      fontSize: 17,
-      fontWeight: "600",
+      ...typeScale.headline,
+      color: tokens.foreground,
     },
     dialogBody: {
-      color: native.secondaryLabel,
-      fontSize: 14,
-      lineHeight: 20,
+      ...typeScale.secondary,
+      color: tokens.mutedForeground,
     },
     dialogInput: {
-      height: 48,
-      borderRadius: 12,
-      backgroundColor: native.fill,
-      color: native.label,
-      paddingHorizontal: 14,
-      fontSize: 16,
+      ...shape.field,
+      // The ring's width is always held, so focusing never shifts the text.
+      borderWidth: fieldFocusRing,
+      borderColor: "transparent",
+      backgroundColor: tokens.card,
+      color: tokens.foreground,
+      paddingHorizontal: 16,
+      // No line height: Android draws a single-line field's text off centre with one.
+      fontSize: typeScale.body.fontSize,
+    },
+    dialogInputFocused: {
+      borderColor: tokens.foreground,
     },
     dialogError: {
+      ...typeScale.secondary,
       color: tokens.destructive,
-      fontSize: 14,
     },
     dialogActions: {
       flexDirection: "row",
-      justifyContent: "flex-end",
-      alignItems: "center",
       gap: 12,
+      marginTop: 4,
     },
+    dialogAction: { flex: 1, alignSelf: "stretch" },
   });
 }

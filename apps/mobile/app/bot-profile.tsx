@@ -1,28 +1,35 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { displayName } from "@rakazo/core";
+import { displayName, isRunWorking } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { useBotEmail, useBotEmailRows } from "../components/bots/bot-email";
+import { BotHalo } from "../components/bots/bot-halo";
 import { MorningBriefingGroup } from "../components/bots/morning-briefing";
 import { glassHeaderOptions } from "../components/native/glass-title";
-import { NativeActionButton } from "../components/native/native-action-button";
-import { NativeSymbol } from "../components/native/native-symbol";
 import {
   SettingsGroup,
   SettingsRow,
   SettingsSwitch,
   useStackedSettings,
 } from "../components/settings/settings-group";
+import { RowIcon } from "../components/ui/row-accessories";
+import { Reveal, useLoadedLate } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { mobileTokens } from "../lib/appearance/appearance";
 import { useNotifyOnFinish } from "../lib/bots/bot-setting";
 import { useSideInsets } from "../lib/layout/side-insets";
-import { native, useMobileTokens, useThemedStyles } from "../lib/native/native";
+import { native, useThemedStyles } from "../lib/native/native";
+import { useScreenHeader } from "../lib/navigation/screen-header";
 import { rpcQuery } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { useBotRoutines } from "../lib/routines/routine-store";
+
+/** The avatar at the top of the profile, staged on its halo. */
+const AVATAR_SIZE = 104;
 
 /** Keyed by the bot, so a switch saving for one bot never takes a tap meant for another. */
 export default function BotProfile() {
@@ -35,11 +42,11 @@ function BotProfileScreen() {
   const { t } = useLingui();
   const router = useRouter();
   const styles = useThemedStyles(createStyles);
-  const tokens = useMobileTokens();
   const stacked = useStackedSettings();
   const { botId = "", name: nameParam } = useLocalSearchParams<{ botId?: string; name?: string }>();
   // Read on focus too, so edits made in Chat settings or a routine show on return.
   const bot = useScreenQuery(rpcQuery("bots/get", { botId }), { enabled: Boolean(botId) }).data;
+  const avatarLate = useLoadedLate(Boolean(bot));
   const computerRead = useScreenQuery(rpcQuery("computer/status", { botId }), {
     enabled: Boolean(botId),
   });
@@ -47,11 +54,22 @@ function BotProfileScreen() {
   const computer =
     computerRead.isFetchedAfterMount && !computerRead.isError ? computerRead.data : null;
   const name = displayName(bot?.name ?? nameParam, t`Bot`);
+  const description = (bot?.description ?? "").trim();
+  const working = bot ? isRunWorking(bot.status) : false;
   const { routines } = useBotRoutines(botId);
   // The chat list's Silence notifications saves the same setting.
   const notify = useNotifyOnFinish(botId, bot?.notifyOnFinish ?? true, (error) =>
     Alert.alert(t`Could not update notifications`, errorText(error, t`Try again.`)),
   );
+
+  useScreenHeader({
+    action: {
+      label: t`Edit`,
+      icon: { ios: "pencil", android: "create-outline" },
+      prominence: "secondary",
+      onPress: () => router.push({ pathname: "/bot-settings", params: { botId } }),
+    },
+  });
 
   return (
     <ScrollView
@@ -62,31 +80,37 @@ function BotProfileScreen() {
       <Stack.Screen
         options={{
           ...glassHeaderOptions(name),
-          // The avatar and name below name the page; the bar title stays for the back menu.
-          ...(Platform.OS === "ios" ? { headerTitle: "" } : null),
+          // The hero names the page; the bar keeps the title only for the back menu.
+          headerTitle: "",
         }}
       />
-      <View style={styles.identity}>
-        {bot ? (
-          <BotAvatar
-            color={bot.color}
-            avatarSet={bot.avatarSet}
-            identity={bot.id}
-            size={96}
-            status={bot.status}
-          />
-        ) : (
-          <View style={styles.avatarSpace} />
-        )}
-        <Text accessibilityRole="header" style={styles.name}>
-          {name}
-        </Text>
-        <NativeActionButton
-          label={t`Edit`}
-          prominence="secondary"
-          style={styles.edit}
-          onPress={() => router.push({ pathname: "/bot-settings", params: { botId } })}
-        />
+      <View style={styles.hero}>
+        <BotHalo color={bot?.color} size={AVATAR_SIZE}>
+          {bot ? (
+            <Reveal when={avatarLate}>
+              <BotAvatar
+                color={bot.color}
+                avatarSet={bot.avatarSet}
+                identity={bot.id}
+                size={AVATAR_SIZE}
+                status={bot.status}
+              />
+            </Reveal>
+          ) : (
+            <View style={styles.avatarSpace} />
+          )}
+        </BotHalo>
+        <View style={styles.identity}>
+          <Text accessibilityRole="header" style={styles.name}>
+            {name}
+          </Text>
+          {bot ? (
+            <Text numberOfLines={2} style={styles.status}>
+              {description}
+            </Text>
+          ) : null}
+          {working ? <Text style={styles.working}>{t`Working`}</Text> : null}
+        </View>
       </View>
       <SettingsGroup>
         <SettingsRow
@@ -94,13 +118,7 @@ function BotProfileScreen() {
           accessibilityRole="button"
           chevron="right"
           title={t`Computer`}
-          leading={
-            <NativeSymbol
-              ios="desktopcomputer"
-              android="desktop-outline"
-              color={tokens.mutedForeground}
-            />
-          }
+          leading={<RowIcon ios="desktopcomputer" android="desktop-outline" />}
           value={
             computer?.state === "running"
               ? t`Running`
@@ -115,9 +133,7 @@ function BotProfileScreen() {
           accessibilityRole="button"
           chevron="right"
           title={t`Routines`}
-          leading={
-            <NativeSymbol ios="clock" android="time-outline" color={tokens.mutedForeground} />
-          }
+          leading={<RowIcon ios="clock" android="time-outline" />}
           // Counts the routines that are switched on; nothing until the first read lands.
           value={
             routines
@@ -131,13 +147,7 @@ function BotProfileScreen() {
           accessibilityRole="button"
           chevron="right"
           title={t`Pages`}
-          leading={
-            <NativeSymbol
-              ios="doc.richtext"
-              android="document-text-outline"
-              color={tokens.mutedForeground}
-            />
-          }
+          leading={<RowIcon ios="doc.richtext" android="document-text-outline" />}
           onPress={() => router.push({ pathname: "/pages", params: { botId } })}
         />
         <SettingsRow
@@ -145,9 +155,7 @@ function BotProfileScreen() {
           accessibilityRole="button"
           chevron="right"
           title={t`Artifacts`}
-          leading={
-            <NativeSymbol ios="folder" android="folder-outline" color={tokens.mutedForeground} />
-          }
+          leading={<RowIcon ios="folder" android="folder-outline" />}
           onPress={() => router.push({ pathname: "/artifacts", params: { botId } })}
         />
         {bot?.meetingsEnabled ? (
@@ -156,45 +164,51 @@ function BotProfileScreen() {
             accessibilityRole="button"
             chevron="right"
             title={t`Meetings`}
-            leading={
-              <NativeSymbol ios="video" android="videocam-outline" color={tokens.mutedForeground} />
-            }
+            leading={<RowIcon ios="video" android="videocam-outline" />}
             onPress={() => router.push({ pathname: "/meetings", params: { botId } })}
           />
         ) : null}
       </SettingsGroup>
-      <MorningBriefingGroup botId={botId} />
-      <BotEmailGroup botId={botId} botName={name} />
-      {bot ? (
-        <SettingsGroup footer={t`Get notified when this Bot finishes or needs input`}>
+      <MorningBriefingGroup botId={botId}>
+        {bot ? (
           <SettingsSwitch
             key="notifications"
             label={t`Notifications`}
+            leading={<RowIcon ios="bell" android="notifications-outline" />}
             value={notify.value}
             onChange={notify.set}
           />
-        </SettingsGroup>
-      ) : null}
+        ) : null}
+      </MorningBriefingGroup>
+      <BotEmailGroup botId={botId} botName={name} />
     </ScrollView>
   );
 }
 
 function createStyles() {
+  const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40, gap: 24 },
     compactContent: { paddingHorizontal: 8 },
-    identity: { alignItems: "center", gap: 8 },
-    edit: { alignSelf: "center", marginTop: 4 },
-    avatarSpace: { width: 96, height: 96 },
-    name: { color: native.label, fontSize: 22, fontWeight: "600", textAlign: "center" },
+    hero: { alignItems: "center", paddingBottom: 8 },
+    avatarSpace: { width: AVATAR_SIZE, height: AVATAR_SIZE },
+    identity: { alignItems: "center", gap: 6, marginTop: 8, paddingHorizontal: 24 },
+    name: { ...typeScale.title, color: tokens.foreground, textAlign: "center" },
+    status: {
+      ...typeScale.secondary,
+      color: native.secondaryLabel,
+      textAlign: "center",
+      maxWidth: 280,
+      minHeight: 20,
+    },
+    working: { ...typeScale.caption, fontWeight: "500", color: tokens.statusWorking },
   });
 }
 
 /** The bot's address; on a server that receives email, offered until claimed. */
 function BotEmailGroup({ botId, botName }: { botId: string; botName: string }) {
   const { t } = useLingui();
-  const tokens = useMobileTokens();
   const email = useBotEmail(botId);
   const rows = useBotEmailRows({ botId, botName, email });
   const [claiming, setClaiming] = useState(false);
@@ -208,13 +222,7 @@ function BotEmailGroup({ botId, botName }: { botId: string; botName: string }) {
               key="offer"
               accessibilityRole="button"
               title={t`Get an email address`}
-              leading={
-                <NativeSymbol
-                  ios="envelope"
-                  android="mail-outline"
-                  color={tokens.mutedForeground}
-                />
-              }
+              leading={<RowIcon ios="envelope" android="mail-outline" />}
               onPress={() => setClaiming(true)}
             />,
           ]}

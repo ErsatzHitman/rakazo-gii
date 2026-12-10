@@ -13,6 +13,7 @@ import {
   pluginInstallScope,
   selectPluginInstall,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import {
   Redirect,
@@ -28,7 +29,11 @@ import { PluginIcon } from "../../components/integrations/plugin-icon";
 import { SkillSymbol } from "../../components/integrations/skill-symbol";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
-import { SettingsGroup, SettingsSwitch } from "../../components/settings/settings-group";
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSwitch,
+} from "../../components/settings/settings-group";
 import {
   reachesOtherSpaces,
   SpaceAvailabilityPicker,
@@ -39,6 +44,7 @@ import { useLiveStream } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { loadChiefId } from "../../lib/chief/chief-id";
 import { signInToMcpServer } from "../../lib/integrations/mcp-oauth";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
@@ -338,32 +344,12 @@ function PluginScreen() {
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
       >
-        <View style={styles.hero}>
-          <PluginIcon logo={params.logo} name={params.name} site={params.site} size={56} />
-          <View style={styles.grow}>
-            <Text numberOfLines={2} style={styles.name}>
-              {params.name}
-            </Text>
-            {source ? (
-              <Pressable
-                accessibilityRole="link"
-                hitSlop={8}
-                onPress={() => void openExternalUrl(source)}
-                style={dimOnPress(styles.sourceLink)}
-              >
-                <Text style={styles.secondary}>{t`View source`}</Text>
-                <NativeSymbol
-                  android="open-outline"
-                  color={native.secondaryLabel}
-                  ios="arrow.up.right"
-                  size={12}
-                />
-              </Pressable>
-            ) : null}
+        {description ? (
+          <View style={styles.hero}>
+            <PluginIcon logo={params.logo} name={params.name} site={params.site} size={56} />
+            <Text style={styles.description}>{description}</Text>
           </View>
-        </View>
-
-        {description ? <Text style={styles.description}>{description}</Text> : null}
+        ) : null}
         {!managed && canShare && !params.installId ? (
           <SettingsGroup>
             <SettingsSwitch
@@ -390,7 +376,9 @@ function PluginScreen() {
           <ErrorState message={error} onRetry={retryPreview} inline />
         ) : error ? (
           <View style={styles.errorRow}>
-            <Text style={styles.error}>{error}</Text>
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
             {retryable ? (
               <NativeActionButton
                 fill={false}
@@ -406,9 +394,7 @@ function PluginScreen() {
 
         {!skillsOnly && (managed || connectorCount) ? (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              {t`Apps`} <Text style={styles.count}>{managed ? 1 : connectorCount}</Text>
-            </Text>
+            <Text accessibilityRole="header" style={styles.sectionTitle}>{t`Apps`}</Text>
             <View style={styles.card}>
               {managed ? (
                 <View style={[styles.item, styles.itemRow]}>
@@ -500,7 +486,7 @@ function PluginScreen() {
         {skills.length ? (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>
+              <Text accessibilityRole="header" style={styles.sectionTitle}>
                 {t`Skills`} <Text style={styles.count}>{skills.length}</Text>
               </Text>
               {skillPack || readOnly ? null : (
@@ -561,6 +547,23 @@ function PluginScreen() {
         {notAdded.length ? (
           <Text style={styles.secondary}>{t`Not added: ${ph({ list: notAdded.join(", ") })}`}</Text>
         ) : null}
+        {source ? (
+          <SettingsGroup>
+            <SettingsRow
+              accessibilityRole="link"
+              onPress={() => void openExternalUrl(source)}
+              title={t`View source`}
+              trailing={
+                <NativeSymbol
+                  android="open-outline"
+                  color={native.secondaryLabel}
+                  ios="arrow.up.right"
+                  size={16}
+                />
+              }
+            />
+          </SettingsGroup>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -592,33 +595,41 @@ function createStyles() {
     content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 20 },
     hero: { flexDirection: "row", alignItems: "center", gap: 14 },
     grow: { flex: 1, gap: 3, minWidth: 0 },
-    name: { color: native.label, fontSize: 22, fontWeight: "600" },
-    sourceLink: { flexDirection: "row", alignItems: "center", gap: 4, alignSelf: "flex-start" },
-    description: { color: native.secondaryLabel, fontSize: 15, lineHeight: 21 },
+    description: { flex: 1, color: native.label, ...typeScale.secondary },
     section: { gap: 8 },
-    sectionTitle: { color: native.label, fontSize: 15, fontWeight: "600", paddingHorizontal: 4 },
+    sectionTitle: {
+      color: native.label,
+      ...typeScale.label,
+      paddingHorizontal: shape.row.paddingHorizontal,
+    },
     sectionHeader: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
       gap: 12,
     },
     count: { color: native.secondaryLabel, fontWeight: "400" },
-    card: { borderRadius: 14, backgroundColor: native.fill, overflow: "hidden" },
-    item: { paddingHorizontal: 14, paddingVertical: 12, gap: 10 },
+    card: { ...shape.card, backgroundColor: native.groupedCell, overflow: "hidden" },
+    item: {
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingVertical: 12,
+      gap: 10,
+      minHeight: 44,
+    },
     itemRow: { flexDirection: "row", alignItems: "center", gap: 12 },
     itemActions: {
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "center",
       gap: 8,
-      paddingLeft: 27,
+      paddingStart: 27,
     },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: native.separator },
-    title: { color: native.label, fontSize: 15, fontWeight: "500" },
-    secondary: { color: native.secondaryLabel, fontSize: 13 },
-    more: { color: native.label, fontSize: 14, textAlign: "right" },
+    title: { color: native.label, ...typeScale.cardTitle },
+    secondary: { color: native.label, ...typeScale.footnote },
+    more: { color: native.label, ...typeScale.secondary, textAlign: "right" },
     errorRow: { gap: 8 },
-    error: { color: tokens.destructive, fontSize: 14 },
+    error: { color: tokens.destructive, ...typeScale.secondary },
   });
 }

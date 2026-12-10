@@ -2,20 +2,29 @@ import { useLingui } from "@lingui/react/macro";
 import type { AccountChatPreferencesPatch } from "@rakazo/contracts";
 import { APP_LOCALE_LABELS } from "@rakazo/core";
 import { appIconLabel } from "@rakazo/i18n/app-icon";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as Notifications from "expo-notifications";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { Alert, AppState, Platform, ScrollView, Text, View } from "react-native";
+import type { ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Alert, AppState, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supportsComposerHardwareEnter } from "../../components/composer/composer-keyboard";
 import { NativeSegmentedControl } from "../../components/native/native-segmented-control";
 import {
+  COMPACT_GAP,
+  COMPACT_INSET,
+  LEADING_COLUMN,
+  LeadingWidthContext,
+  ROW_GAP,
+} from "../../components/settings/leading-width";
+import {
   SettingsGroup,
-  SettingsLabel,
   SettingsRow,
   SettingsSwitch,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { currentApiBase, selectedSpaceId } from "../../lib/api/api";
 import type { MobileMe } from "../../lib/api/mobile-types";
 import { useLiveStream } from "../../lib/api/roster-signals";
@@ -26,6 +35,7 @@ import {
   getCachedAppearancePreference,
   setAppearancePreference,
 } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import {
   setComposerEnterToSendPreference,
   useComposerHardwareEnterPreference,
@@ -43,7 +53,7 @@ import {
   setHapticsEnabled,
   subscribeHaptics,
 } from "../../lib/native/haptics";
-import { useThemedStyles } from "../../lib/native/native";
+import { native, useThemedStyles } from "../../lib/native/native";
 import type { LiveNotificationSettings } from "../../lib/notifications/live-notifications";
 import {
   canPostPromotedNotifications,
@@ -72,6 +82,42 @@ import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
 import { createSettingsPageStyles } from "../../lib/settings/settings-page-styles";
 
 let hapticsSaveVersion = 0;
+
+/** A title with its segmented control on its own full-width line, so every option keeps its room. */
+function SegmentedRow({
+  title,
+  leading,
+  children,
+}: {
+  title: string;
+  leading: ReactNode;
+  children: ReactNode;
+}) {
+  const styles = useThemedStyles(createSegmentedRowStyles);
+  const stacked = useStackedSettings();
+  const leadingWidth = useContext(LeadingWidthContext);
+  return (
+    <View style={[styles.row, stacked && styles.compactRow]}>
+      <View style={[styles.heading, stacked && styles.compactHeading]}>
+        <View style={[styles.leading, { minWidth: leadingWidth }]}>{leading}</View>
+        <Text style={styles.title}>{title}</Text>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function createSegmentedRowStyles() {
+  return StyleSheet.create({
+    row: { ...shape.row, paddingVertical: 12, gap: 10, justifyContent: "center" },
+    // Same leading column, gap and compact insets as SettingsRow, so the title lines up down the page.
+    compactRow: { paddingHorizontal: COMPACT_INSET },
+    heading: { flexDirection: "row", alignItems: "center", gap: ROW_GAP },
+    compactHeading: { gap: COMPACT_GAP },
+    leading: { minWidth: LEADING_COLUMN, alignItems: "center", justifyContent: "center" },
+    title: { color: native.label, flexShrink: 1, ...typeScale.body },
+  });
+}
 
 export default function General() {
   const sideInsets = useSideInsets();
@@ -225,7 +271,9 @@ export default function General() {
   const soundSwitch =
     me?.chatPreferences?.notificationSounds === undefined ? null : (
       <SettingsSwitch
-        label={t`Sound for alerts that need attention`}
+        label={t`Alert sound`}
+        accessibilityLabel={t`Sound for alerts that need attention`}
+        leading={<RowIcon ios="speaker.wave.2" android="volume-high-outline" />}
         value={me.chatPreferences.notificationSounds}
         disabled={chatSaveDisabled}
         onChange={(notificationSounds) => chatSave.run({ notificationSounds })}
@@ -243,35 +291,40 @@ export default function General() {
         contentContainerStyle={[styles.content, stacked && styles.compactContent]}
         contentInsetAdjustmentBehavior="automatic"
       >
-        <View accessibilityLabel={t`Appearance`} style={styles.section}>
-          <SettingsLabel>{t`Appearance`}</SettingsLabel>
-          <NativeSegmentedControl
-            accessibilityLabel={t`Appearance`}
-            onChange={(value) => void setAppearancePreference(value)}
-            options={[
-              { value: "system", label: t`System` },
-              { value: "light", label: t`Light` },
-              { value: "dark", label: t`Dark` },
-            ]}
-            value={appearance}
-          />
-        </View>
-
-        {me ? (
-          <View accessibilityLabel={t`Bot style`} style={styles.section}>
-            <SettingsLabel>{t`Bot style`}</SettingsLabel>
+        <SettingsGroup>
+          <SegmentedRow
+            title={t`Appearance`}
+            leading={<RowIcon ios="circle.lefthalf.filled" android="contrast-outline" />}
+          >
             <NativeSegmentedControl
-              accessibilityLabel={t`Bot style`}
-              disabled={botStyle.pending}
-              onChange={updateBotStyle}
+              accessibilityLabel={t`Appearance`}
+              onChange={(value) => void setAppearancePreference(value)}
               options={[
-                { value: "organic", label: t`Original` },
-                { value: "rakazo", label: t`Rakazo` },
+                { value: "system", label: t`System` },
+                { value: "light", label: t`Light` },
+                { value: "dark", label: t`Dark` },
               ]}
-              value={(botStyle.pending ? botStyle.input : me.botAvatarSet) ?? ""}
+              value={appearance}
             />
-          </View>
-        ) : null}
+          </SegmentedRow>
+          {me ? (
+            <SegmentedRow
+              title={t`Bot style`}
+              leading={<RowIcon ios="face.smiling" android="happy-outline" />}
+            >
+              <NativeSegmentedControl
+                accessibilityLabel={t`Bot style`}
+                disabled={botStyle.pending}
+                onChange={updateBotStyle}
+                options={[
+                  { value: "organic", label: t`Original` },
+                  { value: "rakazo", label: t`Rakazo` },
+                ]}
+                value={(botStyle.pending ? botStyle.input : me.botAvatarSet) ?? ""}
+              />
+            </SegmentedRow>
+          ) : null}
+        </SettingsGroup>
 
         <SettingsGroup>
           <SettingsRow
@@ -279,6 +332,7 @@ export default function General() {
             accessibilityLabel={t`Language`}
             accessibilityValue={{ text: APP_LOCALE_LABELS[locale] }}
             chevron="right"
+            leading={<RowIcon ios="globe" android="globe-outline" />}
             onPress={() => router.push("/language")}
             title={t`Language`}
             value={APP_LOCALE_LABELS[locale]}
@@ -289,83 +343,101 @@ export default function General() {
               accessibilityLabel={t`App icon`}
               accessibilityValue={{ text: appIconLabel(appIcon.icon) }}
               chevron="right"
+              leading={<RowIcon ios="app.badge" android="apps-outline" />}
               onPress={() => router.push("/app-icon")}
               title={t`App icon`}
               value={appIconLabel(appIcon.icon)}
             />
           ) : null}
-          <SettingsSwitch label={t`Haptics`} value={hapticsEnabled} onChange={updateHaptics} />
+          <SettingsSwitch
+            label={t`Haptics`}
+            leading={
+              <RowIcon ios="iphone.radiowaves.left.and.right" android="phone-portrait-outline" />
+            }
+            value={hapticsEnabled}
+            onChange={updateHaptics}
+          />
         </SettingsGroup>
 
         {Platform.OS === "android" ? (
-          <SettingsGroup accessibilityLabel={t`Notifications`} label={t`Notifications`}>
-            {notificationPermission === "denied" ? (
+          <View>
+            <SettingsGroup accessibilityLabel={t`Notifications`} label={t`Notifications`}>
+              {notificationPermission === "denied" ? (
+                <SettingsRow
+                  accessibilityRole="button"
+                  chevron="right"
+                  detail={t`Blocked in Android settings`}
+                  leading={<RowIcon ios="bell.slash" android="notifications-off-outline" />}
+                  onPress={() => void openLiveNotificationSettings()}
+                  title={t`Allow notifications`}
+                />
+              ) : null}
+              <SettingsSwitch
+                label={t`Live working status`}
+                leading={<RowIcon ios="dot.radiowaves.left.and.right" android="pulse-outline" />}
+                value={notifications.liveConnection}
+                disabled={!notificationsReady}
+                onChange={(liveConnection) =>
+                  void updateNotifications({ ...notifications, liveConnection })
+                }
+              />
+              <SettingsSwitch
+                label={t`Agent messages`}
+                leading={<RowIcon ios="bubble.left" android="chatbubble-outline" />}
+                detail={t`Replies and completed work`}
+                value={notifications.messages}
+                disabled={!notificationsReady}
+                onChange={(messages) => void updateNotifications({ ...notifications, messages })}
+              />
+              <SettingsSwitch
+                label={t`Scheduled tasks`}
+                leading={<RowIcon ios="clock" android="time-outline" />}
+                value={notifications.scheduledTasks}
+                disabled={!notificationsReady}
+                onChange={(scheduledTasks) =>
+                  void updateNotifications({ ...notifications, scheduledTasks })
+                }
+              />
+              <SettingsSwitch
+                label={t`Needs attention`}
+                leading={<RowIcon ios="exclamationmark.bubble" android="alert-circle-outline" />}
+                detail={t`Questions, approvals, takeover`}
+                value={notifications.needsAttention}
+                disabled={!notificationsReady}
+                onChange={(needsAttention) =>
+                  void updateNotifications({ ...notifications, needsAttention })
+                }
+              />
+              {soundSwitch}
+              {hasLiveUpdateSettings() ? (
+                <SettingsRow
+                  accessibilityRole="button"
+                  chevron="right"
+                  leading={<RowIcon ios="bolt" android="flash-outline" />}
+                  onPress={() => void openPromotedNotificationSettings()}
+                  title={t`Live update settings`}
+                />
+              ) : null}
               <SettingsRow
                 accessibilityRole="button"
                 chevron="right"
-                detail={t`Android blocked notifications.`}
+                leading={<RowIcon ios="bell" android="notifications-outline" />}
                 onPress={() => void openLiveNotificationSettings()}
-                title={t`Notifications`}
+                title={t`Notification settings`}
               />
-            ) : null}
-            <SettingsSwitch
-              label={t`Live working status`}
-              value={notifications.liveConnection}
-              disabled={!notificationsReady}
-              onChange={(liveConnection) =>
-                void updateNotifications({ ...notifications, liveConnection })
-              }
-            />
-            <SettingsSwitch
-              label={t`Agent messages`}
-              detail={t`Replies and completed work`}
-              value={notifications.messages}
-              disabled={!notificationsReady}
-              onChange={(messages) => void updateNotifications({ ...notifications, messages })}
-            />
-            <SettingsSwitch
-              label={t`Scheduled tasks`}
-              value={notifications.scheduledTasks}
-              disabled={!notificationsReady}
-              onChange={(scheduledTasks) =>
-                void updateNotifications({ ...notifications, scheduledTasks })
-              }
-            />
-            <SettingsSwitch
-              label={t`Needs attention`}
-              detail={t`Questions, approvals, takeover`}
-              value={notifications.needsAttention}
-              disabled={!notificationsReady}
-              onChange={(needsAttention) =>
-                void updateNotifications({ ...notifications, needsAttention })
-              }
-            />
-            {soundSwitch}
-            {hasLiveUpdateSettings() ? (
-              <SettingsRow
-                accessibilityRole="button"
-                chevron="right"
-                onPress={() => void openPromotedNotificationSettings()}
-                title={t`Live update settings`}
-              />
-            ) : null}
-            <SettingsRow
-              accessibilityRole="button"
-              chevron="right"
-              onPress={() => void openLiveNotificationSettings()}
-              title={t`Notification settings`}
-            />
+            </SettingsGroup>
             {notificationError ? <Text style={styles.error}>{notificationError}</Text> : null}
-          </SettingsGroup>
+          </View>
         ) : soundSwitch ? (
           <SettingsGroup accessibilityLabel={t`Notifications`} label={t`Notifications`}>
             {soundSwitch}
           </SettingsGroup>
         ) : null}
 
-        <SettingsGroup>
+        <SettingsGroup label={t`Chat`}>
           <SettingsSwitch
             label={t`Stream replies`}
+            leading={<RowIcon ios="text.append" android="reader-outline" />}
             value={me?.chatPreferences?.streamReplies ?? deviceStreamReplies}
             disabled={chatSaveDisabled}
             onChange={(checked) => {
@@ -375,6 +447,7 @@ export default function General() {
           />
           <SettingsSwitch
             label={t`Model picker in chat`}
+            leading={<RowIcon ios="cpu" android="hardware-chip-outline" />}
             value={me?.chatPreferences?.composerModelPicker ?? deviceModelPicker}
             disabled={chatSaveDisabled}
             onChange={(checked) => {
@@ -386,18 +459,24 @@ export default function General() {
             <SettingsSwitch
               label={t`Send with Enter`}
               detail={t`Hardware keyboard`}
+              leading={<RowIcon ios="keyboard" android="keypad-outline" />}
               value={enterToSend}
               onChange={(checked) => void setComposerEnterToSendPreference(checked)}
             />
           ) : null}
           <SettingsSwitch
             label={t`Load web images automatically`}
+            leading={<RowIcon ios="photo" android="image-outline" />}
             value={loadRemoteImages}
             onChange={(checked) => void setRemoteImagesPreference(checked ? "on" : "off")}
           />
+        </SettingsGroup>
+
+        <SettingsGroup>
           <SettingsRow
             accessibilityRole="button"
             chevron="right"
+            leading={<RowIcon ios="hand.raised" android="hand-left-outline" />}
             onPress={() => router.push("/ai-data-sharing")}
             title={t`AI data sharing`}
           />

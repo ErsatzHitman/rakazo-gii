@@ -3,8 +3,8 @@ import type { useListSearch } from "@rakazo/chat-ui/hooks";
 import type { ModelApiProtocol, ModelHeaderRow } from "@rakazo/contracts";
 import { isUnlistedCompatibleModel, toggleEnabledModelId } from "@rakazo/core";
 import type { Dispatch, ReactNode, SetStateAction } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
-import { native, useThemedStyles } from "../../lib/native/native";
+import { Pressable, Text, View } from "react-native";
+import { useThemedStyles } from "../../lib/native/native";
 import { HeaderRowsEditor } from "../integrations/header-rows-editor";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSwitch } from "../native/native-switch";
@@ -14,6 +14,7 @@ import { MenuPickerMenu } from "../ui/menu-picker";
 import { Checkmark } from "../ui/row-accessories";
 import { DisclosureRow } from "./model-connection-fields";
 import { createModelsStyles } from "./model-connection-styles";
+import { ModelTextField } from "./model-text-field";
 
 type CompatibleEndpointFormProps = {
   busy: boolean;
@@ -85,15 +86,15 @@ export function CompatibleEndpointForm({
       {hasPreset ? null : (
         <>
           <Text style={styles.sectionTitle}>{t`Server URL`}</Text>
-          <TextInput
+          <ModelTextField
             accessibilityLabel={t`OpenAI-compatible server URL`}
             autoCapitalize="none"
             autoCorrect={false}
             editable={!busy}
+            inputMode="url"
+            keyboardType="url"
             onChangeText={onChangeBaseUrl}
             placeholder={t`http://127.0.0.1:8000/v1`}
-            placeholderTextColor={native.tertiaryLabel}
-            style={styles.keyInput}
             value={baseUrl}
           />
         </>
@@ -102,7 +103,7 @@ export function CompatibleEndpointForm({
       {compatibleRows.length ? (
         <DisclosureRow label={t`Model`} expanded={showModelPicker} onPress={onToggleModelPicker} />
       ) : (
-        <Text style={[styles.sectionTitle, { marginTop: 12 }]}>{t`Model`}</Text>
+        <Text style={styles.sectionTitle}>{t`Model`}</Text>
       )}
       {compatibleRows.includes(modelId) && !showModelPicker ? (
         <Text style={styles.secondary}>{modelId}</Text>
@@ -112,10 +113,10 @@ export function CompatibleEndpointForm({
       ) : null}
       {showModelPicker && compatibleRows.length ? (
         <View style={styles.card}>
-          {search.visible.map((entry) => (
+          {search.visible.map((entry, index) => (
             // The switch sits beside the radio, not inside it: an accessible
             // Pressable would merge it into the row and hide it from VoiceOver.
-            <View key={entry} style={styles.modelRow}>
+            <View key={entry} style={[styles.modelRow, index > 0 && styles.modelRowDivider]}>
               <Pressable
                 accessibilityRole="radio"
                 accessibilityState={{ selected: entry === modelId }}
@@ -151,6 +152,7 @@ export function CompatibleEndpointForm({
               onPress={() => onSelectModel("")}
               style={({ pressed }) => [
                 styles.modelRow,
+                search.visible.length > 0 && styles.modelRowDivider,
                 probing && styles.disabled,
                 pressed && styles.pressed,
               ]}
@@ -162,15 +164,13 @@ export function CompatibleEndpointForm({
       ) : null}
       {compatibleRows.includes(modelId) ? null : (
         <>
-          <TextInput
+          <ModelTextField
             accessibilityLabel={t`Model id`}
             autoCapitalize="none"
             autoCorrect={false}
             editable={!busy && !probing}
             onChangeText={onSelectModel}
             placeholder={t`exact-model-id`}
-            placeholderTextColor={native.tertiaryLabel}
-            style={styles.keyInput}
             value={modelId}
           />
           {probeModels.length ? (
@@ -179,7 +179,7 @@ export function CompatibleEndpointForm({
               onPress={() => {
                 onSelectModel(probeModels[0] ?? "");
               }}
-              style={({ pressed }) => [pressed && styles.pressed]}
+              style={({ pressed }) => [styles.textActionTarget, pressed && styles.pressed]}
             >
               <Text style={styles.textAction}>{t`Use a found model`}</Text>
             </Pressable>
@@ -196,7 +196,7 @@ export function CompatibleEndpointForm({
       ) : null}
       {probeError ? (
         <>
-          <Text style={styles.error} accessibilityLiveRegion="polite">
+          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
             {probeError}
           </Text>
           <NativeActionButton

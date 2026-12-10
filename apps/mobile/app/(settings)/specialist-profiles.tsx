@@ -3,9 +3,11 @@ import { useIsFocused, useRouter } from "expo-router";
 import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { RowTile } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
+import { shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { rpcQuery } from "../../lib/query/query";
@@ -23,13 +25,14 @@ export default function SpecialistProfilesScreen() {
 
   const active = profiles.data?.filter((profile) => !profile.retiredAt) ?? [];
   const retired = profiles.data?.filter((profile) => profile.retiredAt) ?? [];
-  const row = (profile: { id: string; name: string; description: string }, dimmed: boolean) => (
+  const row = (profile: { id: string; name: string; description: string }, isRetired = false) => (
     <SettingsRow
       key={profile.id}
       accessibilityRole="button"
       chevron="right"
       detail={profile.description}
-      dimmed={dimmed}
+      dimmed={isRetired}
+      leading={<RowTile symbol={{ ios: "person.2", android: "people-outline" }} />}
       onPress={() => router.push({ pathname: "/specialist-profile", params: { id: profile.id } })}
       title={profile.name}
     />
@@ -42,23 +45,25 @@ export default function SpecialistProfilesScreen() {
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
       >
-        {profiles.data ? null : profiles.error ? (
+        {profiles.error ? (
           <ErrorState
             message={errorText(profiles.error, t`Could not load specialists`)}
             onRetry={() => void profiles.refetch()}
             inline
           />
-        ) : (
+        ) : !profiles.data ? (
           <SkeletonList rows={3} detail />
-        )}
-        {profiles.data?.length === 0 ? (
+        ) : null}
+        {!profiles.error && profiles.data?.length === 0 ? (
           <EmptyState
             symbol={{ ios: "person.2", android: "people-outline" }}
             title={t`No specialists yet`}
           />
         ) : null}
-        <SettingsGroup>{active.map((profile) => row(profile, false))}</SettingsGroup>
-        <SettingsGroup label={t`Retired`}>
+        <SettingsGroup leadingWidth={shape.tile.width}>
+          {active.map((profile) => row(profile))}
+        </SettingsGroup>
+        <SettingsGroup label={t`Retired`} leadingWidth={shape.tile.width}>
           {retired.map((profile) => row(profile, true))}
         </SettingsGroup>
       </ScrollView>
@@ -69,6 +74,6 @@ export default function SpecialistProfilesScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 28 },
   });
 }

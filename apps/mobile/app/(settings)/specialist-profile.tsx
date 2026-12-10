@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { normalizeSpecialistName } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -137,6 +138,8 @@ function ProfileEditor({ id }: { id: string }) {
                 editable={editable}
                 multiline
                 onChangeText={(instructions) => setEdited((now) => ({ ...now, instructions }))}
+                placeholderTextColor={native.tertiaryLabel}
+                cursorColor={mobileTokens().foreground}
                 style={styles.editor}
                 textAlignVertical="top"
                 value={draft.instructions}
@@ -159,6 +162,7 @@ function ProfileEditor({ id }: { id: string }) {
               retire.run(profile.retiredAt ? "restore" : "retire");
             }}
             prominence={profile.retiredAt ? "secondary" : "destructive"}
+            style={styles.retire}
           />
         ) : null}
       </ScrollView>
@@ -175,10 +179,14 @@ function createStyles() {
       minHeight: 240,
       color: native.label,
       paddingHorizontal: 16,
-      paddingVertical: 12,
-      fontSize: 15,
-      lineHeight: 21,
+      paddingVertical: 14,
+      ...typeScale.body,
     },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
+    error: {
+      ...typeScale.secondary,
+      color: mobileTokens().destructive,
+      paddingHorizontal: 16,
+    },
+    retire: { alignSelf: "center" },
   });
 }

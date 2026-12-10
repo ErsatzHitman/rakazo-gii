@@ -1,8 +1,8 @@
-import type { ColorTokens } from "@rakazo/ui-tokens";
+import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { Platform, StyleSheet } from "react-native";
 
-const BLOCK_GAP = 8;
+const BLOCK_GAP = 12;
 const BODY_FONT_SIZE = typeScale.body.fontSize;
 // "ui-monospace" is iOS's own monospaced system font, SF Mono.
 const MONO_FONT = Platform.select({ ios: "ui-monospace", default: "monospace" });
@@ -19,18 +19,27 @@ const minorHeading = {
   marginBottom: 0,
 } as const;
 
+const HEADING_MARGIN_TOP = 8;
+const HEADING_MARGIN_BOTTOM = 4;
+
 const codeText = {
   fontFamily: MONO_FONT,
   fontSize: typeScale.caption.fontSize,
   lineHeight: undefined,
 };
 
+// Code reads as one soft block on the fill; the copy control sits inside its corner.
+export const CODE_PADDING = 12;
+const CODE_SCROLL_END = 24;
 const codeBox = {
   borderWidth: 0,
-  borderRadius: 10,
+  borderRadius: 14,
+  borderCurve: "continuous" as const,
 };
 
-export function markdownStyles(palette: ColorTokens) {
+export function markdownStyles(palette: ColorTokens, colorScheme: ResolvedAppearance = "dark") {
+  // Code sits a step deeper than the surface it is on: the canvas in dark, the soft grey in light.
+  const codeFill = colorScheme === "dark" ? palette.background : palette.muted;
   return StyleSheet.create({
     body: {
       color: palette.foreground,
@@ -49,21 +58,24 @@ export function markdownStyles(palette: ColorTokens) {
     heading1: {
       color: palette.foreground,
       ...typeScale.title,
-      marginTop: 0,
-      marginBottom: 0,
+      fontSize: 22,
+      lineHeight: 28,
+      fontWeight: fontWeight.bold,
+      marginTop: HEADING_MARGIN_TOP,
+      marginBottom: HEADING_MARGIN_BOTTOM,
     },
     heading2: {
       color: palette.foreground,
       ...typeScale.headline,
-      marginTop: 0,
-      marginBottom: 0,
+      marginTop: HEADING_MARGIN_TOP,
+      marginBottom: HEADING_MARGIN_BOTTOM,
     },
     heading3: {
       color: palette.foreground,
       ...typeScale.body,
       fontWeight: fontWeight.semibold,
-      marginTop: 0,
-      marginBottom: 0,
+      marginTop: HEADING_MARGIN_TOP,
+      marginBottom: HEADING_MARGIN_BOTTOM,
     },
     heading4: minorHeading,
     heading5: minorHeading,
@@ -90,30 +102,29 @@ export function markdownStyles(palette: ColorTokens) {
     // Code blocks keep the monospaced font's own line spacing.
     code_block: {
       color: palette.foreground,
-      backgroundColor: palette.secondary,
+      backgroundColor: codeFill,
       borderColor: palette.border,
       ...codeText,
       ...codeBox,
     },
     // The header and code sit inside the fence; a fill of their own would stack the translucent one.
     fence: {
-      backgroundColor: palette.secondary,
+      backgroundColor: codeFill,
       borderColor: palette.border,
       overflow: "hidden",
       ...codeBox,
     },
     fence_code: {
       backgroundColor: "transparent",
-      padding: 10,
+      padding: CODE_PADDING,
     },
     fence_header: {
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
+      paddingHorizontal: CODE_PADDING,
+      paddingTop: 8,
+      paddingBottom: 0,
       backgroundColor: "transparent",
-      borderBottomWidth: 1,
-      borderBottomColor: palette.border,
     },
     fence_token: codeText,
     // Prose in a fence reads in the body font, not the monospaced one.
@@ -122,19 +133,19 @@ export function markdownStyles(palette: ColorTokens) {
       ...typeScale.body,
     },
     fence_language_label: {
-      fontSize: 11,
-      color: palette.foreground,
-      fontFamily: MONO_FONT,
+      ...typeScale.footnote,
+      color: palette.mutedForeground,
     },
     blockquote: {
       backgroundColor: "transparent",
       color: palette.mutedForeground,
-      borderLeftColor: palette.faintForeground,
-      borderLeftWidth: 3,
+      borderLeftColor: palette.input,
+      borderLeftWidth: 2,
+      paddingLeft: 12,
       gap: BLOCK_GAP,
     },
     bullet_list_icon: {
-      color: palette.faintForeground,
+      color: palette.mutedForeground,
     },
     table: {
       borderColor: palette.input,
@@ -160,7 +171,7 @@ export function markdownStyles(palette: ColorTokens) {
       gap: BLOCK_GAP,
     },
     ordered_list_icon: {
-      color: palette.faintForeground,
+      color: palette.mutedForeground,
       fontSize: typeScale.secondary.fontSize,
       fontVariant: ["tabular-nums"],
       marginLeft: 0,
@@ -177,8 +188,8 @@ export function markdownStyles(palette: ColorTokens) {
     plain_text: {
       color: palette.foreground,
     },
-    // The tap-to-load placeholder for a remote image: a filled, bordered chip that reads as a
-    // control on the muted bot bubble in both themes.
+    // The tap-to-load placeholder for a remote image: a filled, bordered pill that reads as a
+    // control on the canvas and on a card in both themes.
     image_placeholder: {
       flexDirection: "row",
       alignItems: "center",
@@ -186,11 +197,11 @@ export function markdownStyles(palette: ColorTokens) {
       gap: 6,
       minHeight: 32,
       maxWidth: "100%",
-      paddingHorizontal: 10,
-      borderRadius: 8,
+      paddingHorizontal: 12,
+      borderRadius: 999,
       borderWidth: 1,
       borderColor: palette.border,
-      backgroundColor: palette.background,
+      backgroundColor: palette.secondary,
     },
     image_placeholder_icon: {
       width: 14,
@@ -306,6 +317,10 @@ export const layout = StyleSheet.create({
   },
   codeLine: {
     flexDirection: "row",
+  },
+  // Room after the longest line, so a scrolled block does not end against its edge.
+  codeScrollEnd: {
+    paddingRight: CODE_SCROLL_END,
   },
   codeRow: {
     flexDirection: "row",

@@ -1,16 +1,18 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { canShareWithOrganization } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { SettingsGroup, SettingsSwitch } from "../../components/settings/settings-group";
 import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { fieldFocusRing, shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { announceToScreenReader } from "../../lib/native/announce";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -47,6 +49,7 @@ function SkillEditor({ id }: { id?: string }) {
   const skill = skillQuery.data ?? null;
   const loading = skillQuery.isFetching && !skill;
   const [edited, setDraft] = useState<string | null>(null);
+  const [editorFocused, setEditorFocused] = useState(false);
   const draft = edited ?? skill?.content ?? (id ? "" : NEW_SKILL_TEMPLATE);
   const saveFailure = (failure: Error) => errorText(failure, t`Could not save skill`);
   const deleteFailure = (failure: Error) => errorText(failure, t`Could not delete skill`);
@@ -144,18 +147,29 @@ function SkillEditor({ id }: { id?: string }) {
             inline
           />
         ) : (
-          <TextInput
-            value={draft}
-            onChangeText={setDraft}
-            accessibilityLabel="SKILL.md"
-            editable={!readOnly && !busy}
-            multiline
-            autoCapitalize="none"
-            autoCorrect={false}
-            spellCheck={false}
-            textAlignVertical="top"
-            style={styles.editor}
-          />
+          <View style={styles.field}>
+            <Text
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              style={styles.fileName}
+            >
+              SKILL.md
+            </Text>
+            <TextInput
+              value={draft}
+              onChangeText={setDraft}
+              accessibilityLabel="SKILL.md"
+              editable={!readOnly && !busy}
+              multiline
+              autoCapitalize="none"
+              autoCorrect={false}
+              spellCheck={false}
+              textAlignVertical="top"
+              onFocus={() => setEditorFocused(true)}
+              onBlur={() => setEditorFocused(false)}
+              style={[styles.editor, editorFocused && styles.focused]}
+            />
+          </View>
         )}
         {error && !unloaded ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -181,17 +195,25 @@ function createStyles() {
     screen: { flex: 1, backgroundColor: native.page },
     // Grows to the screen so the first load centres in it.
     content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 14 },
-    editor: {
-      minHeight: 320,
-      borderRadius: 12,
-      backgroundColor: native.fill,
+    field: { gap: 8 },
+    fileName: {
+      ...typeScale.label,
       color: native.label,
-      padding: 14,
-      fontSize: 14,
-      lineHeight: 20,
+      paddingStart: shape.row.paddingHorizontal,
+    },
+    editor: {
+      ...shape.card,
+      minHeight: 320,
+      backgroundColor: native.groupedCell,
+      color: native.label,
+      padding: 16,
+      borderWidth: fieldFocusRing,
+      borderColor: "transparent",
+      ...typeScale.body,
       fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
     },
-    secondary: { color: native.secondaryLabel, fontSize: 13 },
-    error: { color: mobileTokens().destructive, fontSize: 13 },
+    focused: { borderColor: mobileTokens().foreground },
+    secondary: { color: native.secondaryLabel, ...typeScale.label },
+    error: { color: mobileTokens().destructive, ...typeScale.secondary },
   });
 }

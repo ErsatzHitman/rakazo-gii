@@ -5,6 +5,7 @@ import type { ArtifactWithContent } from "@rakazo/contracts";
 import { artifactPreviewKind } from "@rakazo/contracts";
 import { errorCode, errorStatus } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { File } from "expo-file-system";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -24,11 +25,13 @@ import { PdfPreview } from "../components/media/pdf-preview";
 import { SandboxedHtmlPreview } from "../components/media/sandboxed-html-preview";
 import { VideoPreview } from "../components/media/video-preview";
 import { NativeSymbol } from "../components/native/native-symbol";
+import { PressableScale } from "../components/ui/pressable-scale";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
 import { dimOnPress } from "../lib/appearance/press";
+import { shape } from "../lib/appearance/shape";
 import { artifactContentRead } from "../lib/artifacts/artifact-detail-read";
 import { downloadArtifactToDevice } from "../lib/artifacts/artifact-download";
 import { isMediaArtifact, parseArtifactGallery } from "../lib/artifacts/artifact-gallery";
@@ -251,7 +254,7 @@ function ArtifactDetail({
       more: t`More`,
       colorScheme,
       actions: versions.map((version) => ({
-        text: `v${version.version} (${formatActivityRelativeTime(version.createdAt)})`,
+        text: t`Version ${version.version} (${formatActivityRelativeTime(version.createdAt)})`,
         onPress: () => {
           if (versionContext.current === shown) setPickedVersionId(version.id);
         },
@@ -317,17 +320,19 @@ function ArtifactDetail({
   const versionPicker =
     content && versions && versions.length > 1 ? (
       <View style={styles.pillRow}>
-        <Pressable accessibilityRole="button" onPress={pickVersion} style={dimOnPress(styles.pill)}>
-          <Text style={styles.pillText}>
-            {`v${content.artifact.version} (${formatActivityRelativeTime(content.artifact.createdAt)})`}
+        <PressableScale accessibilityRole="button" onPress={pickVersion} style={styles.pill}>
+          <Text style={styles.pillText}>{`v${content.artifact.version}`}</Text>
+          <Text style={[styles.pillText, { color: native.secondaryLabel }]}>
+            {formatActivityRelativeTime(content.artifact.createdAt)}
           </Text>
           <NativeSymbol
             ios="chevron.down"
             android="chevron-down"
             size={12}
+            weight="semibold"
             color={native.secondaryLabel}
           />
-        </Pressable>
+        </PressableScale>
       </View>
     ) : null;
 
@@ -454,34 +459,37 @@ function ArtifactPreview({
 }
 
 function createStyles() {
+  const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     pillRow: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
     pill: {
+      ...shape.pill,
       alignSelf: "flex-start",
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      paddingVertical: 6,
-      paddingHorizontal: 12,
-      borderRadius: 999,
-      backgroundColor: native.fill,
+      minHeight: 32,
+      paddingHorizontal: 14,
+      backgroundColor: tokens.card,
     },
-    pillText: { color: native.label, fontSize: 13, fontWeight: "600" },
-    body: { flex: 1, margin: 16, marginTop: 8, borderRadius: 18, overflow: "hidden" },
-    previewCard: { flex: 1, borderRadius: 18, overflow: "hidden" },
-    markdownScroll: { padding: 16 },
+    pillText: { ...typeScale.label, color: tokens.foreground },
+    body: { ...shape.card, flex: 1, margin: 16, marginTop: 8, overflow: "hidden" },
+    previewCard: { ...shape.card, flex: 1, overflow: "hidden", backgroundColor: tokens.card },
+    markdownScroll: { paddingHorizontal: 4, paddingTop: 8, paddingBottom: 32, gap: 12 },
     plainText: {
-      color: native.label,
+      color: tokens.foreground,
       fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
       fontSize: 13,
       lineHeight: 19,
     },
     imageWrap: {
+      ...shape.card,
       flex: 1,
+      overflow: "hidden",
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: native.fill,
+      backgroundColor: tokens.card,
     },
     image: { width: "100%", height: "100%" },
   });

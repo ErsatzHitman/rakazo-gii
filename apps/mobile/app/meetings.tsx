@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { canLeaveMeeting } from "@rakazo/contracts";
 import { showCalendarStatusRetry } from "@rakazo/core";
 import { meetingPlatformLabel, meetingStatusLabel, meetingTime } from "@rakazo/i18n/meeting";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -11,7 +12,8 @@ import {
   SettingsInputRow,
   SettingsRow,
 } from "../components/settings/settings-group";
-import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
+import { RowIcon, RowTile } from "../components/ui/row-accessories";
+import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
@@ -57,6 +59,35 @@ export default function MeetingsScreen() {
   const errorMessage = error ? errorText(error, t`Could not update meetings`) : "";
   useScreenHeader({ title: t`Meetings` });
 
+  const joinCard = list.data?.enabled ? (
+    <SettingsGroup
+      label={t`Meeting link`}
+      footer={t`Get permission to record and share the transcript with this Space.`}
+    >
+      <SettingsInputRow
+        key="link"
+        accessibilityLabel={t`Meeting link`}
+        keyboardType="url"
+        autoCorrect={false}
+        autoCapitalize="none"
+        editable={!busy}
+        value={url}
+        onChangeText={(value) => {
+          join.reset();
+          setUrl(value);
+        }}
+      />
+      <View key="join" style={styles.joinAction}>
+        <NativeActionButton
+          label={t`Join meeting`}
+          busy={join.pending}
+          disabled={busy || !url.trim()}
+          onPress={() => join.run(url.trim())}
+        />
+      </View>
+    </SettingsGroup>
+  ) : null;
+
   return (
     <ScrollView
       style={[styles.screen, sideInsets]}
@@ -65,37 +96,11 @@ export default function MeetingsScreen() {
       keyboardShouldPersistTaps="handled"
       automaticallyAdjustKeyboardInsets
     >
-      {list.data?.enabled ? (
-        <View style={styles.join}>
-          <SettingsGroup
-            label={t`Meeting link`}
-            footer={t`Get permission to record and share the transcript with this Space.`}
-          >
-            <SettingsInputRow
-              accessibilityLabel={t`Meeting link`}
-              keyboardType="url"
-              autoCorrect={false}
-              autoCapitalize="none"
-              editable={!busy}
-              value={url}
-              onChangeText={(value) => {
-                join.reset();
-                setUrl(value);
-              }}
-            />
-          </SettingsGroup>
-          <NativeActionButton
-            label={t`Join meeting`}
-            busy={join.pending}
-            disabled={busy || !url.trim()}
-            onPress={() => join.run(url.trim())}
-          />
-        </View>
-      ) : list.isFetching ? (
+      {!list.data && list.isFetching ? (
         <View accessible accessibilityLabel={t`Loading meetings…`} accessibilityRole="progressbar">
-          <LoadingState inline />
+          <SkeletonList rows={3} leading detail />
         </View>
-      ) : list.data || !botId ? (
+      ) : list.data?.enabled === false || !botId ? (
         <EmptyState
           symbol={{ ios: "video", android: "videocam-outline" }}
           title={t`Meeting joins are unavailable.`}
@@ -112,7 +117,8 @@ export default function MeetingsScreen() {
           {errorMessage}
         </Text>
       ) : null}
-      {!list.error && list.data?.meetings.length ? (
+      {joinCard}
+      {list.data?.meetings.length ? (
         <SettingsGroup accessibilityLabel={t`Recent meetings`}>
           {list.data.meetings.map((meeting) => {
             const canRead = meeting.transcriptAvailable;
@@ -122,6 +128,15 @@ export default function MeetingsScreen() {
             return (
               <SettingsRow
                 key={meeting.id}
+                leading={
+                  <RowTile
+                    symbol={
+                      canRead
+                        ? { ios: "text.quote", android: "document-text-outline" }
+                        : { ios: "video", android: "videocam-outline" }
+                    }
+                  />
+                }
                 title={meetingPlatformLabel(meeting.platform)}
                 detail={canRead ? time : (meeting.error ?? meetingStatusLabel(meeting.status))}
                 value={canRead ? undefined : time}
@@ -157,6 +172,7 @@ export default function MeetingsScreen() {
         <SettingsGroup>
           <SettingsRow
             title={t`Auto-join`}
+            leading={<RowIcon ios="calendar" android="calendar-outline" />}
             chevron="right"
             onPress={() => router.push({ pathname: "/meeting-calendar", params: { botId } })}
           />
@@ -179,8 +195,8 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    // The link field and the button that joins it read as one step.
-    join: { gap: 16 },
-    error: { color: mobileTokens().destructive, paddingHorizontal: 16 },
+    // The link field and the button that joins it read as one step, inside one card.
+    joinAction: { paddingHorizontal: 12, paddingVertical: 12 },
+    error: { color: mobileTokens().destructive, ...typeScale.secondary, paddingHorizontal: 16 },
   });
 }

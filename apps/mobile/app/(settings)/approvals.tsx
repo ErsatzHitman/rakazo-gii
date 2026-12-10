@@ -6,16 +6,28 @@ import {
   approvalRuleApplies,
   approvalRuleEffectChoices,
   approvalRuleLabel,
+  approvalRuleParts,
 } from "@rakazo/core";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { useCallback, useMemo } from "react";
-import { ScrollView, StyleSheet, Text } from "react-native";
+import type { ComponentProps } from "react";
+import { useCallback, useMemo, useState } from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { EmptyState, ErrorState } from "../../components/ui/screen-state";
+import { RowTile } from "../../components/ui/row-accessories";
+import {
+  EmptyState,
+  ErrorState,
+  Reveal,
+  SkeletonList,
+  useLoadedLate,
+} from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
@@ -23,6 +35,21 @@ import { queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import { settingsTarget } from "../../lib/query/settings-target";
 
 type RuleAction = ActionApprovalRule["effect"] | "remove";
+
+const RULE_SYMBOLS = {
+  site: { ios: "globe", android: "globe-outline" },
+  category: { ios: "checkmark.shield", android: "shield-checkmark-outline" },
+  tool: { ios: "wrench.and.screwdriver", android: "construct-outline" },
+} as const;
+
+/** An app tool rule shows its app as the title and its action below; other rules keep one line. */
+function ruleText(rule: ActionApprovalRule) {
+  const label = approvalRuleLabel(rule);
+  const parts = approvalRuleParts(rule);
+  return parts
+    ? { label, title: parts.app, detail: parts.action }
+    : { label, title: label, detail: undefined };
+}
 
 /**
  * The apps, tools and sites allowed, asked about or blocked, grouped by which. Rules come from
@@ -43,6 +70,7 @@ export default function ApprovalRules() {
   const modeQuery = useQuery(targetRpcQuery(target, "autoReview/get", { scope }), queryClient);
   // Null until the first load lands.
   const rules = rulesQuery.data ?? null;
+  const loadedLate = useLoadedLate(rules !== null);
   // The approval mode, which decides which rules apply. Dims only once a fresh read confirms it,
   // so a failed one never leaves stale dimming.
   const mode = modeQuery.isFetching || modeQuery.isError ? null : (modeQuery.data?.mode ?? null);
@@ -102,16 +130,19 @@ export default function ApprovalRules() {
   const error = change.error ? errorText(change.error, t`Could not save that preference`) : null;
 
   const canAdd = rules !== null && !loadError;
+  const openAddRule = () =>
+    router.push({
+      pathname: "/approval-rule-add",
+      params: target.scope === "space" ? { spaceId: target.spaceId } : {},
+    });
   useScreenHeader({
+    title: t`Approval rules`,
     action: canAdd
       ? {
           label: t`Add rule`,
           prominence: "secondary",
-          onPress: () =>
-            router.push({
-              pathname: "/approval-rule-add",
-              params: target.scope === "space" ? { spaceId: target.spaceId } : {},
-            }),
+          icon: { ios: "plus", android: "add" },
+          onPress: openAddRule,
         }
       : null,
   });
@@ -148,54 +179,91 @@ export default function ApprovalRules() {
             {shownError}
           </Text>
         ) : null}
+        {!rules && !failure ? <SkeletonList rows={2} tile detail /> : null}
         {rules?.length === 0 ? (
           <EmptyState
             symbol={{ ios: "checkmark.shield", android: "shield-checkmark-outline" }}
             title={t`No rules yet`}
+            action={{ label: t`Add rule`, onPress: openAddRule }}
           />
         ) : null}
-        {groups.map(({ effect, title: groupTitle }) => (
-          <SettingsGroup key={effect} label={groupTitle}>
-            {rules
-              ?.filter((rule) => rule.effect === effect)
-              .map((rule) => {
-                const title = approvalRuleLabel(rule);
-                const effects = approvalRuleEffectChoices(rule);
-                return (
-                  <MenuView
-                    key={rule.id}
-                    actions={[
-                      ...groups
-                        .filter((group) => effects.includes(group.effect))
-                        .map((group) => ({
-                          id: group.effect,
-                          title: group.title,
-                          state: rule.effect === group.effect ? ("on" as const) : ("off" as const),
-                        })),
-                      { id: "remove", title: t`Remove`, attributes: { destructive: true } },
-                    ]}
-                    colorScheme={colorScheme}
-                    onPressAction={(event) => {
-                      const action = event.nativeEvent.event;
-                      if (isRuleAction(action)) change.run({ rule, action });
-                    }}
-                    title={title}
-                  >
-                    <SettingsRow
-                      accessible
-                      accessibilityRole="button"
-                      dimmed={pending || !approvalRuleApplies(mode, effect)}
-                      title={title}
-                    />
-                  </MenuView>
-                );
-              })}
-          </SettingsGroup>
-        ))}
+        {rules?.length ? (
+          <Reveal when={loadedLate} style={styles.groups}>
+            {groups.map(({ effect, title: groupTitle }) => (
+              <SettingsGroup key={effect} label={groupTitle} leadingWidth={shape.tile.width}>
+                {rules
+                  ?.filter((rule) => rule.effect === effect)
+                  .map((rule) => {
+                    const { label, title, detail } = ruleText(rule);
+                    const symbol = RULE_SYMBOLS[rule.matchKind as keyof typeof RULE_SYMBOLS];
+                    const effects = approvalRuleEffectChoices(rule);
+                    return (
+                      <RuleMenu
+                        key={rule.id}
+                        actions={[
+                          ...groups
+                            .filter((group) => effects.includes(group.effect))
+                            .map((group) => ({
+                              id: group.effect,
+                              title: group.title,
+                              state:
+                                rule.effect === group.effect ? ("on" as const) : ("off" as const),
+                            })),
+                          { id: "remove", title: t`Remove`, attributes: { destructive: true } },
+                        ]}
+                        colorScheme={colorScheme}
+                        onPressAction={(event) => {
+                          const action = event.nativeEvent.event;
+                          if (isRuleAction(action)) change.run({ rule, action });
+                        }}
+                        title={label}
+                      >
+                        <SettingsRow
+                          accessible
+                          // Named explicitly, so the menu symbol isn't read out with the row.
+                          accessibilityHint={t`Change or remove this rule`}
+                          accessibilityLabel={label}
+                          accessibilityRole="button"
+                          accessibilityState={{ disabled: pending }}
+                          detail={detail}
+                          dimmed={!approvalRuleApplies(mode, effect)}
+                          leading={<RowTile symbol={symbol ?? RULE_SYMBOLS.tool} />}
+                          title={title}
+                          trailing={
+                            <NativeSymbol
+                              android="ellipsis-horizontal"
+                              color={native.secondaryLabel}
+                              ios="ellipsis"
+                              size={20}
+                              weight="semibold"
+                            />
+                          }
+                        />
+                      </RuleMenu>
+                    );
+                  })}
+              </SettingsGroup>
+            ))}
+          </Reveal>
+        ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
+
+/** The native menu host sizes to its content, so the row inside is given the measured card width. */
+function RuleMenu({ children, ...props }: ComponentProps<typeof MenuView>) {
+  const [width, setWidth] = useState<number>();
+  return (
+    <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)} style={menuStyles.stretch}>
+      <MenuView {...props} style={menuStyles.stretch}>
+        <View style={[menuStyles.stretch, { width }]}>{children}</View>
+      </MenuView>
+    </View>
+  );
+}
+
+const menuStyles = StyleSheet.create({ stretch: { alignSelf: "stretch" } });
 
 function isRuleAction(action: string): action is RuleAction {
   return (
@@ -213,10 +281,17 @@ function createStyles() {
     content: {
       width: "100%",
       paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 28,
+      paddingTop: 12,
+      paddingBottom: 40,
+      gap: 24,
     },
-    error: { color: tokens.destructive, fontSize: 14 },
+    groups: { gap: 24 },
+    error: {
+      ...typeScale.secondary,
+      ...shape.card,
+      color: tokens.destructive,
+      backgroundColor: tokens.card,
+      padding: shape.row.paddingHorizontal,
+    },
   });
 }

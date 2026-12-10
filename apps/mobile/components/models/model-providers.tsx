@@ -6,11 +6,14 @@ import {
   MAX_MODEL_CONNECTION_LABEL,
   modelConnectionNames,
 } from "@rakazo/contracts";
+import { modelMark } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { Alert, Platform } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 import { useConfirmModelDisconnect } from "../../lib/models/model-disconnect";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
 import { RowMenu } from "./model-role-settings";
+import { AddRowMark, ModelTile } from "./model-row-marks";
 
 /** Every connection the account has, with the actions that act on one of them. */
 export function ModelProviders({
@@ -79,7 +82,11 @@ export function ModelProviders({
   }
 
   return (
-    <SettingsGroup accessibilityLabel={t`Providers`} label={t`Providers`}>
+    <SettingsGroup
+      accessibilityLabel={t`Providers`}
+      label={t`Providers`}
+      leadingWidth={shape.tile.width}
+    >
       {rows.map(({ credential, name, detail }) => {
         const actions: MenuAction[] = [
           ...(Platform.OS === "ios" ? [{ id: "rename", title: t`Rename` }] : []),
@@ -90,9 +97,11 @@ export function ModelProviders({
               : []),
           { id: "disconnect", title: t`Disconnect`, attributes: { destructive: true } },
         ];
+        const leading = <ModelTile mark={modelMark({ provider: credential.provider })} />;
         return (
           <RowMenu
             key={credential.id}
+            leading={leading}
             title={name}
             actions={actions}
             onAction={(id) => act(credential, name, id)}
@@ -101,6 +110,7 @@ export function ModelProviders({
               accessibilityRole="button"
               title={name}
               detail={detail}
+              leading={leading}
               chevron="right"
               onPress={() => onManage(credential)}
               accessibilityActions={actions.map((action) => ({
@@ -114,7 +124,7 @@ export function ModelProviders({
           </RowMenu>
         );
       })}
-      <SettingsRow key="add" title={t`Add provider`} onPress={onAdd} />
+      <SettingsRow key="add" title={t`Add provider`} leading={<AddRowMark />} onPress={onAdd} />
     </SettingsGroup>
   );
 }

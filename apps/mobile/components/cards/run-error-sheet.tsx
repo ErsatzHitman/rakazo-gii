@@ -2,10 +2,12 @@ import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import { normalizeRunError } from "@rakazo/core";
 import { translateRunError } from "@rakazo/i18n/run-error";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { iconSize, shape } from "../../lib/appearance/shape";
 import { runErrorDiagnostic, runErrorWhatHappened } from "../../lib/cards/run-error-presentation";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { useMobileTokens } from "../../lib/native/native";
@@ -61,73 +63,60 @@ export function RunErrorSheet({
   const dateLocale = useDateLocale();
   const tokens = useMobileTokens();
   const insets = useSafeAreaInsets();
-  const { fontScale, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
   const error = useRunError(details, false);
   const [technical, setTechnical] = useState(false);
   useEffect(() => setTechnical(false), [details]);
   if (!error) return null;
   const diagnostic = runErrorDiagnostic(error, dateLocale);
   const whatHappened = runErrorWhatHappened(error);
-  const textStyle = { color: tokens.foreground, fontSize: 16, lineHeight: 24 };
   return (
     <RunErrorSheetContainer onClose={onClose} expanded={technical} label={summary ?? error.summary}>
       <View
         accessibilityViewIsModal
         style={{
           flex: Platform.OS === "ios" ? undefined : 1,
-          backgroundColor: tokens.background,
-          paddingTop: Platform.OS === "ios" ? 12 : insets.top + 12,
+          backgroundColor: tokens.dialog,
+          paddingTop: Platform.OS === "ios" ? 16 : insets.top + 16,
           paddingBottom: Platform.OS === "ios" ? 0 : insets.bottom,
         }}
       >
-        {/* Keep the close target inside the scroll bounds without moving the headline. */}
         {/* Android's native sheet wraps this in its own scroll view, so nested scrolling must be on. */}
         <ScrollView
           nestedScrollEnabled
-          style={{ flexGrow: 0, maxHeight: height * 0.9 - 28, marginTop: -11 }}
-          contentContainerStyle={{
-            paddingHorizontal: 20,
-            paddingTop: 11,
-            paddingBottom: 16,
-            gap: 16,
-          }}
+          style={{ flexGrow: 0, maxHeight: height * 0.9 - 28 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}
         >
-          <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-start", minHeight: 30 }}>
-            <View style={{ paddingTop: 2.5 * fontScale }}>
+          <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
+            <View
+              style={{
+                ...shape.circle,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: tokens.card,
+              }}
+            >
               <NativeSymbol
-                ios="exclamationmark.triangle.fill"
-                android="warning"
-                size={17 * fontScale}
+                ios="exclamationmark.triangle"
+                android="warning-outline"
+                size={iconSize.circle}
                 color={tokens.warning}
               />
             </View>
-            <Text
-              style={{
-                flex: 1,
-                color: tokens.foreground,
-                fontSize: 17,
-                lineHeight: 22,
-                fontWeight: "600",
-              }}
-            >
+            <View style={{ flex: 1 }} />
+            <SheetCloseButton onPress={onClose} />
+          </View>
+          <View style={{ gap: 8 }}>
+            <Text style={{ ...typeScale.headline, color: tokens.foreground }}>
               {summary ?? error.summary}
             </Text>
-            <View
-              style={{
-                height: 22 * fontScale,
-                justifyContent: "center",
-                transform: [{ translateY: 1.5 * fontScale }],
-              }}
-            >
-              <SheetCloseButton onPress={onClose} />
-            </View>
+            {whatHappened ? (
+              <Text style={{ ...typeScale.body, color: tokens.mutedForeground }}>
+                {whatHappened}
+              </Text>
+            ) : null}
           </View>
-          {whatHappened ? (
-            <Text style={{ color: tokens.mutedForeground, fontSize: 15, lineHeight: 21 }}>
-              {whatHappened}
-            </Text>
-          ) : null}
-          {action ? <RunErrorAction label={action.label} onPress={action.onPress} /> : null}
+          {action ? <RunErrorAction label={action.label} onPress={action.onPress} fill /> : null}
           <RunErrorTextAction
             label={t`Technical details`}
             expanded={technical}
@@ -135,21 +124,32 @@ export function RunErrorSheet({
           />
           {technical ? (
             <>
-              {[
-                [t`Status`, diagnostic.status],
-                [t`Provider message`, diagnostic.message],
-                [t`Limit`, diagnostic.limit],
-                [t`Resets`, diagnostic.resets],
-              ].map(([label, value]) =>
-                value ? (
-                  <View key={label} style={{ gap: 4 }}>
-                    <Text style={{ color: tokens.mutedForeground, fontSize: 14 }}>{label}</Text>
-                    <Text selectable style={textStyle}>
-                      {value}
-                    </Text>
-                  </View>
-                ) : null,
-              )}
+              <View
+                style={{
+                  ...shape.card,
+                  backgroundColor: tokens.card,
+                  padding: 16,
+                  gap: 14,
+                }}
+              >
+                {[
+                  [t`Status`, diagnostic.status],
+                  [t`Provider message`, diagnostic.message],
+                  [t`Limit`, diagnostic.limit],
+                  [t`Resets`, diagnostic.resets],
+                ].map(([label, value]) =>
+                  value ? (
+                    <View key={label} style={{ gap: 4 }}>
+                      <Text style={{ ...typeScale.label, color: tokens.mutedForeground }}>
+                        {label}
+                      </Text>
+                      <Text selectable style={{ ...typeScale.body, color: tokens.foreground }}>
+                        {value}
+                      </Text>
+                    </View>
+                  ) : null,
+                )}
+              </View>
               <RunErrorTextAction
                 label={t`Copy`}
                 onPress={() => {

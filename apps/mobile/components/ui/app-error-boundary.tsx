@@ -1,9 +1,11 @@
 import { t } from "@lingui/core/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import * as SplashScreen from "expo-splash-screen";
 import type { ReactNode } from "react";
 import { Component } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { reportMobileError } from "../../lib/platform/monitoring";
 import { completeMobileStartup } from "../../lib/platform/startup";
 
@@ -50,9 +52,15 @@ export class AppErrorBoundary extends Component<Props, State> {
   }
 }
 
+// Plain views and a plain press: this screen must draw even when the rest of the app cannot.
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: "center", justifyContent: "center", gap: 18, padding: 28 },
-  title: { fontSize: 18, fontWeight: "600", textAlign: "center" },
-  action: { borderRadius: 12, paddingHorizontal: 20, paddingVertical: 12 },
-  actionText: { fontSize: 15, fontWeight: "600" },
+  screen: { flex: 1, alignItems: "center", justifyContent: "center", gap: 24, padding: 32 },
+  title: { ...typeScale.headline, textAlign: "center" },
+  action: {
+    ...shape.button,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+  },
+  actionText: { ...typeScale.cardTitle },
 });

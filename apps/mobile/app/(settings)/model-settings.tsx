@@ -19,12 +19,16 @@ import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import type { DataTag, QueryFunction, QueryKey } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { AccessibilityInfo, Keyboard, ScrollView, StyleSheet, Text, View } from "react-native";
+import { AccessibilityInfo, Keyboard, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LimitField } from "../../components/models/model-connection-fields";
 import { createModelsStyles } from "../../components/models/model-connection-styles";
 import { NativeActionButton } from "../../components/native/native-action-button";
-import { NativeSwitch } from "../../components/native/native-switch";
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSwitch,
+} from "../../components/settings/settings-group";
 import { MenuPicker } from "../../components/ui/menu-picker";
 import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import type { MobileModel, MobileModelCredential } from "../../lib/api/mobile-types";
@@ -211,6 +215,17 @@ function ModelSettingsForm(route: ModelRoute) {
     change.run(request.settings);
   }
 
+  const imagesLimit = fields.images ? (
+    <LimitField
+      key="maxImagesPerPrompt"
+      label={t`Maximum images per request`}
+      value={fields.maxImagesPerPrompt}
+      onChangeText={(maxImagesPerPrompt) => update({ maxImagesPerPrompt })}
+      maxLength={4}
+      busy={pending}
+    />
+  ) : null;
+
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
@@ -219,34 +234,10 @@ function ModelSettingsForm(route: ModelRoute) {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
       >
-        <LimitField
-          label={t`Context limit`}
-          value={fields.contextWindow}
-          onChangeText={(contextWindow) => update({ contextWindow })}
-          maxLength={String(MAX_MODEL_CONTEXT_WINDOW).length}
-          placeholder={defaults.contextWindow?.toString()}
-          busy={pending}
-        />
-        <LimitField
-          label={t`Maximum output tokens`}
-          value={fields.maxTokens}
-          onChangeText={(maxTokens) => update({ maxTokens })}
-          maxLength={String(MAX_MODEL_MAX_TOKENS).length}
-          placeholder={defaults.maxTokens?.toString()}
-          busy={pending}
-        />
         {capabilities ? (
-          <View style={[styles.card, { marginTop: 12 }]}>
-            <View style={styles.modelRow}>
-              <Text style={styles.modelLabel}>{t`Supports images`}</Text>
-              <NativeSwitch
-                accessibilityLabel={t`Supports images`}
-                value={fields.images}
-                onValueChange={(images) => update({ images })}
-                disabled={pending}
-              />
-            </View>
+          <SettingsGroup>
             <MenuPicker
+              key="thinking"
               label={t`Thinking`}
               choices={thinkingLevels.map((level) => ({
                 key: level,
@@ -258,39 +249,63 @@ function ModelSettingsForm(route: ModelRoute) {
               }
               disabled={pending}
             />
-          </View>
+            <SettingsSwitch
+              key="images"
+              label={t`Supports images`}
+              value={fields.images}
+              onChange={(images) => update({ images })}
+              disabled={pending}
+            />
+            {imagesLimit}
+          </SettingsGroup>
         ) : null}
-        {fields.images ? (
+        <SettingsGroup>
           <LimitField
-            label={t`Maximum images per request`}
-            value={fields.maxImagesPerPrompt}
-            onChangeText={(maxImagesPerPrompt) => update({ maxImagesPerPrompt })}
-            maxLength={4}
+            key="contextWindow"
+            label={t`Context limit`}
+            value={fields.contextWindow}
+            onChangeText={(contextWindow) => update({ contextWindow })}
+            maxLength={String(MAX_MODEL_CONTEXT_WINDOW).length}
+            placeholder={defaults.contextWindow?.toString()}
             busy={pending}
           />
+          <LimitField
+            key="maxTokens"
+            label={t`Maximum output tokens`}
+            value={fields.maxTokens}
+            onChangeText={(maxTokens) => update({ maxTokens })}
+            maxLength={String(MAX_MODEL_MAX_TOKENS).length}
+            placeholder={defaults.maxTokens?.toString()}
+            busy={pending}
+          />
+          {capabilities ? null : imagesLimit}
+        </SettingsGroup>
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        ) : notice ? (
+          <Text style={styles.secondary}>{notice}</Text>
         ) : null}
         {dirty ? (
           <NativeActionButton
             disabled={pending}
             label={pending ? t`Saving…` : t`Save`}
             onPress={save}
-            style={{ marginTop: 12 }}
+            style={page.save}
           />
         ) : null}
         {modelHasOwnSettings(credential, modelId) ? (
-          <NativeActionButton
-            disabled={pending}
-            fill={false}
-            label={t`Reset to defaults`}
-            onPress={() => change.run({})}
-            prominence="secondary"
-            variant="text"
-          />
-        ) : null}
-        {error ? (
-          <Text style={styles.error}>{error}</Text>
-        ) : notice ? (
-          <Text style={styles.secondary}>{notice}</Text>
+          <SettingsGroup>
+            <SettingsRow
+              key="reset"
+              accessibilityRole="button"
+              title={t`Reset to defaults`}
+              disabled={pending}
+              dimmed={pending}
+              onPress={() => change.run({})}
+            />
+          </SettingsGroup>
         ) : null}
       </ScrollView>
     </SafeAreaView>
@@ -298,5 +313,6 @@ function ModelSettingsForm(route: ModelRoute) {
 }
 
 const page = StyleSheet.create({
-  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+  content: { gap: 24 },
+  save: { marginTop: -8 },
 });

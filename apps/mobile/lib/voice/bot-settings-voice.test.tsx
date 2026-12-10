@@ -445,7 +445,7 @@ describe("bot settings device voice menu", () => {
       expect(JSON.parse(trigger.dataset.style!)).not.toHaveProperty("backgroundColor");
       expect(JSON.parse(trigger.querySelector("span")!.dataset.style!)).toMatchObject({
         color: "muted",
-        fontSize: 14,
+        fontSize: 13,
       });
       const heading = [...container.querySelectorAll('[role="header"]')].find(
         (node) => node.textContent === "Notifications",

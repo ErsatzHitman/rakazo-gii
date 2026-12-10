@@ -1,5 +1,7 @@
+import { useState } from "react";
 import type { ColorValue } from "react-native";
 import { StyleSheet, Text, TextInput, View } from "react-native";
+import { fieldFocusRing, shape } from "../../lib/appearance/shape";
 import { useMobileTokens } from "../../lib/native/native";
 
 const styles = StyleSheet.create({
@@ -12,7 +14,11 @@ const styles = StyleSheet.create({
   },
 });
 
-/** A noninteractive text copy gives loaded and edited content its full intrinsic height. */
+/**
+ * A multiline field that grows with its text: a noninteractive copy gives loaded and edited
+ * content its full intrinsic height. With its own `backgroundColor` it is a standalone field and
+ * draws an ink ring while focused; without one it is the content of the card around it.
+ */
 export function GrowingTextInput({
   label,
   value,
@@ -35,24 +41,39 @@ export function GrowingTextInput({
   editable?: boolean;
 }) {
   const tokens = useMobileTokens();
+  const [focused, setFocused] = useState(false);
+  const standalone = backgroundColor !== undefined;
+  // The ring's width is always reserved, so focusing never moves the text.
+  const padding = standalone ? Math.max(0, inset - fieldFocusRing) : inset;
   return (
-    <View style={{ borderRadius: 11, backgroundColor }}>
+    <View
+      style={[
+        { borderRadius: shape.field.borderRadius, borderCurve: "continuous", backgroundColor },
+        standalone && {
+          borderWidth: fieldFocusRing,
+          borderColor: focused ? tokens.foreground : "transparent",
+        },
+      ]}
+    >
       <Text
         accessible={false}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
-        style={[styles.multilineField, { fontSize, padding: inset, opacity: 0 }]}
+        style={[styles.multilineField, { fontSize, padding, opacity: 0 }]}
       >
-        {`${value || placeholder || ""}\u200b`}
+        {`${value || placeholder || ""}​`}
       </Text>
       <TextInput
         accessibilityLabel={label}
         value={value}
         onChangeText={onChangeText}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         maxLength={maxLength}
         editable={editable}
         placeholder={placeholder}
-        placeholderTextColor={tokens.mutedForeground}
+        placeholderTextColor={tokens.faintForeground}
+        cursorColor={tokens.foreground}
         multiline
         scrollEnabled={false}
         style={[
@@ -60,7 +81,7 @@ export function GrowingTextInput({
           {
             color: tokens.foreground,
             fontSize,
-            padding: inset,
+            padding,
             position: "absolute",
             top: 0,
             bottom: 0,

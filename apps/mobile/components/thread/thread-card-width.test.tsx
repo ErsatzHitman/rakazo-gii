@@ -305,16 +305,11 @@ describe("thread cards", () => {
         expect(style).not.toHaveProperty("paddingHorizontal");
         expect(style).not.toHaveProperty("paddingVertical");
       }
-      expect(styleOf(outer.firstElementChild)).toMatchObject({
-        borderRadius: 20,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-      });
-      expect(styleOf(outer.lastElementChild)).toMatchObject({
-        borderRadius: 20,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-      });
+      const bubble = { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12 };
+      // A bot's caption is prose on the canvas; a person's sits in their bubble.
+      if (role === "user") expect(styleOf(outer.firstElementChild)).toMatchObject(bubble);
+      else expect(styleOf(outer.firstElementChild)).not.toHaveProperty("backgroundColor");
+      expect(styleOf(outer.lastElementChild)).toMatchObject(bubble);
       act(() => deck.click());
       expect(onPreviewImage).toHaveBeenCalledWith(
         { artifactId: "image-1", name: "photo.png", mimeType: "image/png" },
@@ -351,8 +346,8 @@ describe("thread cards", () => {
     renderBlocks([block]);
     expect(container.children).toHaveLength(1);
     expect(styleOf(container.firstElementChild)).toMatchObject({
-      width: "90%",
-      borderRadius: 18,
+      width: "100%",
+      borderRadius: 22,
     });
     if (block.kind === "subagent") {
       expect(styleOf(container.querySelector("button[aria-expanded]"))).toMatchObject({
@@ -591,8 +586,8 @@ describe("thread cards", () => {
   it.each([
     ["an unmarked", undefined, undefined, 15],
     ["a text", "text" as const, undefined, 15],
-    ["a code", "code" as const, "Menlo", 14],
-    ["an unmarked approval", undefined, "Menlo", 14, "effect-1"],
+    ["a code", "code" as const, "Menlo", 13],
+    ["an unmarked approval", undefined, "Menlo", 13, "effect-1"],
     ["a text approval", "text" as const, undefined, 15, "effect-1"],
   ])(
     "sets %s question detail in its font",

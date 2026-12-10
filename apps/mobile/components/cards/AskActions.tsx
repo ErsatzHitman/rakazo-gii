@@ -3,43 +3,33 @@ import { useLingui } from "@lingui/react/macro";
 import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@rakazo/contracts";
 import { resolveAskChoice } from "@rakazo/core";
 import { routineApprovalActionLabel } from "@rakazo/i18n/routine-approval";
-import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import type { ViewProps } from "react-native";
-import {
-  ActivityIndicator,
-  Alert,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { Alert, StyleSheet, TextInput, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import type { AskAction } from "../../lib/cards/ask-action-label";
 import { askActionLabel } from "../../lib/cards/ask-action-label";
-import { native, useResolvedAppearance } from "../../lib/native/native";
+import { useResolvedAppearance } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import { CardOption } from "./card-option";
+import { cardFieldStyle } from "./card-surface";
 
 const styles = StyleSheet.create({
+  instructions: { minHeight: 96, textAlignVertical: "top" },
   more: {
     alignItems: "center",
     justifyContent: "center",
     minWidth: 44,
     minHeight: 44,
   },
-  option: {
+  moreFace: {
+    ...shape.circleCompact,
     alignItems: "center",
-    borderRadius: 12,
-    flexDirection: "row",
-    gap: 10,
-    minHeight: 44,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
+    justifyContent: "center",
   },
-  optionLabel: { ...typeScale.body, flex: 1 },
 });
 
 export function AskActions({
@@ -70,6 +60,7 @@ export function AskActions({
   const [pendingAction, setPendingAction] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(instructions ?? "");
+  const [focused, setFocused] = useState(false);
   const submitting = pendingAction !== null;
   const always = routineUpdate && actions.some((action) => action.id === "always");
   const displayActions =
@@ -98,7 +89,7 @@ export function AskActions({
   }
 
   return (
-    <View style={{ marginTop: 12, gap: 6 }}>
+    <View style={{ marginTop: 14, gap: 8 }}>
       {editing ? (
         <TextInput
           accessibilityLabel={t`Instructions`}
@@ -106,7 +97,9 @@ export function AskActions({
           maxLength={BOT_INSTRUCTIONS_MAX_LENGTH}
           value={draft}
           onChangeText={setDraft}
-          style={{ color: tokens.foreground, backgroundColor: native.fill, padding: 12 }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          style={[cardFieldStyle(tokens, focused), styles.instructions]}
         />
       ) : null}
       <View
@@ -115,7 +108,7 @@ export function AskActions({
           // Option rows stack full width; a wrapping column sizes its line to the
           // widest row's own width, which collapses stretched rows.
           flexWrap: approval ? "wrap" : "nowrap",
-          gap: approval ? 6 : 8,
+          gap: 8,
         }}
       >
         {inlineActions.map((action) => {
@@ -171,10 +164,13 @@ export function AskActions({
             resolveAskChoice(selectedAnswer, actions)?.id === action.id;
           const inactive = disabled || submitting;
           return (
-            <Pressable
+            <CardOption
               key={action.id}
-              accessibilityRole="button"
-              accessibilityLabel={label}
+              tokens={tokens}
+              label={label}
+              chosen={chosen}
+              faded={inactive && !chosen && pendingAction !== action.id}
+              busy={pendingAction === action.id}
               accessibilityState={{
                 disabled: inactive,
                 // Options carry a selection state only once the question has an answer.
@@ -184,33 +180,7 @@ export function AskActions({
               onAccessibilityAction={onAccessibilityAction}
               disabled={inactive}
               onPress={() => void submit(action.id)}
-              style={({ pressed }) => [
-                styles.option,
-                {
-                  backgroundColor: pressed || chosen ? native.fillPressed : native.page,
-                  opacity: inactive && !chosen && pendingAction !== action.id ? 0.6 : 1,
-                },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.optionLabel,
-                  { color: disabled && !chosen ? tokens.mutedForeground : tokens.foreground },
-                ]}
-              >
-                {label}
-              </Text>
-              {pendingAction === action.id ? (
-                <ActivityIndicator size="small" color={tokens.mutedForeground} />
-              ) : chosen ? (
-                <NativeSymbol
-                  ios="checkmark"
-                  android="checkmark"
-                  size={15}
-                  color={tokens.mutedForeground}
-                />
-              ) : null}
-            </Pressable>
+            />
           );
         })}
         {always ? (
@@ -256,12 +226,14 @@ function RoutineApprovalMenu({
         accessibilityLabel={busy ? t`Sending…` : t`More approval options`}
         style={styles.more}
       >
-        <NativeSymbol
-          ios="ellipsis"
-          android="ellipsis-horizontal"
-          size={20}
-          color={tokens.foreground}
-        />
+        <View style={[styles.moreFace, { backgroundColor: tokens.secondary }]}>
+          <NativeSymbol
+            ios="ellipsis"
+            android="ellipsis-horizontal"
+            size={18}
+            color={tokens.foreground}
+          />
+        </View>
       </View>
     </MenuView>
   );

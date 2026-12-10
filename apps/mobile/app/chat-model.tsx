@@ -4,8 +4,9 @@ import { botModelPick, botModelState, modelOptionKey } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { Alert, View } from "react-native";
+import { Alert, StyleSheet, View } from "react-native";
 import { ModelPickerList } from "../components/models/model-picker-list";
+import { AddRowMark } from "../components/models/model-row-marks";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
 import { MenuPicker } from "../components/ui/menu-picker";
 import { errorText } from "../lib/api/user-error";
@@ -73,12 +74,11 @@ export default function ChatModelScreen() {
       }}
       header={
         state?.thinkingLevels.length || connectable ? (
-          <View style={{ marginBottom: 20, gap: 20 }}>
+          <View style={styles.header}>
             {state?.thinkingLevels.length ? (
-              <SettingsGroup label={t`Thinking`}>
+              <SettingsGroup>
                 <MenuPicker
                   label={t`Thinking`}
-                  showLabel={false}
                   disabled={save.pending}
                   choices={state.thinkingLevels.map((level) => ({
                     key: level,
@@ -96,6 +96,7 @@ export default function ChatModelScreen() {
                 <SettingsRow
                   accessibilityRole="button"
                   chevron="right"
+                  leading={<AddRowMark />}
                   onPress={() => router.push("/models")}
                   title={t`Connect a model`}
                 />
@@ -107,3 +108,8 @@ export default function ChatModelScreen() {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  // The list's own sections start 24 below the settings above them.
+  header: { marginBottom: 24, gap: 24 },
+});

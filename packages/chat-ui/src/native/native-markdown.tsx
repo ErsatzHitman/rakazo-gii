@@ -38,7 +38,10 @@ import { RemoteMarkdownImage } from "./images";
 import type { FenceStyles } from "./styles";
 
 const MONO_FONT = Platform.select({ ios: "Menlo", default: "monospace" });
-const BLOCK_GAP = 8;
+// Prose reads on the canvas, so blocks get room between them and lines a little more lead.
+const BLOCK_GAP = 12;
+const PROSE_LINE_HEIGHT = 25;
+const CODE_RADIUS = 14;
 const WEBSITE_LINK = "^[Hh][Tt][Tt][Pp][Ss]?://";
 const MENTION_LINK = "^rakazo-mention:";
 const PAGE_LINK = "^page:";
@@ -59,11 +62,22 @@ function nativeMarkdownStyle(
   pagesOpen: boolean,
 ): MarkdownStyle {
   const block = { marginTop: 0, marginBottom: BLOCK_GAP };
-  const text = { ...block, color: palette.foreground, fontSize: typeScale.body.fontSize };
-  const minorHeading = {
+  const text = {
     ...block,
     color: palette.foreground,
-    fontSize: typeScale.secondary.fontSize,
+    fontSize: typeScale.body.fontSize,
+    lineHeight: PROSE_LINE_HEIGHT,
+  };
+  // A heading binds to the text under it: the gap above comes from the block before it.
+  const heading = (size: { fontSize: number; lineHeight: number }, marginBottom: number) => ({
+    marginTop: 0,
+    marginBottom,
+    color: palette.foreground,
+    fontSize: size.fontSize,
+    lineHeight: size.lineHeight,
+  });
+  const minorHeading = {
+    ...heading(typeScale.secondary, 4),
     fontWeight: String(fontWeight.semibold),
   };
   // The first pattern that matches an address decides its style, so each bot's own color comes
@@ -88,20 +102,19 @@ function nativeMarkdownStyle(
     [PAGE_LINK]: { color: palette.foreground, underline: pagesOpen },
   });
   return {
-    paragraph: { ...text, lineHeight: typeScale.body.lineHeight },
+    paragraph: text,
     h1: {
-      ...block,
-      color: palette.foreground,
-      fontSize: typeScale.title.fontSize,
+      ...heading({ fontSize: typeScale.title.fontSize, lineHeight: 30 }, 8),
       fontWeight: "700",
     },
     h2: {
-      ...block,
-      color: palette.foreground,
-      fontSize: typeScale.headline.fontSize,
-      fontWeight: String(fontWeight.semibold),
+      ...heading({ fontSize: typeScale.headline.fontSize, lineHeight: 26 }, 6),
+      fontWeight: "700",
     },
-    h3: { ...text, fontWeight: String(fontWeight.semibold) },
+    h3: {
+      ...heading({ fontSize: typeScale.body.fontSize, lineHeight: 24 }, 4),
+      fontWeight: "700",
+    },
     h4: minorHeading,
     h5: minorHeading,
     h6: minorHeading,
@@ -109,44 +122,67 @@ function nativeMarkdownStyle(
     strikethrough: { color: palette.foreground },
     link: { color: palette.link, underline: true },
     linkVariants,
-    // Inline code is set in the monospaced font alone, without a chip around it.
+    // Inline code sits on a soft chip of the code block's fill, a step smaller than the prose.
     code: {
       color: palette.foreground,
       fontFamily: MONO_FONT,
-      backgroundColor: "transparent",
+      fontSize: typeScale.secondary.fontSize,
+      backgroundColor: palette.secondary,
       borderColor: "transparent",
     },
     codeBlock: {
       ...block,
       color: palette.foreground,
       backgroundColor: palette.secondary,
-      borderRadius: 10,
+      borderRadius: CODE_RADIUS,
       borderWidth: 0,
-      padding: 10,
+      padding: 14,
       fontFamily: MONO_FONT,
       fontSize: typeScale.caption.fontSize,
     },
+    // A quiet bar beside the quote, with the quote's text a step back from the prose.
     blockquote: {
       ...text,
       color: palette.mutedForeground,
-      borderColor: palette.faintForeground,
-      borderWidth: 3,
+      borderColor: palette.input,
+      borderWidth: 2,
+      gapWidth: 12,
       backgroundColor: "transparent",
     },
-    list: { ...text, bulletColor: palette.faintForeground, markerColor: palette.faintForeground },
+    // Markers hang in their own column, so wrapped lines align with the item's first word.
+    list: {
+      ...text,
+      bulletColor: palette.mutedForeground,
+      bulletSize: 5,
+      markerColor: palette.mutedForeground,
+      markerMinWidth: 18,
+      gapWidth: 8,
+      itemSpacing: 6,
+    },
     table: {
       ...block,
-      fontSize: typeScale.caption.fontSize,
-      color: palette.mutedForeground,
+      fontSize: typeScale.secondary.fontSize,
+      lineHeight: typeScale.secondary.lineHeight,
+      color: palette.foreground,
       headerTextColor: palette.foreground,
       headerBackgroundColor: "transparent",
       rowEvenBackgroundColor: "transparent",
       rowOddBackgroundColor: "transparent",
       borderColor: palette.input,
       borderWidth: 0.5,
+      borderRadius: CODE_RADIUS,
+      cellPaddingHorizontal: 12,
+      cellPaddingVertical: 8,
     },
-    taskList: { checkedColor: palette.foreground, borderColor: palette.faintForeground },
-    thematicBreak: { color: palette.border },
+    taskList: {
+      checkedColor: palette.primary,
+      checkmarkColor: palette.primaryForeground,
+      borderColor: palette.mutedForeground,
+      checkboxSize: 16,
+      checkboxBorderRadius: 5,
+    },
+    image: { borderRadius: CODE_RADIUS, marginBottom: BLOCK_GAP },
+    thematicBreak: { color: palette.border, marginTop: 4, marginBottom: BLOCK_GAP + 4 },
   };
 }
 
@@ -266,7 +302,8 @@ export function NativeMarkdown({
       if (inlineMarkdownImageSrc(image.url)) return undefined;
       const remote = remoteMarkdownImage(image.url);
       if (remote && remoteImageRenders(remote.href, loadRemote, false)) return { uri: remote.href };
-      return Promise.reject(new Error("Remote image not allowed"));
+      // An empty native source keeps the placeholder and skips the image request.
+      return { uri: "" };
     },
     [loadRemote],
   );

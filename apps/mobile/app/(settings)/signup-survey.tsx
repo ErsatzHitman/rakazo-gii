@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { SignupSurvey as SignupSurveyAnswers } from "@rakazo/contracts";
 import { signupSurveyAsksTeamSize } from "@rakazo/contracts";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useContext, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -18,6 +19,7 @@ import {
   useStackedSettings,
 } from "../../components/settings/settings-group";
 import { MenuPickerMenu } from "../../components/ui/menu-picker";
+import { shape } from "../../lib/appearance/shape";
 import type { SignupSurveyTeamSize } from "../../lib/auth/signup-survey";
 import { SIGNUP_SURVEY_TEAM_SIZE_CHOICES, signupSurveyAnswers } from "../../lib/auth/signup-survey";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
@@ -109,7 +111,7 @@ export default function SignupSurvey() {
             value={reason}
           />
         </SettingsGroup>
-        <NativeActionButton label={t`Continue`} onPress={finish} />
+        <NativeActionButton label={t`Continue`} onPress={finish} style={styles.continue} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -161,15 +163,17 @@ function ChoiceRow<T extends string>({
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 24 },
     compactContent: { paddingHorizontal: 8 },
     input: {
-      minHeight: 48,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
+      minHeight: shape.row.minHeight,
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingVertical: 14,
       color: native.label,
-      fontSize: 16,
+      // No line height: Android draws a single-line field's text off centre with one.
+      fontSize: typeScale.body.fontSize,
     },
-    multiline: { minHeight: 96 },
+    multiline: { minHeight: 112, lineHeight: typeScale.body.lineHeight },
+    continue: { marginTop: 4 },
   });
 }

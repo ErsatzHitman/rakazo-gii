@@ -1,10 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Alert, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { lengthLimitMessage, promptText } from "../../lib/dialogs/text-prompt";
-import { native, useMobileTokens } from "../../lib/native/native";
+import { useMobileTokens } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 /**
@@ -49,13 +51,23 @@ export function useTextEditDialog(
     Platform.OS !== "ios" && asked ? (
       <Modal transparent animationType="fade" onRequestClose={() => setAsked(null)}>
         <View
-          style={{ flex: 1, justifyContent: "center", padding: 24, backgroundColor: native.fill }}
+          style={{
+            flex: 1,
+            justifyContent: "center",
+            padding: 24,
+            backgroundColor: tokens.overlay,
+          }}
         >
           <View
             accessibilityViewIsModal
-            style={{ padding: 24, gap: 16, borderRadius: 16, backgroundColor: tokens.card }}
+            style={{ ...shape.dialog, padding: 24, gap: 20, backgroundColor: tokens.dialog }}
           >
-            <Text style={{ color: tokens.foreground, fontSize: 18 }}>{label}</Text>
+            <Text
+              accessibilityRole="header"
+              style={{ ...typeScale.headline, color: tokens.foreground }}
+            >
+              {label}
+            </Text>
             <TextInput
               autoFocus
               accessibilityLabel={label}
@@ -63,17 +75,27 @@ export function useTextEditDialog(
               onChangeText={(draft) => setAsked({ ...asked, draft })}
               maxLength={maxLength}
               onSubmitEditing={() => commit(asked.draft, asked.onCommit)}
-              style={{ minHeight: 44, color: tokens.foreground }}
+              placeholderTextColor={tokens.faintForeground}
+              cursorColor={tokens.foreground}
+              style={{
+                ...shape.field,
+                paddingHorizontal: 16,
+                fontSize: typeScale.body.fontSize,
+                color: tokens.foreground,
+                backgroundColor: tokens.card,
+              }}
             />
-            <NativeActionButton
-              label={t`Save`}
-              onPress={() => commit(asked.draft, asked.onCommit)}
-            />
-            <NativeActionButton
-              label={t`Cancel`}
-              prominence="plain"
-              onPress={() => setAsked(null)}
-            />
+            <View style={{ gap: 8 }}>
+              <NativeActionButton
+                label={t`Save`}
+                onPress={() => commit(asked.draft, asked.onCommit)}
+              />
+              <NativeActionButton
+                label={t`Cancel`}
+                prominence="plain"
+                onPress={() => setAsked(null)}
+              />
+            </View>
           </View>
         </View>
       </Modal>
@@ -119,10 +141,8 @@ export function ProfileEditDialog({
         ) : (
           <Text
             style={{
+              ...(large ? typeScale.title : typeScale.caption),
               textAlign: "center",
-              fontSize: large ? 22 : 14,
-              lineHeight: large ? 26 : 18,
-              fontWeight: large ? "600" : "400",
               color: large ? tokens.foreground : tokens.mutedForeground,
             }}
           >
