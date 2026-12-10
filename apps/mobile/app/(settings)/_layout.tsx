@@ -102,7 +102,7 @@ export default function SettingsLayout() {
       <Stack.Screen
         name="approvals"
         options={{
-          ...glassHeaderOptions(t`Rules`),
+          ...glassHeaderOptions(t`Approval rules`),
           contentStyle: { backgroundColor: native.groupedPage },
         }}
       />
@@ -169,7 +169,10 @@ export default function SettingsLayout() {
       <Stack.Screen name="skills" options={glassHeaderOptions(t`Skills`)} />
       {/* Titled by the screen once the skill loads. */}
       <Stack.Screen name="skill" options={glassHeaderOptions("")} />
-      <Stack.Screen name="specialist-profiles" options={glassHeaderOptions(t`Specialists`)} />
+      <Stack.Screen
+        name="specialist-profiles"
+        options={glassHeaderOptions(t`Specialist profiles`)}
+      />
       {/* Titled by the screen once the specialist loads. */}
       <Stack.Screen name="specialist-profile" options={glassHeaderOptions("")} />
       <Stack.Screen

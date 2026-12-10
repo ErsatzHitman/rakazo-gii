@@ -8,7 +8,7 @@ export function accountInitial(label: string): string {
 }
 
 /**
- * The person's mark: their initial on an ink circle. Bots carry the app's only colour, so the
+ * The person's mark: their initial on a quiet circle. Bots carry the app's only colour, so the
  * person stays monochrome. The name beside it is what screen readers announce.
  */
 export function AccountAvatar({ label, size = 52 }: { label: string; size?: number }) {
@@ -23,13 +23,13 @@ export function AccountAvatar({ label, size = 52 }: { label: string; size?: numb
         borderRadius: size / 2,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: tokens.primary,
+        backgroundColor: tokens.secondary,
       }}
     >
       <Text
         allowFontScaling={false}
         style={{
-          color: tokens.primaryForeground,
+          color: tokens.foreground,
           fontSize: Math.round(size * 0.42),
           fontWeight: fontWeight.semibold,
         }}

@@ -24,12 +24,15 @@ const WIDTHS: readonly DimensionValue[] = ["62%", "44%", "70%", "52%", "58%"];
 export function SkeletonList({
   rows = 4,
   leading = false,
+  tile = false,
   detail = false,
   style,
 }: {
   rows?: number;
   /** Draw the round mark a row starts with (an avatar, an app's logo). */
   leading?: boolean;
+  /** Draw the 40pt rounded tile a catalog row starts with instead of the round mark. */
+  tile?: boolean;
   /** Draw a second, shorter line under each title. */
   detail?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -60,10 +63,16 @@ export function SkeletonList({
       {Array.from({ length: rows }, (_, index) => (
         <View key={index}>
           {index > 0 ? (
-            <View style={[styles.separator, leading && styles.separatorBesideMark]} />
+            <View
+              style={[
+                styles.separator,
+                leading && styles.separatorBesideMark,
+                tile && styles.separatorBesideTile,
+              ]}
+            />
           ) : null}
           <View style={styles.row}>
-            {leading ? <View style={styles.leading} /> : null}
+            {tile ? <View style={styles.tile} /> : leading ? <View style={styles.leading} /> : null}
             <View style={styles.lines}>
               <View style={[styles.line, { width: WIDTHS[index % WIDTHS.length] }]} />
               {detail ? (
@@ -107,6 +116,8 @@ function createStyles() {
       backgroundColor: native.separator,
     },
     separatorBesideMark: { marginStart: shape.row.paddingHorizontal + MARK + GAP },
+    separatorBesideTile: { marginStart: shape.row.paddingHorizontal + shape.tile.width + GAP },
+    tile: { ...shape.tile, backgroundColor: native.fillPressed },
     leading: {
       width: MARK,
       height: MARK,

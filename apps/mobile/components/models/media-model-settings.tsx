@@ -8,6 +8,7 @@ import type {
 import { withConnectionName } from "@rakazo/contracts";
 import type { DataTag, QueryKey } from "@tanstack/react-query";
 import { errorText } from "../../lib/api/user-error";
+import { shape } from "../../lib/appearance/shape";
 import type { ModelPickerRequest } from "../../lib/models/model-picker-selection";
 import { queryClient, useSave } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
@@ -50,6 +51,7 @@ export function MediaModelSettings({
   // Image and video share one card: each row names its purpose and shows the model it uses.
   return (
     <SettingsGroup
+      leadingWidth={shape.tile.width}
       footer={failedRole ? errorText(saving.error, t`Could not save model`) : undefined}
     >
       {roles.map(([role, title]) => {

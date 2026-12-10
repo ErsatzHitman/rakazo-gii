@@ -89,18 +89,25 @@ export function connectorToolApprovalIdentity(
   return { name: approvalName, aliases };
 }
 
+/** An app tool rule's app and action names, or undefined for any other rule. */
+export function approvalRuleParts(
+  rule: ActionApprovalRule,
+): { app: string; action: string } | undefined {
+  if (rule.matchKind !== "tool" || !rule.matchValue.startsWith(APP_TOOL_RULE_PREFIX)) return;
+  try {
+    const parts: unknown = JSON.parse(rule.matchValue.slice(APP_TOOL_RULE_PREFIX.length));
+    if (Array.isArray(parts) && typeof parts[1] === "string" && typeof parts[2] === "string") {
+      return { app: humanizeToolName(parts[1]), action: humanizeToolName(parts[2]) };
+    }
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+}
+
 /** A site reads as itself; a tool, app or older category by its name. */
 export function approvalRuleLabel(rule: ActionApprovalRule): string {
   if (rule.matchKind === "site") return rule.matchValue;
-  if (rule.matchKind === "tool" && rule.matchValue.startsWith(APP_TOOL_RULE_PREFIX)) {
-    try {
-      const parts: unknown = JSON.parse(rule.matchValue.slice(APP_TOOL_RULE_PREFIX.length));
-      if (Array.isArray(parts) && typeof parts[1] === "string" && typeof parts[2] === "string") {
-        return `${humanizeToolName(parts[1])} · ${humanizeToolName(parts[2])}`;
-      }
-    } catch (error) {
-      if (!(error instanceof SyntaxError)) throw error;
-    }
-  }
+  const parts = approvalRuleParts(rule);
+  if (parts) return `${parts.app} · ${parts.action}`;
   return humanizeToolName(rule.matchValue);
 }

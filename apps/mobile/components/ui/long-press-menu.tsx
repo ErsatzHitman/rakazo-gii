@@ -7,6 +7,11 @@ import { Platform, View } from "react-native";
 type LongPressMenuProps = Omit<MenuComponentProps, "children" | "shouldOpenOnLongPress"> & {
   /** Pass `onLongPress` to the row's own pressable. */
   children: (onLongPress: (() => void) | undefined) => ReactNode;
+  /**
+   * Read by `SettingsGroup`, which draws the separator under a row at its text when the row
+   * starts with a mark. The row inside is the one that draws it.
+   */
+  marked?: boolean;
 };
 
 /**
@@ -14,7 +19,7 @@ type LongPressMenuProps = Omit<MenuComponentProps, "children" | "shouldOpenOnLon
  * Pressable, which never sees touches a pressable row claims first, so the row opens it.
  * iOS attaches a native context menu and needs no handler.
  */
-export function LongPressMenu({ children, ...props }: LongPressMenuProps) {
+export function LongPressMenu({ children, marked: _marked, ...props }: LongPressMenuProps) {
   const menu = useRef<MenuComponentRef>(null);
   const [width, setWidth] = useState<number>();
   if (Platform.OS !== "android") {

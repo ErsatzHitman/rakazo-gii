@@ -55,6 +55,7 @@ import {
   subscribeSessionGeneration,
 } from "../lib/api/session";
 import { loadAppearancePreference, mobileTokens } from "../lib/appearance/appearance";
+import { shape } from "../lib/appearance/shape";
 import { capTextScaling } from "../lib/appearance/text-scale";
 import { replaceWithSignIn } from "../lib/auth/auth-routing";
 import { AvatarScreenFocus } from "../lib/bots/avatar-life";
@@ -450,7 +451,7 @@ function LayoutContent() {
                           presentation: "formSheet",
                           sheetAllowedDetents: "fitToContents",
                           sheetGrabberVisible: true,
-                          contentStyle: { backgroundColor: native.groupedPage },
+                          contentStyle: { backgroundColor: mobileTokens().dialog, ...shape.sheet },
                         }}
                       />
                       <Stack.Screen name="artifacts" options={glassHeaderOptions(t`Artifacts`)} />

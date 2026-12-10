@@ -454,7 +454,11 @@ export function ModelRoleSettings({
     </View>
   );
   return (
-    <SettingsGroup accessibilityLabel={title} label={hideHeading ? undefined : title}>
+    <SettingsGroup
+      accessibilityLabel={title}
+      label={hideHeading ? undefined : title}
+      leadingWidth={shape.tile.width}
+    >
       {organizationId && settings ? (
         <RowWithMenu
           key="organization"

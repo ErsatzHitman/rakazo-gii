@@ -6,8 +6,8 @@ import { useResolvedAppearance } from "../../lib/native/native";
 
 /** How far each disc reaches past the avatar, and how strongly it carries the colour. */
 const DISCS = [
-  { scale: 1.75, dark: 0.1, light: 0.07 },
-  { scale: 1.36, dark: 0.2, light: 0.14 },
+  { scale: 1.6, dark: 0.07, light: 0.05 },
+  { scale: 1.3, dark: 0.14, light: 0.1 },
 ] as const;
 
 /**

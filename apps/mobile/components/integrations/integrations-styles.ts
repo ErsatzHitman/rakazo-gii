@@ -62,7 +62,7 @@ export function createIntegrationsStyles() {
       fontSize: typeScale.body.fontSize,
     },
     grow: { flex: 1, gap: 2, minWidth: 0 },
-    title: { color: native.label, ...typeScale.body },
+    title: { color: native.label, ...typeScale.cardTitle },
     secondary: { color: native.secondaryLabel, ...typeScale.secondary },
     inlineLink: {
       color: native.label,

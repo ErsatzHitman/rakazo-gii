@@ -218,6 +218,7 @@ export default function SpendingLimitSettings() {
                   .filter(Boolean)
                   .join(" · ")}
                 title={payment.site}
+                valueEmphasis
                 value={formatMinorAmount(payment.amount, payment.currency, dateLocaleForUi(locale))}
               />
             ))}

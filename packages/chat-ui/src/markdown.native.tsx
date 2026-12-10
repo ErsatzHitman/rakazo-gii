@@ -39,7 +39,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
   colorScheme?: ResolvedAppearance;
 }) {
   const openLink = useNativeLinkConfirm();
-  const fenceStyles = useMemo(() => markdownStyles(palette), [palette]);
+  const fenceStyles = useMemo(() => markdownStyles(palette, colorScheme), [palette, colorScheme]);
   const diagramSurface = useMemo(() => ({ palette, colorScheme }), [palette, colorScheme]);
   return (
     <View style={layout.wrap}>

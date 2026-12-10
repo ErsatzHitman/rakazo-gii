@@ -144,7 +144,7 @@ export function MenuPicker({
           android="chevron-expand"
           color={native.tertiaryLabel}
           ios="chevron.up.chevron.down"
-          size={13}
+          size={16}
           weight="semibold"
         />
       )}

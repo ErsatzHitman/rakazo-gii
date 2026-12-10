@@ -554,15 +554,17 @@ function ArtifactRow({
               </Text>
             </>
           ) : null}
-          <Text style={styles.rowMeta} numberOfLines={1}>
-            {[
-              artifactTypeLabel(item.mimeType),
-              item.versionCount > 1 ? `v${item.version}` : null,
-              formatActivityRelativeTime(item.createdAt),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </Text>
+          {[
+            artifactTypeLabel(item.mimeType),
+            item.versionCount > 1 ? `v${item.version}` : null,
+            formatActivityRelativeTime(item.createdAt),
+          ]
+            .filter(Boolean)
+            .map((meta) => (
+              <Text key={meta} style={styles.rowMeta} numberOfLines={1}>
+                {meta}
+              </Text>
+            ))}
         </View>
       </View>
       <Chevron />

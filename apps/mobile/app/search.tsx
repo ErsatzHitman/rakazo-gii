@@ -229,18 +229,18 @@ export default function SearchSheet() {
                 style={styles.name}
                 highlightStyle={styles.nameMatch}
               />
-              {/* Two lines, so the matched words fit after the text before them. */}
-              <Text numberOfLines={2} style={styles.preview}>
-                <Text style={styles.kind}>{item.label}</Text>
-                {item.preview ? (
-                  <HighlightedText
-                    text={` · ${item.preview}`}
-                    query={query}
-                    style={styles.preview}
-                    highlightStyle={styles.previewMatch}
-                  />
-                ) : null}
+              <Text numberOfLines={1} style={styles.kind}>
+                {item.label}
               </Text>
+              {item.preview ? (
+                <HighlightedText
+                  numberOfLines={2}
+                  text={item.preview}
+                  query={query}
+                  style={styles.preview}
+                  highlightStyle={styles.previewMatch}
+                />
+              ) : null}
             </View>
           </Pressable>
         )}

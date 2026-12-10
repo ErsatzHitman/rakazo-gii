@@ -9,6 +9,7 @@ import {
 import { modelMark } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { Alert, Platform } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 import { useConfirmModelDisconnect } from "../../lib/models/model-disconnect";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
 import { RowMenu } from "./model-role-settings";
@@ -81,7 +82,11 @@ export function ModelProviders({
   }
 
   return (
-    <SettingsGroup accessibilityLabel={t`Providers`} label={t`Providers`}>
+    <SettingsGroup
+      accessibilityLabel={t`Providers`}
+      label={t`Providers`}
+      leadingWidth={shape.tile.width}
+    >
       {rows.map(({ credential, name, detail }) => {
         const actions: MenuAction[] = [
           ...(Platform.OS === "ios" ? [{ id: "rename", title: t`Rename` }] : []),

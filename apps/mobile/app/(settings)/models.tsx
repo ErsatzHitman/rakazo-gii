@@ -280,7 +280,7 @@ export default function Models() {
           {[0, 1].map((group) => (
             <View key={group} style={styles.skeletonGroup}>
               <View style={styles.skeletonLabel} />
-              <SkeletonList rows={1} leading detail />
+              <SkeletonList rows={1} tile detail />
             </View>
           ))}
         </ScrollView>

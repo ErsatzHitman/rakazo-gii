@@ -36,7 +36,7 @@ export default function AppIconSettings() {
         contentContainerStyle={[styles.content, local.content]}
         contentInsetAdjustmentBehavior="automatic"
       >
-        <SettingsGroup accessibilityLabel={t`App icon`}>
+        <SettingsGroup accessibilityLabel={t`App icon`} leadingWidth={shape.tile.width}>
           {APP_ICONS.map((icon) => {
             const selected = icon === shown;
             const label = appIconLabel(icon);

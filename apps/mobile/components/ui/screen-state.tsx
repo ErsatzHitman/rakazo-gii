@@ -42,7 +42,9 @@ export function EmptyState({ symbol, title, detail, action, inline, style, child
     <Animated.View entering={riseIn(reducedMotion)} style={[inline ? styles.inline : fill, style]}>
       {symbol ? (
         <View style={styles.mark}>
-          <NativeSymbol {...symbol} size={28} color={native.secondaryLabel} weight="regular" />
+          <View style={styles.markGlyph}>
+            <NativeSymbol {...symbol} size={30} color={native.label} weight="light" />
+          </View>
         </View>
       ) : null}
       <View style={styles.copy}>
@@ -174,8 +176,10 @@ function createStyles() {
       marginBottom: 4,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: mobileTokens().muted,
+      backgroundColor: mobileTokens().glassFill,
     },
+    // Ink at 70% reads as a quiet mark; the platform label colour cannot take an alpha.
+    markGlyph: { opacity: 0.7 },
     copy: { alignItems: "center", gap: 6, maxWidth: 320 },
     title: { color: native.label, ...typeScale.headline, textAlign: "center" },
     detail: { color: native.secondaryLabel, ...typeScale.secondary, textAlign: "center" },

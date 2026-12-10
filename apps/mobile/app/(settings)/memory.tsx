@@ -53,7 +53,7 @@ export default function MemoryScreen() {
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
       >
-        {!notes && !error ? <SkeletonList rows={3} detail /> : null}
+        {!notes && !error ? <SkeletonList rows={3} tile detail /> : null}
         {notes?.length === 0 ? (
           <EmptyState
             symbol={{ ios: "doc.text", android: "document-text-outline" }}

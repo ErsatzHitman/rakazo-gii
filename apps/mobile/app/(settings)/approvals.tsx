@@ -6,6 +6,7 @@ import {
   approvalRuleApplies,
   approvalRuleEffectChoices,
   approvalRuleLabel,
+  approvalRuleParts,
 } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
@@ -40,12 +41,12 @@ const RULE_SYMBOLS = {
   tool: { ios: "wrench.and.screwdriver", android: "construct-outline" },
 } as const;
 
-/** A tool rule's "App · Action" label as a title and its action; other rules keep one line. */
+/** An app tool rule shows its app as the title and its action below; other rules keep one line. */
 function ruleText(rule: ActionApprovalRule) {
   const label = approvalRuleLabel(rule);
-  const [title, detail] = label.split(" · ");
-  return rule.matchKind === "tool" && title && detail
-    ? { label, title, detail }
+  const parts = approvalRuleParts(rule);
+  return parts
+    ? { label, title: parts.app, detail: parts.action }
     : { label, title: label, detail: undefined };
 }
 
