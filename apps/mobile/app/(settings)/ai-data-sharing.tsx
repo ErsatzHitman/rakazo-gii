@@ -154,25 +154,23 @@ export default function AiDataSharing() {
               onPress={() => void openExternalUrl(status.privacyUrl ?? AI_PRIVACY_URL)}
             />
           </SettingsGroup>
-          {status.recipients.length > 0 && (
-            <SettingsGroup>
-              <SettingsRow
-                accessibilityRole="button"
-                destructive
-                dimmed={pending}
-                disabled={pending}
-                leading={
-                  <RowIcon
-                    destructive
-                    ios="xmark.shield"
-                    android={{ material: "shield-off-outline" }}
-                  />
-                }
-                onPress={requestWithdrawal}
-                title={t`Withdraw all permissions`}
-              />
-            </SettingsGroup>
-          )}
+          <SettingsGroup>
+            <SettingsRow
+              accessibilityRole="button"
+              destructive
+              dimmed={pending}
+              disabled={pending}
+              leading={
+                <RowIcon
+                  destructive
+                  ios="xmark.shield"
+                  android={{ material: "shield-off-outline" }}
+                />
+              }
+              onPress={requestWithdrawal}
+              title={t`Withdraw all permissions`}
+            />
+          </SettingsGroup>
         </>
       )}
     </ScrollView>
