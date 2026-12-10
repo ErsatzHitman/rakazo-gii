@@ -18,3 +18,69 @@ index a6e2c5ba83be38d2cfdd02a818179322b6420905..5d7c04da38490d4fd3481d4144f9dd7e
  }
  // @needsAudit
  /**
+diff --git a/android/src/main/java/expo/modules/speech/SpeechModule.kt b/android/src/main/java/expo/modules/speech/SpeechModule.kt
+index af958a56b6e8710dcb5f1a26144270347447ed8c..7f37de52156290caa12d84e43a4499cd446d8872 100644
+--- a/android/src/main/java/expo/modules/speech/SpeechModule.kt
++++ b/android/src/main/java/expo/modules/speech/SpeechModule.kt
+@@ -48,7 +48,16 @@
+ 
+     AsyncFunction("getVoices") { promise: Promise ->
+       when (ttsState) {
+-        TtsState.READY -> promise.resolve(getVoices())
++        TtsState.READY -> try {
++          promise.resolve(getVoices())
++        } catch (err: SpeechUnableToGetVoicesException) {
++          // The engine's process died and left this instance unbound for good: connect a new one.
++          synchronized(this@SpeechModule) {
++            restartTextToSpeech()
++            delayedGetVoices.add(promise)
++          }
++          textToSpeech
++        }
+         TtsState.FAILED -> promise.resolve(emptyList<VoiceRecord>())
+         TtsState.PENDING -> {
+           delayedGetVoices.add(promise)
+@@ -150,7 +159,16 @@
+ 
+   // TextToSpeech object related code
+ 
+-  private val textToSpeech: TextToSpeech by lazy {
++  private val textToSpeech: TextToSpeech
++    get() = synchronized(this@SpeechModule) { _textToSpeech ?: createTextToSpeech() }
++
++  private fun restartTextToSpeech() {
++    _textToSpeech?.shutdown()
++    _textToSpeech = null
++    ttsState = TtsState.PENDING
++  }
++
++  private fun createTextToSpeech(): TextToSpeech {
+     val newTtsInstance = TextToSpeech(appContext.reactContext) { status: Int ->
+       if (status == TextToSpeech.SUCCESS) {
+         // synchronize because in some cases this runs on another thread and _textToSpeech is null
+@@ -186,9 +204,15 @@
+           for ((id, text, options) in delayedUtterances) {
+             speakOut(id, text, options)
+           }
++          delayedUtterances.clear()
+           for (promise in delayedGetVoices) {
+-            promise.resolve(getVoices())
++            try {
++              promise.resolve(getVoices())
++            } catch (err: SpeechUnableToGetVoicesException) {
++              promise.reject(err)
++            }
+           }
++          delayedGetVoices.clear()
+         }
+       } else {
+         synchronized(this@SpeechModule) {
+@@ -199,7 +223,7 @@
+       }
+     }
+     _textToSpeech = newTtsInstance
+-    newTtsInstance
++    return newTtsInstance
+   }
+ 
+   // Helpers
