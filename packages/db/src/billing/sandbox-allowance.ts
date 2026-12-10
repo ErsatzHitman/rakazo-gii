@@ -1,10 +1,8 @@
-import type { ByokTier, ComputerSize } from "@rakazo/contracts";
+import type { ByokTier } from "@rakazo/contracts";
 import {
   BYOK_TIERS,
   ByokTierSchema,
-  ComputerSizeSchema,
   CREDITS_SANDBOX_ALLOWANCE_PERCENT,
-  computerSizesUpTo,
   MEDIA_ALLOWANCE_CENTS,
   SPEECH_ALLOWANCE_PERCENT,
   TRIAL_SANDBOX_ALLOWANCE_CENTS,
@@ -12,7 +10,6 @@ import {
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
 import { runAsSystem, runAsSystemInTransaction } from "../database/row-security.js";
-import type { FreeByokTiers } from "./billing.js";
 import { activeFreeByokTier, FREE_BYOK_ACCOUNT_SELECT, hasBillingAccess } from "./billing.js";
 
 /**
@@ -322,57 +319,6 @@ export async function grantComputerAllowance(
       });
     }),
   );
-}
-
-/** What `allowedComputerSizes` reads from an organization. */
-export const COMPUTER_SIZE_PLAN_SELECT = {
-  modelCredits: { select: FREE_BYOK_ACCOUNT_SELECT },
-  billing: { select: { status: true, byokTier: true, byokPriceCents: true } },
-} as const;
-
-type ComputerSizePlan =
-  | {
-      modelCredits: FreeByokTiers | null;
-      billing: {
-        status: string | null;
-        byokTier: string | null;
-        byokPriceCents: number | null;
-      } | null;
-    }
-  | null
-  | undefined;
-
-/** The sizes an organization's plan lets its computers run at, smallest first. */
-export function allowedComputerSizes(
-  organization: ComputerSizePlan,
-  now = new Date(),
-): ComputerSize[] {
-  const tier =
-    activeFreeByokTier(organization?.modelCredits, organization?.billing?.status ?? null, now)
-      ?.tier ?? byokTierOf(organization?.modelCredits?.mode, organization?.billing);
-  return computerSizesUpTo(tier ? BYOK_TIERS[tier].computerSize : "standard");
-}
-
-/** A stored size the plan no longer allows runs at the largest size it does allow. */
-export function effectiveComputerSize(stored: string, allowed: readonly ComputerSize[]) {
-  const size = ComputerSizeSchema.catch("standard").parse(stored);
-  return allowed.includes(size) ? size : (allowed.at(-1) ?? "standard");
-}
-
-/** The size the computer starts at next: its own choice, within its organization's plan. */
-export async function planComputerSize(
-  prisma: Pick<PrismaClient, "computer">,
-  computerId: string,
-): Promise<ComputerSize> {
-  const computer = await prisma.computer.findUnique({
-    where: { id: computerId },
-    select: {
-      size: true,
-      space: { select: { organization: { select: COMPUTER_SIZE_PLAN_SELECT } } },
-    },
-  });
-  if (!computer) return "standard";
-  return effectiveComputerSize(computer.size, allowedComputerSizes(computer.space.organization));
 }
 
 /** Months between two UTC calendar months, without rounding partial months. */

@@ -703,7 +703,6 @@ it.each([false, true])(
         runStatus: undefined,
         sandboxProvider: undefined,
         refreshThread: sync.refreshThread,
-        onUpgrade: vi.fn(),
         onSendError: vi.fn(),
       });
       return null;

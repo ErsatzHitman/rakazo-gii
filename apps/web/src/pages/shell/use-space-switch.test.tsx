@@ -154,12 +154,12 @@ describe("pending space switches", () => {
     expect(navigate).toHaveBeenCalledWith("/app/new?skills");
   });
 
-  it("does not carry an unrelated plan flag when an overlay changes", async () => {
-    window.history.replaceState({ idx: 0 }, "", "/app/old?plans");
+  it("does not carry a message highlight when an overlay changes", async () => {
+    window.history.replaceState({ idx: 0 }, "", "/app/old?m=msg_1");
     act(() => open("new-space", "/app/new"));
     await ready();
     overlayRevision.current++;
-    window.history.replaceState({ idx: 0 }, "", "/app/old?plans&skills");
+    window.history.replaceState({ idx: 0 }, "", "/app/old?m=msg_1&skills");
     expect(commits[0]!()).toBe(true);
     expect(navigate).toHaveBeenCalledWith("/app/new?skills");
   });

@@ -1,9 +1,6 @@
-import type { BillingStatus } from "@rakazo/contracts";
-import { computerHoursOut } from "@rakazo/contracts";
 import { normalizeRunError } from "@rakazo/core";
 import { describe, expect, it } from "vitest";
 import {
-  computerHoursOutCopy,
   runErrorActionLabel,
   runErrorDiagnostic,
   runErrorWhatHappened,
@@ -87,18 +84,8 @@ describe("the one recovery action", () => {
 });
 
 describe("computer hours out", () => {
-  it.each([
-    ["trialing", false, "Your trial's computer hours are used up.", "Start plan now"],
-    ["trialing", true, "Cancelled trials have no computer hours.", "Renew plan"],
-    ["active", false, "This month's computer hours are used up.", "Upgrade"],
-  ] as const)("names why a %s plan (cancelling: %s) ran out", (state, cancel, summary, action) => {
-    const status = { state, cancelAtPeriodEnd: cancel } as BillingStatus;
-    expect(computerHoursOutCopy(computerHoursOut(status))).toEqual({ summary, action });
-  });
-
   it("leaves the headline to explain spent hours", () => {
     const error = normalizeRunError("No computer hours left.");
-    expect(error.recovery).toBe("plan");
     expect(runErrorWhatHappened(error)).toBeNull();
     expect(runErrorActionLabel(error)).toBeNull();
   });

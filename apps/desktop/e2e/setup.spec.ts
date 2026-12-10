@@ -98,7 +98,6 @@ function launch(extraEnv: Record<string, string> = {}) {
   };
   // A stale RAKAZO_WEB_URL from the developer's shell would bypass setup entirely.
   delete env.RAKAZO_WEB_URL;
-  // A first launch opens Rakazo Cloud; these specs stay offline and start in setup instead.
   if (!extraEnv.RAKAZO_WEB_URL && !existsSync(path.join(userData, "setup.json"))) {
     env.RAKAZO_FORCE_SETUP = "1";
   }
@@ -111,7 +110,7 @@ function launch(extraEnv: Record<string, string> = {}) {
   });
 }
 
-test("setup offers Rakazo Cloud first, with local and existing instances", async () => {
+test("setup offers the team server first and a local instance", async () => {
   app = await launch();
   if (process.env.RAKAZO_E2E_EXECUTABLE) {
     expect(await app.evaluate(({ app }) => app.isPackaged)).toBe(true);
@@ -120,19 +119,18 @@ test("setup offers Rakazo Cloud first, with local and existing instances", async
 
   await expect(setup.getByRole("heading", { name: "Welcome to Rakazo" })).toBeVisible();
   await expect(setup.getByText("Choose where Rakazo runs.")).toBeVisible();
-  await expect(setup.getByText("Rakazo Cloud", { exact: true })).toBeVisible();
   await expect(setup.getByText("This computer", { exact: true })).toBeVisible();
   await expect(setup.getByText("Existing instance", { exact: true })).toBeVisible();
   await expect(setup.locator(".card")).toHaveCount(0);
 
-  // Cloud is the default: one click opens the hosted app, with nothing to fill in.
-  await expect(setup.getByRole("radio", { name: /Rakazo Cloud/ })).toBeChecked();
+  // A first launch starts with the team server.
+  await expect(setup.getByRole("radio", { name: /Existing instance/ })).toBeChecked();
   await expect(setup.locator("#panel-new")).toBeHidden();
-  await expect(setup.locator("#panel-existing")).toBeHidden();
-  await expect(setup.getByRole("button", { name: "Check connection" })).toBeHidden();
+  await expect(setup.locator("#panel-existing")).toBeVisible();
+  await expect(setup.getByRole("button", { name: "Check connection" })).toBeVisible();
   await expect(setup.getByRole("button", { name: "Continue" })).toBeEnabled();
   await setup.screenshot({
-    path: path.join(import.meta.dirname, "screenshots", "00-setup-cloud.png"),
+    path: path.join(import.meta.dirname, "screenshots", "00-setup-server.png"),
   });
 
   // This computer runs the stack itself at the local address.
@@ -202,51 +200,6 @@ test("setup lays out right to left in Hebrew", async () => {
   await setup.screenshot({
     path: path.join(import.meta.dirname, "screenshots", "11-setup-hebrew.png"),
   });
-});
-
-test("Rakazo Cloud saves the hosted address and is reselected when saved", async () => {
-  app = await launch();
-  const setup = await app.firstWindow();
-  await expect(setup.getByRole("radio", { name: /Rakazo Cloud/ })).toBeChecked();
-  await expect(setup.getByRole("button", { name: "Continue" })).toBeEnabled();
-
-  // Capture the request instead of reaching the hosted server, so CI stays offline.
-  const { cloudUrl } = await setup.evaluate(() =>
-    (
-      window as typeof window & { rakazoSetup: { state: () => Promise<{ cloudUrl: string }> } }
-    ).rakazoSetup.state(),
-  );
-  expect(cloudUrl).toMatch(/^https:\/\//);
-  await app.evaluate(({ ipcMain }) => {
-    const state = globalThis as typeof globalThis & { cloudSaves?: unknown[] };
-    state.cloudSaves = [];
-    ipcMain.removeHandler("desktop.setup.save");
-    ipcMain.handle("desktop.setup.save", (_event, payload: unknown) => {
-      state.cloudSaves?.push(payload);
-      return { ok: false, error: "Captured." };
-    });
-  });
-  await setup.getByRole("button", { name: "Continue" }).click();
-  await expect(setup.locator("#status")).toHaveText("Captured.");
-  expect(
-    await app.evaluate(
-      () => (globalThis as typeof globalThis & { cloudSaves?: unknown[] }).cloudSaves,
-    ),
-  ).toEqual([{ mode: "existing", serverUrl: cloudUrl }]);
-  expect(await readFile(path.join(userData, "setup.json"), "utf8").catch(() => null)).toBeNull();
-
-  // A saved Cloud setup reopens with Cloud chosen, not as a typed existing address.
-  await app.evaluate(({ ipcMain }, url) => {
-    ipcMain.removeHandler("desktop.setup.state");
-    ipcMain.handle("desktop.setup.state", () => ({
-      defaultLocalUrl: "http://127.0.0.1:45173",
-      cloudUrl: url,
-      saved: { mode: "existing", serverUrl: url },
-    }));
-  }, cloudUrl);
-  await setup.reload();
-  await expect(setup.getByRole("radio", { name: /Rakazo Cloud/ })).toBeChecked();
-  await expect(setup.locator("#panel-existing")).toBeHidden();
 });
 
 test("connecting to an existing instance verifies, saves, and opens it", async () => {

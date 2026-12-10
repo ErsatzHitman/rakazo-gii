@@ -6,7 +6,6 @@ const mocks = vi.hoisted(() => ({
   refundInvoice: vi.fn(),
   cancelOrganizationSubscriptions: vi.fn(),
   sync: vi.fn(),
-  reportPartnerSales: vi.fn(),
   recordAuditEvent: vi.fn(),
 }));
 vi.mock("./billing-provider.js", () => ({
@@ -15,11 +14,10 @@ vi.mock("./billing-provider.js", () => ({
     getCustomerSubscription: async () => ({ status: "active", cancelAtPeriodEnd: false }),
   }),
 }));
-vi.mock("../../billing/billing.js", () => ({
-  createBillingService: () => ({
+vi.mock("./legacy-billing-maintenance.js", () => ({
+  legacyBillingMaintenance: () => ({
     cancelOrganizationSubscriptions: mocks.cancelOrganizationSubscriptions,
     sync: mocks.sync,
-    reportPartnerSales: mocks.reportPartnerSales,
   }),
 }));
 vi.mock("../../billing/checkout-lease.js", () => ({
@@ -136,7 +134,6 @@ describe("operator billing writes", () => {
     const refund = billingRefundCommand.parse([email, "EXAMPLE-0001"], { confirm: true })!;
     await expect(refund(context)).rejects.toThrow("Unknown refund outcome");
     expect(mocks.sync).toHaveBeenCalledWith("cus_fixture");
-    expect(mocks.reportPartnerSales).toHaveBeenCalledWith("cus_fixture");
   });
 
   it("records the provider's reported refund outcome separately from the request", async () => {

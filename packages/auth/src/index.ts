@@ -1,32 +1,24 @@
 import { expo } from "@better-auth/expo";
 import { passkey } from "@better-auth/passkey";
-import type {
-  PartnerProgram,
-  ProductAnalytics,
-  TransactionalEmailProvider,
-} from "@rakazo/adapter-kit";
-import { LAST_SIGN_IN_COOKIE, PartnerClickId, SignupAttribution } from "@rakazo/contracts";
+import type { ProductAnalytics, TransactionalEmailProvider } from "@rakazo/adapter-kit";
+import { LAST_SIGN_IN_COOKIE } from "@rakazo/contracts";
 import {
+  ClientError,
   displayName,
   emailAllowed,
   isMessagingEmail,
   MAX_PASSWORD_LENGTH,
   MIN_PASSWORD_LENGTH,
   parseEnvFlag,
-  partnerClickFromHeaders,
-  signupAttributionFromHeaders,
   signupPolicyFromEnv,
 } from "@rakazo/core";
 import type { PrismaClient, SecurityEventType } from "@rakazo/db";
 import {
   bootstrapUserSpace,
   clearAccountIdentity,
-  OwnedOrganizationHasMembersError,
   recordSecurityEvent,
   runAsSystem,
-  SpaceDeletionInProgressError,
 } from "@rakazo/db";
-import { bestEffort } from "@rakazo/logging";
 import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
@@ -108,7 +100,6 @@ export { welcomeEmail } from "./welcome-email.js";
 export interface AuthEnv {
   mcpOAuthPlugins?: ReturnType<typeof mcpOAuthPlugins>;
   analytics?: ProductAnalytics;
-  partnerProgram?: PartnerProgram;
   passwordAuth?: boolean;
   /** Opt-in: rejects new passwords found in Have I Been Pwned. Calls an outside service. */
   breachedPasswordCheck?: boolean;
@@ -286,12 +277,6 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
   // Better Auth's own token key, so every stored token shares one cipher and key.
   let authContext: Promise<{ secretConfig: TokenKey }> | undefined;
   const tokenKey = async () => (await authContext!).secretConfig;
-  const attributionField = {
-    type: "string",
-    required: false,
-    input: false,
-    returned: false,
-  } as const;
   const auth = betterAuth({
     appName: "Rakazo",
     logger: env.logger,
@@ -404,14 +389,6 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
       // Set by the directory; read with every session so a deactivated account is refused.
       additionalFields: {
         ...DEACTIVATED_AT_FIELD,
-        signupSurface: attributionField,
-        signupUtmSource: attributionField,
-        signupUtmMedium: attributionField,
-        signupUtmCampaign: attributionField,
-        signupUtmContent: attributionField,
-        signupUtmTerm: attributionField,
-        signupReferringDomain: attributionField,
-        signupPartnerClickId: attributionField,
       },
       validateUserInfo: async ({ user, source }, ctx) => {
         if (source.method !== "oauth") return;
@@ -494,10 +471,7 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
           try {
             await env.beforeDeleteUser?.(user.id);
           } catch (error) {
-            if (
-              error instanceof SpaceDeletionInProgressError ||
-              error instanceof OwnedOrganizationHasMembersError
-            )
+            if (error instanceof ClientError && error.kind === "CONFLICT")
               throw new APIError("CONFLICT", { message: error.message });
             throw error;
           }
@@ -573,12 +547,6 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
         )
           throw new APIError("FORBIDDEN", { message: "Browser sign-in required" });
 
-        if (ctx.path === "/sign-in/social") {
-          await addOAuthServerContext({
-            signupAttribution: signupAttributionFromHeaders(ctx.headers),
-            partnerClickId: partnerClickFromHeaders(ctx.headers),
-          });
-        }
         if (
           ctx.path === "/sign-in/social" &&
           typeof providerId === "string" &&
@@ -931,18 +899,9 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
       user: {
         create: {
           after: async (user, ctx) => {
-            const attribution = SignupAttribution.safeParse({
-              surface: user.signupSurface ?? undefined,
-              utmSource: user.signupUtmSource ?? undefined,
-              utmMedium: user.signupUtmMedium ?? undefined,
-              utmCampaign: user.signupUtmCampaign ?? undefined,
-              utmContent: user.signupUtmContent ?? undefined,
-              utmTerm: user.signupUtmTerm ?? undefined,
-              referringDomain: user.signupReferringDomain ?? undefined,
-            });
             env.analytics?.capture(
               user.id,
-              { name: "account_created", ...(attribution.success ? attribution.data : {}) },
+              { name: "account_created" },
               { id: user.id, at: user.createdAt },
             );
             await recordSecurityEvent({
@@ -950,50 +909,14 @@ export function createAuth(prisma: PrismaClient, env: AuthEnv) {
               userId: user.id,
               metadata: { via: ctx?.path ?? null },
             });
-            // Never holds up the signup it reports.
-            const partnerClick = PartnerClickId.safeParse(user.signupPartnerClickId);
-            if (env.partnerProgram && partnerClick.success)
-              void bestEffort(
-                "partner program signup",
-                env.partnerProgram.trackSignup({
-                  clickId: partnerClick.data,
-                  customerId: user.id,
-                  name: user.name,
-                  email: user.email,
-                }),
-              );
           },
-          before: async (user, ctx = null) => {
+          before: async (user) => {
             if (isMessagingEmail(user.email)) {
               throw new APIError("BAD_REQUEST", { message: "Email is not available" });
             }
-            const callbackAttribution = SignupAttribution.safeParse(
-              ctx?.path === "/callback/:id"
-                ? (await getOAuthState())?.serverContext?.signupAttribution
-                : undefined,
-            );
-            const attribution = callbackAttribution.success
-              ? callbackAttribution.data
-              : signupAttributionFromHeaders(ctx?.headers);
-            const callbackClick = PartnerClickId.safeParse(
-              ctx?.path === "/callback/:id"
-                ? (await getOAuthState())?.serverContext?.partnerClickId
-                : undefined,
-            );
-            const partnerClickId = callbackClick.success
-              ? callbackClick.data
-              : partnerClickFromHeaders(ctx?.headers);
             return {
               data: {
                 ...user,
-                signupSurface: attribution.surface,
-                signupUtmSource: attribution.utmSource,
-                signupUtmMedium: attribution.utmMedium,
-                signupUtmCampaign: attribution.utmCampaign,
-                signupUtmContent: attribution.utmContent,
-                signupUtmTerm: attribution.utmTerm,
-                signupReferringDomain: attribution.referringDomain,
-                signupPartnerClickId: partnerClickId,
                 ...(user.name !== undefined ? { name: displayName(user.name, "") } : {}),
               },
             };

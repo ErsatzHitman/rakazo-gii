@@ -1,7 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { BillingStatus, PlanLimits, UsageSummary } from "@rakazo/contracts";
-import { hasLab, modelCreditsUsd } from "@rakazo/contracts";
+import type { PlanLimits, UsageSummary } from "@rakazo/contracts";
+import { hasLab } from "@rakazo/contracts";
 import { accountDisplay, formatTimeUntil } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
@@ -32,14 +32,12 @@ import { mobileTokens } from "../../lib/appearance/appearance";
 import { shape } from "../../lib/appearance/shape";
 import { signOut } from "../../lib/auth/api-auth";
 import { replaceWithSignIn } from "../../lib/auth/auth-routing";
-import { selfHosted, showSelfHostedSupport } from "../../lib/billing/self-hosted-support";
 import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formatUpdateLabel, getAppVersionInfo } from "../../lib/platform/app-version";
-import { openWriteReview, writeReviewUrl } from "../../lib/platform/store-review";
 import { openStoreListing, useStoreUpdateAvailable } from "../../lib/platform/store-update";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
 import { useApprovalSettings } from "../../lib/settings/approval-settings";
@@ -71,10 +69,7 @@ export default function Account() {
   const signOutStarted = useRef(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [usage, setUsage] = useState<UsageSummary | null>(null);
-  // Subscription allowances and a credit balance show only for members who have them.
   const [plans, setPlans] = useState<PlanLimits[]>([]);
-  const [creditsUsd, setCreditsUsd] = useState<number | null>(null);
-  const [media, setMedia] = useState<BillingStatus["media"]>();
   // Messaging appears only on servers that have a chat app connected, as on web.
   const [messagingEnabled, setMessagingEnabled] = useState(false);
   const stacked = useStackedSettings();
@@ -130,12 +125,6 @@ export default function Account() {
       .catch(() => undefined);
     void rpc("usage/limits")
       .then(setPlans)
-      .catch(() => undefined);
-    void rpc("billing/status")
-      .then((status) => {
-        setCreditsUsd(modelCreditsUsd(status));
-        setMedia(status.media);
-      })
       .catch(() => undefined);
   }, []);
 
@@ -206,15 +195,6 @@ export default function Account() {
           })}
         </View>
       ))}
-      {creditsUsd !== null ? (
-        <UsageLine title={t`Credits`} value={t`${ph({ amount: usd.format(creditsUsd) })} left`} />
-      ) : null}
-      {usageFocused && media ? (
-        <UsageLine
-          title={t`Images and video`}
-          value={t`${ph({ left: usd.format(media.leftCents / 100) })} of ${ph({ limit: usd.format(media.limitCents / 100) })} left`}
-        />
-      ) : null}
     </View>
   );
   const usageModels =
@@ -435,42 +415,17 @@ export default function Account() {
             href: "/spaces",
             icon: { ios: "square.stack", android: "layers-outline" },
           })}
-          {me?.billingEnabled
-            ? settingsLink({
-                title: t`Billing`,
-                href: "/billing",
-                icon: { ios: "creditcard", android: "card-outline" },
-              })
-            : null}
         </SettingsGroup>
 
-        <SettingsGroup>
-          {me?.labsAvailable?.length
-            ? settingsLink({
-                title: t`Labs`,
-                href: "/labs",
-                icon: { ios: "flask", android: "flask-outline" },
-              })
-            : null}
-          {selfHosted() ? (
-            <SettingsRow
-              key="support"
-              accessibilityRole="button"
-              leading={icon({ ios: "heart", android: "heart-outline" })}
-              title={t`Support Rakazo`}
-              onPress={showSelfHostedSupport}
-            />
-          ) : null}
-          {writeReviewUrl() ? (
-            <SettingsRow
-              key="rate"
-              accessibilityRole="button"
-              leading={icon({ ios: "star", android: "star-outline" })}
-              title={t`Rate Rakazo`}
-              onPress={openWriteReview}
-            />
-          ) : null}
-        </SettingsGroup>
+        {me?.labsAvailable?.length ? (
+          <SettingsGroup>
+            {settingsLink({
+              title: t`Labs`,
+              href: "/labs",
+              icon: { ios: "flask", android: "flask-outline" },
+            })}
+          </SettingsGroup>
+        ) : null}
 
         <View style={styles.section}>
           <SettingsGroup>
@@ -524,17 +479,6 @@ export default function Account() {
         </View>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-/** A fact in the usage card: a name and its value on one line. */
-function UsageLine({ title, value }: { title: string; value: string }) {
-  const styles = useThemedStyles(createAccountStyles);
-  return (
-    <View accessible style={styles.usageLine}>
-      <Text style={styles.usageLabel}>{title}</Text>
-      <Text style={styles.usageValue}>{value}</Text>
-    </View>
   );
 }
 

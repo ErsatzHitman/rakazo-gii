@@ -39,7 +39,6 @@ export function useComputerControls({
   runStatus,
   sandboxProvider,
   refreshThread,
-  onUpgrade,
   onSendError,
 }: {
   rpc: ReturnType<typeof createSpaceRpc>;
@@ -56,7 +55,6 @@ export function useComputerControls({
     signal?: AbortSignal,
     options?: { readScreen?: boolean },
   ) => Promise<ThreadSnapshot>;
-  onUpgrade: () => void;
   onSendError: (message: string) => void;
 }) {
   const { t } = useLingui();
@@ -455,7 +453,7 @@ export function useComputerControls({
           : !booting && computer?.state === "error"
             ? t`Computer failed to boot`
             : null));
-  // Retrying cannot help once the hours are spent; only a plan change can.
+  // Retrying cannot help once the allowance is used up.
   const allowanceUsed = computer?.state !== "running" && isComputerAllowanceUsed(computerFailure);
   const computerScreenError = computerFailure ? (
     <div role="alert" className="flex flex-col items-center gap-3 px-6 text-center text-body">
@@ -465,11 +463,7 @@ export function useComputerControls({
         </p>
       ) : null}
       <p className="text-destructive">{computerFailure}</p>
-      {allowanceUsed ? (
-        <Button variant="outline" size="sm" onClick={onUpgrade}>
-          <Trans>Upgrade</Trans>
-        </Button>
-      ) : (
+      {!allowanceUsed ? (
         <Button
           variant="outline"
           size="sm"
@@ -495,7 +489,7 @@ export function useComputerControls({
         >
           <Trans>Retry screen</Trans>
         </Button>
-      )}
+      ) : null}
       {computerBot &&
       // A screen that will not load on a running computer offers Recover, never a Reset that
       // wipes unsaved work; a failed computer offers whichever repair it has.

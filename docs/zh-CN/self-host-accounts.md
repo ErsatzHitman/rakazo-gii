@@ -33,7 +33,7 @@ SIGNUP_ALLOWLIST=you@example.com,@company.com
 
 拥有者和管理员可以邀请成员、修改角色和移除成员；拥有者不能被移除。被移除成员的 Space 如果没有其他人使用，会转给执行移除的人。
 
-SSO 和 SCIM 会创建账号，但不会把任何人加入组织：请在他们首次登录后再邀请。自托管服务器没有席位或计费，除非你[自行设置](../self-host-billing.md)。
+SSO 和 SCIM 会创建账号，但不会把任何人加入组织：请在他们首次登录后再邀请。
 
 ## 邮箱验证与登录验证码
 
@@ -92,20 +92,7 @@ EMAIL_EMULATOR=true
 
 `NODE_ENV=production` 时模拟器被强制禁用，且要求 API 绑定回环地址。在 `NODE_ENV=development` 中，禁用缓存后可从 `http://127.0.0.1:3100/api/dev/emails` 查看捕获邮件；API 只记录投递元数据，不记录重置令牌。测试、预发布和生产环境不会注册收件箱路由。
 
-Rakazo 还可以发送带退订链接的产品邮件：新账号首次登录后的欢迎邮件、开启计费推荐时的推荐邮件，以及配置计费后在套餐开始后发送的提醒（连接模型、导入智能体）。本仓库不包含这些邮件的文案，因此只有在你提供对应文案（并配置上述任一提供商）时，每封邮件才会发送。
-
-文案是一个文件夹，每封邮件一个 `<email>.json` 文件（`welcome`、`referral`、`model-connection`、`agent-import`）。每个文件把一种应用语言（`en`、`de`、`pt-BR`……）映射到该邮件按键组织的字符串：
-
-```json
-{
-  "en": { "subject": "...", "body": "... {weeks} ..." },
-  "de": { "subject": "...", "body": "... {weeks} ..." }
-}
-```
-
-每个键都必须存在，每个字符串必须恰好使用 `packages/auth/src/email-copy/email-keys.ts` 为该键列出的 `{placeholders}`。只有当文件的英文（`en`）为每个键都提供了有效字符串时，该邮件才会发送；其他语言缺失或无效的字符串会回退到该英文。启动时，API 和 worker 会记录每封被关闭的邮件及原因。
-
-应用从 `EMAIL_COPY_DIR`（镜像中为 `/app/email-copy`）读取该文件夹，因此请为 `api` 和 `worker` 服务挂载它，或把 `EMAIL_COPY_DIR` 指向它。提醒邮件由 worker 发送，因此请给它与 API 相同的邮件设置（Compose 文件已经这样做）。`node packages/auth/scripts/check-email-copy.ts <dir>` 会检查一个文件夹，任何会导致邮件无法发送或回退的问题都会使检查失败。
+如需发送欢迎邮件，可在 `EMAIL_COPY_DIR` 中提供 `welcome.json` 并配置邮件服务。详见[账号设置](../self-host-accounts.md)。
 
 ## 密码策略
 

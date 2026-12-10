@@ -17,8 +17,6 @@ import { analyticsSurface } from "../../lib/platform/desktop";
 import { rpc } from "../../lib/query/rpc";
 import { useModelConnectionForm } from "../model-settings/use-model-connection-form";
 
-/** Rakazo credits sit among the providers as the one choice that needs no account of its own. */
-const CREDITS_OPTION = "__rakazo_credits__";
 /** Select value for a hosted compatible service; the rest of the value is its base URL. */
 const ENDPOINT_PRESET_OPTION = "endpoint-preset:";
 /** A provider whose catalog entry offers both sign-in and a key appears once per way to connect. */
@@ -39,22 +37,16 @@ function providerOptionValue(provider: string, auth?: ProviderAuth): string {
 
 export type OnboardingModel = ReturnType<typeof useOnboardingModel>;
 
-/**
- * The model step's connection form, sign-in, and provider choices. The page holds it for its
- * whole life because the bot step and signing out share its error.
- */
+/** The model step's connection form, sign-in, and provider choices. */
 export function useOnboardingModel({
   catalog,
-  billingEnabled,
   onConnected,
 }: {
   catalog: ModelCatalogEntry[];
-  billingEnabled: boolean;
   onConnected: () => void;
 }) {
   const { t } = useLingui();
   const [providerAuth, setProviderAuth] = useState<ProviderAuth | undefined>();
-  const [credits, setCredits] = useState(false);
   const [manualModelId, setManualModelId] = useState(false);
   const form = useModelConnectionForm({
     rpc,
@@ -86,7 +78,6 @@ export function useOnboardingModel({
     provider,
     selected,
     setError,
-    setProvider,
   } = form;
   const [codeCopied, copyText] = useCopyText();
 
@@ -143,13 +134,12 @@ export function useOnboardingModel({
       if (id === "openai") return t`OpenAI API`;
       return providerDisplayName(localizeModelEntry(byId.get(id) ?? { provider: id }), auth);
     };
-    const main = [
-      ...MAIN_PROVIDER_OPTIONS.filter((option) => byId.has(option.provider)).map((option) => ({
+    const main = MAIN_PROVIDER_OPTIONS.filter((option) => byId.has(option.provider)).map(
+      (option) => ({
         value: providerOptionValue(option.provider, option.auth),
         label: optionLabel(option.provider, option.auth),
-      })),
-      ...(billingEnabled ? [{ value: CREDITS_OPTION, label: t`Rakazo credits` }] : []),
-    ];
+      }),
+    );
     const rest = popularModelProvidersFirst(
       providers
         .filter(
@@ -169,7 +159,7 @@ export function useOnboardingModel({
       (option) => option.label,
     );
     return { main, rest };
-  }, [billingEnabled, providers, t]);
+  }, [providers, t]);
   // Base UI Select.Value only resolves labels when Root gets `items`.
   const providerItems = useMemo(
     () => [...providerOptions.main, ...providerOptions.rest],
@@ -180,24 +170,13 @@ export function useOnboardingModel({
     [modelsForProvider],
   );
 
-  const providerValue = credits
-    ? CREDITS_OPTION
-    : endpointPreset
-      ? `${ENDPOINT_PRESET_OPTION}${endpointPreset.baseUrl}`
-      : provider
-        ? providerOptionValue(provider, providerAuth)
-        : null;
+  const providerValue = endpointPreset
+    ? `${ENDPOINT_PRESET_OPTION}${endpointPreset.baseUrl}`
+    : provider
+      ? providerOptionValue(provider, providerAuth)
+      : null;
 
   function chooseProvider(value: string) {
-    if (value === CREDITS_OPTION) {
-      cancelOAuthAttempt("replaced");
-      setProvider("");
-      setProviderAuth(undefined);
-      setCredits(true);
-      setError(null);
-      return;
-    }
-    setCredits(false);
     if (value.startsWith(ENDPOINT_PRESET_OPTION))
       selectProvider(OPENAI_COMPATIBLE_PROVIDER_ID, value.slice(ENDPOINT_PRESET_OPTION.length));
     else selectProvider(value);
@@ -263,16 +242,6 @@ export function useOnboardingModel({
     }
   }
 
-  async function fundWithCredits() {
-    setError(null);
-    try {
-      await rpc.billing.selectFunding({ funding: "credits", surface: analyticsSurface() });
-      window.location.assign("/onboarding");
-    } catch {
-      setError(t`Could not open billing`);
-    }
-  }
-
   function beginSelectedSubscriptionSignIn() {
     if (!selected?.id) return;
     void startSubscriptionSignIn({
@@ -287,7 +256,6 @@ export function useOnboardingModel({
     ...signIn,
     codeCopied,
     copyOAuthCode,
-    credits,
     manualModelId,
     setManualModelId,
     subscriptionSignIn,
@@ -301,7 +269,6 @@ export function useOnboardingModel({
     providerValue,
     chooseProvider,
     saveModel,
-    fundWithCredits,
     beginSelectedSubscriptionSignIn,
   };
 }

@@ -62,185 +62,21 @@ function setup() {
   return { deps, personal, load, findUnique, findFirst, organizationConnection };
 }
 afterEach(() => vi.unstubAllEnvs());
-describe("explicit model credit funding", () => {
-  it("uses the approved deployment connection even when a personal connection exists", async () => {
-    const { deps, load } = setup();
-    const { credential, resolved } = await resolveConnectedModelKey(
+it("refuses an old credit connection without reading a key", async () => {
+  const { deps, load, findUnique } = setup();
+  await expect(
+    resolveConnectedModelKey(
       deps,
       scope,
       offering.provider,
       offering.modelId,
       undefined,
-      true,
+      false,
       `credits:${offering.id}`,
-    );
-    expect(credential).toBeNull();
-    expect(resolved).toMatchObject({
-      apiKey: "fake-operator-key",
-      connectionId: `credits:${offering.id}`,
-      callObserver: expect.any(Object),
-      billing: "credits",
-    });
-    expect(load).toHaveBeenCalledTimes(1);
-    expect(load).toHaveBeenCalledWith("operator-secret", "operator-secret");
-  });
-  it("keeps included operator checks outside the purchased-credit allowlist", async () => {
-    const { deps, load, findUnique } = setup();
-    vi.stubEnv("OPENROUTER_API_KEY", "fake-included-checker-key");
-    const registerSecrets = vi.fn();
-    const result = await resolveModelKey(
-      deps,
-      scope.userId,
-      scope.spaceId,
-      null,
-      "openrouter",
-      "typesafe/jev-1.14",
-      registerSecrets,
-      { operatorFunded: true },
-    );
-    expect(result.apiKey).toBe("fake-included-checker-key");
-    expect(registerSecrets).toHaveBeenCalledWith(["fake-included-checker-key"]);
-    expect(result.callObserver).toBeUndefined();
-    expect(result.connectionId).toBeUndefined();
-    expect(result.billing).toBe("deployment");
-    expect(load).not.toHaveBeenCalled();
-    expect(findUnique).not.toHaveBeenCalled();
-  });
-  it("rejects a caller mixing operator expense and credit-funded selection", async () => {
-    const { deps, load } = setup();
-    await expect(
-      resolveModelKey(
-        deps,
-        scope.userId,
-        scope.spaceId,
-        null,
-        offering.provider,
-        offering.modelId,
-        undefined,
-        { operatorFunded: true, creditOfferingId: offering.id },
-      ),
-    ).rejects.toThrow("Conflicting model funding");
-    expect(load).not.toHaveBeenCalled();
-  });
-  it("never meters a personal call to the same provider/model", async () => {
-    const { deps, personal, findUnique } = setup();
-    const result = await resolveModelKey(
-      deps,
-      scope.userId,
-      scope.spaceId,
-      personal,
-      offering.provider,
-      offering.modelId,
-    );
-    expect(result).toMatchObject({
-      apiKey: "fake-personal-key",
-      connectionId: personal.id,
-      ownCredential: true,
-      billing: "api_key",
-    });
-    expect(result.callObserver).toBeUndefined();
-    expect(findUnique).not.toHaveBeenCalled();
-  });
-  it.each([
-    { model: "unapproved-model", id: offering.id },
-    { model: offering.modelId, id: "withdrawn-offering" },
-  ])("refuses changed model or offering before loading a credential", async ({ model, id }) => {
-    const { deps, load } = setup();
-    await expect(
-      resolveConnectedModelKey(
-        deps,
-        scope,
-        offering.provider,
-        model,
-        undefined,
-        true,
-        `credits:${id}`,
-      ),
-    ).rejects.toThrow("unavailable");
-    expect(load).not.toHaveBeenCalled();
-  });
-  it("fails a missing personal secret without switching to credits", async () => {
-    const { deps, personal, findFirst, findUnique } = setup();
-    findFirst.mockResolvedValue(null as never);
-    await expect(
-      resolveModelKey(
-        deps,
-        scope.userId,
-        scope.spaceId,
-        personal,
-        offering.provider,
-        offering.modelId,
-      ),
-    ).rejects.toThrow("again");
-    expect(findUnique).not.toHaveBeenCalled();
-  });
-  it("never turns a missing pinned personal connection into deployment funding", async () => {
-    const { deps, load } = setup();
-    await expect(
-      resolveModelKey(
-        deps,
-        scope.userId,
-        scope.spaceId,
-        null,
-        offering.provider,
-        offering.modelId,
-        undefined,
-        { requireStoredSecret: true },
-      ),
-    ).rejects.toThrow("personal connection");
-    expect(load).not.toHaveBeenCalled();
-  });
-  it("rejects contradictory personal and credit funding", async () => {
-    const { deps, personal, load } = setup();
-    await expect(
-      resolveModelKey(
-        deps,
-        scope.userId,
-        scope.spaceId,
-        personal,
-        offering.provider,
-        offering.modelId,
-        undefined,
-        { creditOfferingId: offering.id },
-      ),
-    ).rejects.toThrow("unavailable");
-    expect(load).not.toHaveBeenCalled();
-  });
-  it("refuses a saved credit choice once the allowlist leaves its provider out", async () => {
-    const { deps, load } = setup();
-    vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "openrouter");
-    await expect(
-      resolveModelKey(
-        deps,
-        scope.userId,
-        scope.spaceId,
-        null,
-        offering.provider,
-        offering.modelId,
-        undefined,
-        { creditOfferingId: offering.id },
-      ),
-    ).rejects.toThrow("not allowed");
-    expect(load).not.toHaveBeenCalled();
-  });
-});
-
-it("keeps an unpinned legacy backup on the exact approved offering", async () => {
-  const { deps } = setup();
-  vi.mocked(deps.prisma.userModelCredential.findFirst).mockResolvedValue(null);
-  const result = await resolveConnectedModelKey(
-    deps,
-    scope,
-    offering.provider,
-    offering.modelId,
-    undefined,
-    true,
-  );
-  expect(result.resolved).toMatchObject({
-    apiKey: "fake-operator-key",
-    connectionId: `credits:${offering.id}`,
-    callObserver: expect.any(Object),
-  });
+    ),
+  ).rejects.toThrow("Selected model connection is unavailable");
+  expect(load).not.toHaveBeenCalled();
+  expect(findUnique).not.toHaveBeenCalled();
 });
 
 describe("organization model funding", () => {

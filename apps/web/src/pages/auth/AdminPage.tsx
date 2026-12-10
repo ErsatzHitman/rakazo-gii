@@ -48,10 +48,6 @@ export function AdminPage() {
             </ErrorNotice>
           ) : (
             <nav className="space-y-1">
-              <Link to="/admin/access" className={linkClass}>
-                <Trans>Free access</Trans>
-                <ChevronRight aria-hidden="true" className="text-muted-foreground rtl:rotate-180" />
-              </Link>
               <Link to="/admin/plugins" className={linkClass}>
                 <Trans>Plugin submissions</Trans>
                 <ChevronRight aria-hidden="true" className="text-muted-foreground rtl:rotate-180" />

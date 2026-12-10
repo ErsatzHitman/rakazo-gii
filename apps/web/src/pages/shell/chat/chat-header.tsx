@@ -2,18 +2,16 @@ import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
 import { MEETING_CALENDAR_RETURN_PARAM } from "@rakazo/contracts";
 import { BotAvatar, Button } from "@rakazo/ui-web";
-import { Gift, Menu, Phone, Video } from "lucide-react";
+import { Menu, Phone, Video } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { useBilling } from "../../../components/billing/SubscriptionGate";
 import { IconTooltip } from "../../../components/IconTooltip";
-import { InviteDialog } from "../../../components/spaces/InviteDialog";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
 
 const MeetingsDialog = lazy(() => import("../meetings/meetings-dialog"));
 
-/** The floating header over the transcript: navigation, the chat's name, call and invite. */
+/** The floating header over the transcript: navigation, the chat's name, calls and meetings. */
 export function ChatHeader({
   active,
   phoneCallsEnabled,
@@ -37,8 +35,6 @@ export function ChatHeader({
   onCall: (bot: Bot) => void;
 }) {
   const { t } = useLingui();
-  const referral = useBilling().status?.referral;
-  const [inviteOpen, setInviteOpen] = useState(false);
   const macChrome = windowChromeKind(desktopBridge()) === "darwin";
   return (
     <div
@@ -101,23 +97,7 @@ export function ChatHeader({
           </IconTooltip>
         ) : null}
         {meetingsEnabled && active ? <MeetingsControl key={active.id} botId={active.id} /> : null}
-        {referral && active ? (
-          <IconTooltip label={t`Invite a friend`}>
-            <Button
-              variant="floating"
-              size="icon-lg"
-              aria-label={t`Invite a friend`}
-              onClick={() => setInviteOpen(true)}
-              className="app-no-drag"
-            >
-              <Gift strokeWidth={1.75} className="size-4.5" />
-            </Button>
-          </IconTooltip>
-        ) : null}
       </div>
-      {referral ? (
-        <InviteDialog referral={referral} open={inviteOpen} onOpenChange={setInviteOpen} />
-      ) : null}
     </div>
   );
 }

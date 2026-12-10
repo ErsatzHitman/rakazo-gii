@@ -25,7 +25,6 @@ export type ConnectableProvider = { id: string; name: string; baseUrl?: string }
 /** A model on one connection; `providerName` is that connection's name. */
 export type RoleModelOption = ModelCatalogEntry & {
   credentialId?: string;
-  creditOfferingId?: string;
 };
 
 /** The row that opens a role's picker: the model's name, and what runs it beside. */
@@ -42,7 +41,7 @@ export function rolePickerTrigger(label: string, sub?: string) {
 }
 
 const optionValue = (option: RoleModelOption) =>
-  `${option.provider}:${option.id}:${option.creditOfferingId ? `credits:${option.creditOfferingId}` : (option.credentialId ?? "")}`;
+  `${option.provider}:${option.id}:${option.credentialId ?? ""}`;
 
 /**
  * One picker for every model a role can use: connected models pick directly, and
@@ -118,17 +117,16 @@ export function RoleModelPicker({
     ...groups.flatMap(([, entries]) => entries.map(optionValue)),
     ...matchingProviders.map((provider) => `connect:${provider.id}:${provider.baseUrl ?? ""}`),
   ];
-  // The model in use is the row with the same connection or credit offering; no connection
-  // matches only a row with none, so an included model never marks someone's own connection.
+  // The model in use is the row with the same connection. A retired offering has no match.
   // Provider ids compare canonically, so a choice saved under a provider's older id still matches.
   const currentOption =
     current &&
+    !current.creditOfferingId &&
     options.find(
       (option) =>
         canonicalPiProviderId(option.provider) === canonicalPiProviderId(current.provider) &&
         option.id === current.modelId &&
-        option.credentialId === current.credentialId &&
-        option.creditOfferingId === current.creditOfferingId,
+        option.credentialId === current.credentialId,
     );
   const currentValue = currentOption ? optionValue(currentOption) : undefined;
   // The model in use is active when opened, else the first row, so Enter always picks something;

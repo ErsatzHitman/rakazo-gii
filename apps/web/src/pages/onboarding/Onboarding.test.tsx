@@ -108,9 +108,7 @@ it("marks onboarding as usable for the desktop only once a step shows", async ()
   const marked = () => host.querySelector('[data-rakazo-surface="onboarding"]');
   expect(marked()).toBeNull();
 
-  await act(async () =>
-    account.resolve({ needsModel: true, needsSignupSurvey: false, billingEnabled: false }),
-  );
+  await act(async () => account.resolve({ needsModel: true }));
   expect(host.querySelector("h1")?.textContent).toBe("Connect a model");
   expect(marked()).not.toBeNull();
 });
@@ -129,9 +127,7 @@ it("recovers a failed discovery and searches a long custom endpoint list during 
       </MemoryRouter>,
     ),
   );
-  await act(async () =>
-    account.resolve({ needsModel: true, needsSignupSurvey: false, billingEnabled: false }),
-  );
+  await act(async () => account.resolve({ needsModel: true }));
   await act(async () => document.querySelector<HTMLElement>('[aria-label="Provider"]')!.click());
   await act(async () =>
     [...document.querySelectorAll<HTMLElement>('[role="option"]')]
@@ -175,10 +171,7 @@ it("recovers a failed discovery and searches a long custom endpoint list during 
 });
 
 it.each([
-  [
-    "arrives",
-    () => account.resolve({ needsModel: true, needsSignupSurvey: false, billingEnabled: false }),
-  ],
+  ["arrives", () => account.resolve({ needsModel: true })],
   ["fails", () => account.reject(new Error("offline"))],
 ])("stays on the next page when the account read %s after leaving", async (_outcome, settle) => {
   const router = {} as { navigate: NavigateFunction; pathname: string };
@@ -225,13 +218,11 @@ it("opens the app once nothing else is needed", async () => {
       </MemoryRouter>,
     ),
   );
-  await act(async () =>
-    account.resolve({ needsModel: false, needsSignupSurvey: false, billingEnabled: false }),
-  );
+  await act(async () => account.resolve({ needsModel: false }));
   await vi.waitFor(() => expect(pathname).toBe("/app"));
 });
 
-it("keeps the linked pricing plan when onboarding opens the app", async () => {
+it("skips a stale survey step and drops plan selection when onboarding opens the app", async () => {
   const root = mountRoot();
   let destination = "";
   function Location() {
@@ -242,7 +233,7 @@ it("keeps the linked pricing plan when onboarding opens the app", async () => {
   const search = "?plans=pro&interval=month";
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={[`/onboarding${search}`]}>
+      <MemoryRouter initialEntries={[`/onboarding/survey${search}`]}>
         <Routes>
           <Route path="/onboarding/:step?" element={<OnboardingPage />} />
           <Route path="/app/*" element={null} />
@@ -252,9 +243,9 @@ it("keeps the linked pricing plan when onboarding opens the app", async () => {
     ),
   );
   await act(async () =>
-    account.resolve({ needsModel: false, needsSignupSurvey: false, billingEnabled: true }),
+    account.resolve({ needsModel: false, needsSignupSurvey: true, billingEnabled: true }),
   );
-  await vi.waitFor(() => expect(destination).toBe(`/app${search}`));
+  await vi.waitFor(() => expect(destination).toBe("/app"));
 });
 
 it("cleans up the account session before the browser globals are torn down", async () => {
@@ -269,9 +260,7 @@ it("cleans up the account session before the browser globals are torn down", asy
       </MemoryRouter>,
     ),
   );
-  await act(async () =>
-    account.resolve({ needsModel: true, needsSignupSurvey: false, billingEnabled: false }),
-  );
+  await act(async () => account.resolve({ needsModel: true }));
   expect(document.querySelector('[aria-label="Account"]')).not.toBeNull();
 
   await cleanup();

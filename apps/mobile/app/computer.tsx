@@ -10,11 +10,13 @@ import {
   createScreenReconnect,
   displayName,
   isRetryableError,
+  normalizeRunError,
   screenProbeUrl,
   waitForScreenPage,
 } from "@rakazo/core";
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
+import { translateRunError } from "@rakazo/i18n/run-error";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { RefObject } from "react";
@@ -92,7 +94,6 @@ function ComputerScreen({ botId }: { botId: string }) {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const tokens = useMobileTokens();
-  const router = useRouter();
   const windowSize = useWindowDimensions();
   const stacked = stacksAtTextScale(windowSize.fontScale);
   const folds = useFoldRegions();
@@ -459,9 +460,11 @@ function ComputerScreen({ botId }: { botId: string }) {
       : computerPreviewPlaceholder(computer?.state, booting, "takeControl"));
   // Booting shows in the preview; the header and Back stay, and leaving lets the boot finish.
   const bootPending = booting || computer?.state === "booting";
-  // Retrying cannot help once the hours are spent; only a plan change can.
+  // Retrying cannot help while the computer allowance is exhausted.
   const allowanceUsed = computer?.state !== "running" && isComputerAllowanceUsed(error);
   const canRetry = !allowanceUsed && !bootPending && (bootFailed || computer?.state === "error");
+  const errorMessage =
+    allowanceUsed && error ? normalizeRunError(error, translateRunError).summary : error;
   const screenRetry =
     unreachableScreen ||
     (computer?.state === "running" && screenOriginError && Boolean(screenError));
@@ -502,19 +505,10 @@ function ComputerScreen({ botId }: { botId: string }) {
         </View>
       ) : error || canRetry ? (
         <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground, marginBottom: 12 }}>
-          {error ?? t`Something went wrong while it was starting. Try again in a moment.`}
+          {errorMessage ?? t`Something went wrong while it was starting. Try again in a moment.`}
         </Text>
       ) : null}
       {retryScreenAction}
-      {allowanceUsed ? (
-        <NativeActionButton
-          label={t`Upgrade`}
-          prominence="primary"
-          size="default"
-          style={{ marginBottom: 16 }}
-          onPress={() => router.push("/billing")}
-        />
-      ) : null}
       {canRetry ? (
         <NativeActionButton
           label={t`Try again`}

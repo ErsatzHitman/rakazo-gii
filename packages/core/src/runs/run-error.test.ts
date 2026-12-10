@@ -11,7 +11,6 @@ import { expectLinearTime } from "@rakazo/contracts/test-timing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   APPROVED_ACTION_NOT_RUN_ERROR,
-  HOSTED_MODEL_CREDITS_REQUIRED_ERROR,
   isImageInputConfirmation,
   isModelRequiredSendError,
   MISSING_MODEL_RUN_ERROR,
@@ -535,10 +534,10 @@ describe("normalizeRunError", () => {
       });
     });
 
-    it("keeps the advice when Rakazo credits run out", () => {
+    it("suggests connecting a model for a historical credit failure", () => {
       expect(normalizeRunError(MODEL_CREDITS_EXHAUSTED_ERROR)).toEqual({
-        summary: MODEL_CREDITS_EXHAUSTED_ERROR,
-        details: MODEL_CREDITS_EXHAUSTED_ERROR,
+        summary: MISSING_MODEL_RUN_ERROR,
+        details: MISSING_MODEL_RUN_ERROR,
         recovery: "connection",
       });
     });
@@ -780,11 +779,10 @@ it.each([
   expect(normalizeRunError(message)).toEqual({ summary: message, details: message });
 });
 
-it("sends spent computer hours to billing", () => {
+it("shows a historical computer plan failure without a billing action", () => {
   expect(normalizeRunError(COMPUTER_ALLOWANCE_USED_ERROR)).toEqual({
-    summary: COMPUTER_ALLOWANCE_USED_ERROR,
+    summary: "Computer access is unavailable. Contact your administrator.",
     details: COMPUTER_ALLOWANCE_USED_ERROR,
-    recovery: "plan",
   });
 });
 
@@ -1026,7 +1024,7 @@ describe("the one action that fixes a failed run", () => {
     expect(error.recovery).toBeUndefined();
   });
 
-  it.each([MISSING_MODEL_RUN_ERROR, HOSTED_MODEL_CREDITS_REQUIRED_ERROR])(
+  it.each([MISSING_MODEL_RUN_ERROR])(
     "keeps the app's own advice and opens the connections: %s",
     (details) => {
       expect(normalizeRunError(details)).toEqual({

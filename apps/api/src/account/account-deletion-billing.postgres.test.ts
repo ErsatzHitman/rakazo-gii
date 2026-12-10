@@ -2,7 +2,6 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import type { ArtifactStore, JobPublisher } from "@rakazo/adapter-kit";
-import { BillingEmulator } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
@@ -18,39 +17,11 @@ import {
   SpaceDeletionInProgressError,
 } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createBillingService } from "../billing/billing.js";
 import type { SpaceDeletionDeps } from "../spaces/space-deletion.js";
 import { deleteAccountContent } from "./account-deletion.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const describePostgres = process.env.VERIFY_DATABASE && databaseUrl ? describe : describe.skip;
-
-/** Holds the provider's checkout call until the test releases it, so its lease stays held. */
-class GatedCheckoutEmulator extends BillingEmulator {
-  private readonly entered = deferred();
-  private readonly gate = deferred();
-
-  get providerCallStarted() {
-    return this.entered.promise;
-  }
-
-  releaseCheckout() {
-    this.gate.resolve();
-  }
-
-  override async createCheckout(input: { customerId: string; seats: number }) {
-    this.entered.resolve();
-    await this.gate.promise;
-    return super.createCheckout(input as never);
-  }
-}
-
-/** A provider whose cancellation always fails, so the account deletion aborts at billing. */
-class FailingCancelEmulator extends BillingEmulator {
-  override async cancelCustomerSubscriptions() {
-    throw new Error("provider unavailable");
-  }
-}
 
 describePostgres("account deletion billing ordering (PostgreSQL)", () => {
   const stamp = `${process.pid}-${Date.now()}`;
@@ -106,9 +77,7 @@ describePostgres("account deletion billing ordering (PostgreSQL)", () => {
     return { organizationId, actor };
   }
 
-  function deletionDeps(
-    billing: Pick<ReturnType<typeof createBillingService>, "cancelForDeletedUser">,
-  ) {
+  function deletionDeps(billing?: { cancelForDeletedUser: (userId: string) => Promise<void> }) {
     return {
       prisma,
       sandbox: { destroy: vi.fn() },
@@ -116,10 +85,10 @@ describePostgres("account deletion billing ordering (PostgreSQL)", () => {
       jobs: { cancel: vi.fn() } as unknown as JobPublisher,
       artifacts: { remove: vi.fn() } as unknown as ArtifactStore,
       dataDir: root,
-      billing,
+      cancelLegacySubscriptions: billing?.cancelForDeletedUser,
       events: createThreadEvents(prisma),
     } as unknown as SpaceDeletionDeps & {
-      billing: typeof billing;
+      cancelLegacySubscriptions?: (userId: string) => Promise<void>;
       events: ThreadEvents;
     };
   }
@@ -178,34 +147,29 @@ describePostgres("account deletion billing ordering (PostgreSQL)", () => {
     }
   });
 
-  it("refuses a checkout opened while the account's billing cancellation is still running", async () => {
-    const second = await organization("second");
-    const first = await organization("first");
-    const provider = new GatedCheckoutEmulator({ namespace: `acct-billing-${stamp}` });
-    const service = createBillingService({ prisma, provider, webOrigin: "https://example.test" });
-    // One checkout is still opening for the second organization, holding its lease, so the
-    // account's cancellation cannot finish while the test probes the first organization.
-    const pending = service.checkout(second.actor);
-    await provider.providerCallStarted;
-    const deleting = runAsSystem("account deletion billing test", () =>
-      deleteAccountContent(deletionDeps(service), userId),
-    );
-    // Wait until the deletion has claimed the account's spaces before probing.
-    await vi.waitFor(async () => {
-      const claimed = await prisma.space.findFirst({
-        where: { organizationId: first.organizationId, deletingAt: { not: null } },
-        select: { id: true },
+  it("keeps an old account and its Space while a subscription can still renew", async () => {
+    const { organizationId } = await organization("active-legacy-subscription");
+    try {
+      await prisma.billingAccount.create({
+        data: { organizationId, customerId: `active-${stamp}`, status: "active" },
       });
-      expect(claimed).not.toBeNull();
-    });
-    // The first organization's cancellation has finished or is waiting behind the second one;
-    // either way its spaces are claimed, so no payable checkout may open for it.
-    await expect(service.checkout(first.actor)).rejects.toMatchObject({ code: "CONFLICT" });
-    provider.releaseCheckout();
-    await expect(pending).resolves.toMatchObject({ url: expect.any(String) });
-    await deleting;
-    for (const { organizationId } of [first, second])
-      await expect(prisma.space.findFirst({ where: { organizationId } })).resolves.toBeNull();
+      await expect(
+        runAsSystem("account deletion billing test", () =>
+          deleteAccountContent(deletionDeps(), userId),
+        ),
+      ).rejects.toMatchObject({ kind: "CONFLICT" });
+      await expect(
+        prisma.billingAccount.findUnique({ where: { organizationId } }),
+      ).resolves.toMatchObject({
+        status: "active",
+      });
+      await expect(prisma.space.findFirst({ where: { organizationId } })).resolves.toMatchObject({
+        deletingAt: null,
+        deletionClaimId: null,
+      });
+    } finally {
+      await prisma.organization.deleteMany({ where: { id: organizationId } });
+    }
   });
 
   it("rolls back only the claims this attempt took over", async () => {
@@ -226,11 +190,11 @@ describePostgres("account deletion billing ordering (PostgreSQL)", () => {
       where: { organizationId: stale.organizationId },
       data: { deletionClaimId: staleMarker, deletingAt: staleAt },
     });
-    const service = createBillingService({
-      prisma,
-      provider: new FailingCancelEmulator({ namespace: `acct-billing-takeover-${stamp}` }),
-      webOrigin: "https://example.test",
-    });
+    const service = {
+      cancelForDeletedUser: async () => {
+        throw new Error("provider unavailable");
+      },
+    };
     await expect(
       runAsSystem("account deletion billing test", () =>
         deleteAccountContent(deletionDeps(service), userId),
@@ -249,11 +213,11 @@ describePostgres("account deletion billing ordering (PostgreSQL)", () => {
 
   it("undoes the account's claims when the billing cancellation fails", async () => {
     const only = await organization("rollback");
-    const service = createBillingService({
-      prisma,
-      provider: new FailingCancelEmulator({ namespace: `acct-billing-fail-${stamp}` }),
-      webOrigin: "https://example.test",
-    });
+    const service = {
+      cancelForDeletedUser: async () => {
+        throw new Error("provider unavailable");
+      },
+    };
     await expect(
       runAsSystem("account deletion billing test", () =>
         deleteAccountContent(deletionDeps(service), userId),
@@ -752,12 +716,10 @@ describePostgres("account deletion billing ordering (PostgreSQL)", () => {
     });
     const inBilling = deferred();
     const billingHeld = deferred();
-    deps.billing = {
-      cancelForDeletedUser: vi.fn(async () => {
-        inBilling.resolve();
-        await billingHeld.promise;
-      }),
-    } as never;
+    deps.cancelLegacySubscriptions = async () => {
+      inBilling.resolve();
+      await billingHeld.promise;
+    };
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const deleting = settled(

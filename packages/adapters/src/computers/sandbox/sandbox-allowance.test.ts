@@ -1,8 +1,8 @@
 import type { SandboxProvider } from "@rakazo/adapter-kit";
-import type { ByokTier } from "@rakazo/contracts";
+import type { ByokTier, ComputerSize } from "@rakazo/contracts";
 import { SANDBOX_HOURLY_COST_MICROS } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
-import { planComputerSize } from "@rakazo/db";
+import { computerStartSize } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import {
   sandboxAllowance,
@@ -515,55 +515,24 @@ describe("computer hours left", () => {
   });
 });
 
-describe("plan computer size", () => {
+describe("computer start size", () => {
   function sizeFor(
-    mode: string | null,
-    billing: { status: string | null; byokTier: string | null; byokPriceCents?: number } | null,
-    computerSize = "standard",
+    size: string,
+    allowed: readonly ComputerSize[] = ["standard", "large", "xlarge"],
   ) {
-    const prisma = {
-      computer: {
-        findUnique: vi.fn().mockResolvedValue({
-          size: computerSize,
-          space: {
-            organization: {
-              modelCredits: mode ? { mode } : null,
-              billing: billing && { byokPriceCents: null, ...billing },
-            },
-          },
-        }),
-      },
-    };
-    return planComputerSize(prisma as unknown as PrismaClient, "computer");
+    const prisma = { computer: { findUnique: vi.fn().mockResolvedValue({ size }) } };
+    return computerStartSize(prisma as unknown as PrismaClient, "computer", allowed);
   }
 
-  it("defaults to Standard, and honors the computer's choice within the plan's size limit", async () => {
-    expect(await sizeFor("byok", { status: "active", byokTier: "pro" })).toBe("standard");
-    expect(await sizeFor("byok", { status: "active", byokTier: "max" })).toBe("standard");
-    expect(await sizeFor("byok", { status: "active", byokTier: "pro" }, "large")).toBe("large");
-    expect(await sizeFor("byok", { status: "trialing", byokTier: "max" }, "xlarge")).toBe("xlarge");
-    expect(await sizeFor("byok", { status: "active", byokTier: "standard" })).toBe("standard");
-    expect(
-      await sizeFor(
-        "credits",
-        { status: "active", byokTier: "max", byokPriceCents: 9900 },
-        "xlarge",
-      ),
-    ).toBe("xlarge");
+  it("uses the saved size without a billing plan", async () => {
+    expect(await sizeFor("xlarge")).toBe("xlarge");
   });
 
-  it("runs a size above the plan at the largest size it allows", async () => {
-    expect(await sizeFor("byok", { status: "active", byokTier: "pro" }, "xlarge")).toBe("large");
-    expect(await sizeFor("byok", { status: "canceled", byokTier: "max" }, "xlarge")).toBe(
-      "standard",
-    );
+  it("clamps a previously saved size to the largest supported size", async () => {
+    expect(await sizeFor("xlarge", ["standard", "large"])).toBe("large");
   });
 
-  it("keeps credits, lapsed plans and plans without a tier standard", async () => {
-    expect(await sizeFor("credits", { status: "active", byokTier: null })).toBe("standard");
-    expect(await sizeFor("byok", { status: "canceled", byokTier: "max" })).toBe("standard");
-    expect(await sizeFor("byok", { status: "trialing", byokTier: null })).toBe("standard");
-    expect(await sizeFor("byok", null)).toBe("standard");
-    expect(await sizeFor(null, null)).toBe("standard");
+  it("uses the standard size when an older row has an invalid size", async () => {
+    expect(await sizeFor("retired")).toBe("standard");
   });
 });

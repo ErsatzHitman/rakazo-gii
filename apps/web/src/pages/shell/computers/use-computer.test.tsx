@@ -647,7 +647,6 @@ it("still reads the screen when the refresh after this tab's release fails", asy
       refreshThread: vi.fn(async () => {
         throw new Error("offline");
       }),
-      onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
     return null;
@@ -693,7 +692,6 @@ it("reads the new screen beside the thread refresh after this tab releases contr
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread,
-      onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
     return null;
@@ -762,7 +760,6 @@ it("closes the computer view on Escape, but not on the Escape that ends an IME c
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(),
-      onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
     // Stands in for the view's "Teach a task" goal box, whose popover lets a composing Escape bubble.
@@ -822,7 +819,6 @@ it("reads a running computer's screen for the bot panel without keeping it awake
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(),
-      onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
     return null;
@@ -889,7 +885,6 @@ async function renderTakingControl(
         state.commitComputer(held);
         return {} as never;
       }),
-      onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
     return null;
@@ -1058,8 +1053,7 @@ it("reads the screen for the live event of a takeover that failed", async () => 
   expect(state.computerError).toBeTruthy();
 });
 
-it("offers Upgrade instead of a retry once the computer hours are spent", async () => {
-  const onUpgrade = vi.fn();
+it("shows the allowance error once computer hours run out", async () => {
   function Controls() {
     state = useComputerState({
       rpc: {} as never,
@@ -1078,19 +1072,15 @@ it("offers Upgrade instead of a retry once the computer hours are spent", async 
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(),
-      onUpgrade,
       onSendError: vi.fn(),
     });
     return <>{controls.computerScreenError}</>;
   }
   await act(async () => root.render(<Controls />));
   await act(async () => state.setComputerError(COMPUTER_ALLOWANCE_USED_ERROR));
-  const buttons = [...container.querySelectorAll("button")].map((button) => button.textContent);
-  expect(buttons).toEqual(["Upgrade"]);
-  await act(async () => container.querySelector("button")!.click());
-  expect(onUpgrade).toHaveBeenCalledOnce();
-  await act(async () => state.commitComputer({ state: "running", kind: "browser" } as never));
-  expect(container.textContent).not.toContain("Upgrade");
+  const alert = container.querySelector('[role="alert"]');
+  expect(alert?.textContent).toBe(COMPUTER_ALLOWANCE_USED_ERROR);
+  expect(alert?.querySelector("button")).toBeNull();
 });
 
 it("offers Recover for a computer that failed to boot", async () => {
@@ -1113,7 +1103,6 @@ it("offers Recover for a computer that failed to boot", async () => {
       runStatus: undefined,
       sandboxProvider: undefined,
       refreshThread: vi.fn(),
-      onUpgrade: vi.fn(),
       onSendError: vi.fn(),
     });
     return <>{controls.computerScreenError}</>;

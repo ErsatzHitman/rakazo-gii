@@ -20,7 +20,6 @@ import {
 } from "react";
 import { Navigate, Outlet, Route, Routes, useLocation, useSearchParams } from "react-router-dom";
 import { LoadingState } from "./components/ai/primitives";
-import { SubscriptionGate } from "./components/billing/SubscriptionGate";
 import { AiDataConsentPrompt } from "./components/call/AiDataConsentPrompt";
 import { CallLayout } from "./components/call/CallLayout";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -95,14 +94,8 @@ const AdminPage = lazyComponent(() =>
 const AdminPluginsPage = lazyComponent(() =>
   import("./pages/plugins/AdminPluginsPage").then((module) => module.AdminPluginsPage),
 );
-const AdminAccessPage = lazyComponent(() =>
-  import("./pages/auth/AdminAccessPage").then((module) => module.AdminAccessPage),
-);
 const NavLinkPage = lazyComponent(() =>
   import("./pages/NavLinkPage").then((module) => module.NavLinkPage),
-);
-const RedeemPage = lazyComponent(() =>
-  import("./pages/auth/Redeem").then((module) => module.RedeemPage),
 );
 const InvitePage = lazyComponent(() =>
   import("./pages/auth/Invite").then((module) => module.InvitePage),
@@ -411,39 +404,11 @@ function SessionApp() {
                 }
               />
               <Route
-                path="/redeem/:code?"
                 element={
                   user ? (
-                    <RedeemPage key={pathname} />
+                    <Outlet />
                   ) : (
-                    <Navigate
-                      to={`${hasSignedInBefore() ? "/sign-in" : "/sign-up"}?next=${encodeURIComponent(pathname)}`}
-                      replace
-                    />
-                  )
-                }
-              />
-              <Route
-                path="/admin/access"
-                element={
-                  user ? <AdminAccessPage /> : <Navigate to="/sign-in?next=/admin/access" replace />
-                }
-              />
-              <Route
-                element={
-                  user ? (
-                    <SubscriptionGate fallback={<PageLoading />}>
-                      <Outlet />
-                    </SubscriptionGate>
-                  ) : (
-                    <Navigate
-                      to={
-                        pathname === "/app" && searchParams.has("plans")
-                          ? `${hasSignedInBefore() ? "/sign-in" : "/sign-up"}?next=${encodeURIComponent(pathname + search)}`
-                          : `/sign-in?next=${encodeURIComponent(pathname)}`
-                      }
-                      replace
-                    />
+                    <Navigate to={`/sign-in?next=${encodeURIComponent(pathname)}`} replace />
                   )
                 }
               >

@@ -34,7 +34,7 @@ export const computersRpc = {
       },
     },
   },
-  /** Null where sizes cannot be chosen: no plan prices them or the provider has one size. */
+  /** Null when the Space has no computer with selectable sizes. */
   cloudComputers: {
     list: oc.output(CloudComputersSchema.nullable()),
     /** Answers once the size is saved; callers read the list again on their own. */

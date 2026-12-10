@@ -1,13 +1,11 @@
-import type { BillingProvider } from "@rakazo/adapter-kit";
-import { createDubPartnerProgram, PostgresRealtimeFanout } from "@rakazo/adapters";
 import { ownedBillingAccounts, recordAuditEvent, unexpiredCreditAccount } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
-import { createBillingService } from "../../billing/billing.js";
 import { withCheckoutLease } from "../../billing/checkout-lease.js";
 import { adminEmail, findAdminAccount } from "./account-target.js";
 import type { AdminCommand, AdminContext } from "./admin-command.js";
 import { AdminCommandError } from "./admin-command.js";
 import { adminBillingProvider } from "./billing-provider.js";
+import { legacyBillingMaintenance } from "./legacy-billing-maintenance.js";
 
 const BILLING_REFERENCE = /^[A-Za-z0-9_-]{1,128}$/;
 
@@ -37,8 +35,8 @@ export const billingRefundCommand: AdminCommand = {
   },
 };
 
-async function billingAccounts({ prisma, env }: AdminContext, email: string) {
-  const provider = adminBillingProvider(env);
+async function billingAccounts({ prisma }: AdminContext, email: string) {
+  const provider = adminBillingProvider();
   if (!provider) throw new AdminCommandError("Billing is not configured");
   const user = await findAdminAccount(prisma, email);
   const accounts = await ownedBillingAccounts(prisma, user.id);
@@ -84,8 +82,9 @@ async function cancelBilling(
     actor: { type: "system", label: "operator" },
     organizationId: account.organizationId,
   });
-  await withAdminBilling(context, provider, (billing) =>
-    billing.cancelOrganizationSubscriptions(account.organizationId, account.customerId),
+  await legacyBillingMaintenance(context.prisma, provider).cancelOrganizationSubscriptions(
+    account.organizationId,
+    account.customerId,
   );
   await recordAuditEvent({
     action: "billing.subscriptions.canceled",
@@ -187,12 +186,7 @@ async function refundBilling(
       if (attempted)
         await bestEffort(
           "reconcile operator invoice refund",
-          withAdminBilling(context, provider, async (billing) => {
-            await Promise.all([
-              bestEffort("sync operator invoice refund", billing.sync(customerId)),
-              bestEffort("sync refunded partner sale", billing.reportPartnerSales(customerId)),
-            ]);
-          }),
+          legacyBillingMaintenance(context.prisma, provider).sync(customerId),
         );
     }
   }
@@ -367,28 +361,4 @@ function creditLines(credits: InvoiceCredits) {
     ...(credits.byModel.length ? ["Spent since it was paid:"] : []),
     ...credits.byModel.map(({ model, micros }) => `  ${model} ${usd(micros)}`),
   ];
-}
-
-async function withAdminBilling<T>(
-  { prisma, pool, env }: AdminContext,
-  provider: BillingProvider,
-  run: (service: ReturnType<typeof createBillingService>) => Promise<T>,
-) {
-  const realtime = new PostgresRealtimeFanout({
-    connectionString: env.realtimeDatabaseUrl,
-    publisher: pool,
-  });
-  try {
-    return await run(
-      createBillingService({
-        prisma,
-        provider,
-        realtime,
-        webOrigin: env.webOrigin,
-        partnerProgram: env.dubApiKey ? createDubPartnerProgram(env.dubApiKey) : undefined,
-      }),
-    );
-  } finally {
-    await realtime.close();
-  }
 }

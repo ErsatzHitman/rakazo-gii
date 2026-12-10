@@ -6,12 +6,13 @@ import {
   removeDeletedBotsFromLegacyTeamHome,
   toComputerRef,
 } from "@rakazo/adapters";
-import { requestDeadline } from "@rakazo/core";
+import { ClientError, requestDeadline } from "@rakazo/core";
 import type { HeldLease, Prisma, ThreadEvents } from "@rakazo/db";
 import {
   assertLeaseHeld,
   assertNoOwnedOrganizationWithMembers,
   assertOrganizationOwner,
+  billingAccountForOrganization,
   claimOrganizationForDeletion,
   claimSpacesLeavingWithAccount,
   deleteClaimedSpace,
@@ -22,6 +23,8 @@ import {
   LeaseHeldError,
   leaveInvitedSpaces,
   listStalledOrganizationDeletions,
+  ownedBillingAccounts,
+  personalOrganizationIds,
   recordAuditEvent,
   recordComputerRunEnd,
   releaseOrganizationDeletionClaim,
@@ -35,7 +38,6 @@ import {
   withTransactionRetry,
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
-import type { BillingService } from "../billing/billing.js";
 import { cleanOrganizationConnections } from "../integrations/organization-connection-deletion.js";
 import type { RouterDeps } from "../router.js";
 import type { SpaceDeletionDeps } from "../spaces/space-deletion.js";
@@ -45,6 +47,16 @@ import { afterSpaceDeparture } from "../spaces/space-departure.js";
 /** Bounds one account or organization deletion attempt. Providers may ignore the abort signal, so
  * without it a hung teardown would keep renewing the lease and no later attempt could resume. */
 const DELETION_TIMEOUT_MS = 15 * 60_000;
+
+/** Deleting the local account must not leave its previous subscription renewing. */
+function requireLegacySubscriptionEnded(account: { status: string | null } | null) {
+  const status = account?.status;
+  if (status && status !== "canceled" && status !== "incomplete_expired")
+    throw new ClientError(
+      "CONFLICT",
+      "Ask your administrator to close the subscription before deletion.",
+    );
+}
 
 /**
  * In shared spaces, the account's bot folders also live on the space's Team Computer from before
@@ -56,7 +68,7 @@ const DELETION_TIMEOUT_MS = 15 * 60_000;
 export async function deleteAccountContent(
   deps: SpaceDeletionDeps & {
     events: ThreadEvents;
-    billing?: Pick<BillingService, "cancelForDeletedUser">;
+    cancelLegacySubscriptions?: (userId: string) => Promise<void>;
   },
   userId: string,
 ): Promise<void> {
@@ -90,6 +102,14 @@ export async function deleteAccountContent(
     // refused by it, so nobody joins after this passes.
     await assertNoOwnedOrganizationWithMembers(deps.prisma, userId);
     const { claimId, spaceIds } = claim;
+    if (!deps.cancelLegacySubscriptions) {
+      const accounts = await ownedBillingAccounts(deps.prisma, userId);
+      if (accounts.length) {
+        const departing = new Set(await personalOrganizationIds(deps.prisma, userId));
+        for (const account of accounts)
+          if (departing.has(account.organizationId)) requireLegacySubscriptionEnded(account);
+      }
+    }
     lease.signal.throwIfAborted();
     await disconnectMeetingCalendarsForDeletion(deps, { userId });
     lease.signal.throwIfAborted();
@@ -97,7 +117,7 @@ export async function deleteAccountContent(
     lease.signal.throwIfAborted();
     // Cancel under the claims, so a checkout opened while another organization's cancellation
     // waits is refused by the deletion check instead of outliving the account.
-    await deps.billing?.cancelForDeletedUser(userId);
+    await deps.cancelLegacySubscriptions?.(userId);
     // Cut off during billing: billing has settled and nothing was torn down, so the claims go back
     // now. The caller may already have its error and skipped the hand-back below.
     if (lease.signal.aborted) {
@@ -199,7 +219,7 @@ export async function deleteAccountContent(
 
 type OrganizationDeletionDeps = SpaceDeletionDeps &
   Pick<RouterDeps, "connectors"> & {
-    billing?: Pick<BillingService, "cancelOrganizationSubscriptions">;
+    cancelLegacySubscriptions?: (organizationId: string) => Promise<void>;
   };
 
 /**
@@ -264,11 +284,17 @@ export async function deleteOrganization(
     // Work cut off by the deadline or a lost lease that resumes later starts nothing new: a later
     // attempt may own it.
     const stillLeased = () => lease.signal.throwIfAborted();
+    if (!deps.cancelLegacySubscriptions) {
+      requireLegacySubscriptionEnded(
+        await billingAccountForOrganization(deps.prisma, organizationId),
+      );
+      stillLeased();
+    }
     await disconnectClaimedSpaceCalendars(deps, spaceIds);
     stillLeased();
     await keepOrganizationTrialUse(deps.prisma, organizationId);
     stillLeased();
-    await deps.billing?.cancelOrganizationSubscriptions(organizationId);
+    await deps.cancelLegacySubscriptions?.(organizationId);
     billingCancelled = true;
     stillLeased();
     await cleanOrganizationConnections(

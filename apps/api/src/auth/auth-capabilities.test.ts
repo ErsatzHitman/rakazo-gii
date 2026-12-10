@@ -17,7 +17,6 @@ async function capabilities(registrationOpen: boolean) {
       passkeyRpId: null,
     } as never,
     email: undefined,
-    billing: undefined,
   });
   return (await app.request("/api/auth/capabilities")).json();
 }

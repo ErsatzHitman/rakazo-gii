@@ -386,14 +386,6 @@ function LayoutContent() {
                       <Stack.Screen name="share" options={{ headerShown: false }} />
                       <Stack.Screen name="sign-in" options={{ headerShown: false }} />
                       <Stack.Screen
-                        name="paywall"
-                        options={{
-                          headerShown: false,
-                          presentation: "fullScreenModal",
-                          gestureEnabled: false,
-                        }}
-                      />
-                      <Stack.Screen
                         name="(settings)"
                         options={{
                           headerShown: false,
@@ -413,15 +405,6 @@ function LayoutContent() {
                           // Android formSheet hides the header Save action.
                           presentation: Platform.OS === "ios" ? "formSheet" : "card",
                           sheetAllowedDetents: [0.6, 1],
-                          sheetGrabberVisible: true,
-                        }}
-                      />
-                      <Stack.Screen
-                        name="invite"
-                        options={{
-                          headerShown: false,
-                          presentation: "formSheet",
-                          sheetAllowedDetents: "fitToContents",
                           sheetGrabberVisible: true,
                         }}
                       />

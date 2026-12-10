@@ -357,7 +357,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     runStatus: snapshot?.run?.status,
     sandboxProvider: bootstrapMe?.sandboxProvider,
     refreshThread,
-    onUpgrade: () => openSettings("billing"),
     onSendError: (message) => composer.setSendError(message),
   });
   const { computerBot, openComputer } = computerControls;

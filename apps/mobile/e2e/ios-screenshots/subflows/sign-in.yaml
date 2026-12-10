@@ -25,7 +25,6 @@ appId: com.rakazo.app
 - tapOn:
     text: "Don't allow"
     optional: true
-# A new account answers the signup survey before the inbox.
 - extendedWaitUntil:
-    visible: "Open menu|Account|Settings|.*How did you hear about us.*"
+    visible: "Open menu|Account|Settings"
     timeout: 40000

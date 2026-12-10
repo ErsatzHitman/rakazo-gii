@@ -1,6 +1,5 @@
 import "./zod-config";
 import "./monitoring-bootstrap";
-import { rememberSignupAttribution } from "@rakazo/core/signup-attribution";
 import { BotAvatarActivityProvider, Toaster, TooltipProvider } from "@rakazo/ui-web";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode, useEffect, useLayoutEffect, useRef } from "react";
@@ -9,7 +8,6 @@ import { BrowserRouter, useLocation } from "react-router-dom";
 import { App } from "./App";
 import { DesktopUpdatesProvider } from "./components/DesktopUpdates";
 import { I18nBootstrap } from "./components/I18nBootstrap";
-import { captureReferral } from "./lib/billing/referral";
 import { webLogoAvatarActivity } from "./lib/bots/logo-avatar-activity";
 import { applyUiDirection } from "./lib/locale/apply-ui-direction";
 import { resolveUiLocale } from "./lib/locale/ui-locale";
@@ -30,7 +28,6 @@ registerServiceWorker();
 lockStandaloneZoom();
 applyUiDirection(resolveUiLocale());
 applyUiAppearance();
-captureReferral(window.location.search);
 
 function PerformanceProbe() {
   useLayoutEffect(() => {
@@ -52,14 +49,6 @@ function ClientUpdateOnNavigate() {
   return null;
 }
 
-function SignupAttributionOnNavigate() {
-  const { pathname, search } = useLocation();
-  useLayoutEffect(() => {
-    rememberSignupAttribution(window);
-  }, [pathname, search]);
-  return null;
-}
-
 function AppearanceSync() {
   useEffect(() => watchSystemAppearance(), []);
   return null;
@@ -76,7 +65,6 @@ createRoot(document.getElementById("root")!, { onCaughtError: reportCaughtReactE
           the stale location, so deep links (?m=) and thread switches never
           land while the URL already moved. */}
       <BrowserRouter useTransitions={false}>
-        <SignupAttributionOnNavigate />
         <ClientUpdateOnNavigate />
         <QueryClientProvider client={queryClient}>
           <DesktopUpdatesProvider>

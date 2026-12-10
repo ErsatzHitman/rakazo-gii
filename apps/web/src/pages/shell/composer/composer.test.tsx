@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { i18n } from "@lingui/core";
-import type { AgentSkillCatalogEntry, BillingStatus, ThreadMessage } from "@rakazo/contracts";
+import type { AgentSkillCatalogEntry, ThreadMessage } from "@rakazo/contracts";
 import type { ComposerMention } from "@rakazo/core";
 import { MODEL_REQUIRED_SEND_ERROR, resolveComposerSendPlan } from "@rakazo/core";
 import type { Deferred } from "@rakazo/core/test-async";
@@ -17,11 +17,6 @@ vi.mock("@lingui/react/macro", () => {
     parts.reduce((text, part, index) => `${text}${index > 0 ? values[index - 1] : ""}${part}`, "");
   return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
-
-const billing = vi.hoisted(() => ({ status: null as BillingStatus | null }));
-vi.mock("../../../components/billing/SubscriptionGate", () => ({
-  useBilling: () => ({ status: billing.status, showPlans: () => {} }),
-}));
 
 import type { DictationSnapshot } from "../../../lib/calls/dictation";
 import { dictation } from "../../../lib/calls/dictation";
@@ -45,7 +40,6 @@ afterEach(() => {
   root = null;
   container = null;
   localStorage.clear();
-  billing.status = null;
 });
 
 const bob: ComposerMention = { kind: "bot", id: "bot-2", name: "Bob" };
@@ -86,7 +80,6 @@ function renderComposer(
     sendError: null,
     onOpenModels: () => {},
     onOpenConnections: () => {},
-    onOpenBilling: () => {},
     runError: null,
     runErrorId: null,
     onRunErrorPresented: () => {},
@@ -210,38 +203,18 @@ it.each([
   expect(container?.querySelector('[data-testid="composer-error-action"]')).toBeNull();
 });
 
-it.each([
-  ["active", false, "This month's computer hours are used up.", "Upgrade"],
-  ["trialing", false, "Your trial's computer hours are used up.", "Start plan now"],
-  ["trialing", true, "Cancelled trials have no computer hours.", "Renew plan"],
-] as const)(
-  "says why computer hours ran out on a %s plan (cancelling: %s) and opens billing",
-  (state, cancelAtPeriodEnd, summary, label) => {
-    billing.status = { state, cancelAtPeriodEnd, canManage: true } as BillingStatus;
-    const onOpenBilling = vi.fn();
-    renderComposer(async () => true, {
-      runError: "No computer hours left.",
-      runErrorId: "failed-run",
-      onOpenBilling,
-    });
-    const error = container?.querySelector('[data-testid="composer-error"]');
-    expect(error?.textContent).toContain(summary);
-    const action = error?.querySelector<HTMLButtonElement>('[data-testid="composer-error-action"]');
-    expect(action?.textContent).toBe(label);
-    act(() => action?.click());
-    expect(onOpenBilling).toHaveBeenCalledOnce();
-  },
-);
-
-it("offers no billing action to a member who cannot manage the plan", () => {
-  billing.status = { state: "active", cancelAtPeriodEnd: false, canManage: false } as BillingStatus;
+it("describes an exhausted computer allowance without offering purchase or retry", () => {
   renderComposer(async () => true, {
     runError: "No computer hours left.",
     runErrorId: "failed-run",
+    onRetryRun: vi.fn(),
   });
   const error = container?.querySelector('[data-testid="composer-error"]');
-  expect(error?.textContent).toContain("This month's computer hours are used up.");
+  expect(error?.firstElementChild?.firstChild?.textContent).toBe(
+    "Computer access is unavailable. Contact your administrator.",
+  );
   expect(error?.querySelector('[data-testid="composer-error-action"]')).toBeNull();
+  expect(error?.querySelector('[data-testid="composer-error-retry"]')).toBeNull();
 });
 
 it.each([MODEL_REQUIRED_SEND_ERROR, `  ${MODEL_REQUIRED_SEND_ERROR}  `])(

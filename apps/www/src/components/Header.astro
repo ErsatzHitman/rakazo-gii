@@ -6,6 +6,7 @@ import { localizedHref } from "../i18n/translations";
 import type { Locale } from "../i18n/locales";
 import { BRAND_KIT_PATH, WORDMARK_SVG_PATH } from "../brand";
 import { APP_URL, GITHUB_URL } from "../site";
+import { marketing } from "../marketing-site";
 import Logo from "./Logo.astro";
 
 type Props = {
@@ -24,10 +25,9 @@ const copy = Astro.props.copy ?? getHomeCopy(locale).nav;
 const homeHref = Astro.props.homeHref ?? localeHomePath(locale);
 
 const NAV_LINKS = [
-  { href: "/download/", label: getHomeCopy(locale).footer.links.download },
+  ...(marketing.integration ? [{ href: "/download/", label: getHomeCopy(locale).footer.links.download }] : []),
   { href: "/docs/", label: copy.docs },
-  { href: "/integrations/", label: copy.integrations },
-  { href: "/pricing/", label: copy.pricing },
+  { href: marketing.integration ? "/integrations/" : "/docs/integrations/", label: copy.integrations },
 ]
   .filter((link) => link.href !== section?.href)
   .map((link) => ({ ...link, href: localizedHref(link.href, locale) }));
@@ -51,10 +51,10 @@ function isCurrent(href: string): boolean {
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2" /><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" /></svg>
         {copy.copyWordmark}
       </button>
-      <a role="menuitem" tabindex="-1" href={BRAND_KIT_PATH} data-attr="logo-menu-brand">
+      {marketing.integration && <a role="menuitem" tabindex="-1" href={BRAND_KIT_PATH} data-attr="logo-menu-brand">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a10 10 0 1 1 10-10c0 2.8-2.2 4-4 4h-2.5a1.5 1.5 0 0 0-1.1 2.5A2 2 0 0 1 12 22Z" /><circle cx="7.5" cy="10.5" r="1" /><circle cx="10.5" cy="6.5" r="1" /><circle cx="15.5" cy="7.5" r="1" /></svg>
         {copy.brandKit}
-      </a>
+      </a>}
     </div>
     {section && <a class="site-header__section" href={section.href}>{section.label}</a>}
     <nav class="site-nav" aria-label={copy.primary}>

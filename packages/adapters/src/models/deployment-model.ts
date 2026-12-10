@@ -1,7 +1,6 @@
 import { getEnvApiKey } from "@earendil-works/pi-ai/compat";
 import type { ModelUsageLookup, SecretStore } from "@rakazo/adapter-kit";
 import { canonicalPiProviderId } from "@rakazo/contracts";
-import { modelCreditOfferings } from "../model-credits/offerings.js";
 import { LOCAL_PROVIDER_ID, localModelIds } from "../runtime/pi/models/pi-local-provider-id.js";
 import type { PiCatalogEntry } from "../runtime/pi/models/pi-models.js";
 import { hiddenCatalogModel, listPiCatalog } from "../runtime/pi/models/pi-models.js";
@@ -35,17 +34,6 @@ export function hostCredentialSource(provider: string): string {
  * Vendor env names and model ids live in the model provider registry, not in core.
  */
 export function resolveDeploymentModel(env: NodeJS.ProcessEnv = process.env) {
-  const offerings = modelCreditOfferings(env);
-  if (offerings) {
-    const selected = offerings.offerings.find((entry) => entry.id === offerings.defaultOfferingId);
-    return {
-      provider: selected?.provider ?? "",
-      model: selected?.modelId ?? "",
-      key: undefined,
-      configured: Boolean(selected),
-      hostCredentials: false,
-    };
-  }
   const provider = env.PI_DEFAULT_PROVIDER?.trim() || "openrouter";
   // An unknown provider gets no key rather than another vendor's.
   const deployment = modelProviderDefinition(provider)?.deployment;
@@ -83,23 +71,16 @@ export type SavedDeploymentModel = {
   deploymentModelProvider?: string | null;
   deploymentModelId?: string | null;
   deploymentModelCredentialCipher?: string | null;
-  modelCreditsEnabled?: boolean;
 };
 
-/**
- * The model and key an admin connected for everyone, while they apply. Model credits always run
- * on the operator's own connection, so a saved one is never used on a credits deployment, and the
- * provider allowlist governs it like any connection an app account makes.
- */
+/** The deployment model saved by an admin, subject to the provider allowlist. */
 export function adminDeploymentModel(
   settings: SavedDeploymentModel | null | undefined,
-  env: NodeJS.ProcessEnv = process.env,
 ): { provider: string; modelId: string; cipher: string } | null {
   const provider = settings?.deploymentModelProvider?.trim();
   const modelId = settings?.deploymentModelId?.trim();
   const cipher = settings?.deploymentModelCredentialCipher;
   if (!provider || !modelId || !cipher) return null;
-  if (settings.modelCreditsEnabled || modelCreditOfferings(env)) return null;
   if (
     !listPiCatalog().some(
       (entry) =>

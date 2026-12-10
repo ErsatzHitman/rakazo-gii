@@ -341,12 +341,12 @@ describe("a main model that cannot start runs on the member's backup", () => {
     vi.unstubAllEnvs();
   });
 
-  it("starts on the explicit personal backup when its credit primary's operator key is missing", async () => {
+  it("starts on the explicit personal backup when its primary references retired credits", async () => {
     const { request, run, operatorLookup, finalizeRun } = await runTurn({
       primaryConnected: false,
       creditPrimary: true,
     });
-    expect(operatorLookup).toHaveBeenCalledWith({ where: { id: "missing-operator-key" } });
+    expect(operatorLookup).not.toHaveBeenCalled();
     expect(request?.model).toMatchObject({
       provider: BACKUP.provider,
       id: BACKUP.modelId,

@@ -99,7 +99,6 @@ const emptyDragImage = () => {
 const choiceOf = (option: RoleModelOption): ModelRoleChoice => ({
   provider: option.provider,
   modelId: option.id,
-  ...(option.creditOfferingId ? { creditOfferingId: option.creditOfferingId } : {}),
   ...(option.credentialId ? { credentialId: option.credentialId } : {}),
 });
 
@@ -202,17 +201,18 @@ export function ModelRoleSettings({
     state.catalog.map(localizeModelEntry),
     credentials,
     role === "computer",
-  ).map((choice) => ({
-    ...(entryFor(choice) ?? {
-      provider: choice.provider,
-      id: choice.modelId,
-      label: choice.label,
-      billing: "",
-    }),
-    creditOfferingId: choice.creditOfferingId,
-    providerName: choice.creditOfferingId ? t`Rakazo credits` : choice.connectionName,
-    ...(choice.credentialId ? { credentialId: choice.credentialId } : {}),
-  }));
+  )
+    .filter((choice) => !choice.creditOfferingId)
+    .map((choice) => ({
+      ...(entryFor(choice) ?? {
+        provider: choice.provider,
+        id: choice.modelId,
+        label: choice.label,
+        billing: "",
+      }),
+      providerName: choice.connectionName,
+      ...(choice.credentialId ? { credentialId: choice.credentialId } : {}),
+    }));
   const queries = spaceQueries(userId, spaceId);
   const organizationQueries = queries.models.organizationConnections;
   const organizationQuery = useQuery({
@@ -258,16 +258,16 @@ export function ModelRoleSettings({
   // A pinned row runs on its connection; others on the provider's newest.
   const connectionFor = (choice: ModelRoleChoice) => connectionForModelChoice(credentials, choice);
   const thinkingLevels =
-    thinking && primary
+    thinking && primary && !primary.creditOfferingId
       ? modelThinkingLevels(connectionFor(primary), entryFor(primary), primary.modelId).filter(
           (level) => level !== "off",
         )
       : [];
   const providerName = (choice: ModelRoleChoice) => {
+    if (choice.creditOfferingId) return t`Unavailable`;
     const named =
-      (choice.creditOfferingId ? t`Rakazo credits` : undefined) ||
-      (choice.credentialId &&
-        options.find((option) => option.credentialId === choice.credentialId)?.providerName);
+      choice.credentialId &&
+      options.find((option) => option.credentialId === choice.credentialId)?.providerName;
     if (named) return named;
     const entry = entryFor(choice);
     return entry?.managed
@@ -297,10 +297,15 @@ export function ModelRoleSettings({
   }
   // The first row is the primary; moving a fallback there promotes it. When the primary
   // goes, the next fallback takes over, or the deployment's default runs.
-  const commit = (next: ModelRoleChoice[]) => save((current) => modelRoleListPatch(current, next));
+  const commit = (next: ModelRoleChoice[]) =>
+    save((current) => {
+      const patch = modelRoleListPatch(current, next);
+      return patch.primary?.creditOfferingId ? { primary: null, backups: next } : patch;
+    });
   const hiddenPrimaryCount = organizationId && primary ? 1 : 0;
+  const sortable = rows.length > 1 && !rows.some((choice) => choice.creditOfferingId);
   const canMove = (index: number, target: number) =>
-    target >= hiddenPrimaryCount && target < rows.length && target !== index;
+    sortable && target >= hiddenPrimaryCount && target < rows.length && target !== index;
   // A replaced row is found by its model in the loaded list, since a reload may reorder it.
   const place = (slot: ModelRoleChoice | "add", choice: ModelRoleChoice) =>
     save((current) => {
@@ -458,7 +463,7 @@ export function ModelRoleSettings({
               key={modelRoleChoiceKey(choice)}
               className={`${rowClass} ${dragged ? "relative z-10 rounded-lg bg-card shadow-lg ring-1 ring-border" : ""}`}
               data-testid={`model-role-row-${index + offset + 1}`}
-              draggable={rows.length > 1 && !busy && !organizationId}
+              draggable={sortable && !busy && !organizationId}
               onDragStart={(event) => {
                 event.dataTransfer.effectAllowed = "move";
                 // The row itself moves through the list, so the browser's translucent copy is hidden.
@@ -482,7 +487,7 @@ export function ModelRoleSettings({
                 <>
                   <GripVertical
                     aria-hidden
-                    className={`size-3.5 shrink-0 text-muted-foreground/60 ${rows.length > 1 ? "cursor-grab" : "invisible"}`}
+                    className={`size-3.5 shrink-0 text-muted-foreground/60 ${sortable ? "cursor-grab" : "invisible"}`}
                   />
                   {number(index + offset)}
                 </>
@@ -557,7 +562,7 @@ export function ModelRoleSettings({
                       <DropdownMenuSeparator />
                     </>
                   ) : null}
-                  {rows.length > 1 ? (
+                  {sortable ? (
                     <>
                       <DropdownMenuItem
                         disabled={!canMove(index, index - 1)}

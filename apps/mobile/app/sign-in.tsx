@@ -7,7 +7,6 @@ import {
   PASSWORD_RULES,
   suggestEmailCorrection,
 } from "@rakazo/core";
-import { fetchFresh } from "@rakazo/core/query";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { Redirect, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode, Ref } from "react";
@@ -55,7 +54,6 @@ import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { hasIncomingShare } from "../lib/composer/incoming-share";
 import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { useMobileTokens } from "../lib/native/native";
-import { queryClient, rpcQuery } from "../lib/query/query";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
 
 const CODE_LENGTH = 6;
@@ -252,7 +250,7 @@ export default function SignIn() {
       } else {
         await signIn(email.trim(), password);
       }
-      await openApp();
+      openApp();
     } catch (err) {
       setError(errorText(err, t`Could not continue`));
     } finally {
@@ -260,11 +258,8 @@ export default function SignIn() {
     }
   }
 
-  // Any sign-in can create the account (a code, SSO), so ask the server rather than the form.
-  async function openApp() {
-    if (hasIncomingShare()) return router.replace("/share");
-    const me = await fetchFresh(queryClient, rpcQuery("me")).catch(() => null);
-    router.replace(me?.needsSignupSurvey ? "/signup-survey" : "/");
+  function openApp() {
+    router.replace(hasIncomingShare() ? "/share" : "/");
   }
 
   function startProvider(providerId: string) {
@@ -280,7 +275,7 @@ export default function SignIn() {
       // External sign-ins save credentials too, so the kept queue gets the same question;
       // pending is already set, so the wait for the queue check cannot double-open it.
       if (!(await confirmUnsentSendLoss("sign-in"))) return;
-      if (await run()) await openApp();
+      if (await run()) openApp();
     } catch (err) {
       setError(errorText(err, t`Could not continue`));
     } finally {

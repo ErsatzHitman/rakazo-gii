@@ -61,7 +61,6 @@ async function main() {
   process.env.SCREEN_PROXY_SECRET = "ios-screenshot-screen-secret-32-chars";
   const email = "ios-screenshots@example.test";
   const emptyEmail = "ios-screenshots-empty@example.test";
-  const freeEmail = "ios-screenshots-free@example.test";
   const password = LOCAL_PASSWORD;
   const outDir = path.resolve(
     process.env.IOS_SCREENSHOT_OUT || path.join(ROOT, "test-report", "ios-screenshots"),
@@ -94,9 +93,7 @@ async function main() {
       databaseUrl,
       email,
       emptyEmail,
-      freeEmail,
       password,
-      completeCheckout: backend.completeCheckout,
     });
     await captureSections({
       sections,
@@ -106,7 +103,6 @@ async function main() {
       env: {
         RAKAZO_SCREENSHOT_EMAIL: email,
         RAKAZO_SCREENSHOT_EMPTY_EMAIL: emptyEmail,
-        RAKAZO_SCREENSHOT_FREE_EMAIL: freeEmail,
         RAKAZO_SCREENSHOT_PASSWORD: password,
         RAKAZO_SCREENSHOT_BOT_ID: fixture.botId,
         RAKAZO_SCREENSHOT_ROUTINE_ID: fixture.routineId,

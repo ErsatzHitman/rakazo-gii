@@ -145,11 +145,6 @@
       "development": "./src/primitives/egress.ts",
       "default": "./src/primitives/egress.ts"
     },
-    "./signup-attribution": {
-      "types": "./src/account/browser-signup-attribution.ts",
-      "development": "./src/account/browser-signup-attribution.ts",
-      "default": "./src/account/browser-signup-attribution.ts"
-    },
     "./query": {
       "types": "./src/primitives/query.ts",
       "development": "./src/primitives/query.ts",

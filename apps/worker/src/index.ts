@@ -13,7 +13,6 @@ import {
   CodexCatalogCache,
   closeServerFoundation,
   configuredBotEmailProvider,
-  configuredEmailProvider,
   configuredMessaging,
   contentKeyProviderFromEnv,
   createAgentHomeStore,
@@ -21,7 +20,6 @@ import {
   createCloudAgentConnection,
   createConnectorRuntime,
   createDeadJobPruner,
-  createLifecycleEmailSender,
   createMediaGenerationProvider,
   createMeetingServices,
   createPaymentWalletProvider,
@@ -34,7 +32,6 @@ import {
   createRunSandbox,
   createTicketChangeNotifier,
   drainRuns,
-  emailProviderConfigFromEnv,
   GraphileJobPublisher,
   homeStorageSweeper,
   InMemoryJobQueue,
@@ -60,8 +57,6 @@ import {
   withHostComputerScreen,
   withRunWorker,
 } from "@rakazo/adapters";
-import { emailCopyAvailable } from "@rakazo/auth/email-copy";
-import { LIFECYCLE_EMAIL_KINDS } from "@rakazo/contracts";
 import { abortableDelay, parseEnvFlag } from "@rakazo/core";
 import {
   MAX_SANDBOX_COMMAND_TIMEOUT_MS,
@@ -114,6 +109,11 @@ async function main() {
     encryptionKey: resolveEncryptionKey(process.env),
   });
   const { prisma, realtime, secrets, analytics, events } = foundation;
+  // The old row can survive an upgrade. It must not gate models, computers, or speech.
+  await prisma.deploymentSettings.updateMany({
+    where: { id: "default", modelCreditsEnabled: true },
+    data: { modelCreditsEnabled: false },
+  });
   // Fail at boot rather than on the first catalog read, which would fail a run.
   liveModelCatalogEnabled(process.env);
   const env = runRuntimeEnvFromProcess(process.env);
@@ -190,23 +190,6 @@ async function main() {
     smtpUrl: process.env.BOT_EMAIL_SMTP_URL?.trim() || undefined,
     domain: process.env.INBOUND_EMAIL_DOMAIN?.trim() || undefined,
   });
-  // Account mail, for the lifecycle mails the queue holds. A job whose mail has no copy here, or
-  // with no account mail at all, is dropped. Read only when some lifecycle mail has copy, so
-  // incomplete mail settings never stop a worker that sends none.
-  const lifecycleEmailKinds = LIFECYCLE_EMAIL_KINDS.filter((kind) => emailCopyAvailable(kind));
-  const accountEmail =
-    lifecycleEmailKinds.length > 0
-      ? configuredEmailProvider(emailProviderConfigFromEnv(process.env))
-      : undefined;
-  const lifecycleEmail = accountEmail
-    ? createLifecycleEmailSender({
-        kinds: lifecycleEmailKinds,
-        prisma,
-        email: accountEmail,
-        jobs,
-        analytics,
-      })
-    : undefined;
   const {
     provider: meetingProvider,
     meetings,
@@ -238,7 +221,6 @@ async function main() {
     events,
     onTicketChange: ticketChanges,
     email,
-    lifecycleEmail,
     messaging,
     isMessagingInstallationActive: messagingInstallations
       ? (id: string) => messagingInstallations.isActive(id)
@@ -311,7 +293,6 @@ async function main() {
         await reconciler.stop();
         await jobHost.stop();
         await email?.drain?.();
-        await accountEmail?.drain?.();
         await closeServerFoundation(foundation, { jobs, connectors });
         // Once the job hosts have stopped, only work they gave up on can still hold a
         // connection, such as Graphile's listener whose UNLISTEN never answered, so the

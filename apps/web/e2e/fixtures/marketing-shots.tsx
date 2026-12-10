@@ -7,7 +7,6 @@ import { createRoot } from "react-dom/client";
 import { AskCard } from "../../src/components/messages/AskCard";
 import { bootstrapI18n, i18n } from "../../src/lib/locale/i18n";
 import { queryClient } from "../../src/lib/query/query";
-import { rpc } from "../../src/lib/query/rpc";
 import type { RoutineDraftState } from "../../src/lib/routines/routine-draft";
 import { RoutineEditor } from "../../src/pages/routines/RoutineEditor";
 import { SettingsOverlay } from "../../src/pages/settings/SettingsOverlay";
@@ -287,7 +286,6 @@ function SubscriptionShot() {
       className="min-h-screen bg-background text-foreground"
     >
       <SettingsOverlay
-        shellRpc={rpc}
         email="ada@example.test"
         name="Ada"
         section="models"

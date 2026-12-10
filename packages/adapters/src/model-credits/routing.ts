@@ -5,13 +5,10 @@ import type { PrismaClient } from "@rakazo/db";
 import { runAsSystem } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { modelProviderDefinition } from "../models/model-provider-registry.js";
-import { parseModelSecret, secretValuesToRedact } from "../models/model-secret.js";
-import { connectionModelSettings } from "../models/model-settings.js";
-import { modelAcceptsImageInput } from "../models/model-vision.js";
+import { parseModelSecret } from "../models/model-secret.js";
 import type { CatalogReads } from "../runtime/pi/models/pi-live-catalog.js";
-import { liveCatalogEntry, readOnce } from "../runtime/pi/models/pi-live-catalog.js";
+import { readOnce } from "../runtime/pi/models/pi-live-catalog.js";
 import type { ModelCreditOffering } from "./offerings.js";
-import { approvedModelCreditOffering, modelCreditOfferings } from "./offerings.js";
 
 export class ModelCreditConnectionUnavailableError extends ClientError {
   constructor(message = "Approved model connection is unavailable") {
@@ -73,36 +70,6 @@ async function loadCreditConnection(
   );
 }
 
-/** Ready approved entries only; shared connections are read once per catalog request. */
-export async function availableModelCreditOfferings(
-  prisma: PrismaClient,
-  secrets: Pick<SecretStore, "load">,
-  options: { offeringId?: string; providers?: ReadonlySet<string>; reads?: CatalogReads } = {},
-) {
-  const entries = (modelCreditOfferings()?.offerings ?? []).filter(
-    (entry) =>
-      (!options.offeringId || entry.id === options.offeringId) &&
-      (!options.providers || options.providers.has(entry.provider)),
-  );
-  const reads = options.reads ?? new Map();
-  const result = await Promise.all(
-    entries.map(async (entry) => {
-      try {
-        await loadCreditConnection(prisma, secrets, entry, reads);
-        return [entry];
-      } catch (error) {
-        if (
-          error instanceof ModelCreditConnectionUnavailableError ||
-          error instanceof SecretStoreUnavailableError
-        )
-          return [];
-        throw error;
-      }
-    }),
-  );
-  return result.flat();
-}
-
 /** Recovery uses the reservation's original connection, including after an offering is withdrawn. */
 export async function modelCreditUsageLookup(
   prisma: PrismaClient,
@@ -124,70 +91,4 @@ export async function modelCreditUsageLookup(
       }
     },
   };
-}
-
-/** Describe an approved live model using the same adapter fallback and settings as execution. */
-export async function approvedModelCreditCatalogEntry(
-  prisma: PrismaClient,
-  secrets: Pick<SecretStore, "load">,
-  provider: string,
-  modelId: string,
-  reads?: CatalogReads,
-) {
-  const offering = approvedModelCreditOffering(provider, modelId);
-  if (!offering) return undefined;
-  const { connection, secret } = await loadCreditConnection(prisma, secrets, offering, reads);
-  const settings = connectionModelSettings(secret, provider, modelId, connection);
-  const entry = liveCatalogEntry(provider, modelId, settings);
-  return entry
-    ? {
-        ...entry,
-        ...(settings.contextWindow !== undefined ? { contextWindow: settings.contextWindow } : {}),
-        ...(settings.maxTokens !== undefined ? { maxTokens: settings.maxTokens } : {}),
-      }
-    : undefined;
-}
-
-/** Only an operator allowlist may select a deployment-owned stored connection. */
-export async function approvedModelCreditMaterial(
-  prisma: PrismaClient,
-  secrets: Pick<SecretStore, "load">,
-  provider: string,
-  modelId: string,
-  reads?: CatalogReads,
-) {
-  if (!modelCreditOfferings()) return undefined;
-  const offering = approvedModelCreditOffering(provider, modelId);
-  if (!offering)
-    throw new ModelCreditConnectionUnavailableError("This model requires a personal connection");
-  const { connection, secret } = await loadCreditConnection(prisma, secrets, offering, reads);
-  const settings = connectionModelSettings(secret, provider, modelId, connection);
-  return {
-    apiKey: secret.key,
-    contextWindow: settings.contextWindow,
-    maxTokens: settings.maxTokens,
-    reasoning: settings.reasoning,
-    thinkingLevel: settings.thinkingLevel,
-    acceptsImages: settings.images,
-    maxImagesPerPrompt: settings.maxImagesPerPrompt,
-    cacheCapabilities: secret.cacheCapabilities,
-    accountId: secret.accountId,
-    gatewayId: secret.gatewayId,
-    projectId: secret.projectId,
-    region: secret.region,
-    zeroDataRetention: secret.zeroDataRetention,
-    redact: secretValuesToRedact(secret),
-  };
-}
-
-/** Describe the connection used by a credit-funded run without returning its key to callers. */
-export async function approvedModelCreditSeesImages(
-  prisma: PrismaClient,
-  secrets: Pick<SecretStore, "load">,
-  provider: string,
-  modelId: string,
-  reads?: CatalogReads,
-): Promise<boolean> {
-  const material = await approvedModelCreditMaterial(prisma, secrets, provider, modelId, reads);
-  return Boolean(material) && modelAcceptsImageInput(provider, modelId, material?.acceptsImages);
 }

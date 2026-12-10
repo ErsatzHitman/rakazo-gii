@@ -140,14 +140,11 @@ const MODEL_OUTPUT_RUN_ERRORS = new Set([
 const MODEL_CONNECTION_RUN_ERRORS = new Set([
   MISSING_MODEL_RUN_ERROR,
   MODEL_SIGN_IN_EXPIRED_ERROR,
-  HOSTED_MODEL_CREDITS_REQUIRED_ERROR,
-  MODEL_CREDITS_EXHAUSTED_ERROR,
   MODEL_UNPRICED_FOR_CREDITS_ERROR,
 ]);
 const APP_RUN_ERRORS = new Set([
   ...MODEL_OUTPUT_RUN_ERRORS,
   ...MODEL_CONNECTION_RUN_ERRORS,
-  MODEL_ACCESS_REQUIRED_RUN_ERROR,
   MODEL_CREDIT_CAP_REACHED_ERROR,
   COMPUTER_RATE_LIMIT_ERROR,
   COMPUTER_PROVIDER_UNAVAILABLE_ERROR,
@@ -283,14 +280,27 @@ const MALFORMED_KEY_HEADER =
 const MODEL_UNAVAILABLE =
   /^(?:unsupported|unknown|unrecognized)[ _-]model\b(?![ :]+(?:parameters?|fields?|options?|settings?)\b)|\bmodel\b(?:(?!\.\s)[\s\S]){0,80}?\b(?:not found|does not exist|unavailable|not available|not supported|isn['\u2019]t supported|(?:is|has been) deprecated|does(?: not|n['\u2019]t) support|requires the use of|requires [\w -]{1,30}\bregions?|is hosted outside\b|is not a chat model|only supports (?:the )?(?:\/|[\w ./-]{1,40}\b(?:endpoint|API)\b))|\bnot supported (?:with|by|for) (?:this|the) model\b|^feature 'tool calls' is not (?:currently )?supported\b|^Invalid inference request\. Check the model's supported parameters\b|\bDEGRADED function cannot be invoked\b/i;
 
-export type RunErrorRecovery = "connection" | "model" | "plan";
+/** Replace action advice saved on runs from a deployment that previously sold plans. */
+function currentDeploymentError(message: string, translate: RunErrorTranslator): string {
+  if (
+    message === HOSTED_MODEL_CREDITS_REQUIRED_ERROR ||
+    message === MODEL_CREDITS_EXHAUSTED_ERROR ||
+    message === MODEL_ACCESS_REQUIRED_RUN_ERROR
+  )
+    return translate(MISSING_MODEL_RUN_ERROR);
+  if (isComputerAllowanceUsed(message))
+    return translate("Computer access is unavailable. Contact your administrator.");
+  return message;
+}
+
+export type RunErrorRecovery = "connection" | "model";
 
 /**
  * Keep provider diagnostics available without exposing them in the visible summary. `recovery`
  * is the one action that fixes the failure: "connection" opens the model connections (a
  * rejected or capped key, or no model at all) and "model" picks another model (a provider out
- * of quota or credits, refusing the model to the account, or unable to serve it), and "plan"
- * opens billing (computer hours spent). Transient failures carry none: their summary already
+ * of quota or credits, refusing the model to the account, or unable to serve it).
+ * Transient failures carry no recovery action: their summary already
  * says to try again.
  */
 export function normalizeRunError(
@@ -355,12 +365,22 @@ export function normalizeRunError(
       summary: translate(message, { summary: primary.summary }),
       // One diagnostic line per model instead of the persisted JSON envelope.
       details: [
-        fallback.primaryError,
-        ...fallback.backups.map((item) => `${item.provider} ${item.modelId}: ${item.reason}`),
+        primary.details,
+        ...fallback.backups.map(
+          (item) =>
+            `${item.provider} ${item.modelId}: ${currentDeploymentError(item.reason, translate)}`,
+        ),
       ].join("\n"),
     };
   }
-  if (isComputerAllowanceUsed(trimmed)) return { summary: details, details, recovery: "plan" };
+  const deploymentError = currentDeploymentError(trimmed, translate);
+  if (deploymentError !== trimmed) {
+    return {
+      summary: deploymentError,
+      details: isComputerAllowanceUsed(trimmed) ? details : deploymentError,
+      ...(isComputerAllowanceUsed(trimmed) ? {} : { recovery: "connection" }),
+    };
+  }
   // Preserve only known recovery advice: provider diagnostics can also be plain text.
   if (APP_RUN_ERRORS.has(trimmed)) {
     return MODEL_OUTPUT_RUN_ERRORS.has(trimmed)

@@ -59,7 +59,6 @@ import {
   PendingAttachmentChips,
   SlashPicker,
 } from "./composer-parts";
-import { recordMessageSent } from "./github-star-prompt";
 import { HoldToTalkStrip, useDictationKeys, useHoldToTalk } from "./hold-to-talk";
 import { useComposerFileDrop } from "./use-composer-file-drop";
 import { useComposerLayout } from "./use-composer-layout";
@@ -81,7 +80,6 @@ const ComposerBody = memo(function Composer({
   onDraftEdited,
   onOpenModels,
   onOpenConnections,
-  onOpenBilling,
   runError,
   runErrorId,
   onRunErrorPresented,
@@ -119,7 +117,6 @@ const ComposerBody = memo(function Composer({
   onDraftEdited?: () => void;
   onOpenModels: () => void;
   onOpenConnections: () => void;
-  onOpenBilling: () => void;
   runError: string | null;
   runErrorId: string | null;
   onRunErrorPresented: (runId: string) => void;
@@ -494,10 +491,7 @@ const ComposerBody = memo(function Composer({
           ? onSend(text, mentions, clientNonce, imageHandling)
           : onSend(text, mentions, clientNonce))) !== false;
       settleComposerDraftSubmission(draftKey, submission, accepted);
-      if (accepted) {
-        recordMessageSent();
-        return;
-      }
+      if (accepted) return;
     } catch {
       settleComposerDraftSubmission(draftKey, submission, false);
       // A rejected callback leaves acceptance unknown; do not restore a possible
@@ -640,7 +634,6 @@ const ComposerBody = memo(function Composer({
         onRunErrorPresented={onRunErrorPresented}
         onOpenModels={onOpenModels}
         onOpenConnections={onOpenConnections}
-        onOpenBilling={onOpenBilling}
         onDismissError={onDismissError}
         onRetryRun={onRetryRun}
         textareaRef={textareaRef}

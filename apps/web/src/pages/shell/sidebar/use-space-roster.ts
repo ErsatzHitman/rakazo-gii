@@ -67,7 +67,7 @@ export function useSpaceRoster({
   const [initialLoadFailed, setInitialLoadFailed] = useState(false);
   const [bootstrapMe, setBootstrapMe] = useState<Me | null | undefined>(seed?.me);
   // Set when the first load failed without a seed: roster re-reads then fetch the account too,
-  // or what it decides (Labs, Billing, ...) would stay hidden until a reload.
+  // or features such as Labs would stay hidden until a reload.
   const meMissingRef = useRef(false);
   const accountLoadFailed = useCallback(() => {
     meMissingRef.current = true;

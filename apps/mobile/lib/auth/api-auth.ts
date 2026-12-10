@@ -5,10 +5,8 @@ import {
   authCapabilitiesSchema,
   legacyAccountSecurity,
   legacyAuthCapabilitiesSchema,
-  SIGNUP_SURFACE_HEADER,
 } from "@rakazo/contracts";
 import { displayName, signupRequiresEmailVerification, textHash } from "@rakazo/core";
-import { Platform } from "react-native";
 import type { PendingSignOut } from "../api/api";
 import {
   authHeaders,
@@ -50,7 +48,6 @@ async function postAuth(path: string, input: object, apiBase = currentApiBase())
         "content-type": "application/json",
         origin: "rakazo://",
         "accept-language": getActiveUiLocale(),
-        [SIGNUP_SURFACE_HEADER]: Platform.OS,
       },
       body: JSON.stringify(input),
     },
