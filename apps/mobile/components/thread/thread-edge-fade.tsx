@@ -31,7 +31,11 @@ export function ThreadEdgeFade({
             y2={edge === "top" ? "0" : "1"}
           >
             <Stop offset="0" stopColor={color} stopOpacity={0} />
-            <Stop offset="0.6" stopColor={color} stopOpacity={0.7} />
+            {edge === "bottom" ? (
+              <Stop offset="0.35" stopColor={color} stopOpacity={1} />
+            ) : (
+              <Stop offset="0.6" stopColor={color} stopOpacity={0.7} />
+            )}
           </LinearGradient>
         </Defs>
         <Rect width="100%" height="100%" fill={`url(#${id})`} />

@@ -127,6 +127,9 @@ function ProfileEditor({ id }: { id: string }) {
                 accessibilityLabel={t`Description`}
                 editable={editable}
                 maxLength={300}
+                multiline
+                scrollEnabled={false}
+                textAlignVertical="top"
                 onChangeText={(description) => setEdited((now) => ({ ...now, description }))}
                 value={draft.description}
               />

@@ -83,14 +83,16 @@ vi.mock("../../components/settings/settings-group", () => ({
     accessibilityLabel,
     value,
     editable,
+    multiline,
     onChangeText,
   }: {
     accessibilityLabel: string;
     value: string;
     editable?: boolean;
+    multiline?: boolean;
     onChangeText: (text: string) => void;
   }) =>
-    createElement("input", {
+    createElement(multiline ? "textarea" : "input", {
       "aria-label": accessibilityLabel,
       value,
       readOnly: editable === false,
@@ -181,7 +183,9 @@ const calls = (proc: string) => mocks.rpc.mock.calls.filter(([name]) => name ===
 const text = () => container.textContent ?? "";
 const buttons = () => [...container.querySelectorAll("button")];
 const field = (label: string) =>
-  container.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;
+  container.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+    `[aria-label="${label}"]:is(input, textarea)`,
+  )!;
 async function render(screen: () => ReactNode) {
   await act(async () => {
     root.render(screen());
@@ -190,11 +194,9 @@ async function render(screen: () => ReactNode) {
 }
 async function type(label: string, value: string) {
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
-      field(label),
-      value,
-    );
-    field(label).dispatchEvent(new Event("input", { bubbles: true }));
+    const input = field(label);
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
   });
 }
 const headerAction = () =>
@@ -271,12 +273,12 @@ describe("specialist profile editor", () => {
   it("saves only what changed, then retires and restores", async () => {
     await render(() => createElement(ProfileScreen));
     expect(headerAction()?.disabled).toBe(true);
-    await type("Description", "Compares quotes");
+    await type("Description", "Compares quotes.\nSummarizes differences.");
     expect(headerAction()?.disabled).toBe(false);
     await act(async () => headerAction()?.onPress());
     expect(calls("specialistProfiles/update")[0]?.[1]).toEqual({
       id: "p1",
-      description: "Compares quotes",
+      description: "Compares quotes.\nSummarizes differences.",
     });
     expect(headerAction()?.disabled).toBe(true);
 
