@@ -19,10 +19,13 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeSwitch } from "../native/native-switch";
 import { PressableScale } from "../ui/pressable-scale";
 import { Chevron } from "../ui/row-accessories";
-import { LEADING_COLUMN, LeadingWidthContext, ROW_GAP } from "./leading-width";
-
-const COMPACT_INSET = 12;
-const COMPACT_GAP = 8;
+import {
+  COMPACT_GAP,
+  COMPACT_INSET,
+  LEADING_COLUMN,
+  LeadingWidthContext,
+  ROW_GAP,
+} from "./leading-width";
 
 export function useStackedSettings(): boolean {
   return stacksAtTextScale(useWindowDimensions().fontScale);

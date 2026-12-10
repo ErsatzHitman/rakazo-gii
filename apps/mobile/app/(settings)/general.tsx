@@ -6,11 +6,18 @@ import { typeScale } from "@rakazo/ui-tokens";
 import * as Notifications from "expo-notifications";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Alert, AppState, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { supportsComposerHardwareEnter } from "../../components/composer/composer-keyboard";
 import { NativeSegmentedControl } from "../../components/native/native-segmented-control";
+import {
+  COMPACT_GAP,
+  COMPACT_INSET,
+  LEADING_COLUMN,
+  LeadingWidthContext,
+  ROW_GAP,
+} from "../../components/settings/leading-width";
 import {
   SettingsGroup,
   SettingsRow,
@@ -87,10 +94,12 @@ function SegmentedRow({
   children: ReactNode;
 }) {
   const styles = useThemedStyles(createSegmentedRowStyles);
+  const stacked = useStackedSettings();
+  const leadingWidth = useContext(LeadingWidthContext);
   return (
-    <View style={styles.row}>
-      <View style={styles.heading}>
-        {leading}
+    <View style={[styles.row, stacked && styles.compactRow]}>
+      <View style={[styles.heading, stacked && styles.compactHeading]}>
+        <View style={[styles.leading, { minWidth: leadingWidth }]}>{leading}</View>
         <Text style={styles.title}>{title}</Text>
       </View>
       {children}
@@ -101,7 +110,11 @@ function SegmentedRow({
 function createSegmentedRowStyles() {
   return StyleSheet.create({
     row: { ...shape.row, paddingVertical: 12, gap: 10, justifyContent: "center" },
-    heading: { flexDirection: "row", alignItems: "center", gap: 12 },
+    // Same leading column, gap and compact insets as SettingsRow, so the title lines up down the page.
+    compactRow: { paddingHorizontal: COMPACT_INSET },
+    heading: { flexDirection: "row", alignItems: "center", gap: ROW_GAP },
+    compactHeading: { gap: COMPACT_GAP },
+    leading: { minWidth: LEADING_COLUMN, alignItems: "center", justifyContent: "center" },
     title: { color: native.label, flexShrink: 1, ...typeScale.body },
   });
 }
