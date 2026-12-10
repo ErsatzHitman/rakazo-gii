@@ -17,18 +17,17 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
-import { NativeSegmentedControl } from "../components/native/native-segmented-control";
+import { InkRefreshControl } from "../components/ui/ink-refresh-control";
 import { PressableScale } from "../components/ui/pressable-scale";
 import type { RowSymbol } from "../components/ui/row-accessories";
-import { RowTile } from "../components/ui/row-accessories";
-import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
+import { Chevron, RowTile } from "../components/ui/row-accessories";
+import { EmptyState, ErrorState, LoadingState, Reveal } from "../components/ui/screen-state";
 import type { MobileBot } from "../lib/api/mobile-types";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
@@ -310,17 +309,6 @@ export default function ArtifactsScreen() {
       <FlatList<MobileArtifactSummary>
         ListHeaderComponent={
           <View>
-            <View style={styles.sourceControl}>
-              <NativeSegmentedControl
-                accessibilityLabel={t`Filter by who made it`}
-                value={madeByBots ? "bots" : "all"}
-                onChange={(value) => setMadeByBots(value === "bots")}
-                options={[
-                  { value: "all" as const, label: t`All files` },
-                  { value: "bots" as const, label: t`Made by bots` },
-                ]}
-              />
-            </View>
             <ScrollView
               ref={chipsScrollRef}
               onLayout={(event) => {
@@ -337,9 +325,27 @@ export default function ArtifactsScreen() {
               style={styles.chipsScroll}
               contentContainerStyle={styles.chipsRow}
             >
+              <View
+                accessibilityRole="radiogroup"
+                accessibilityLabel={t`Filter by who made it`}
+                style={styles.sourceChips}
+              >
+                <Chip
+                  label={t`All files`}
+                  active={!madeByBots}
+                  onPress={() => setMadeByBots(false)}
+                />
+                <Chip
+                  label={t`Made by bots`}
+                  active={madeByBots}
+                  onPress={() => setMadeByBots(true)}
+                />
+              </View>
+              <View style={styles.chipDivider} />
               <Chip
                 label={t`All bots`}
                 active={activeBotId === null}
+                quiet
                 onPress={() => setActiveBotId(null)}
               />
               {(bots ?? []).map((bot) => (
@@ -361,7 +367,7 @@ export default function ArtifactsScreen() {
                       color={bot.color}
                       avatarSet={bot.avatarSet}
                       identity={bot.id}
-                      size={16}
+                      size={20}
                     />
                   }
                 />
@@ -382,11 +388,7 @@ export default function ArtifactsScreen() {
         ItemSeparatorComponent={ArtifactSeparator}
         indicatorStyle="default"
         refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void refresh()}
-            tintColor={native.secondaryLabel}
-          />
+          <InkRefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />
         }
         onEndReachedThreshold={0.4}
         onEndReached={() => void loadMore()}
@@ -395,7 +397,7 @@ export default function ArtifactsScreen() {
             loadError ? (
               <ErrorState inline message={loadError} />
             ) : (
-              <LoadingState inline />
+              <ArtifactSkeleton />
             )
           ) : queryActive && filtered?.length === 0 && nextCursor && searchPageFailed ? (
             <ErrorState
@@ -453,15 +455,41 @@ function ArtifactSeparator() {
   return <View style={styles.separator} />;
 }
 
+function ArtifactSkeleton() {
+  const styles = useThemedStyles(createStyles);
+  const { t } = useLingui();
+  return (
+    <Reveal>
+      <View accessible accessibilityRole="progressbar" accessibilityLabel={t`Loading`}>
+        {[0, 1, 2, 3].map((index) => (
+          <View key={index}>
+            {index > 0 ? <ArtifactSeparator /> : null}
+            <View style={styles.card}>
+              <View style={styles.skeletonTile} />
+              <View style={styles.rowBody}>
+                <View style={[styles.skeletonBar, { width: "55%" }]} />
+                <View style={[styles.skeletonBar, { width: "35%" }]} />
+              </View>
+            </View>
+          </View>
+        ))}
+      </View>
+    </Reveal>
+  );
+}
+
 function Chip({
   label,
   active,
+  quiet,
   onPress,
   avatar,
   onLayout,
 }: {
   label: string;
   active: boolean;
+  /** The default of a secondary group: selected, without the ink fill. */
+  quiet?: boolean;
   onPress: () => void;
   avatar?: ReactNode;
   onLayout?: (event: LayoutChangeEvent) => void;
@@ -473,18 +501,29 @@ function Chip({
       accessibilityState={{ selected: active }}
       onPress={onPress}
       onLayout={onLayout}
-      style={[styles.chip, active && styles.chipActive]}
+      hitSlop={{ top: 6, bottom: 6 }}
+      style={[styles.chip, active && (quiet ? styles.chipQuiet : styles.chipActive)]}
     >
       {avatar}
-      <Text style={[styles.chipLabel, active && styles.chipLabelActive]} numberOfLines={1}>
+      <Text
+        style={[styles.chipLabel, active && !quiet && styles.chipLabelActive]}
+        numberOfLines={1}
+      >
         {label}
       </Text>
     </PressableScale>
   );
 }
 
+function isArchive(mimeType: string) {
+  return (
+    mimeType.includes("zip") || mimeType === "application/x-tar" || mimeType === "application/gzip"
+  );
+}
+
 /** The mark of what kind of file an artifact is. */
 function artifactSymbol(mimeType: string): RowSymbol {
+  if (isArchive(mimeType)) return { ios: "doc.zipper", android: "archive-outline" };
   switch (artifactPreviewKind(mimeType)) {
     case "html":
       return { ios: "chevron.left.forwardslash.chevron.right", android: "code-slash-outline" };
@@ -543,10 +582,20 @@ function ArtifactRow({
               </Text>
             </>
           ) : null}
-          <Text style={styles.rowMeta}>{artifactTypeLabel(item.mimeType)}</Text>
-          {item.versionCount > 1 ? <Text style={styles.rowMeta}>{`v${item.version}`}</Text> : null}
-          <Text style={styles.rowMeta}>{formatActivityRelativeTime(item.createdAt)}</Text>
+          {[artifactTypeLabel(item.mimeType), item.versionCount > 1 ? `v${item.version}` : null]
+            .filter(Boolean)
+            .map((meta) => (
+              <Text key={meta} style={styles.rowMeta} numberOfLines={1}>
+                {meta}
+              </Text>
+            ))}
         </View>
+      </View>
+      <View style={styles.rowTrailing}>
+        <Text style={styles.rowTime} numberOfLines={1}>
+          {formatActivityRelativeTime(item.createdAt)}
+        </Text>
+        <Chevron />
       </View>
     </PressableScale>
   );
@@ -556,7 +605,13 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    sourceControl: { paddingHorizontal: 16, paddingTop: 8 },
+    sourceChips: { flexDirection: "row", alignItems: "center", gap: 8 },
+    chipDivider: {
+      width: StyleSheet.hairlineWidth,
+      height: 20,
+      backgroundColor: tokens.border,
+      marginRight: 8,
+    },
     chipsScroll: { flexGrow: 0, flexShrink: 0 },
     chipsRow: {
       flexDirection: "row",
@@ -565,7 +620,7 @@ function createStyles() {
       gap: 8,
       paddingHorizontal: 16,
       paddingTop: 12,
-      paddingBottom: 16,
+      paddingBottom: 12,
     },
     chip: {
       ...shape.pill,
@@ -573,17 +628,20 @@ function createStyles() {
       alignItems: "center",
       flexGrow: 0,
       flexShrink: 0,
-      gap: 6,
+      gap: 8,
       minHeight: 36,
       paddingHorizontal: 14,
       backgroundColor: tokens.card,
+      borderWidth: 1.5,
+      borderColor: "transparent",
     },
     chipActive: { backgroundColor: tokens.primary },
+    chipQuiet: { backgroundColor: tokens.secondary, borderColor: tokens.mutedForeground },
     chipLabel: { ...typeScale.label, color: tokens.foreground },
     chipLabelActive: { color: tokens.primaryForeground },
     listView: { flex: 1 },
     list: { paddingBottom: 32 },
-    separator: { height: 10 },
+    separator: { height: 12 },
     refreshError: {
       ...typeScale.secondary,
       color: tokens.destructive,
@@ -598,22 +656,24 @@ function createStyles() {
       minHeight: 72,
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
-      paddingHorizontal: 14,
+      gap: 14,
+      paddingHorizontal: 16,
       paddingVertical: 14,
       backgroundColor: tokens.card,
     },
-    rowBody: { flex: 1, minWidth: 0, gap: 2 },
+    rowBody: { flex: 1, minWidth: 0, gap: 3 },
     rowName: { ...typeScale.cardTitle, color: tokens.foreground },
     rowDescription: { ...typeScale.secondary, color: tokens.mutedForeground },
     rowFooter: {
       flexDirection: "row",
-      flexWrap: "wrap",
       alignItems: "center",
-      gap: 6,
-      marginTop: 2,
+      gap: 8,
     },
-    rowBotName: { ...typeScale.footnote, flexShrink: 1, color: tokens.mutedForeground },
-    rowMeta: { ...typeScale.footnote, flexShrink: 1, color: tokens.mutedForeground },
+    rowBotName: { ...typeScale.caption, flexShrink: 1, color: tokens.mutedForeground },
+    rowMeta: { ...typeScale.caption, flexShrink: 0, color: tokens.mutedForeground },
+    rowTrailing: { flexDirection: "row", alignItems: "center", gap: 8 },
+    rowTime: { ...typeScale.footnote, flexShrink: 0, color: tokens.mutedForeground },
+    skeletonTile: { ...shape.tile, backgroundColor: tokens.glassFill },
+    skeletonBar: { height: 12, borderRadius: 6, backgroundColor: tokens.glassFill },
   });
 }

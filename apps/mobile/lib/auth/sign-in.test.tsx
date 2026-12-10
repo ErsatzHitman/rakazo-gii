@@ -508,6 +508,18 @@ it("announces a failed password sign-in as an alert", async () => {
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("Invalid email or password");
 });
 
+it("clears a sign-in error once the email or password is edited", async () => {
+  vi.mocked(signIn).mockRejectedValueOnce(new Error("Invalid email or password"));
+  vi.mocked(errorText).mockReturnValueOnce("Invalid email or password");
+  await render();
+  await type(input("Email")!, "ada@example.test");
+  await type(input("Password")!, "example-password");
+  await press("Sign in");
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  await type(input("Password")!, "another-password");
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+
 it("keeps the password form without code sign-in", async () => {
   await render();
   expect(host.querySelector('input[type="password"]')).not.toBeNull();

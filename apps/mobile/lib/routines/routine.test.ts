@@ -57,9 +57,7 @@ describe("routineTriggerRows", () => {
 
   it("uses the server's delay status, without diagnosing worker health", () => {
     expect(routineRowDetail(routine({ scheduleDelayed: true }), "UTC")).toBe("Schedule delayed");
-    expect(routineRowDetail(routine({ active: false, scheduleDelayed: true }), "UTC")).toBe(
-      "Paused",
-    );
+    expect(routineRowDetail(routine({ active: false, scheduleDelayed: true }), "UTC")).toBe("");
   });
 });
 
@@ -93,12 +91,15 @@ describe("routineRowDetail", () => {
     ).toBe("Every day at 6:00 AM, Every Monday at 9:00 AM, Webhook (Europe/Berlin)");
   });
 
-  it("ends with Paused only when paused", () => {
+  it("leaves a paused routine's state to its switch", () => {
     expect(routineRowDetail(routine({ active: false, crons: ["0 * * * *"] }), "UTC")).toBe(
-      "Every hour, Paused",
+      "Every hour",
     );
-    expect(routineRowDetail(routine({ active: false, timezone: "Asia/Tokyo" }), "UTC")).toBe(
-      "Asia/Tokyo, Paused",
+  });
+
+  it("treats spellings of UTC as the device's zone", () => {
+    expect(routineRowDetail(routine({ crons: ["0 6 * * *"], timezone: "UTC" }), "Etc/UTC")).toBe(
+      "Every day at 6:00 AM",
     );
   });
 

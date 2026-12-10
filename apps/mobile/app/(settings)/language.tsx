@@ -1,26 +1,28 @@
 import { useLingui } from "@lingui/react/macro";
 import { APP_LOCALE_LABELS, reportUiLocale } from "@rakazo/core";
-import { typeScale } from "@rakazo/ui-tokens";
 import { ScrollView, StyleSheet, Text } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { Checkmark } from "../../components/ui/row-accessories";
 import { currentApiBase, selectedSpaceId } from "../../lib/api/api";
 import { loadSessionToken } from "../../lib/api/session";
-import { mobileTokens } from "../../lib/appearance/appearance";
 import { getActiveUiLocale, setUiLocale, useUiLocale } from "../../lib/i18n/i18n";
 import type { UiLocale } from "../../lib/i18n/ui-locale";
 import { UI_LOCALES } from "../../lib/i18n/ui-locale";
 import { useSideInsets } from "../../lib/layout/side-insets";
-import { native, useThemedStyles } from "../../lib/native/native";
+import { useThemedStyles } from "../../lib/native/native";
 import { resumeLiveNotifications } from "../../lib/notifications/live-notifications";
 import { useSave } from "../../lib/query/query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
+import { createSettingsPageStyles } from "../../lib/settings/settings-page-styles";
+
+const tight = StyleSheet.create({ content: { gap: 8 } });
 
 export default function Language() {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const locale = useUiLocale();
-  const styles = useThemedStyles(createStyles);
+  const styles = useThemedStyles(createSettingsPageStyles);
   const change = useSave({
     target: ACCOUNT_SETTINGS,
     save: async (code: UiLocale, send) => {
@@ -39,6 +41,7 @@ export default function Language() {
     },
   });
   const saving = change.pending;
+  const shown = change.pending ? change.input : locale;
   const error = change.error ? t`Could not change language` : null;
 
   function applyLocale(code: UiLocale) {
@@ -46,49 +49,36 @@ export default function Language() {
   }
 
   return (
-    <ScrollView
-      style={[styles.screen, sideInsets]}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-    >
-      <SettingsGroup accessibilityLabel={t`Language`}>
-        {UI_LOCALES.map((code) => {
-          const selected = code === locale;
-          const label = APP_LOCALE_LABELS[code];
-          return (
-            <SettingsRow
-              key={code}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ selected, disabled: saving }}
-              dimmed={saving}
-              disabled={saving}
-              onPress={() => applyLocale(code)}
-              title={label}
-              trailing={selected ? <Checkmark /> : null}
-            />
-          );
-        })}
-      </SettingsGroup>
-      {error ? (
-        <Text accessibilityRole="alert" style={styles.error}>
-          {error}
-        </Text>
-      ) : null}
-    </ScrollView>
+    <SafeAreaView edges={["bottom"]} style={styles.screen}>
+      <ScrollView
+        style={sideInsets}
+        contentContainerStyle={[styles.content, tight.content]}
+        contentInsetAdjustmentBehavior="automatic"
+      >
+        <SettingsGroup accessibilityLabel={t`Language`}>
+          {UI_LOCALES.map((code) => {
+            const selected = code === shown;
+            const label = APP_LOCALE_LABELS[code];
+            return (
+              <SettingsRow
+                key={code}
+                accessibilityRole="button"
+                accessibilityLabel={label}
+                accessibilityState={{ selected, disabled: saving }}
+                disabled={saving}
+                onPress={() => applyLocale(code)}
+                title={label}
+                trailing={selected ? <Checkmark /> : null}
+              />
+            );
+          })}
+        </SettingsGroup>
+        {error ? (
+          <Text accessibilityRole="alert" style={styles.error}>
+            {error}
+          </Text>
+        ) : null}
+      </ScrollView>
+    </SafeAreaView>
   );
-}
-
-function createStyles() {
-  const tokens = mobileTokens();
-  return StyleSheet.create({
-    screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 8 },
-    error: {
-      ...typeScale.secondary,
-      color: tokens.destructive,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-    },
-  });
 }

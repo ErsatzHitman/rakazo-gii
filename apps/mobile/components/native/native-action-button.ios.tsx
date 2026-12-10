@@ -54,7 +54,7 @@ export function NativeActionButton({
   const labelModifiers = variant
     ? [
         font({ textStyle: "callout", weight: "medium" }),
-        foregroundStyle(prominence === "destructive" ? tokens.destructive : tokens.link),
+        foregroundStyle(prominence === "destructive" ? tokens.destructive : tokens.foreground),
         padding({ horizontal: 0, vertical: 8 }),
         ...(stretches
           ? [
@@ -90,7 +90,7 @@ export function NativeActionButton({
       style={[
         stretches
           ? { alignSelf: "stretch", minHeight: small ? undefined : 48 }
-          : { alignSelf: "flex-start" },
+          : { alignSelf: small || variant ? "center" : "flex-start" },
         style,
       ]}
     >

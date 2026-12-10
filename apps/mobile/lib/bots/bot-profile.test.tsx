@@ -59,6 +59,8 @@ const {
   requestContext: vi.fn(),
   screen: {
     options: {} as Record<string, unknown>,
+    // The iOS 26 trailing header items the screen last set.
+    trailing: null as null | (() => { label: string; onPress: () => void }[]),
     search: null as null | { onChangeText: (event: { nativeEvent: { text: string } }) => void },
     // A short list makes FlatList ask for more as soon as it lays out, before effects run.
     endOnLayout: false,
@@ -117,8 +119,13 @@ vi.mock("expo-router", () => ({
     getCurrentRoute: () => ({ name: "bot-profile", params: params.current }),
   }),
   useNavigation: () => ({
-    setOptions: (options: { headerSearchBarOptions?: typeof screen.search }) => {
+    setOptions: (options: {
+      headerSearchBarOptions?: typeof screen.search;
+      unstable_headerRightItems?: typeof screen.trailing;
+    }) => {
       screen.search = options.headerSearchBarOptions ?? null;
+      if ("unstable_headerRightItems" in options)
+        screen.trailing = options.unstable_headerRightItems ?? null;
     },
   }),
   useLocalSearchParams: () => params.current,
@@ -401,15 +408,19 @@ describe("bot profile", () => {
 
     expect(container.textContent).toContain("Fixture");
     const rows = [...container.querySelectorAll("button")].map((node) => node.textContent);
-    expect(rows.slice(0, 6)).toEqual([
-      "Edit",
+    expect(rows.slice(0, 5)).toEqual([
       "Computer",
       "Routines0 on",
       "Pages",
       "Artifacts",
       "Meetings",
     ]);
-    button("Edit").click();
+    act(() =>
+      screen
+        .trailing?.()
+        .find((item) => item.label === "Edit")
+        ?.onPress(),
+    );
     button("Computer").click();
     routinesRow().click();
     button("Pages").click();
@@ -551,7 +562,6 @@ describe("bot profile", () => {
 });
 
 describe("bot profile notifications", () => {
-  const footer = "Get notified when this Bot finishes or needs input";
   const notificationsSwitch = () =>
     container.querySelector<HTMLInputElement>('input[aria-label="Notifications"]');
 
@@ -565,14 +575,13 @@ describe("bot profile notifications", () => {
     });
     await render(createElement(BotProfile));
     expect(notificationsSwitch()).toBeNull();
-    expect(container.textContent).not.toContain(footer);
 
     await act(async () => load.resolve({ ...fixtureBot, notifyOnFinish: false }));
     expect(notificationsSwitch()?.checked).toBe(false);
   });
 
   it.each([true, false])(
-    "shows the bot's setting (%s) after the routines, with what it covers",
+    "shows the bot's setting (%s) after the routines",
     async (notifyOnFinish) => {
       profileRpc(async () => [routine("r1", "Morning digest")], {
         bot: async () => ({ ...fixtureBot, notifyOnFinish }),
@@ -582,7 +591,6 @@ describe("bot profile notifications", () => {
       expect(notificationsSwitch()?.checked).toBe(notifyOnFinish);
       const text = container.textContent ?? "";
       expect(text.indexOf("Notifications")).toBeGreaterThan(text.indexOf("Routines"));
-      expect(text.indexOf(footer)).toBeGreaterThan(text.indexOf("Notifications"));
     },
   );
 
@@ -762,7 +770,7 @@ describe("routines screen", () => {
 
     expect(rowTexts()).toEqual([
       "Morning digestEvery day at 7:30 AM",
-      "Weekly reportEvery 2 hours at :43, Paused",
+      "Weekly reportEvery 2 hours at :43",
     ]);
     expect(rowFor("Morning digest, On")).toBeTruthy();
     expect(rowFor("Weekly report, Off")).toBeTruthy();
@@ -797,7 +805,7 @@ describe("routines screen", () => {
 
     await act(async () => load.resolve([]));
     expect(spinner()).toBeNull();
-    expect(container.textContent).toBe("Ask this Bot in chat to set up a routine.New routine");
+    expect(container.textContent).toBe("No routines yetNew routine");
     button("New routine").click();
     expect(push).toHaveBeenCalledWith({
       pathname: "/routine",
@@ -863,14 +871,14 @@ describe("routines screen", () => {
     await act(async () => switchFor("Morning digest")!.click());
     expect(switchFor("Morning digest")!.checked).toBe(false);
     expect(rowTexts()).toEqual([
-      "Morning digestEvery day at 7:30 AM, Paused",
-      "Weekly reportEvery 2 hours at :43, Paused",
+      "Morning digestEvery day at 7:30 AM",
+      "Weekly reportEvery 2 hours at :43",
     ]);
     expect(updateRoutine).toHaveBeenCalledExactlyOnceWith({ routineId: "r1", active: false });
 
     // Pausing clears the next run; the row still stays first.
     await act(async () => save.resolve({ ...digest(), active: false, nextRunAt: null }));
-    expect(rowTexts()[0]).toBe("Morning digestEvery day at 7:30 AM, Paused");
+    expect(rowTexts()[0]).toBe("Morning digestEvery day at 7:30 AM");
     expect(alert).not.toHaveBeenCalled();
 
     act(() => root.unmount());
@@ -956,7 +964,7 @@ describe("routines screen", () => {
     expect(switchFor("Weekly report")!.checked).toBe(false);
     expect(rowTexts()).toEqual([
       "Morning digestEvery day at 7:30 AM",
-      "Weekly reportEvery 2 hours at :43, Paused",
+      "Weekly reportEvery 2 hours at :43",
     ]);
     expect(alert).toHaveBeenCalledExactlyOnceWith(
       "Could not update routine",

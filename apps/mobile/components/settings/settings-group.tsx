@@ -1,6 +1,6 @@
-import { typeScale } from "@rakazo/ui-tokens";
+import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ReactElement, ReactNode } from "react";
-import { Children, Fragment, isValidElement } from "react";
+import { Children, Fragment, isValidElement, useContext } from "react";
 import type { PressableProps, TextInputProps } from "react-native";
 import {
   Platform,
@@ -19,12 +19,13 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeSwitch } from "../native/native-switch";
 import { PressableScale } from "../ui/pressable-scale";
 import { Chevron } from "../ui/row-accessories";
-
-/** The column a row's leading mark sits in, so icons (`RowIcon`) line up down a group. */
-const LEADING_COLUMN = 28;
-const ROW_GAP = 12;
-const COMPACT_INSET = 12;
-const COMPACT_GAP = 8;
+import {
+  COMPACT_GAP,
+  COMPACT_INSET,
+  LEADING_COLUMN,
+  LeadingWidthContext,
+  ROW_GAP,
+} from "./leading-width";
 
 export function useStackedSettings(): boolean {
   return stacksAtTextScale(useWindowDimensions().fontScale);
@@ -58,7 +59,8 @@ export function SettingsFooter({ children }: { children: string }) {
 
 /** Whether a row starts with an icon or mark, so the separator under it starts at its text. */
 function startsWithMark(row: ReactElement): boolean {
-  return Boolean((row.props as { leading?: unknown }).leading);
+  const props = row.props as { leading?: unknown; marked?: unknown };
+  return Boolean(props.leading || props.marked);
 }
 
 /**
@@ -69,11 +71,14 @@ export function SettingsGroup({
   label,
   accessibilityLabel,
   footer,
+  leadingWidth = LEADING_COLUMN,
   children,
 }: {
   label?: string;
   accessibilityLabel?: string;
   footer?: string;
+  /** The width of the leading mark column, for rows that lead with a larger tile. */
+  leadingWidth?: number;
   children: ReactNode;
 }) {
   const styles = useThemedStyles(createSettingsStyles);
@@ -83,27 +88,32 @@ export function SettingsGroup({
   return (
     <View accessibilityLabel={accessibilityLabel} style={styles.group}>
       {label ? <SettingsLabel>{label}</SettingsLabel> : null}
-      <View style={styles.card}>
-        {rows.map((row, index) => {
-          const above = rows[index - 1];
-          const besideMark = above ? startsWithMark(above) : false;
-          return (
-            <Fragment key={row.key}>
-              {index > 0 ? (
-                <View
-                  style={[
-                    styles.separator,
-                    stacked && styles.compactSeparator,
-                    besideMark &&
-                      (stacked ? styles.compactSeparatorBesideMark : styles.separatorBesideMark),
-                  ]}
-                />
-              ) : null}
-              {row}
-            </Fragment>
-          );
-        })}
-      </View>
+      <LeadingWidthContext.Provider value={leadingWidth}>
+        <View style={styles.card}>
+          {rows.map((row, index) => {
+            const above = rows[index - 1];
+            const besideMark = above ? startsWithMark(above) : false;
+            return (
+              <Fragment key={row.key}>
+                {index > 0 ? (
+                  <View
+                    style={[
+                      styles.separator,
+                      stacked && styles.compactSeparator,
+                      besideMark && {
+                        marginStart: stacked
+                          ? COMPACT_INSET + leadingWidth + COMPACT_GAP
+                          : shape.row.paddingHorizontal + leadingWidth + ROW_GAP,
+                      },
+                    ]}
+                  />
+                ) : null}
+                {row}
+              </Fragment>
+            );
+          })}
+        </View>
+      </LeadingWidthContext.Provider>
       {footer ? <SettingsFooter>{footer}</SettingsFooter> : null}
     </View>
   );
@@ -137,12 +147,17 @@ type SettingsRowProps = Omit<PressableProps, "children" | "style"> & {
    */
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** The value reads in the primary label colour at a heavier weight, for what the row is about. */
+  valueEmphasis?: boolean;
+  /** The value reads in the success colour, for a state that is working. */
+  valueTone?: "success";
 };
 
 function RowLeading({ leading }: { leading?: ReactNode }) {
   const styles = useThemedStyles(createSettingsStyles);
+  const leadingWidth = useContext(LeadingWidthContext);
   if (!leading) return null;
-  return <View style={styles.leading}>{leading}</View>;
+  return <View style={[styles.leading, { minWidth: leadingWidth }]}>{leading}</View>;
 }
 
 /** The inside of a row: leading mark, title and detail, value, trailing control and chevron. */
@@ -156,6 +171,8 @@ function RowContent({
   tinted,
   leading,
   trailing,
+  valueEmphasis,
+  valueTone,
 }: SettingsRowProps) {
   const styles = useThemedStyles(createSettingsStyles);
   const stacked = useStackedSettings();
@@ -164,7 +181,12 @@ function RowContent({
       {value ? (
         <Text
           numberOfLines={stacked ? undefined : 1}
-          style={[styles.value, !stacked && styles.inlineValue]}
+          style={[
+            styles.value,
+            !stacked && styles.inlineValue,
+            valueEmphasis && styles.valueEmphasis,
+            valueTone === "success" && styles.valueSuccess,
+          ]}
         >
           {value}
         </Text>
@@ -177,6 +199,8 @@ function RowContent({
       <RowLeading leading={leading} />
       <View style={styles.titleColumn}>
         <Text
+          ellipsizeMode="middle"
+          numberOfLines={stacked ? undefined : 1}
           style={[
             styles.title,
             prominent && styles.prominent,
@@ -186,7 +210,11 @@ function RowContent({
         >
           {title}
         </Text>
-        {detail ? <Text style={styles.detail}>{detail}</Text> : null}
+        {detail ? (
+          <Text numberOfLines={stacked ? undefined : 2} style={styles.detail}>
+            {detail}
+          </Text>
+        ) : null}
         {stacked ? end : null}
       </View>
       {stacked ? null : end}
@@ -229,6 +257,8 @@ export function SettingsRow({
   dimmed,
   leading,
   trailing,
+  valueEmphasis,
+  valueTone,
   ...props
 }: SettingsRowProps) {
   const styles = useThemedStyles(createSettingsStyles);
@@ -244,6 +274,8 @@ export function SettingsRow({
       title={title}
       trailing={trailing}
       value={value}
+      valueEmphasis={valueEmphasis}
+      valueTone={valueTone}
     />
   );
   if (!props.onPress) {
@@ -288,6 +320,8 @@ export function CardRow({
   dimmed,
   leading,
   trailing,
+  valueEmphasis,
+  valueTone,
   ...props
 }: SettingsRowProps) {
   const styles = useThemedStyles(createSettingsStyles);
@@ -309,6 +343,8 @@ export function CardRow({
       title={title}
       trailing={trailing}
       value={value}
+      valueEmphasis={valueEmphasis}
+      valueTone={valueTone}
     />
   );
   if (!props.onPress) {
@@ -400,7 +436,6 @@ function createSettingsStyles() {
       marginStart: inset,
       backgroundColor: native.separator,
     },
-    separatorBesideMark: { marginStart: inset + LEADING_COLUMN + ROW_GAP },
     row: {
       ...shape.row,
       paddingVertical: 12,
@@ -413,7 +448,6 @@ function createSettingsStyles() {
     labelRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingStart: inset },
     labelBeside: { color: native.secondaryLabel, ...typeScale.label },
     compactSeparator: { marginStart: COMPACT_INSET },
-    compactSeparatorBesideMark: { marginStart: COMPACT_INSET + LEADING_COLUMN + COMPACT_GAP },
     compactRow: { paddingHorizontal: COMPACT_INSET, gap: COMPACT_GAP },
     titleColumn: { flex: 1, flexShrink: 1, gap: 2 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
@@ -424,10 +458,12 @@ function createSettingsStyles() {
     detail: { color: native.secondaryLabel, ...typeScale.secondary },
     destructive: { color: tokens.destructive },
     tinted: { color: tokens.link },
-    value: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.body },
+    value: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.secondary },
+    valueEmphasis: { color: native.label, fontWeight: fontWeight.semibold },
+    valueSuccess: { color: tokens.success },
     // A long value truncates instead of pushing the title out of the row.
     inlineValue: { maxWidth: "60%" },
     pressed: { backgroundColor: native.fillPressed },
-    dimmed: { opacity: 0.45 },
+    dimmed: { opacity: 0.6 },
   });
 }

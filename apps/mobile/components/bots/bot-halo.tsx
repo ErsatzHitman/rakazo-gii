@@ -6,13 +6,15 @@ import { useResolvedAppearance } from "../../lib/native/native";
 
 /** How far each disc reaches past the avatar, and how strongly it carries the colour. */
 const DISCS = [
-  { scale: 1.75, dark: 0.1, light: 0.07 },
-  { scale: 1.36, dark: 0.2, light: 0.14 },
+  { scale: 1.6, dark: 0.03, light: 0.02 },
+  { scale: 1.45, dark: 0.06, light: 0.04 },
+  { scale: 1.3, dark: 0.1, light: 0.07 },
+  { scale: 1.15, dark: 0.14, light: 0.1 },
 ] as const;
 
 /**
  * A bot's avatar staged on a soft glow of its own colour: the one place besides the avatar where
- * a screen shows the bot's identity. Two discs fade outward, a little stronger on the dark canvas,
+ * a screen shows the bot's identity. Four discs fade outward, a little stronger on the dark canvas,
  * where the same tint reads weaker. Without a `color` (the bot is still loading) it keeps the
  * space and draws no glow, so the hue never flashes from a default to the real one.
  */

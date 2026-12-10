@@ -8,8 +8,16 @@ import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useRef } from "react";
-import type { PressableInstance } from "react-native";
-import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { PressableInstance, ViewStyle } from "react-native";
+import {
+  AccessibilityInfo,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { iconSize, shape } from "../../lib/appearance/shape";
@@ -24,6 +32,7 @@ import { NativeSymbol } from "../native/native-symbol";
 import { PressableScale } from "../ui/pressable-scale";
 import type { DrawerDestinationId } from "./drawer-destinations";
 import { drawerDestinations } from "./drawer-destinations";
+import { drawerWidth } from "./drawer-motion";
 
 type Glyph = Pick<ComponentProps<typeof NativeSymbol>, "ios" | "android">;
 
@@ -40,6 +49,9 @@ const glyphs: Record<DrawerDestinationId, Glyph> = {
 
 /** The floating row at the drawer's foot: its height, so the list scrolls clear of it. */
 const FOOTER_HEIGHT = shape.circle.height + 24;
+
+/** The drawer's outer margin: identity, switcher and rows all sit in the same band. */
+const OUTER_MARGIN = 12;
 
 /**
  * What the navigation drawer holds: who is signed in, where the conversation is
@@ -96,34 +108,42 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.identity}>
-          <View
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            style={styles.avatar}
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel={account.label}
+            testID="drawer-account"
+            onPress={() => go("/account")}
+            style={styles.identityButton}
           >
-            {account.initial ? (
-              <Text allowFontScaling={false} style={styles.initial}>
-                {account.initial}
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={styles.avatar}
+            >
+              {account.initial ? (
+                <Text allowFontScaling={false} style={styles.initial}>
+                  {account.initial}
+                </Text>
+              ) : (
+                <NativeSymbol
+                  ios="person"
+                  android="person-circle-outline"
+                  size={iconSize.circle}
+                  color={tokens.sidebarForeground}
+                />
+              )}
+            </View>
+            <View style={styles.identityText}>
+              <Text numberOfLines={1} style={styles.name}>
+                {account.label}
               </Text>
-            ) : (
-              <NativeSymbol
-                ios="person"
-                android="person-circle-outline"
-                size={iconSize.circle}
-                color={tokens.sidebarForeground}
-              />
-            )}
-          </View>
-          <View style={styles.identityText}>
-            <Text numberOfLines={1} style={styles.name}>
-              {account.label}
-            </Text>
-            {accountDetail ? (
-              <Text numberOfLines={1} style={styles.detail}>
-                {accountDetail}
-              </Text>
-            ) : null}
-          </View>
+              {accountDetail ? (
+                <Text numberOfLines={1} ellipsizeMode="middle" style={styles.detail}>
+                  {accountDetail}
+                </Text>
+              ) : null}
+            </View>
+          </PressableScale>
           <GlassIconButton
             ref={closeButton}
             accessibilityLabel={t`Close menu`}
@@ -149,12 +169,14 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
                 onPress={() => (href ? go(href) : closeDrawer())}
                 style={[styles.row, selected && styles.rowSelected]}
               >
-                <NativeSymbol
-                  {...glyphs[id]}
-                  size={iconSize.row}
-                  weight="regular"
-                  color={tokens.sidebarForeground}
-                />
+                <View style={styles.iconSlot}>
+                  <NativeSymbol
+                    {...glyphs[id]}
+                    size={iconSize.row}
+                    weight="regular"
+                    color={tokens.sidebarForeground}
+                  />
+                </View>
                 <Text
                   numberOfLines={1}
                   style={[styles.rowLabel, selected && styles.rowLabelSelected]}
@@ -206,8 +228,10 @@ function Switcher({ menu }: { menu: ConversationMenu }) {
   const appearance = useResolvedAppearance();
   const styles = useThemedStyles(createDrawerStyles);
   const tokens = useMobileTokens();
+  const { width: windowWidth } = useWindowDimensions();
   return (
     <MenuView
+      style={styles.switcherHost}
       actions={[...menu.actions]}
       colorScheme={appearance}
       onPressAction={({ nativeEvent }) => {
@@ -221,35 +245,47 @@ function Switcher({ menu }: { menu: ConversationMenu }) {
         accessibilityLabel={[menu.title, ...menu.detail].join(", ")}
         accessibilityHint={t`Opens a menu to switch`}
         testID="organization-menu"
-        style={styles.switcher}
+        style={[styles.switcher, { width: drawerWidth(windowWidth) - OUTER_MARGIN * 2 }]}
       >
-        <NativeSymbol
-          ios="square.stack"
-          android="layers-outline"
-          size={iconSize.row}
-          weight="regular"
-          color={tokens.sidebarForeground}
-        />
+        <View style={styles.iconSlot}>
+          <NativeSymbol
+            ios="square.stack"
+            android="layers-outline"
+            size={iconSize.row}
+            weight="regular"
+            color={tokens.sidebarForeground}
+          />
+        </View>
         <View style={styles.identityText}>
           <Text numberOfLines={1} style={styles.switcherTitle}>
             {menu.title}
           </Text>
           {menu.detail.map((detail, index) => (
-            <Text key={`${index}:${detail}`} numberOfLines={1} style={styles.detail}>
-              {detail}
+            <Text
+              key={`${index}:${detail}`}
+              numberOfLines={1}
+              ellipsizeMode="middle"
+              style={styles.detail}
+            >
+              {detail.replace(/^https?:\/\//, "")}
             </Text>
           ))}
         </View>
         <NativeSymbol
           ios="chevron.up.chevron.down"
           android="chevron-expand"
-          size={14}
-          weight="semibold"
+          size={16}
+          weight="regular"
           color={tokens.mutedForeground}
         />
       </View>
     </MenuView>
   );
+}
+
+/** The glass fill and, in light mode, its soft shadow, without the hairline stroke. */
+function borderlessGlass(tokens: ReturnType<typeof mobileTokens>): ViewStyle {
+  return { ...glassFallbackStyle(tokens), borderWidth: 0 };
 }
 
 function createDrawerStyles() {
@@ -261,9 +297,15 @@ function createDrawerStyles() {
       alignItems: "center",
       gap: 12,
       minHeight: 64,
-      marginHorizontal: 8,
+      marginHorizontal: OUTER_MARGIN,
       paddingHorizontal: 12,
-      ...shape.option,
+    },
+    identityButton: {
+      flex: 1,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      minWidth: 0,
     },
     avatar: {
       width: 40,
@@ -277,36 +319,32 @@ function createDrawerStyles() {
     identityText: { flex: 1, minWidth: 0 },
     name: { ...typeScale.cardTitle, color: tokens.sidebarForeground },
     detail: { ...typeScale.secondary, color: tokens.mutedForeground },
+    iconSlot: { width: 40, alignItems: "center" },
+    switcherHost: { alignSelf: "stretch", marginHorizontal: OUTER_MARGIN, marginTop: 8 },
     switcher: {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
       minHeight: shape.field.minHeight,
-      marginTop: 8,
-      marginHorizontal: 16,
-      paddingHorizontal: 14,
+      paddingHorizontal: 12,
       paddingVertical: 8,
-      borderRadius: shape.field.borderRadius,
+      borderRadius: 24,
       borderCurve: "continuous",
-      ...glassFallbackStyle(tokens),
     },
-    switcherTitle: {
-      ...typeScale.body,
-      fontWeight: fontWeight.medium,
-      color: tokens.sidebarForeground,
-    },
-    destinations: { marginTop: 20, paddingHorizontal: 8, gap: 2 },
+    switcherTitle: { ...typeScale.body, color: tokens.sidebarForeground },
+    destinations: { marginTop: 20, paddingHorizontal: OUTER_MARGIN, gap: 4 },
     row: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 14,
+      gap: 12,
       minHeight: 48,
       paddingHorizontal: 12,
-      ...shape.option,
+      borderRadius: 24,
+      borderCurve: "continuous",
     },
     rowSelected: { backgroundColor: tokens.sidebarAccent },
     rowLabel: { flex: 1, ...typeScale.body, color: tokens.sidebarForeground },
-    rowLabelSelected: { fontWeight: fontWeight.semibold },
+    rowLabelSelected: { fontWeight: fontWeight.medium },
     footer: {
       position: "absolute",
       start: 0,
@@ -315,8 +353,9 @@ function createDrawerStyles() {
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
-      paddingHorizontal: 16,
+      paddingHorizontal: OUTER_MARGIN,
       paddingTop: 12,
+      backgroundColor: tokens.sidebar,
     },
     search: {
       flex: 1,
@@ -326,7 +365,7 @@ function createDrawerStyles() {
       height: shape.circle.height,
       paddingHorizontal: 16,
       ...shape.pill,
-      ...glassFallbackStyle(tokens),
+      ...borderlessGlass(tokens),
     },
     searchLabel: { flex: 1, ...typeScale.body, color: tokens.mutedForeground },
   });

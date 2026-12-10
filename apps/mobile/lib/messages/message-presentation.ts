@@ -125,7 +125,7 @@ export function choiceCardOptions(block: ChoiceBlock): ChoiceBlock["options"] {
 }
 
 /** Pads the content, not the scroll view, so the scroll indicator stays on the screen edge. */
-export const THREAD_COLUMN_GUTTER = 20;
+export const THREAD_COLUMN_GUTTER = 16;
 const MESSAGE_COLUMN_RATIO = 0.9;
 const CARD_MAX_WIDTH = 340;
 

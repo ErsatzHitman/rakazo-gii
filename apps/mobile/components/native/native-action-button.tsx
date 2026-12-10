@@ -15,8 +15,8 @@ import {
 import { PressableScale } from "../ui/pressable-scale";
 import { NativeSymbol } from "./native-symbol";
 
-/** Height of a pill in the top app bar. */
-const BAR_HEIGHT = 40;
+/** Height of a pill in the top app bar, the same as a header circle. */
+const BAR_HEIGHT = shape.circle.height;
 
 /**
  * Android (and non-iOS) form buttons: the primary is a 52pt ink pill, secondary and destructive
@@ -51,9 +51,16 @@ export function NativeActionButton({
   const colors = text
     ? {
         background: "transparent",
-        label: prominence === "destructive" ? tokens.destructive : tokens.link,
+        label: prominence === "destructive" ? tokens.destructive : tokens.foreground,
       }
     : buttonColors(effectiveProminence, stretches, tokens);
+  // A disabled ink or red fill turns into a quiet muted pill, so it reads as unavailable
+  // without fading; a busy one keeps full strength.
+  const mutedFill =
+    disabled &&
+    !busy &&
+    (colors.background === tokens.primary || colors.background === tokens.destructiveFill);
+  const look = mutedFill ? { background: tokens.secondary, label: tokens.mutedForeground } : colors;
   const frame: ViewStyle = text
     ? {
         // The destructive text action (Disconnect) keeps a 44pt target.
@@ -87,10 +94,10 @@ export function NativeActionButton({
   const content = (
     <>
       {icon ? (
-        <NativeSymbol {...icon} size={icon.size ?? (small ? 16 : 18)} color={colors.label} />
+        <NativeSymbol {...icon} size={icon.size ?? (small ? 16 : 18)} color={look.label} />
       ) : null}
       {label ? (
-        <Text style={{ color: colors.label, flexShrink: 1, textAlign: "center", ...labelStyle }}>
+        <Text style={{ color: look.label, flexShrink: 1, textAlign: "center", ...labelStyle }}>
           {label}
         </Text>
       ) : null}
@@ -105,7 +112,7 @@ export function NativeActionButton({
       accessibilityState={actionAccessibilityState(inactive, selected)}
       disabled={inactive}
       hitSlop={compact || small ? 8 : undefined}
-      android_ripple={androidRipple(withAlpha(colors.label, 0.2))}
+      android_ripple={androidRipple(withAlpha(look.label, 0.2))}
       onPress={press}
       style={[
         {
@@ -113,11 +120,11 @@ export function NativeActionButton({
           gap: icon && label ? 6 : undefined,
           alignItems: "center",
           justifyContent: "center",
-          alignSelf: stretches ? "stretch" : "flex-start",
-          backgroundColor: colors.background,
+          alignSelf: stretches ? "stretch" : small || text ? "center" : "flex-start",
+          backgroundColor: look.background,
           borderWidth: 0,
           // Busy keeps full strength: the spinner already says the button is working.
-          opacity: disabled ? 0.4 : 1,
+          opacity: disabled && !mutedFill ? 0.4 : 1,
           ...frame,
         },
         style,
@@ -144,7 +151,7 @@ export function NativeActionButton({
               justifyContent: "center",
             }}
           >
-            <ActivityIndicator color={colors.label} />
+            <ActivityIndicator color={look.label} />
           </View>
         </>
       ) : (

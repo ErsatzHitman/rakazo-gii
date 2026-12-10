@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, ScrollView, View } from "react-native";
 import { RoutineList } from "../components/routines/routine-list";
+import { useStackedSettings } from "../components/settings/settings-group";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { useSideInsets } from "../lib/layout/side-insets";
@@ -22,6 +23,7 @@ export default function Routines() {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const router = useRouter();
+  const stacked = useStackedSettings();
   const { botId = "", name } = useLocalSearchParams<{ botId?: string; name?: string }>();
   const { routines, error } = useBotRoutines(botId);
   const [deleting, setDeleting] = useState(false);
@@ -51,11 +53,11 @@ export default function Routines() {
 
   const create = () =>
     router.push({ pathname: "/routine", params: { botId, botName: name, origin: "profile" } });
+  // Only a list that has loaded and holds routines gets the plus; an empty one has its own pill.
   useScreenHeader({
-    action:
-      routines?.length === 0
-        ? null
-        : { label: t`New routine`, icon: { ios: "plus", android: "add" }, onPress: create },
+    action: routines?.length
+      ? { label: t`New routine`, icon: { ios: "plus", android: "add" }, onPress: create }
+      : null,
   });
 
   if (routines?.length) {
@@ -84,10 +86,12 @@ export default function Routines() {
       style={[{ flex: 1, backgroundColor: native.groupedPage }, sideInsets]}
       contentInsetAdjustmentBehavior="automatic"
     >
-      {routines ? (
+      {!botId ? (
+        <ErrorState message={t`Could not load routines`} />
+      ) : routines ? (
         <EmptyState
           symbol={{ ios: "clock.arrow.circlepath", android: "time-outline" }}
-          title={t`Ask this Bot in chat to set up a routine.`}
+          title={t`No routines yet`}
           action={{ label: t`New routine`, onPress: create }}
         />
       ) : error ? (
@@ -96,8 +100,11 @@ export default function Routines() {
           onRetry={() => void loadBotRoutines(botId)}
         />
       ) : (
-        <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>
-          <SkeletonList rows={3} leading detail />
+        // One card per routine, as the loaded rows are.
+        <View style={{ paddingHorizontal: stacked ? 8 : 16, paddingTop: 16, gap: 10 }}>
+          {[0, 1, 2].map((row) => (
+            <SkeletonList key={row} rows={1} detail />
+          ))}
         </View>
       )}
     </ScrollView>

@@ -372,7 +372,7 @@ export default function SignIn() {
           />
         </View>
       ) : (
-        <AppMark />
+        <AppMark size={72} />
       )}
       <Text
         accessibilityRole="header"
@@ -509,6 +509,7 @@ export default function SignIn() {
             onChangeText={(value) => {
               setEmail(value);
               setEmailBlurred(false);
+              setError(null);
             }}
             onBlur={() => setEmailBlurred(true)}
             onSubmitEditing={() =>
@@ -542,7 +543,10 @@ export default function SignIn() {
               autoCorrect={false}
               secureTextEntry={!passwordVisible}
               value={password}
-              onChangeText={setPassword}
+              onChangeText={(value) => {
+                setPassword(value);
+                setError(null);
+              }}
               onSubmitEditing={() => void submit()}
               trailing={
                 <NativeActionButton

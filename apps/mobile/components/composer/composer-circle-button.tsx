@@ -1,16 +1,21 @@
 import type { ComponentProps } from "react";
 import { View } from "react-native";
-import { shape } from "../../lib/appearance/shape";
 import { useMobileTokens } from "../../lib/native/native";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { PressableScale } from "../ui/pressable-scale";
 
-const circle = {
-  ...shape.circleCompact,
-  alignItems: "center",
-  justifyContent: "center",
-} as const;
+const TOUCH_TARGET = 44;
+
+function circleStyle(size: number) {
+  return {
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+    alignItems: "center",
+    justifyContent: "center",
+  } as const;
+}
 
 /**
  * A compact circle in the composer's tool row. `ink` is the one primary action (send, call,
@@ -21,6 +26,7 @@ export function ComposerCircleButton({
   ios,
   android,
   glyphSize = 18,
+  size = 36,
   tone = "tool",
   disabled,
   haptic,
@@ -30,12 +36,16 @@ export function ComposerCircleButton({
   ios: string;
   android: ComponentProps<typeof NativeSymbol>["android"];
   glyphSize?: number;
+  /** The circle's diameter; the touch target stays 44 points either way. */
+  size?: 28 | 36;
   tone?: "ink" | "tool" | "plain";
   disabled?: boolean;
   haptic?: boolean;
   onPress: () => void;
 }) {
   const tokens = useMobileTokens();
+  const circle = circleStyle(size);
+  const slop = (TOUCH_TARGET - size) / 2;
   const glyph = (
     <NativeSymbol
       ios={ios}
@@ -51,8 +61,9 @@ export function ComposerCircleButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       haptic={haptic}
+      hitSlop={{ top: slop, bottom: slop, left: slop, right: slop }}
       onPress={onPress}
-      style={{ ...circle, ...shape.circle, opacity: disabled ? 0.45 : 1 }}
+      style={{ ...circle, opacity: disabled ? 0.45 : 1 }}
     >
       {tone === "ink" ? (
         <GlassSurface

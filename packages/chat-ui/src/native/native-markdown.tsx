@@ -109,11 +109,11 @@ function nativeMarkdownStyle(
     },
     h2: {
       ...heading({ fontSize: typeScale.headline.fontSize, lineHeight: 26 }, 6),
-      fontWeight: String(fontWeight.semibold),
+      fontWeight: "700",
     },
     h3: {
       ...heading({ fontSize: typeScale.body.fontSize, lineHeight: 24 }, 4),
-      fontWeight: String(fontWeight.semibold),
+      fontWeight: "700",
     },
     h4: minorHeading,
     h5: minorHeading,

@@ -196,7 +196,7 @@ it("shows nothing before typing and closes with the close button", async () => {
 it("debounces typing, renders server hits and closes the sheet onto the message", async () => {
   state.search.mockResolvedValue([message, message]);
   await type("matching");
-  expect(container.textContent).toContain("Searching…");
+  expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
   await act(async () => vi.advanceTimersByTime(199));
   expect(state.search).not.toHaveBeenCalled();
   await act(async () => vi.advanceTimersByTime(1));
@@ -260,7 +260,7 @@ it("says nothing while the query is still searching", async () => {
   state.search.mockImplementationOnce(() => held.promise);
   await type("nothing");
   await act(async () => vi.advanceTimersByTime(200));
-  expect(container.textContent).toContain("Searching…");
+  expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
   expect(state.announce).not.toHaveBeenCalled();
   await act(async () => held.resolve([]));
   expect(state.announce).toHaveBeenCalledExactlyOnceWith("No results");
@@ -323,7 +323,8 @@ it("says the search failed instead of no results, ignoring superseded and cleare
   await act(async () =>
     [...container.querySelectorAll("button")].find((b) => b.textContent === "Retry")!.click(),
   );
-  expect(container.textContent).toBe("CloseSearching…");
+  expect(container.textContent).toBe("Close");
+  expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
   await act(async () => vi.advanceTimersByTime(200));
   expect(state.search).toHaveBeenLastCalledWith("first", expect.any(AbortSignal));
   await act(async () => pending[1]!.resolve([]));
@@ -340,7 +341,8 @@ it("says the search failed instead of no results, ignoring superseded and cleare
   await search("third");
   await search("fourth");
   await act(async () => pending[3]!.reject(new Error("Search is unavailable right now")));
-  expect(container.textContent).toBe("CloseSearching…");
+  expect(container.textContent).toBe("Close");
+  expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
   await act(async () => pending[4]!.resolve([message]));
   expect(row("Found note, Message")).not.toBeNull();
   expect(container.textContent).not.toContain("Search is unavailable right now");

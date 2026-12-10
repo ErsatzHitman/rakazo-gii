@@ -41,3 +41,13 @@ export function ticketStatusLabel(status: TicketStatus): string {
       return t`Won't do`;
   }
 }
+
+/** An outline mark for a column, so status reads at a glance as well as by its name. */
+export const TICKET_STATUS_SYMBOLS = {
+  todo: { ios: "circle", android: "ellipse-outline" },
+  doing: { ios: "circle.lefthalf.filled", android: "contrast-outline" },
+  review: { ios: "eye", android: "eye-outline" },
+  blocked: { ios: "exclamationmark.circle", android: "alert-circle-outline" },
+  done: { ios: "checkmark.circle", android: "checkmark-circle-outline" },
+  closed: { ios: "xmark.circle", android: "close-circle-outline" },
+} as const satisfies Record<TicketStatus, { ios: string; android: string }>;

@@ -69,18 +69,20 @@ function host(origin: string): string {
 
 /**
  * The line under an item's title in a vault list: what tells two of a kind apart at a glance.
- * Empty for an item whose settings can't be read. Each app passes its own words.
+ * Empty for an item whose settings can't be read. Each app passes its own words, and a
+ * `separator` when each value should sit on its own line.
  */
 export function vaultItemSubtitle(
   item: Pick<BotSecretMetadata, "name" | "origin" | "auth" | "title" | "note" | "preview">,
-  words: { apiKey: string; expires: (date: string) => string },
+  words: { apiKey: string; expires: (date: string) => string; separator?: string },
 ): string {
   if (!item.auth) return "";
   const { preview } = item;
   const site = host(item.origin);
   // An item without its own title is already titled by its site, so the site isn't said twice.
   const ownSite = item.title === site ? undefined : site;
-  const line = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(" · ");
+  const separator = words.separator ?? " · ";
+  const line = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(separator);
   switch (vaultKind(item.auth.type)) {
     case "login":
       return line(preview?.username, ownSite);
@@ -100,7 +102,7 @@ export function vaultItemSubtitle(
       ]
         .filter(Boolean)
         .slice(0, 2)
-        .join(" · ");
+        .join(separator);
     }
     case "api_key":
       return line(words.apiKey, ownSite);

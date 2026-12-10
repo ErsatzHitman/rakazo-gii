@@ -250,7 +250,8 @@ export function useAccountDeletion({
               label={t`Cancel`}
               disabled={pending}
               onPress={close}
-              prominence="plain"
+              prominence="secondary"
+              style={styles.dialogAction}
             />
             <NativeActionButton
               label={t`Delete`}
@@ -258,6 +259,7 @@ export function useAccountDeletion({
               onPress={() => void submit(password)}
               prominence="destructive"
               fill={false}
+              style={styles.dialogAction}
             />
           </View>
         </ScrollView>
@@ -326,10 +328,9 @@ function createStyles() {
     },
     dialogActions: {
       flexDirection: "row",
-      justifyContent: "flex-end",
-      alignItems: "center",
       gap: 12,
       marginTop: 4,
     },
+    dialogAction: { flex: 1, alignSelf: "stretch" },
   });
 }

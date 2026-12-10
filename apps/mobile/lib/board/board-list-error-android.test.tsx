@@ -22,6 +22,7 @@ vi.mock("react-native", () => ({
   Text: ({ children, accessibilityRole }: { children?: ReactNode; accessibilityRole?: string }) => (
     <p role={accessibilityRole}>{children}</p>
   ),
+  useWindowDimensions: () => ({ width: 400 }),
   View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));

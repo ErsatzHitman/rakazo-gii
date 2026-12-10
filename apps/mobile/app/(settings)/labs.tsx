@@ -9,7 +9,8 @@ import {
   useStackedSettings,
 } from "../../components/settings/settings-group";
 import type { RowSymbol } from "../../components/ui/row-accessories";
-import { RowIcon } from "../../components/ui/row-accessories";
+import { RowTile } from "../../components/ui/row-accessories";
+import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { useThemedStyles } from "../../lib/native/native";
@@ -26,12 +27,13 @@ export default function Labs() {
   const copy: Record<LabFeature, { title: string; detail: string; icon: RowSymbol }> = {
     board: {
       title: t`Board`,
-      detail: t`A kanban board of tickets your bots can work on`,
+      detail: t`Tickets your bots can work on`,
       icon: { ios: "rectangle.split.3x1", android: "grid-outline" },
     },
   };
   const meRead = accountRpcQuery("me");
-  const me = useScreenQuery(meRead).data;
+  const query = useScreenQuery(meRead);
+  const me = query.data;
   const change = useSave({
     target: ACCOUNT_SETTINGS,
     save: async (labs: LabFeature[], send) => {
@@ -56,6 +58,14 @@ export default function Labs() {
         contentContainerStyle={[styles.content, stacked && styles.compactContent]}
         contentInsetAdjustmentBehavior="automatic"
       >
+        {query.isPending && !me ? <LoadingState inline /> : null}
+        {query.isError && !me ? (
+          <ErrorState
+            inline
+            message={t`Could not load Labs`}
+            onRetry={() => void query.refetch()}
+          />
+        ) : null}
         {labs ? (
           <SettingsGroup>
             {available.map((feature) => (
@@ -63,9 +73,7 @@ export default function Labs() {
                 key={feature}
                 label={copy[feature].title}
                 detail={copy[feature].detail}
-                leading={
-                  <RowIcon ios={copy[feature].icon.ios} android={copy[feature].icon.android} />
-                }
+                leading={<RowTile symbol={copy[feature].icon} />}
                 value={labs.includes(feature)}
                 disabled={change.pending}
                 onChange={(enabled) => toggle(feature, enabled)}

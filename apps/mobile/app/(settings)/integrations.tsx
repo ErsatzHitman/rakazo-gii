@@ -26,12 +26,13 @@ import { bestEffort } from "@rakazo/logging/best-effort";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AddCustomForm, AddCustomMenu } from "../../components/integrations/add-custom-integration";
 import { CatalogGroup } from "../../components/integrations/catalog-group";
 import {
   ConnectedApps,
   ConnectionStatus,
+  RowChevron,
   SavedServerRow,
 } from "../../components/integrations/connected-apps";
 import { ConnectorIcon } from "../../components/integrations/connector-icon";
@@ -50,6 +51,7 @@ import { EmptyState, ErrorState } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
 import { useLiveStream, useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
+import { dimOnPress } from "../../lib/appearance/press";
 import { loadChiefId } from "../../lib/chief/chief-id";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import {
@@ -67,6 +69,7 @@ import { useScreenQuery } from "../../lib/query/screen-query";
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
 export default function Integrations() {
   const sideInsets = useSideInsets();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   // A merged brand's plugin page sends people back here to manage the app's accounts.
   const { app: appToOpen } = useLocalSearchParams<{ app?: string }>();
@@ -306,6 +309,10 @@ export default function Integrations() {
     catalogApps.length + pluginMatches.length + brandMatches.length + savedServerMatches.length ===
       0;
   const connectorPlugins = pluginInstalls.filter(hasPluginConnector);
+  const showsConnectedApps =
+    !filtering &&
+    connectedCatalog.length + connectorPlugins.length + standaloneServers.length + sources.length >
+      0;
 
   const detailItem = useMemo(() => {
     if (!detailKey) return null;
@@ -353,31 +360,41 @@ export default function Integrations() {
     return isCatalogItemConnected(connections, item);
   }
 
-  function renderCatalogActions(item: ConnectionCatalogItem, label: string) {
+  function renderCatalogActions(
+    item: ConnectionCatalogItem,
+    label: string,
+    inConnectedSection: boolean,
+  ) {
     const key = catalogItemKey(item);
     const connected = itemConnected(item);
     const connecting = pending === key;
     if (connected) {
       const accounts = catalogItemAccounts(connections, item);
       if (item.connected || accounts.some((row) => row.status === "connected"))
-        return <ConnectionStatus state="connected" />;
+        // The Connected section's title already says it; only exceptions get a label there.
+        return inConnectedSection ? null : <ConnectionStatus state="connected" />;
       return <ConnectionStatus state="needs_sign_in" />;
     }
     return (
       <NativeActionButton
         accessibilityLabel={t`Connect ${ph({ name: label })}`}
         disabled={connecting}
-        fill={false}
         label={connecting ? t`Working…` : t`Connect`}
         onPress={() => (organizationName ? openDetail(item) : connect(item))}
-        prominence="quiet"
-        variant="text"
+        fill={false}
+        prominence="secondary"
+        size="compact"
+        style={styles.rowAction}
       />
     );
   }
 
   /** A catalog app's row in a grouped card: its logo, its name, then Connect or how it stands. */
-  function renderCatalogTile(item: ConnectionCatalogItem, label: string) {
+  function renderCatalogTile(
+    item: ConnectionCatalogItem,
+    label: string,
+    inConnectedSection = false,
+  ) {
     const connected = itemConnected(item);
     const brandPlugin = pluginForApp.get(catalogItemKey(item));
     const body = (
@@ -391,19 +408,20 @@ export default function Integrations() {
             <Text style={styles.secondary}>{t`Organization`}</Text>
           ) : null}
           {item.chatApp && !connected ? (
-            <Text style={styles.secondary}>
-              {t`Tools for your bot.`}{" "}
-              <Text
-                accessibilityRole="link"
-                onPress={() => router.push("/messaging")}
-                style={styles.inlineLink}
-              >
+            <Pressable
+              accessibilityRole="link"
+              hitSlop={8}
+              onPress={() => router.push("/messaging")}
+              style={dimOnPress({ alignSelf: "flex-start" })}
+            >
+              <Text numberOfLines={1} style={styles.inlineLink}>
                 {t`Chat from ${ph({ name: label })}`}
               </Text>
-            </Text>
+            </Pressable>
           ) : null}
         </View>
-        {renderCatalogActions(item, label)}
+        {renderCatalogActions(item, label, inConnectedSection)}
+        {connected ? <RowChevron /> : null}
       </>
     );
     if (connected || brandPlugin) {
@@ -491,12 +509,13 @@ export default function Integrations() {
           <Text style={styles.secondary}>{t`Added`}</Text>
         ) : (
           <NativeActionButton
-            fill={false}
             label={t`Connect`}
             accessibilityLabel={t`Connect ${ph({ name: preset.name })}`}
             onPress={() => startAdding({ id: preset.id, label: preset.name, kind: "mcp", preset })}
-            prominence="quiet"
-            variant="text"
+            fill={false}
+            prominence="secondary"
+            size="compact"
+            style={styles.rowAction}
           />
         )}
       </View>
@@ -537,18 +556,17 @@ export default function Integrations() {
         fill={false}
         label={t`Submit a plugin`}
         onPress={() => void openExternalUrl(SUBMIT_PLUGIN_URL)}
-        prominence="quiet"
+        prominence="secondary"
         size="compact"
         style={styles.centered}
-        variant="text"
       />
     ) : null;
 
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.screen}>
+    <View style={styles.screen}>
       <ScrollView
         style={sideInsets}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 48 }]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
@@ -569,7 +587,7 @@ export default function Integrations() {
             {!detailItem && !filtering ? (
               <ConnectedApps
                 connectedCatalog={connectedCatalog.map((item) =>
-                  renderCatalogTile(item, item.name),
+                  renderCatalogTile(item, item.name, true),
                 )}
                 connectorPlugins={connectorPlugins}
                 mcpServers={mcpServers}
@@ -663,7 +681,7 @@ export default function Integrations() {
                   />
                 ) : null}
 
-                <CatalogGroup>
+                <CatalogGroup label={showsConnectedApps ? t`Apps` : undefined}>
                   {presetRows}
                   {featuredRows}
                   {appRows}
@@ -729,6 +747,6 @@ export default function Integrations() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

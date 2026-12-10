@@ -61,7 +61,7 @@ name: Workspace
 - tapOn: "Cancel"
 - openLink: "rakazo:///spaces"
 - extendedWaitUntil:
-    visible: "New private space"
+    visible: "Launch crew"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 3000

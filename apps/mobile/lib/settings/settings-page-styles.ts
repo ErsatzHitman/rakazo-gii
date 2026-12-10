@@ -14,7 +14,7 @@ export function createSettingsPageStyles() {
       flexGrow: 1,
       paddingHorizontal: 16,
       paddingTop: 16,
-      paddingBottom: 32,
+      paddingBottom: 48,
       gap: 28,
     },
     compactContent: {

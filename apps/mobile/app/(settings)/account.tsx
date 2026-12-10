@@ -1,14 +1,15 @@
-import { ph } from "@lingui/core/macro";
+import { ph, plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { PlanLimits, UsageSummary } from "@rakazo/contracts";
 import { hasLab } from "@rakazo/contracts";
 import { accountDisplay, formatTimeUntil } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { typeScale } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { AccountAvatar } from "../../components/settings/account-avatar";
 import {
@@ -56,6 +57,7 @@ type SettingsLink = { title: string; href: Href; icon: RowSymbol };
 export default function Account() {
   useRestoreSpaces();
   const sideInsets = useSideInsets();
+  const insets = useSafeAreaInsets();
   const { t } = useLingui();
   const locale = useUiLocale();
   const router = useRouter();
@@ -108,11 +110,9 @@ export default function Account() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      void rpc("me")
-        .then((next) => {
-          if (active) setMe(next);
-        })
-        .catch(() => undefined);
+      void bestEffort("settings.me", rpc("me")).then((next) => {
+        if (active && next) setMe(next);
+      });
       return () => {
         active = false;
       };
@@ -120,23 +120,21 @@ export default function Account() {
   );
 
   useEffect(() => {
-    void rpc("usage/summary")
-      .then(setUsage)
-      .catch(() => undefined);
-    void rpc("usage/limits")
-      .then(setPlans)
-      .catch(() => undefined);
+    void bestEffort("settings.usage", rpc("usage/summary")).then((next) => {
+      if (next) setUsage(next);
+    });
+    void bestEffort("settings.usage-limits", rpc("usage/limits")).then((next) => {
+      if (next) setPlans(next);
+    });
   }, []);
 
   // Checked on every visit, so a failed check never hides Messaging for good.
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      void rpc("messaging/status")
-        .then((status) => {
-          if (active) setMessagingEnabled(status.enabled);
-        })
-        .catch(() => undefined);
+      void bestEffort("settings.messaging-status", rpc("messaging/status")).then((status) => {
+        if (active && status) setMessagingEnabled(status.enabled);
+      });
       return () => {
         active = false;
       };
@@ -148,8 +146,9 @@ export default function Account() {
     style: "currency",
     currency: "USD",
   });
-  const tokenCount = (value: number | null | undefined) =>
-    value == null ? "—" : count.format(value);
+  // Only the facts that exist: a missing token total leaves its clause out instead of a stand-in.
+  const tokenClause = (value: number | null | undefined) =>
+    value == null ? undefined : t`${ph({ tokens: count.format(value) })} tokens`;
   const cost = (value: number | null | undefined) =>
     value == null
       ? undefined
@@ -158,6 +157,12 @@ export default function Account() {
         : usd.format(value);
   const period = { session: t`Session`, week: t`Weekly`, month: t`Monthly` };
 
+  const usageDetail = usage
+    ? [t`${plural(usage.runs, { one: "# run", other: "# runs" })}`, tokenClause(usage.totalTokens)]
+        .filter(Boolean)
+        .join(", ")
+    : undefined;
+
   const usageCard = (
     <View style={styles.usageCard}>
       <View accessible style={styles.usageLine}>
@@ -165,11 +170,7 @@ export default function Account() {
           <Text accessibilityRole="header" style={styles.usageTitle}>
             {t`Usage`}
           </Text>
-          {usage ? (
-            <Text style={styles.usageDetail}>
-              {t`${ph({ runs: count.format(usage.runs) })} runs, ${ph({ tokens: tokenCount(usage.totalTokens) })} tokens`}
-            </Text>
-          ) : null}
+          {usageDetail ? <Text style={styles.usageDetail}>{usageDetail}</Text> : null}
         </View>
         {cost(usage?.costUsd) ? (
           <Text style={styles.usageAmount}>{cost(usage?.costUsd)}</Text>
@@ -205,7 +206,13 @@ export default function Account() {
             key={`${row.provider}:${row.model}`}
             accessible
             title={row.model}
-            detail={`${row.provider}, ${t`${ph({ calls: count.format(row.modelCalls) })} calls, ${ph({ tokens: tokenCount(row.totalTokens) })} tokens`}`}
+            detail={[
+              row.provider,
+              t`${plural(row.modelCalls, { one: "# call", other: "# calls" })}`,
+              tokenClause(row.totalTokens),
+            ]
+              .filter(Boolean)
+              .join(", ")}
             value={cost(row.costUsd)}
           />
         ))}
@@ -253,7 +260,7 @@ export default function Account() {
     {
       title: t`Memory`,
       href: "/memory",
-      icon: { ios: "brain", android: { material: "brain" } },
+      icon: { ios: "brain", android: "bulb-outline" },
     },
     ...(messagingEnabled
       ? [
@@ -320,10 +327,14 @@ export default function Account() {
   );
 
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.screen}>
+    <SafeAreaView edges={[]} style={styles.screen}>
       <ScrollView
         style={sideInsets}
-        contentContainerStyle={[styles.content, stacked && styles.compactContent]}
+        contentContainerStyle={[
+          styles.content,
+          stacked && styles.compactContent,
+          { paddingBottom: 32 + insets.bottom },
+        ]}
         contentInsetAdjustmentBehavior="automatic"
       >
         <Text accessibilityRole="header" style={styles.title}>
@@ -332,15 +343,17 @@ export default function Account() {
 
         {usageFocused ? (
           <>
-            {usageCard}
+            <View style={styles.topCluster}>
+              {usageCard}
+              {identity}
+            </View>
             {usageModels}
-            {identity}
           </>
         ) : (
-          <>
+          <View style={styles.topCluster}>
             {identity}
             {usageCard}
-          </>
+          </View>
         )}
 
         <SettingsGroup>{preferences.map(settingsLink)}</SettingsGroup>
@@ -530,14 +543,16 @@ function createAccountStyles() {
     title: {
       ...typeScale.display,
       color: native.label,
-      paddingHorizontal: 4,
+      paddingHorizontal: 0,
       marginBottom: -4,
     },
+    topCluster: { gap: 12 },
     usageCard: {
       ...shape.card,
       backgroundColor: native.groupedCell,
       paddingHorizontal: shape.row.paddingHorizontal,
-      paddingVertical: 16,
+      paddingVertical: 14,
+      justifyContent: "center",
       gap: 16,
     },
     usageLine: {

@@ -53,13 +53,24 @@ function InstalledPluginRow({
           fill={false}
           label={t`Sign in`}
           onPress={() => onOpenPlugin(params)}
-          prominence="quiet"
-          variant="text"
+          prominence="secondary"
+          size="compact"
+          style={styles.rowAction}
         />
       ) : (
-        <Chevron />
+        <RowChevron />
       )}
     </Pressable>
+  );
+}
+
+/** The disclosure chevron, pulled out by its side bearing so it ends where trailing text does. */
+export function RowChevron() {
+  const styles = useThemedStyles(createIntegrationsStyles);
+  return (
+    <View style={styles.chevron}>
+      <Chevron />
+    </View>
   );
 }
 
@@ -95,7 +106,10 @@ export function ConnectionStatus({ state }: { state: McpServerConnection }) {
           <NativeSymbol {...symbol} size={14} color={color} />
         </View>
       ) : null}
-      <Text numberOfLines={1} style={styles.secondary}>
+      <Text
+        numberOfLines={1}
+        style={[styles.secondary, state === "not_working" && { color: tokens.destructive }]}
+      >
         {mcpServerStatusLabel(state)}
       </Text>
     </View>
@@ -139,6 +153,7 @@ export function SavedServerRow({
           ) : null}
         </View>
         <ConnectionStatus state={state} />
+        <RowChevron />
       </Pressable>
       {server.manageable !== false &&
       server.enabled &&
@@ -150,8 +165,9 @@ export function SavedServerRow({
           fill={false}
           busy={pending === `oauth:${server.id}`}
           onPress={() => onAuthorize(server.id)}
-          prominence="quiet"
-          variant="text"
+          prominence="secondary"
+          size="compact"
+          style={styles.rowAction}
         />
       ) : null}
     </View>
@@ -201,7 +217,7 @@ export function ConnectedApps({
   return (
     <View testID="connected-apps" style={styles.section}>
       <Text accessibilityRole="header" style={styles.sectionLabel}>
-        {t`Apps`}
+        {t`Connected`}
       </Text>
       {mcpError ? (
         <View style={styles.errorRow}>
@@ -261,7 +277,7 @@ export function ConnectedApps({
                 {sourceKindLabel(source)}
               </Text>
             </View>
-            <Chevron />
+            <RowChevron />
           </Pressable>
         ))}
       </CatalogGroup>

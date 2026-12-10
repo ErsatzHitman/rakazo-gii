@@ -483,7 +483,7 @@ describe("native markdown prose fences", () => {
       expect(document.querySelector("rn-scroll-view")).toBeNull();
       expect(document.querySelector("native-block")).toBeNull();
       expect(
-        document.querySelector(`[data-background-color="${lightTokens.secondary}"]`),
+        document.querySelector(`[data-background-color="${lightTokens.muted}"]`),
       ).not.toBeNull();
       expect(textStyle(html, draft)).toMatchObject({
         "data-color": lightTokens.foreground,
@@ -520,7 +520,7 @@ describe("native markdown prose fences", () => {
     // The button sits inside the fence's frame, beside the prose.
     const frame = probes[0]?.parentElement?.parentElement;
     expect(frame?.getAttribute("data-border-width")).toBeTruthy();
-    expect(frame?.getAttribute("data-background-color")).toBe(lightTokens.secondary);
+    expect(frame?.getAttribute("data-background-color")).toBe(lightTokens.muted);
   });
 
   it("shows the button while a reply streams, and none for an empty fence or without one", () => {
@@ -621,24 +621,27 @@ describe("native markdown diagrams", () => {
     expect(row?.querySelector("rn-scroll-view")).not.toBeNull();
     const frame = row?.parentElement;
     expect(frame?.getAttribute("data-border-width")).toBeTruthy();
-    expect(frame?.getAttribute("data-background-color")).toBe(lightTokens.secondary);
+    expect(frame?.getAttribute("data-background-color")).toBe(lightTokens.muted);
   });
 
   it.each([
-    ["dark", darkTokens, themes.oneDark],
-    ["light", lightTokens, themes.oneLight],
-  ] as const)("draws the fallback in the %s theme, filled once", (scheme, palette, theme) => {
-    const html = renderWithDiagrams("```mermaid\nplain text\n```", { colorScheme: scheme });
-    const document = new DOMParser().parseFromString(html, "text/html");
-    const rows = document.querySelectorAll("rn-scroll-view rn-view[data-flex-direction='row']");
-    expect([...rows].map((row) => row.textContent)).toEqual(["plain text"]);
-    const token = rows[0]?.querySelector("rn-text");
-    expect(token?.getAttribute("data-color")).toBe(theme.plain.color);
-    expect(token?.getAttribute("data-font-family")).toBe("ui-monospace");
-    expect(token?.getAttribute("data-font-size")).toBe("13");
-    expect(token?.hasAttribute("data-line-height")).toBe(false);
-    expect(html.split(`data-background-color="${palette.secondary}"`)).toHaveLength(2);
-  });
+    ["dark", darkTokens, darkTokens.background, themes.oneDark],
+    ["light", lightTokens, lightTokens.muted, themes.oneLight],
+  ] as const)(
+    "draws the fallback in the %s theme, filled once",
+    (scheme, _palette, fill, theme) => {
+      const html = renderWithDiagrams("```mermaid\nplain text\n```", { colorScheme: scheme });
+      const document = new DOMParser().parseFromString(html, "text/html");
+      const rows = document.querySelectorAll("rn-scroll-view rn-view[data-flex-direction='row']");
+      expect([...rows].map((row) => row.textContent)).toEqual(["plain text"]);
+      const token = rows[0]?.querySelector("rn-text");
+      expect(token?.getAttribute("data-color")).toBe(theme.plain.color);
+      expect(token?.getAttribute("data-font-family")).toBe("ui-monospace");
+      expect(token?.getAttribute("data-font-size")).toBe("13");
+      expect(token?.hasAttribute("data-line-height")).toBe(false);
+      expect(html.split(`data-background-color="${fill}"`)).toHaveLength(2);
+    },
+  );
 
   it("scrolls a fallback with a line wider than the bubble", async () => {
     const line =

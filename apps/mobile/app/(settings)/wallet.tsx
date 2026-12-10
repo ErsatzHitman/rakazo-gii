@@ -9,6 +9,7 @@ import {
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -87,56 +88,70 @@ export default function WalletSettings() {
           inline
         />
       ) : (
-        <SkeletonList rows={1} />
+        <SkeletonList rows={2} />
       )}
       {provider && status ? (
-        <SettingsGroup>
-          {status.status === "disconnected" ? (
-            <SettingsRow
-              accessibilityRole="button"
-              disabled={pending}
-              onPress={() => change.run("connect")}
-              title={t`Connect ${ph({ name: provider.name })}`}
-            />
-          ) : (
-            <SettingsRow
-              title={provider.name}
-              value={status.status === "connecting" ? status.userCode : undefined}
-            />
-          )}
-          {status.status === "connecting" ? (
-            <>
+        <>
+          <SettingsGroup>
+            {status.status === "disconnected" ? (
+              <SettingsRow
+                accessibilityRole="button"
+                chevron="right"
+                disabled={pending}
+                leading={<RowIcon ios="wallet.pass" android="wallet-outline" />}
+                onPress={() => change.run("connect")}
+                title={t`Connect ${ph({ name: provider.name })}`}
+              />
+            ) : (
+              <SettingsRow
+                leading={<RowIcon ios="wallet.pass" android="wallet-outline" />}
+                title={provider.name}
+                value={status.status === "connecting" ? status.userCode : t`Connected`}
+                valueEmphasis={status.status === "connecting"}
+                valueTone={status.status === "connecting" ? undefined : "success"}
+              />
+            )}
+            {status.status === "connecting" ? (
               <SettingsRow
                 accessibilityRole="link"
                 accessibilityLabel={t`Open ${ph({ name: provider.name })}`}
                 chevron="right"
                 disabled={pending}
+                leading={<RowIcon ios="arrow.up.right.square" android="open-outline" />}
                 onPress={() => void openExternalUrl(status.verificationUrl)}
                 title={t`Open`}
               />
+            ) : null}
+          </SettingsGroup>
+          {status.status === "connecting" ? (
+            <SettingsGroup>
               <SettingsRow
                 accessibilityRole="button"
                 disabled={pending}
+                leading={<RowIcon ios="xmark.circle" android="close-circle-outline" />}
                 onPress={disconnect}
                 title={t`Cancel`}
               />
-            </>
+            </SettingsGroup>
           ) : null}
           {status.status === "connected" ? (
-            <SettingsRow
-              accessibilityRole="button"
-              destructive
-              disabled={pending}
-              onPress={() =>
-                Alert.alert(t`Disconnect ${ph({ name: provider.name })}?`, undefined, [
-                  { text: t`Cancel`, style: "cancel" },
-                  { text: t`Disconnect`, style: "destructive", onPress: disconnect },
-                ])
-              }
-              title={t`Disconnect`}
-            />
+            <SettingsGroup>
+              <SettingsRow
+                accessibilityRole="button"
+                destructive
+                disabled={pending}
+                leading={<RowIcon destructive ios="trash" android="trash-outline" />}
+                onPress={() =>
+                  Alert.alert(t`Disconnect ${ph({ name: provider.name })}?`, undefined, [
+                    { text: t`Cancel`, style: "cancel" },
+                    { text: t`Disconnect`, style: "destructive", onPress: disconnect },
+                  ])
+                }
+                title={t`Disconnect`}
+              />
+            </SettingsGroup>
           ) : null}
-        </SettingsGroup>
+        </>
       ) : null}
     </ScrollView>
   );

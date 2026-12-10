@@ -16,7 +16,7 @@ export function createIntegrationsStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 24 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 48, gap: 24 },
     /** A label and the card under it. */
     section: { gap: 8 },
     sectionLabel: { color: native.secondaryLabel, ...typeScale.label, paddingStart: 16 },
@@ -30,13 +30,14 @@ export function createIntegrationsStyles() {
     /** One borderless card holding a list of rows. */
     group: { ...shape.card, overflow: "hidden", backgroundColor: native.groupedCell },
     separator: {
-      height: StyleSheet.hairlineWidth * 2,
+      height: StyleSheet.hairlineWidth,
       marginStart: ROW_TEXT_INSET,
       backgroundColor: native.separator,
     },
     /** A row inside a group: tile, title and detail, then its trailing action or state. */
     row: {
       ...shape.row,
+      minHeight: 64,
       paddingVertical: 10,
       flexDirection: "row",
       alignItems: "center",
@@ -62,19 +63,20 @@ export function createIntegrationsStyles() {
       fontSize: typeScale.body.fontSize,
     },
     grow: { flex: 1, gap: 2, minWidth: 0 },
-    title: { color: native.label, ...typeScale.body },
+    title: { color: native.label, ...typeScale.body, fontWeight: fontWeight.medium },
     secondary: { color: native.secondaryLabel, ...typeScale.secondary },
     inlineLink: {
-      color: native.label,
+      color: native.secondaryLabel,
       ...typeScale.secondary,
-      textDecorationLine: "underline",
+      fontWeight: fontWeight.medium,
     },
-    link: { color: native.label, ...typeScale.secondary, fontWeight: fontWeight.semibold },
+    link: { color: native.secondaryLabel, ...typeScale.secondary, fontWeight: fontWeight.medium },
     error: { color: tokens.destructive, ...typeScale.secondary },
     /** A failure and its Retry, beside the list it is about. */
     errorRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
     dimmed: { opacity: 0.6 },
-    connectionStatus: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
+    connectionStatus: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
+    chevron: { marginEnd: -2 },
     logoPlaceholder: { ...shape.tile, backgroundColor: native.fillPressed },
     titlePlaceholder: {
       width: "55%",
@@ -92,7 +94,9 @@ export function createIntegrationsStyles() {
       justifyContent: "space-between",
       gap: 12,
     },
-    centered: { alignSelf: "center" },
+    centered: { alignSelf: "center", marginTop: 8 },
+    /** A row's trailing action, centred on the row however tall its text grows. */
+    rowAction: { alignSelf: "center", flexShrink: 0 },
     // An open app.
     detail: { gap: 24 },
     backPill: {
@@ -142,7 +146,7 @@ export function createIntegrationsStyles() {
     toolPicker: { width: 100 },
     toolName: { color: native.label, ...typeScale.body },
     toolSeparator: {
-      height: StyleSheet.hairlineWidth * 2,
+      height: StyleSheet.hairlineWidth,
       marginStart: shape.row.paddingHorizontal,
       backgroundColor: native.separator,
     },
@@ -150,6 +154,7 @@ export function createIntegrationsStyles() {
     addCustom: {
       ...shape.circle,
       ...glassFallbackStyle(tokens),
+      marginEnd: 4,
       alignItems: "center",
       justifyContent: "center",
     },

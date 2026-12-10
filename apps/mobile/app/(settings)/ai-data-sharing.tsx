@@ -6,6 +6,7 @@ import { writeSaved } from "@rakazo/core/query";
 import { useIsFocused } from "expo-router";
 import { useEffect } from "react";
 import { Alert, ScrollView, StyleSheet } from "react-native";
+import { NativeSymbol } from "../../components/native/native-symbol";
 import {
   SettingsGroup,
   SettingsRow,
@@ -75,6 +76,14 @@ export default function AiDataSharing() {
       Alert.alert(t`AI data sharing`, errorText(cause, t`Could not load permissions.`)),
   });
   const pending = change.pending;
+  const opensOutside = (
+    <NativeSymbol
+      ios="arrow.up.right"
+      android="open-outline"
+      size={16}
+      color={native.tertiaryLabel}
+    />
+  );
 
   function requestWithdrawal() {
     Alert.alert(
@@ -106,6 +115,7 @@ export default function AiDataSharing() {
           symbol={{ ios: "sparkles", android: "sparkles-outline" }}
           title={t`No AI services configured.`}
           inline
+          style={{ paddingVertical: 24 }}
         />
       )}
       {status && (
@@ -131,14 +141,16 @@ export default function AiDataSharing() {
                 key={JSON.stringify([name, url])}
                 title={name}
                 accessibilityRole="link"
-                chevron="right"
+                leading={<RowIcon ios="doc.text" android="document-text-outline" />}
+                trailing={opensOutside}
                 onPress={() => void openExternalUrl(url)}
               />
             ))}
             <SettingsRow
               title={t`Rakazo`}
               accessibilityRole="link"
-              chevron="right"
+              leading={<RowIcon ios="doc.text" android="document-text-outline" />}
+              trailing={opensOutside}
               onPress={() => void openExternalUrl(status.privacyUrl ?? AI_PRIVACY_URL)}
             />
           </SettingsGroup>
@@ -148,7 +160,13 @@ export default function AiDataSharing() {
               destructive
               dimmed={pending}
               disabled={pending}
-              leading={<RowIcon destructive ios="xmark.shield" android="shield-outline" />}
+              leading={
+                <RowIcon
+                  destructive
+                  ios="xmark.shield"
+                  android={{ material: "shield-off-outline" }}
+                />
+              }
               onPress={requestWithdrawal}
               title={t`Withdraw all permissions`}
             />

@@ -1,6 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
 import type { ThreadItem } from "@rakazo/core";
 import {
+  ACTIVE_RUN_STATUSES,
+  activeThreadRuns,
   answerableAskMessageIds,
   continuedSenderMessageIds,
   dismissableAskMessageIds,
@@ -125,6 +127,26 @@ export function useThreadRows({
     () => unreadDividerMessageId(visibleMessages, readSeq, snap?.olderCursor ?? null, userId),
     [visibleMessages, readSeq, snap?.olderCursor, userId],
   );
+  const followsSameRoleIds = useMemo(() => {
+    const ids = new Set<string>();
+    visibleMessages.forEach((message, index) => {
+      if (index > 0 && visibleMessages[index - 1]?.role === message.role) ids.add(message.id);
+    });
+    return ids;
+  }, [visibleMessages]);
+  const lastMessage = visibleMessages.at(-1);
+  const working = activeThreadRuns(snap).some((run) =>
+    ACTIVE_RUN_STATUSES.some((active) => active === run.status),
+  );
+  // Only the newest finished reply carries quick actions, and none show while the bot works.
+  const replyActionsId =
+    !working &&
+    !readOnly &&
+    lastMessage?.role === "bot" &&
+    !lastMessage.id.startsWith("progress:") &&
+    lastMessage.blocks.some((block) => block.kind === "text")
+      ? lastMessage.id
+      : undefined;
   // Group calls in reading order, then reverse for the inverted list.
   const { liveItems, continuedSenderIds } = useMemo(() => {
     const items = groupVoiceChats(visibleMessages);
@@ -194,6 +216,8 @@ export function useThreadRows({
           groupId={groupId}
           botName={displayName}
           hideSenderLabel={!options?.enableJump && continuedSenderIds.has(message.id)}
+          followsSameRole={followsSameRoleIds.has(message.id)}
+          showReplyActions={!options?.enableJump && message.id === replyActionsId}
           showBotSenderName={showBotSenderName}
           bots={bots}
           members={snap?.members}
@@ -238,6 +262,8 @@ export function useThreadRows({
       messagesById,
       separateAnswers,
       continuedSenderIds,
+      followsSameRoleIds,
+      replyActionsId,
       showBotSenderName,
       snap?.members,
       snap?.activeRuns,

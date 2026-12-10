@@ -6,7 +6,7 @@ import { accountInitial } from "./account-avatar";
 
 /**
  * A list row's leading mark for a person (round) or a Space or organization (a rounded tile): the
- * name's first letter in ink on a lifted fill, quieter than the ink `AccountAvatar` that marks
+ * name's first letter in ink on a lifted fill, as quiet as `AccountAvatar` that marks
  * the signed-in person. The row's title already says the name, so screen readers skip it.
  */
 export function InitialAvatar({ name, round = false }: { name: string; round?: boolean }) {

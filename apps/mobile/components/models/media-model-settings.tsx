@@ -8,11 +8,13 @@ import type {
 import { withConnectionName } from "@rakazo/contracts";
 import type { DataTag, QueryKey } from "@tanstack/react-query";
 import { errorText } from "../../lib/api/user-error";
+import { shape } from "../../lib/appearance/shape";
 import type { ModelPickerRequest } from "../../lib/models/model-picker-selection";
 import { queryClient, useSave } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
-import { RowGlyph } from "./model-row-marks";
+import { rowModelName } from "./model-role-settings";
+import { ModelTile } from "./model-row-marks";
 
 const choiceKey = (choice: MediaModelChoice) =>
   JSON.stringify([choice.credentialId, choice.modelId]);
@@ -50,6 +52,7 @@ export function MediaModelSettings({
   // Image and video share one card: each row names its purpose and shows the model it uses.
   return (
     <SettingsGroup
+      leadingWidth={shape.tile.width}
       footer={failedRole ? errorText(saving.error, t`Could not save model`) : undefined}
     >
       {roles.map(([role, title]) => {
@@ -67,12 +70,14 @@ export function MediaModelSettings({
                 ? withConnectionName(shown.label, shown.connectionLabel)
                 : t`Choose a model`,
             }}
-            title={title}
-            value={shown?.label ?? t`Choose a model`}
+            title={shown ? rowModelName(shown.label) : title}
+            detail={shown ? title : t`Choose a model`}
             leading={
-              <RowGlyph
-                ios={role === "image" ? "photo" : "video"}
-                android={role === "image" ? "image-outline" : "videocam-outline"}
+              <ModelTile
+                glyph={{
+                  ios: role === "image" ? "photo" : "video",
+                  android: role === "image" ? "image-outline" : "videocam-outline",
+                }}
               />
             }
             chevron="right"

@@ -198,7 +198,7 @@ describe("passwordless account deletion", () => {
     expect((sheet.firstElementChild as HTMLElement).style.paddingBottom).toBe("");
     expect(button("Delete").dataset.nativeAction).toBe("destructive");
     expect(button("Delete").disabled).toBe(true);
-    expect(button("Cancel").dataset.nativeAction).toBe("plain");
+    expect(button("Cancel").dataset.nativeAction).toBe("secondary");
     await click("Cancel");
     expect(container.querySelector("section")).toBeNull();
     expect(deleteAccount).not.toHaveBeenCalled();

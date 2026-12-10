@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Specialist } from "@rakazo/contracts";
 import { useRouter } from "expo-router";
-import { FlatList, StyleSheet, View } from "react-native";
+import { FlatList, StyleSheet } from "react-native";
 import { SpecialistRow } from "../components/specialists/specialist-row";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
@@ -33,7 +33,6 @@ export default function SpecialistsScreen() {
       data={specialists.data}
       keyExtractor={(specialist) => specialist.runId}
       renderItem={({ item }) => <SpecialistRow specialist={item} onPress={open} />}
-      ItemSeparatorComponent={Separator}
       ListHeaderComponent={specialists.data?.length ? failure : undefined}
       ListEmptyComponent={
         failure ??
@@ -50,15 +49,9 @@ export default function SpecialistsScreen() {
   );
 }
 
-function Separator() {
-  const styles = useThemedStyles(createStyles);
-  return <View style={styles.separator} />;
-}
-
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32 },
-    separator: { height: StyleSheet.hairlineWidth, backgroundColor: native.separator },
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 12 },
   });
 }

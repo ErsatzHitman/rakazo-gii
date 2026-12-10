@@ -11,12 +11,18 @@ import { CatalogGroup, CatalogRow } from "../../components/integrations/catalog-
 import { LOGO_SIZE } from "../../components/integrations/integrations-styles";
 import { PluginIcon } from "../../components/integrations/plugin-icon";
 import { NativeActionButton } from "../../components/native/native-action-button";
+import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsLabel } from "../../components/settings/settings-group";
 import { ListSearchInput } from "../../components/ui/list-search-input";
 import type { RowSymbol } from "../../components/ui/row-accessories";
 import { Chevron, RowTile } from "../../components/ui/row-accessories";
-import { ErrorState, LoadingState, SkeletonList } from "../../components/ui/screen-state";
-import { shape } from "../../lib/appearance/shape";
+import {
+  EmptyState,
+  ErrorState,
+  LoadingState,
+  SkeletonList,
+} from "../../components/ui/screen-state";
+import { fieldFocusRing, iconSize, shape } from "../../lib/appearance/shape";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import {
   gitImportParams,
@@ -46,6 +52,7 @@ export default function SkillsScreen() {
   const [query, setQuery] = useState("");
   const [importing, setImporting] = useState(false);
   const [gitUrl, setGitUrl] = useState("");
+  const [urlFocused, setUrlFocused] = useState(false);
 
   // Plugin skills are listed by their plugin, not one by one.
   const ownSkills = (skills.data ?? []).filter((skill) => skill.source !== "plugin");
@@ -64,8 +71,14 @@ export default function SkillsScreen() {
   useScreenHeader({
     action: {
       label: t`From GitHub`,
+      icon: importing
+        ? { ios: "xmark", android: "close-outline" }
+        : { ios: "arrow.down.circle", android: "download-outline" },
       prominence: "secondary",
-      onPress: () => setImporting((open) => !open),
+      onPress: () => {
+        if (importing) setGitUrl("");
+        setImporting(!importing);
+      },
     },
   });
 
@@ -74,6 +87,12 @@ export default function SkillsScreen() {
   const skillSets = installs.filter((install) => pluginSkillCount(install) > 0);
   const openSkills = (params: PluginParams) =>
     router.push({ pathname: "/plugin", params: { ...params, skillsOnly: "1" } });
+  const organizationTrailing = (
+    <View style={styles.trailingRow}>
+      <Text style={styles.added}>{t`Organization`}</Text>
+      <Chevron />
+    </View>
+  );
   function setParams(install: CapabilityInstall): PluginParams {
     return installedPluginParams(install, entries);
   }
@@ -99,7 +118,9 @@ export default function SkillsScreen() {
               autoFocus
               keyboardType="url"
               maxLength={2048}
-              style={styles.input}
+              onFocus={() => setUrlFocused(true)}
+              onBlur={() => setUrlFocused(false)}
+              style={[styles.input, urlFocused ? styles.inputFocused : styles.inputIdle]}
             />
             <NativeActionButton
               disabled={!gitUrl.trim()}
@@ -121,6 +142,22 @@ export default function SkillsScreen() {
             />
           ) : null}
           <CatalogGroup>
+            <CatalogRow
+              key="new"
+              onPress={() => router.push("/skill")}
+              leading={
+                <View style={styles.newTile}>
+                  <NativeSymbol
+                    ios="plus"
+                    android="add"
+                    color={native.label}
+                    size={iconSize.row}
+                    weight="regular"
+                  />
+                </View>
+              }
+              title={t`New skill`}
+            />
             {ownSkills.map((skill) => (
               <CatalogRow
                 key={skill.id}
@@ -129,16 +166,11 @@ export default function SkillsScreen() {
                 onPress={() => router.push({ pathname: "/skill", params: { id: skill.id } })}
                 leading={<RowTile symbol={SKILL_SYMBOL} />}
                 title={skill.name}
-                detail={skill.organization ? t`Organization` : skill.description}
-                trailing={<Chevron />}
+                detail={skill.description}
+                detailLines={2}
+                trailing={skill.organization ? organizationTrailing : <Chevron />}
               />
             ))}
-            <CatalogRow
-              key="new"
-              onPress={() => router.push("/skill")}
-              leading={<RowTile symbol={{ ios: "plus", android: "add" }} />}
-              title={t`New skill`}
-            />
           </CatalogGroup>
         </View>
         <CatalogGroup testID="plugin-skill-sets" label={t`Plugins`}>
@@ -160,12 +192,8 @@ export default function SkillsScreen() {
                   />
                 }
                 title={params.name}
-                detail={
-                  install.organization
-                    ? t`Organization`
-                    : t`${plural(count, { one: "# skill", other: "# skills" })}`
-                }
-                trailing={<Chevron />}
+                detail={t`${plural(count, { one: "# skill", other: "# skills" })}`}
+                trailing={install.organization ? organizationTrailing : <Chevron />}
               />
             );
           })}
@@ -213,9 +241,10 @@ export default function SkillsScreen() {
                   }
                   title={entry.displayName}
                   detail={entry.description}
+                  detailLines={2}
                   trailing={
                     installed.has(entry.installedSource) ? (
-                      <Text style={styles.secondary}>{t`Added`}</Text>
+                      <Text style={styles.added}>{t`Added`}</Text>
                     ) : (
                       <Chevron />
                     )
@@ -224,6 +253,14 @@ export default function SkillsScreen() {
               ))}
             </CatalogGroup>
           </View>
+          {state === "ready" && query.trim() && packs.length === 0 ? (
+            <EmptyState
+              inline
+              symbol={{ ios: "magnifyingglass", android: "search-outline" }}
+              title={t`No matches`}
+              style={styles.sectionState}
+            />
+          ) : null}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -245,6 +282,26 @@ function createStyles() {
       color: native.label,
       paddingHorizontal: 16,
       fontSize: typeScale.body.fontSize,
+    },
+    // Both states carry the ring's width so focusing does not move the field.
+    inputIdle: { borderWidth: fieldFocusRing, borderColor: "transparent" },
+    inputFocused: { borderWidth: fieldFocusRing, borderColor: native.label },
+    /** Muted like the skills' tiles, so the plus alone marks the create row. */
+    newTile: {
+      ...shape.tile,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: native.fillPressed,
+    },
+    trailingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    added: {
+      ...typeScale.label,
+      color: native.secondaryLabel,
+      backgroundColor: native.fillPressed,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      overflow: "hidden",
     },
     partial: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
     grow: { flex: 1, minWidth: 0 },
