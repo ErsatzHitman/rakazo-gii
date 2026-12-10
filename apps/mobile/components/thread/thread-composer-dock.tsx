@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { replyAttachment } from "@rakazo/core";
 import type { ReactNode } from "react";
 import { useContext, useEffect, useRef } from "react";
-import { Image, Platform, Pressable, Text, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import Animated, {
   FadeOut,
@@ -20,12 +20,12 @@ import { motion } from "../../lib/appearance/motion";
 import { dimOnPress } from "../../lib/appearance/press";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import type { ThreadColumnPadding } from "../../lib/thread/scroll/thread-edges";
 import type { PendingAttachment } from "../../lib/thread/send/thread-attachments";
 import { previewMessageText } from "../../lib/thread/thread-message-text";
 import { ComposerReplyPreview } from "../composer/composer-reply-preview";
 import { ReplyDismissButton } from "../composer/reply-dismiss-button";
-import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { ThreadEdgeFade } from "./thread-edge-fade";
 /**
@@ -152,25 +152,16 @@ export function ThreadComposerDock({
             style={{ display: selectionBar || hidden ? "none" : "flex", flexShrink: 1 }}
           >
             {replyTarget ? (
-              <GlassSurface
+              <View
                 style={{
-                  marginTop: 12,
-                  borderRadius: 999,
-                  paddingStart: 16,
-                  paddingEnd: 10,
-                  paddingVertical: 8,
+                  marginTop: 8,
+                  borderStartWidth: 2,
+                  borderStartColor: tokens.mutedForeground,
+                  backgroundColor: tokens.background,
+                  paddingStart: 12,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 8,
-                }}
-                fallbackStyle={{
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor: tokens.glassStroke,
-                  backgroundColor: tokens.glassFill,
-                  paddingStart: 12,
-                  paddingEnd: 12,
-                  paddingVertical: 10,
                 }}
               >
                 <ComposerReplyPreview
@@ -181,7 +172,7 @@ export function ThreadComposerDock({
                   threadTarget={threadTarget}
                 />
                 <ReplyDismissButton onPress={onDismissReply} />
-              </GlassSurface>
+              </View>
             ) : null}
             {attachmentNotice ? (
               <Text style={{ color: tokens.warning, marginTop: 12, fontSize: 13 }}>
@@ -189,13 +180,12 @@ export function ThreadComposerDock({
               </Text>
             ) : null}
             {attachments.length ? (
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: 8,
-                  marginTop: 12,
-                }}
+              <ScrollView
+                horizontal
+                keyboardShouldPersistTaps="handled"
+                showsHorizontalScrollIndicator={false}
+                style={{ flexGrow: 0, marginTop: 8 }}
+                contentContainerStyle={{ alignItems: "center", gap: 8 }}
               >
                 {attachments.map((attachment) => (
                   <Animated.View
@@ -207,12 +197,9 @@ export function ThreadComposerDock({
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 8,
-                      borderRadius: 999,
-                      borderWidth: 1,
-                      borderColor: tokens.border,
+                      borderRadius: 12,
                       backgroundColor: tokens.card,
-                      paddingHorizontal: 12,
-                      paddingVertical: 8,
+                      paddingStart: 12,
                     }}
                   >
                     {attachment.previewUri ? (
@@ -228,13 +215,22 @@ export function ThreadComposerDock({
                         color={tokens.mutedForeground}
                       />
                     )}
-                    <Text style={{ color: tokens.foreground, maxWidth: 140 }} numberOfLines={1}>
+                    <Text
+                      style={{ color: tokens.foreground, flexShrink: 1, maxWidth: 180 }}
+                      numberOfLines={1}
+                    >
                       {attachment.name}
                     </Text>
                     <Pressable
                       accessibilityLabel={t`Remove ${ph({ name: attachment.name })}`}
                       onPress={() => onRemoveAttachment(attachment.id)}
-                      style={dimOnPress()}
+                      accessibilityRole="button"
+                      style={dimOnPress({
+                        width: nativeTouchTarget,
+                        height: nativeTouchTarget,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      })}
                     >
                       <NativeSymbol
                         ios="xmark"
@@ -245,7 +241,7 @@ export function ThreadComposerDock({
                     </Pressable>
                   </Animated.View>
                 ))}
-              </View>
+              </ScrollView>
             ) : null}
             {children}
           </View>

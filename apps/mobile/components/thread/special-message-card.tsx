@@ -19,6 +19,7 @@ import { dimOnPress } from "../../lib/appearance/press";
 import type { UserBubble } from "../../lib/messages/user-bubble";
 import { withUserBubble } from "../../lib/messages/user-bubble";
 import { useResolvedAppearance } from "../../lib/native/native";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import { useSave } from "../../lib/query/query";
 import { BotMention } from "../messages/bot-mention";
 import { NativeActionButton } from "../native/native-action-button";
@@ -93,9 +94,8 @@ function HelperMessageCard({
       ref={helperCard}
       collapsable={false}
       style={{
-        width: "90%",
-        borderRadius: 18,
-        backgroundColor: tokens.card,
+        width: "100%",
+        paddingVertical: 2,
       }}
     >
       <Pressable
@@ -122,10 +122,9 @@ function HelperMessageCard({
         accessibilityRole="button"
         accessibilityState={{ expanded: subagentOpen }}
         style={dimOnPress({
-          paddingHorizontal: 16,
-          paddingTop: 14,
-          paddingBottom: 14,
-          minHeight: 44,
+          paddingVertical: 6,
+          minHeight: nativeTouchTarget,
+          justifyContent: "center",
         })}
       >
         <View ref={helperHeader} collapsable={false}>
@@ -137,25 +136,41 @@ function HelperMessageCard({
               gap: 8,
             }}
           >
+            <NativeSymbol
+              ios={
+                failed
+                  ? "exclamationmark.circle"
+                  : running
+                    ? "clock"
+                    : stopped
+                      ? "stop.circle"
+                      : "checkmark"
+              }
+              android={
+                failed
+                  ? "alert-circle-outline"
+                  : running
+                    ? "time-outline"
+                    : stopped
+                      ? "stop-circle-outline"
+                      : "checkmark"
+              }
+              size={16}
+              color={failed ? tokens.destructive : tokens.mutedForeground}
+            />
             <Text
               style={{
                 flexShrink: 1,
                 flexGrow: 1,
                 color: tokens.foreground,
-                ...typeScale.cardTitle,
+                ...typeScale.secondary,
               }}
             >
               {safeDisplayName(special.name, t`subagent`)}
             </Text>
             <Text
               style={{
-                color: failed
-                  ? tokens.destructive
-                  : running
-                    ? tokens.warning
-                    : stopped
-                      ? tokens.mutedForeground
-                      : tokens.success,
+                color: failed ? tokens.destructive : tokens.mutedForeground,
                 ...typeScale.caption,
               }}
             >
@@ -178,11 +193,8 @@ function HelperMessageCard({
               />
             </Animated.View>
           </View>
-          {special.task ? (
-            <Text
-              numberOfLines={subagentOpen ? undefined : 1}
-              style={{ color: tokens.mutedForeground, marginTop: 8, ...typeScale.secondary }}
-            >
+          {subagentOpen && special.task ? (
+            <Text style={{ color: tokens.mutedForeground, marginTop: 8, ...typeScale.secondary }}>
               {special.task}
             </Text>
           ) : null}
@@ -193,8 +205,9 @@ function HelperMessageCard({
           style={{
             flexDirection: "row",
             gap: 8,
-            marginHorizontal: 16,
-            marginBottom: 14,
+            flexWrap: "wrap",
+            paddingStart: 24,
+            marginBottom: 6,
           }}
         >
           <NativeActionButton
@@ -222,7 +235,15 @@ function HelperMessageCard({
         </View>
       ) : null}
       {subagentOpen && body ? (
-        <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -6 }}>
+        <View
+          style={{
+            borderStartWidth: 2,
+            borderStartColor: tokens.border,
+            paddingStart: 12,
+            marginStart: 7,
+            paddingBottom: 8,
+          }}
+        >
           <ChatMarkdown palette={tokens} colorScheme={colorScheme} streaming={running}>
             {body}
           </ChatMarkdown>

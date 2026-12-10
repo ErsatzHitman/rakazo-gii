@@ -107,11 +107,12 @@ export function FailedSendBubble({
         attempt.imageConfirmation ? () => showActions(false) : retryable ? onRetry : undefined
       }
       onLongPress={() => showActions()}
-      style={dimOnPress({ alignSelf: "flex-end", maxWidth: "90%", marginTop: 12, gap: 4 })}
+      style={dimOnPress({ alignSelf: "flex-end", maxWidth: "90%", marginTop: 16, gap: 4 })}
     >
       <View
         style={{
-          borderRadius: 20,
+          borderRadius: 18,
+          borderBottomEndRadius: 5,
           backgroundColor: tokens.chatUser,
           paddingHorizontal: 14,
           paddingVertical: 12,
@@ -125,9 +126,9 @@ export function FailedSendBubble({
             style={{
               color: tokens.chatUserForeground,
               fontSize: 13,
-              borderLeftWidth: 2,
-              borderLeftColor: tokens.border,
-              paddingLeft: 8,
+              borderStartWidth: 2,
+              borderStartColor: tokens.border,
+              paddingStart: 8,
             }}
           >
             {payload.replyPreview}

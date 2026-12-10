@@ -305,11 +305,16 @@ describe("thread cards", () => {
         expect(style).not.toHaveProperty("paddingHorizontal");
         expect(style).not.toHaveProperty("paddingVertical");
       }
-      expect(styleOf(outer.firstElementChild)).toMatchObject({
-        borderRadius: 20,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-      });
+      const captionStyle = styleOf(outer.firstElementChild);
+      if (role === "user") {
+        expect(captionStyle).toMatchObject({
+          borderRadius: 20,
+          paddingHorizontal: 14,
+          paddingVertical: 12,
+        });
+      } else {
+        expect(captionStyle).not.toHaveProperty("backgroundColor");
+      }
       expect(styleOf(outer.lastElementChild)).toMatchObject({
         borderRadius: 20,
         paddingHorizontal: 14,
@@ -327,18 +332,10 @@ describe("thread cards", () => {
   );
 
   it.each([
-    [
-      "helper then text",
-      [helper(), text("Ship Flow B")],
-      ["agent-1CompletedCheck the plan", "Ship Flow B"],
-    ],
+    ["helper then text", [helper(), text("Ship Flow B")], ["agent-1Completed", "Ship Flow B"]],
     ["text around a child", [text("Before"), child, text("After")], ["Before", "Planner", "After"]],
     ["cloud then text", [cloud, text("Cloud result")], ["Remote taskfinished", "Cloud result"]],
-    [
-      "two helpers",
-      [helper(), helper("agent-2")],
-      ["agent-1CompletedCheck the plan", "agent-2CompletedCheck the plan"],
-    ],
+    ["two helpers", [helper(), helper("agent-2")], ["agent-1Completed", "agent-2Completed"]],
   ])("renders %s in block order", (_, blocks, expected) => {
     renderBlocks(blocks as MessageBlock[]);
     expect([...container.firstElementChild!.children].map((piece) => piece.textContent)).toEqual(
@@ -347,18 +344,13 @@ describe("thread cards", () => {
     expect(styleOf(container.firstElementChild)).toMatchObject({ gap: 8, width: "100%" });
   });
 
-  it.each([helper(), cloud])("preserves a lone $kind card's width and padding", (block) => {
+  it.each([helper(), cloud])("gives a lone $kind result its reading layout", (block) => {
     renderBlocks([block]);
     expect(container.children).toHaveLength(1);
-    expect(styleOf(container.firstElementChild)).toMatchObject({
-      width: "90%",
-      borderRadius: 18,
-    });
     if (block.kind === "subagent") {
+      expect(styleOf(container.firstElementChild)).toMatchObject({ width: "100%" });
       expect(styleOf(container.querySelector("button[aria-expanded]"))).toMatchObject({
-        paddingHorizontal: 16,
-        paddingTop: 14,
-        paddingBottom: 14,
+        paddingVertical: 6,
         minHeight: 44,
       });
       expect(container.querySelector("[data-symbol='chevron.down']")).not.toBeNull();
@@ -367,6 +359,8 @@ describe("thread cards", () => {
       );
     } else {
       expect(styleOf(container.firstElementChild)).toMatchObject({
+        width: "90%",
+        borderRadius: 18,
         paddingHorizontal: 16,
         paddingVertical: 14,
       });
@@ -412,7 +406,7 @@ describe("thread cards", () => {
   it("keeps contiguous text in the normal bubble and leaves text-only messages unchanged", () => {
     renderBlocks([helper(), text("First"), text("Second")]);
     expect([...container.firstElementChild!.children].map((piece) => piece.textContent)).toEqual([
-      "agent-1CompletedCheck the plan",
+      "agent-1Completed",
       "First\nSecond",
     ]);
     renderBlocks([text("First"), text("Second")]);
@@ -431,6 +425,37 @@ describe("thread cards", () => {
     expect(Linking.openURL).not.toHaveBeenCalled();
     act(() => link!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
     expect(onLongPress).toHaveBeenCalledTimes(1);
+  });
+
+  it("reveals tool labels and outcomes between reply paragraphs without exposing private step data", () => {
+    renderBlocks([
+      text("Before"),
+      {
+        kind: "steps",
+        steps: [
+          {
+            label: "Read file",
+            count: 1,
+            outcomes: { succeeded: 1 },
+            note: "Private execution note",
+          },
+          { label: "/private/work", count: 1, outcomes: { failed: 1 } },
+        ],
+      },
+      text("After"),
+    ]);
+    const receipt = container.querySelector<HTMLElement>("button[aria-expanded]")!;
+    expect(receipt.getAttribute("aria-expanded")).toBe("false");
+    expect([...container.firstElementChild!.children].map((piece) => piece.textContent)).toEqual([
+      "Before",
+      "Read file2 actions",
+      "After",
+    ]);
+    act(() => receipt.click());
+    expect(container.textContent).toContain("1 failed");
+    expect(container.textContent).toContain("1 succeeded");
+    expect(container.textContent).not.toContain("Private execution note");
+    expect(container.textContent).not.toContain("/private/work");
   });
 
   it("opens helpers independently and keeps each header in view through the toggle callback", () => {
@@ -455,6 +480,7 @@ describe("thread cards", () => {
       "true",
       "false",
     ]);
+    expect(container.textContent).toContain("Check the plan");
     expect(container.textContent).toContain("First report");
     expect(container.textContent).not.toContain("Second report");
     expect(onHelperToggle.mock.calls[0]![2]).toBe(true);
@@ -729,7 +755,7 @@ describe("thread cards", () => {
     });
   });
 
-  it("folds a helper card to one line of the task until it is pressed, across its saved message", () => {
+  it("reveals the task and result when a helper receipt opens, across its saved message", () => {
     const message = {
       id: "message-1",
       role: "bot",
@@ -758,7 +784,7 @@ describe("thread cards", () => {
     const task = () =>
       [...container.querySelectorAll("span")].find((span) => span.textContent === longQuestion);
     expect(card()?.getAttribute("aria-expanded")).toBe("false");
-    expect(task()?.getAttribute("data-number-of-lines")).toBe("1");
+    expect(task()).toBeUndefined();
     expect(container.textContent).not.toContain("A long report");
 
     act(() => (card() as HTMLElement).click());

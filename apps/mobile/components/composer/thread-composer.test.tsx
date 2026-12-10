@@ -104,6 +104,7 @@ vi.mock("react-native", () => {
   }) =>
     createElement("div", { "data-testid": testID, "data-style": JSON.stringify(style) }, children);
   return {
+    Platform: { OS: "ios" },
     AppState: {
       addEventListener: (_type: string, listener: (state: string) => void) => {
         appState.listeners.add(listener);
@@ -1592,7 +1593,7 @@ describe("thread composer isolation", () => {
       if (label === "Send") type("Hello");
       const button = container.querySelector(`button[aria-label="${label}"]`)!;
       const pill = style(button.querySelector("[data-glass]")!);
-      const capsule = style(button.closest('[data-glass="roundedRectangle"]')!);
+      const capsule = style(button.closest('[data-testid="thread-composer-dock"]')!);
       const inset = (capsule.minHeight - pill.height) / 2;
       expect(style(button).marginBottom).toBe(inset);
       expect(capsule.paddingEnd).toBe(inset);

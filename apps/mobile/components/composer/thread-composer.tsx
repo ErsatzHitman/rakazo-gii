@@ -30,6 +30,7 @@ import {
   truncateSlashDescription,
 } from "@rakazo/core";
 import { MAX_FONT_SCALE } from "@rakazo/ui-tokens";
+import { radius } from "@rakazo/ui-tokens/layout";
 import type { Ref } from "react";
 import { useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { ScrollViewInstance, TextInputInstance, ViewStyle } from "react-native";
@@ -49,6 +50,7 @@ import { readComposerDraft, writeComposerDraft } from "../../lib/composer/compos
 import { useComposerHardwareEnterPreference } from "../../lib/composer/composer-enter-to-send-preference";
 import type { ComposerModel } from "../../lib/composer/composer-model";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import type { ComposerSnapshot } from "../../lib/thread/send/thread-feedback";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
@@ -141,7 +143,7 @@ export function ThreadComposer({
     color: tokens.link,
     fontWeight: selected ? ("bold" as const) : undefined,
   });
-  const { fontScale } = useWindowDimensions();
+  const { fontScale, width } = useWindowDimensions();
   // The input text stops growing at MAX_FONT_SCALE, so its height limits stop there too.
   const textScale = Math.min(fontScale, MAX_FONT_SCALE);
   const colorScheme = useResolvedAppearance();
@@ -452,21 +454,21 @@ export function ThreadComposer({
   }
 
   const composerPillStyle = {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: nativeTouchTarget,
+    height: nativeTouchTarget,
+    borderRadius: nativeTouchTarget / 2,
     alignItems: "center",
     justifyContent: "center",
   } as const;
-  // Each control keeps the 44-point tap target iOS asks for around its 32-point circle.
-  const pillHitSlop = (44 - composerPillStyle.width) / 2;
 
   // One line of text with its padding, as measured while the box is empty. The pills and attach
   // button centre on it: the bar can grow past 44 (font scale, Android text metrics), and a fixed
   // bottom margin would leave them high.
-  const lineHeight = Math.max(44, emptyRowHeight ?? 22 + 22 * textScale);
+  const fieldHeight = nativeTouchTarget + 8;
+  const lineHeight = Math.max(fieldHeight, emptyRowHeight ?? 22 + 22 * textScale);
   // While dictating, the recording controls take a row under the text.
-  const stacked = recording || (Boolean(model) && wrapped);
+  const stacked =
+    recording || fontScale >= 1.3 || width < 340 || (Boolean(model) && (wrapped || width < 370));
   // Lines the controls up with a single line of text; under the text they center on each other.
   const pillInset = stacked ? 0 : (lineHeight - composerPillStyle.height) / 2;
 
@@ -523,7 +525,6 @@ export function ThreadComposer({
       accessibilityRole="button"
       accessibilityLabel={t`Send`}
       disabled={sendBlocked}
-      hitSlop={pillHitSlop}
       onPress={sendOrFinish}
       style={dimOnPress({ marginBottom: pillInset, opacity: sendBlocked ? 0.5 : 1 })}
     >
@@ -535,7 +536,7 @@ export function ThreadComposer({
         <NativeSymbol
           ios="arrow.up"
           android="arrow-up"
-          size={15}
+          size={20}
           color={tokens.primaryForeground}
         />
       </GlassSurface>
@@ -585,6 +586,7 @@ export function ThreadComposer({
                 flexDirection: "row",
                 alignItems: "flex-start",
                 gap: 10,
+                minHeight: nativeTouchTarget,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
                 backgroundColor: index === activePickerIndex ? tokens.muted : undefined,
@@ -624,6 +626,7 @@ export function ThreadComposer({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 10,
+                minHeight: nativeTouchTarget,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
                 backgroundColor:
@@ -643,37 +646,36 @@ export function ThreadComposer({
           ))}
         </ScrollView>
       ) : null}
-      <GlassSurface
-        shape="roundedRectangle"
+      <View
+        testID="thread-composer-dock"
         style={{
-          marginTop: 8,
-          minHeight: 44,
-          borderRadius: 22,
+          ...styles.composerFill,
+          marginTop: 6,
+          minHeight: fieldHeight,
+          borderRadius: radius.composer,
           flexDirection: "row",
           alignItems: "flex-end",
-          gap: 8,
-          // Inset the round buttons as far from the edge as from the top and bottom.
-          paddingStart: 6,
-          paddingEnd: 6,
+          gap: 4,
+          paddingStart: 4,
+          paddingEnd: 4,
         }}
-        fallbackStyle={styles.composerFill}
       >
         <MenuView
           actions={attachActions}
           colorScheme={colorScheme}
           onPressAction={(event) => attachFrom(event.nativeEvent.event)}
-          // The native menu host sizes to its child and drops the child's margin. The menu takes
-          // no hit slop, so its child is the full 44-point target, overlapping the space around it.
-          style={{
-            marginBottom: (stacked ? 8 : pillInset) - pillHitSlop,
-            marginHorizontal: -pillHitSlop,
-          }}
+          style={{ marginBottom: stacked ? 4 : pillInset }}
         >
           <View
             accessible
             accessibilityRole="button"
             accessibilityLabel={t`Attach file`}
-            style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+            style={{
+              width: nativeTouchTarget,
+              height: nativeTouchTarget,
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
             <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
           </View>
@@ -684,8 +686,8 @@ export function ThreadComposer({
             flexDirection: stacked ? "column" : "row",
             alignItems: stacked ? "stretch" : "flex-end",
             // Keeps text clear of the call/send button even when it runs to the trailing edge (RTL).
-            columnGap: 12,
-            rowGap: 8,
+            columnGap: 4,
+            rowGap: 2,
           }}
         >
           <ComposerKeyboard
@@ -732,7 +734,6 @@ export function ThreadComposer({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t`Remove skill ${ph({ name: selectedSkill.name })}`}
-                  hitSlop={8}
                   onPress={() => {
                     setSelectedSkill(null);
                     setSlashQuery(
@@ -744,7 +745,12 @@ export function ThreadComposer({
                       ),
                     );
                   }}
-                  style={dimOnPress()}
+                  style={dimOnPress({
+                    minWidth: nativeTouchTarget,
+                    minHeight: nativeTouchTarget,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  })}
                 >
                   <NativeSymbol
                     ios="xmark"
@@ -767,6 +773,8 @@ export function ThreadComposer({
                 minWidth: 96,
                 // Keep the inset outside the scrolling native input: iOS can scroll its
                 // padding out of view, leaving a partially visible line at the edge.
+                minHeight: stacked ? undefined : fieldHeight,
+                justifyContent: "center",
                 paddingVertical: 11,
               })}
             >
@@ -779,7 +787,7 @@ export function ThreadComposer({
                   pointerEvents="none"
                   style={{
                     position: "absolute",
-                    top: 11,
+                    top: stacked ? 11 : (lineHeight - 22 * textScale) / 2,
                     start: 0,
                     end: 0,
                     fontSize: 17,
@@ -919,7 +927,6 @@ export function ThreadComposer({
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel={t`Dictate`}
-                  hitSlop={pillHitSlop}
                   onPress={toggleDictation}
                   style={dimOnPress({ marginBottom: pillInset })}
                 >
@@ -941,7 +948,6 @@ export function ThreadComposer({
                     accessibilityRole="button"
                     accessibilityLabel={t`Stop`}
                     disabled={stop.pending}
-                    hitSlop={pillHitSlop}
                     onPress={stop.onPress}
                     style={dimOnPress({ marginBottom: pillInset, opacity: stop.pending ? 0.5 : 1 })}
                   >
@@ -961,7 +967,6 @@ export function ThreadComposer({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t`Call`}
-                    hitSlop={pillHitSlop}
                     onPress={() => void startVoiceCall()}
                     style={dimOnPress({ marginBottom: pillInset })}
                   >
@@ -985,7 +990,7 @@ export function ThreadComposer({
             </TrailingControls>
           )}
         </View>
-      </GlassSurface>
+      </View>
     </>
   );
 }

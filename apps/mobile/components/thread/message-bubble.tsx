@@ -13,7 +13,7 @@ import {
 } from "@rakazo/core";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ComponentProps } from "react";
-import { memo, useContext, useMemo, useState } from "react";
+import { memo, useContext, useMemo } from "react";
 import type { TextProps } from "react-native";
 import { Alert, Pressable, Text, View } from "react-native";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mobile-types";
@@ -62,7 +62,7 @@ import { ImageAttachmentDeck } from "../media/image-attachment-deck";
 import { InlineImageAttachment } from "../media/inline-image-attachment";
 import { MessageMentions } from "../messages/bot-mention";
 import { MessageCaption } from "../messages/message-caption";
-import { NativeSymbol } from "../native/native-symbol";
+import { ActivityDisclosure, ToolReceipt } from "./activity-disclosure";
 import { AskBlock } from "./ask-block";
 import { ChartCard } from "./chart-card";
 import { McpAppCard } from "./mcp-app-card";
@@ -154,6 +154,7 @@ function MessageBubbleWithMentions({
 /** Blocks drawn as their own card between the message's text pieces. */
 function isOwnCardBlock(block: MessageBlock): boolean {
   return (
+    block.kind === "steps" ||
     isSpecialMessageBlock(block) ||
     block.kind === "page" ||
     block.kind === "chart" ||
@@ -187,6 +188,8 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
         onAnswer={(_, ...answer) => props.onAnswer(message, ...answer)}
       />
     );
+    if (first.kind === "steps")
+      return <ToolReceipt key={index} block={first} actionProps={props.actionProps} />;
     if (first.kind === "page")
       return <PageCard key={`page-${index}`} block={first} messageId={message.id} />;
     if (first.kind === "chart")
@@ -311,7 +314,6 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
   const colorScheme = useResolvedAppearance();
   const tokens = withUserBubble(mobileTokens(), userBubble);
   const { t } = useLingui();
-  const [peerExpanded, setPeerExpanded] = useState(false);
   const outgoing = message.role === "user" && !authorName;
   const showSpeaker = !hideSenderLabel && (showBotSenderName || Boolean(authorName));
   const artifactTarget: MobileArtifactTarget = groupId ? { groupId } : { botId };
@@ -375,13 +377,17 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
     const from = botDisplayName(members, bots, handoff.fromBotId) ?? t`bot`;
     const to = botDisplayName(members, bots, handoff.toBotId) ?? t`bot`;
     return (
-      <AgentEventLabel
+      <ActivityDisclosure
+        kind="handoff"
         actionProps={actionProps}
         label={t`${from} messaged ${to}`}
-        detail={handoff.text}
-        expanded={peerExpanded}
-        onToggle={() => setPeerExpanded((expanded) => !expanded)}
-      />
+      >
+        {handoff.text ? (
+          <ChatMarkdown palette={tokens} colorScheme={colorScheme}>
+            {handoff.text}
+          </ChatMarkdown>
+        ) : null}
+      </ActivityDisclosure>
     );
   }
   const peerMessage = message.blocks.find(
@@ -648,10 +654,12 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
       paddingVertical: 12,
       gap: 8,
     } as const;
+    const openCaption = message.role !== "user";
+    const separateAttachments = hasInlineImages || openCaption;
     return (
-      <View style={hasInlineImages ? { maxWidth: "100%", gap: 8 } : bubbleStyle}>
+      <View style={separateAttachments ? { maxWidth: "100%", gap: 8 } : bubbleStyle}>
         {(showSpeaker && speaker) || caption ? (
-          <View style={hasInlineImages ? bubbleStyle : undefined}>
+          <View style={hasInlineImages && !openCaption ? bubbleStyle : undefined}>
             {showSpeaker && speaker ? (
               <Text
                 style={{ color: speakerColor ?? tokens.mutedForeground, ...typeScale.footnote }}
@@ -685,7 +693,9 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
             <View
               key={`${group.attachment.artifactId ?? group.attachment.name ?? group.attachment.kind}-${group.index}`}
               style={
-                hasInlineImages && !isInlineImageBlock(group.attachment) ? bubbleStyle : undefined
+                separateAttachments && !isInlineImageBlock(group.attachment)
+                  ? bubbleStyle
+                  : undefined
               }
             >
               {group.attachment.kind === "image" ? (
@@ -915,10 +925,12 @@ function MessageTextCard({
         flexShrink: 1,
         minWidth: 0,
         maxWidth: "100%",
-        backgroundColor: outgoing ? tokens.chatUser : tokens.muted,
-        paddingHorizontal: 14,
-        paddingVertical: 9,
-        borderRadius: 20,
+        backgroundColor:
+          message.role === "user" ? (outgoing ? tokens.chatUser : tokens.muted) : undefined,
+        paddingHorizontal: message.role === "user" ? 14 : 0,
+        paddingVertical: message.role === "user" ? 10 : 2,
+        borderRadius: 18,
+        borderBottomEndRadius: outgoing ? 5 : undefined,
       }}
     >
       {speaker ? (
@@ -941,60 +953,5 @@ function MessageTextCard({
         streaming={message.id.startsWith("progress:")}
       />
     </Surface>
-  );
-}
-
-function AgentEventLabel({
-  label,
-  detail,
-  expanded,
-  onToggle,
-  actionProps,
-}: {
-  label: string;
-  detail?: string;
-  expanded: boolean;
-  onToggle: () => void;
-  actionProps: MessageActionProps;
-}) {
-  const colorScheme = useResolvedAppearance();
-  const tokens = mobileTokens();
-  const { t } = useLingui();
-  return (
-    <Pressable
-      {...actionProps}
-      onPress={onToggle}
-      accessibilityRole="button"
-      accessibilityLabel={expanded ? t`Hide ${label}` : t`Show ${label}`}
-      style={{ width: "100%", paddingVertical: 4, alignItems: "center" }}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <NativeSymbol
-          ios="arrow.left.arrow.right"
-          android="swap-horizontal"
-          size={12}
-          color={tokens.mutedForeground}
-        />
-        <Text style={{ color: tokens.mutedForeground, fontSize: 13.5, textAlign: "center" }}>
-          {label}
-        </Text>
-      </View>
-      {expanded && detail ? (
-        <View
-          style={{
-            width: "100%",
-            marginTop: 6,
-            borderRadius: 14,
-            backgroundColor: tokens.card,
-            paddingHorizontal: 14,
-            paddingVertical: 10,
-          }}
-        >
-          <ChatMarkdown palette={tokens} colorScheme={colorScheme}>
-            {detail}
-          </ChatMarkdown>
-        </View>
-      ) : null}
-    </Pressable>
   );
 }

@@ -8,6 +8,7 @@ const clipboard = vi.hoisted(() => ({ setStringAsync: vi.fn(async (_text: string
 
 vi.mock("expo-clipboard", () => clipboard);
 vi.mock("react-native", () => ({
+  Platform: { OS: "android" },
   Pressable: ({
     accessibilityRole,
     accessibilityLabel,
@@ -111,10 +112,10 @@ it("stays a copy button when the clipboard refuses", async () => {
 it("aligns the icon with the code padding inside a 40pt hit target", async () => {
   const view = await renderButton("npm test");
   expect(JSON.parse(view.button()?.getAttribute("data-style") ?? "{}")).toMatchObject({
-    width: 40,
-    height: 40,
+    width: 48,
+    height: 48,
     alignItems: "flex-end",
-    paddingRight: 10,
+    paddingEnd: 12,
     justifyContent: "center",
   });
   await view.unmount();

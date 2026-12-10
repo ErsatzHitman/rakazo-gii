@@ -5,13 +5,20 @@ import type { NativeStackHeaderItemMenu, NativeStackNavigationOptions } from "ex
 import { Pressable, View } from "react-native";
 import { dimOnPress } from "../../../lib/appearance/press";
 import { useResolvedAppearance } from "../../../lib/native/native";
-import { iosAtLeast } from "../../../lib/native/native-controls";
+import { iosAtLeast, nativeTouchTarget } from "../../../lib/native/native-controls";
 import { NativeSymbol } from "../../native/native-symbol";
 export type ConversationMenu = {
   label: string;
   actions: readonly MenuAction[];
   onAction: (id: string) => void;
 };
+
+const headerTarget = {
+  width: nativeTouchTarget,
+  height: nativeTouchTarget,
+  alignItems: "center",
+  justifyContent: "center",
+} as const;
 
 type MenuItems = NativeStackHeaderItemMenu["menu"]["items"];
 
@@ -80,14 +87,13 @@ export function conversationHeaderRight({
   return {
     unstable_headerRightItems: undefined,
     headerRight: () => (
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+      <View style={{ flexDirection: "row", alignItems: "center" }}>
         {specialists ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={label}
-            hitSlop={8}
             onPress={specialists}
-            style={dimOnPress()}
+            style={dimOnPress(headerTarget)}
           >
             <NativeSymbol ios="person.2" android="people-outline" size={21} color={color} />
           </Pressable>
@@ -111,7 +117,7 @@ function AccountMenu({ menu, color }: { menu: ConversationMenu; color: string })
         accessible
         accessibilityRole="button"
         accessibilityLabel={menu.label}
-        style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}
+        style={headerTarget}
       >
         <NativeSymbol
           ios="person.crop.circle"

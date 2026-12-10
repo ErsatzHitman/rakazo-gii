@@ -1,8 +1,8 @@
+import { MAX_FONT_SCALE } from "@rakazo/ui-tokens";
 import { useRef } from "react";
 import type { TextStyle } from "react-native";
 import { Platform } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
-import { HEADER_TITLE_MAX_FONT_SCALE } from "../../../lib/native/native-controls";
+import Animated, { FadeIn, FadeOut, useReducedMotion } from "react-native-reanimated";
 
 /** How long a placeholder title takes to cross-fade into the real name. */
 export const CHAT_TITLE_FADE_MS = 180;
@@ -23,7 +23,8 @@ export function ChatTitleLabel({
   style: TextStyle;
 }) {
   const openedWithPlaceholder = useRef(placeholder).current;
-  const fades = Platform.OS === "ios";
+  const reducedMotion = useReducedMotion();
+  const fades = Platform.OS === "ios" && !reducedMotion;
   return (
     <Animated.Text
       key={placeholder ? "placeholder" : "name"}
@@ -33,7 +34,7 @@ export function ChatTitleLabel({
           : undefined
       }
       exiting={fades && placeholder ? FadeOut.duration(CHAT_TITLE_FADE_MS) : undefined}
-      maxFontSizeMultiplier={HEADER_TITLE_MAX_FONT_SCALE}
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
       numberOfLines={1}
       style={style}
     >

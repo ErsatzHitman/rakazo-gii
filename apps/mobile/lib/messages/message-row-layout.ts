@@ -9,17 +9,19 @@ export function messageRowLayout(
   blocks: MobileMessage["blocks"],
   {
     activityBotId,
+    readingColumn = false,
     inGroup,
     columnWidth,
   }: {
     activityBotId?: string;
+    readingColumn?: boolean;
     inGroup: boolean;
     columnWidth: number;
   },
 ) {
   const wideAsk = blocks.some(isSecretAskBlock);
   const centered = isCenteredAgentEvent(blocks);
-  const full = wideAsk || centered;
+  const full = wideAsk || centered || readingColumn;
   const fillsBubble = blocks.some(
     (block) =>
       block.kind === "app_connect" ||
@@ -40,13 +42,14 @@ export function messageRowLayout(
     width: full ? "100%" : fillsBubble && !activityBotId ? "90%" : undefined,
     maxWidth: full ? "100%" : activityBotId ? undefined : "90%",
     // A centered event is one line, so its menu host spans the column instead of the text.
-    menuFullWidth: wideAsk || fillsBubble || centered,
-    menuMaxWidth: wideAsk
-      ? columnWidth - COLUMN_PADDING - gutter
-      : centered
-        ? columnWidth - COLUMN_PADDING
-        : activityBotId
-          ? columnWidth - COLUMN_PADDING - gutter
-          : (columnWidth - COLUMN_PADDING) * 0.9,
+    menuFullWidth: full || fillsBubble,
+    menuMaxWidth:
+      wideAsk || readingColumn
+        ? columnWidth - COLUMN_PADDING - gutter
+        : centered
+          ? columnWidth - COLUMN_PADDING
+          : activityBotId
+            ? columnWidth - COLUMN_PADDING - gutter
+            : (columnWidth - COLUMN_PADDING) * 0.9,
   } as const;
 }

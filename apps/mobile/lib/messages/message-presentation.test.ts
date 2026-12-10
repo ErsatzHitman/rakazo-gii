@@ -55,7 +55,7 @@ describe("mobile message presentation", () => {
     expect(isCenteredAgentEvent([{ kind: "text", text: "Hello" }])).toBe(false);
   });
 
-  it("hides completed tool activity", () => {
+  it("keeps completed tool receipts out of reply text while showing their row", () => {
     const blocks = [
       {
         kind: "steps",
@@ -77,7 +77,8 @@ describe("mobile message presentation", () => {
       hasVisibleMessagePresentation([
         { kind: "steps", steps: [{ label: "Message bot", count: 1 }] },
       ]),
-    ).toBe(false);
+    ).toBe(true);
+    expect(hasVisibleMessagePresentation([{ kind: "steps", steps: [] }])).toBe(false);
   });
 
   it("hides marked activity without treating Using narration as a tool", () => {

@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { HEADER_CONTROL_SIZE } from "../../../lib/native/native-controls";
+import { nativeTouchTarget } from "../../../lib/native/native-controls";
+import { chatRouteHeader } from "./chat-route-header";
 import { createThreadHeaderStyles } from "./thread-header-styles";
 
 vi.mock("react-native", () => ({
@@ -15,23 +16,21 @@ vi.mock("../../../lib/appearance/appearance", () => ({
   }),
 }));
 
-it("sizes the chat title like the header buttons beside it", () => {
-  const { titleCapsule } = createThreadHeaderStyles();
-  expect(titleCapsule.minHeight).toBe(HEADER_CONTROL_SIZE);
-  expect(titleCapsule).not.toHaveProperty("paddingVertical");
+vi.mock("./chat-header-title", () => ({ ChatHeaderTitle: () => null }));
+
+it("places the assistant in a leading iOS bar item while preserving the native back button", () => {
+  const header = chatRouteHeader({ key: "active" });
+  const items = header.unstable_headerLeftItems?.({ canGoBack: true, tintColor: "ink" });
+  expect(header.headerBackVisible).toBe(true);
+  expect(header.headerTitle).toBe("");
+  expect(items?.[0]).toMatchObject({ type: "custom", hidesSharedBackground: true });
 });
 
-it("pads the chat title 14 at its start and 10 at its end, mirrored for right-to-left", () => {
-  const { titleCapsule } = createThreadHeaderStyles();
-  expect(titleCapsule).toMatchObject({ paddingStart: 14, paddingEnd: 10 });
-  for (const side of ["paddingHorizontal", "paddingLeft", "paddingRight"]) {
-    expect(titleCapsule).not.toHaveProperty(side);
-  }
-});
-
-it("uses a borderless fallback title fill and leaves the header buttons clear", () => {
-  const styles = createThreadHeaderStyles();
-  expect(styles.titleCapsuleFill).not.toHaveProperty("borderWidth");
+it("leaves the assistant identity open and gives it a full native hit target", () => {
+  const { identity } = createThreadHeaderStyles();
+  expect(identity).toMatchObject({ minHeight: nativeTouchTarget, minWidth: nativeTouchTarget });
+  expect(identity).not.toHaveProperty("backgroundColor");
+  expect(identity).not.toHaveProperty("paddingHorizontal");
 });
 
 it("lets a long chat name give way to the avatars beside it", () => {

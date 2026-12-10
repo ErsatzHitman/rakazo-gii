@@ -1,8 +1,9 @@
 import type { ColorTokens } from "@rakazo/ui-tokens";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import { radius } from "@rakazo/ui-tokens/layout";
 import { Platform, StyleSheet } from "react-native";
 
-const BLOCK_GAP = 8;
+export const BLOCK_GAP = 10;
 const BODY_FONT_SIZE = typeScale.body.fontSize;
 // "ui-monospace" is iOS's own monospaced system font, SF Mono.
 const MONO_FONT = Platform.select({ ios: "ui-monospace", default: "monospace" });
@@ -26,8 +27,8 @@ const codeText = {
 };
 
 const codeBox = {
-  borderWidth: 0,
-  borderRadius: 10,
+  borderWidth: StyleSheet.hairlineWidth,
+  borderRadius: radius.row,
 };
 
 export function markdownStyles(palette: ColorTokens) {
@@ -104,13 +105,13 @@ export function markdownStyles(palette: ColorTokens) {
     },
     fence_code: {
       backgroundColor: "transparent",
-      padding: 10,
+      padding: 12,
     },
     fence_header: {
       flexDirection: "row",
       alignItems: "center",
-      paddingHorizontal: 10,
-      paddingVertical: 4,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
       backgroundColor: "transparent",
       borderBottomWidth: 1,
       borderBottomColor: palette.border,
@@ -122,8 +123,8 @@ export function markdownStyles(palette: ColorTokens) {
       ...typeScale.body,
     },
     fence_language_label: {
-      fontSize: 11,
-      color: palette.foreground,
+      fontSize: typeScale.caption.fontSize,
+      color: palette.mutedForeground,
       fontFamily: MONO_FONT,
     },
     blockquote: {
@@ -177,14 +178,13 @@ export function markdownStyles(palette: ColorTokens) {
     plain_text: {
       color: palette.foreground,
     },
-    // The tap-to-load placeholder for a remote image: a filled, bordered chip that reads as a
-    // control on the muted bot bubble in both themes.
+    // The remote-image placeholder remains available before an image is allowed to load.
     image_placeholder: {
       flexDirection: "row",
       alignItems: "center",
       alignSelf: "flex-start",
       gap: 6,
-      minHeight: 32,
+      minHeight: Platform.OS === "ios" ? 44 : 48,
       maxWidth: "100%",
       paddingHorizontal: 10,
       borderRadius: 8,

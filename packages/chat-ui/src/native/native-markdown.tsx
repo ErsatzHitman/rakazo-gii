@@ -1,6 +1,7 @@
 import { isChartFence, linkLabel, parseChatChart } from "@rakazo/contracts";
 import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
 import { fontWeight, MAX_FONT_SCALE, typeScale } from "@rakazo/ui-tokens";
+import { radius } from "@rakazo/ui-tokens/layout";
 import type { ReactElement } from "react";
 import { useCallback, useContext, useMemo, useState } from "react";
 import { Platform } from "react-native";
@@ -36,9 +37,9 @@ import {
 } from "./code";
 import { RemoteMarkdownImage } from "./images";
 import type { FenceStyles } from "./styles";
+import { BLOCK_GAP } from "./styles";
 
 const MONO_FONT = Platform.select({ ios: "Menlo", default: "monospace" });
-const BLOCK_GAP = 8;
 const WEBSITE_LINK = "^[Hh][Tt][Tt][Pp][Ss]?://";
 const MENTION_LINK = "^rakazo-mention:";
 const PAGE_LINK = "^page:";
@@ -120,9 +121,10 @@ function nativeMarkdownStyle(
       ...block,
       color: palette.foreground,
       backgroundColor: palette.secondary,
-      borderRadius: 10,
-      borderWidth: 0,
-      padding: 10,
+      borderRadius: radius.row,
+      borderColor: palette.border,
+      borderWidth: 1,
+      padding: 12,
       fontFamily: MONO_FONT,
       fontSize: typeScale.caption.fontSize,
     },

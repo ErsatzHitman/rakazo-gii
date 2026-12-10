@@ -10,6 +10,7 @@ import { ChatHeaderTitle, publishChatTitle } from "./chat-header-title";
 
 const push = vi.hoisted(() => vi.fn());
 vi.mock("react-native", () => ({
+  useWindowDimensions: () => ({ width: 390 }),
   Pressable: ({
     children,
     disabled,
@@ -28,9 +29,6 @@ vi.mock("react-native", () => ({
     ),
 }));
 vi.mock("expo-router", () => ({ useRouter: () => ({ push }) }));
-vi.mock("../../native/glass-surface", () => ({
-  GlassSurface: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
-}));
 vi.mock("./chat-title-avatar", () => ({
   CHAT_TITLE_AVATAR_SIZE: 28,
   ChatTitleAvatar: ({ bot, status }: { bot?: { color: string }; status?: string }) =>

@@ -34,14 +34,11 @@ export function DictationBar({
   const tokens = useMobileTokens();
   const { t } = useLingui();
   const transcribing = status === "transcribing";
-  // The 44-point tap target iOS asks for around each circle.
-  const hitSlop = (44 - Number(pillStyle.width)) / 2;
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingBottom: 8 }}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t`Cancel dictation`}
-        hitSlop={hitSlop}
         onPress={onCancel}
         style={dimOnPress()}
       >
@@ -54,7 +51,6 @@ export function DictationBar({
         accessibilityRole="button"
         accessibilityLabel={t`Stop dictating`}
         disabled={transcribing}
-        hitSlop={hitSlop}
         onPress={onStop}
         style={dimOnPress()}
       >

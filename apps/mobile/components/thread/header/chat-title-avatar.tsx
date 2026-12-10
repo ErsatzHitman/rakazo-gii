@@ -5,7 +5,7 @@ import { mobileTokens } from "../../../lib/appearance/appearance";
 import { useThemedStyles } from "../../../lib/native/native";
 import { BotAvatar } from "../../bots/bot-avatar";
 
-/** The avatar in a one-to-one chat's title capsule. */
+/** The avatar in a one-to-one chat's title. */
 export const CHAT_TITLE_AVATAR_SIZE = 28;
 
 function createChatTitleAvatarStyles() {
@@ -22,7 +22,7 @@ function createChatTitleAvatarStyles() {
 
 /**
  * The bot's avatar in a chat title. While the bot isn't known yet a plain circle holds the
- * avatar's place, so the capsule has its final width from the first frame of the push.
+ * avatar's place, so the identity has its final width from the first frame of the push.
  */
 export function ChatTitleAvatar({
   bot,

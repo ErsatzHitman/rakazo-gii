@@ -18,6 +18,12 @@
     "screens": ["index", "artifact", "invite"]
   },
   {
+    "id": "reply-draft",
+    "title": "Reply composer",
+    "flow": "flows/reply-draft.yaml",
+    "screens": ["index"]
+  },
+  {
     "id": "thread-errors",
     "title": "Thread error recovery",
     "flow": "flows/thread-errors.yaml",

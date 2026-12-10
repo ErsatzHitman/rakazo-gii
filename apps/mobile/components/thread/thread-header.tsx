@@ -59,7 +59,6 @@ export function useThreadHeader({
   useLayoutEffect(() => {
     navigation.setOptions({
       title: titleName || t`Chief of Staff`,
-      headerTitleAlign: "center",
       ...threadEdgeOptions(),
       ...conversationHeaderRight({
         specialists: hasSpecialists ? () => router.push("/specialists") : undefined,

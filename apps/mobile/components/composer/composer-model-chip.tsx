@@ -6,6 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import { dimOnPress } from "../../lib/appearance/press";
 import type { ComposerModel } from "../../lib/composer/composer-model";
 import { useMobileTokens } from "../../lib/native/native";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import { ModelMarkIcon } from "../models/model-mark";
 import { NativeSymbol } from "../native/native-symbol";
 /** The model, dictation and send: inline beside the text, or a row under it once stacked. */
@@ -17,8 +18,8 @@ export function TrailingControls({ stacked, children }: { stacked: boolean; chil
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "flex-end",
-        gap: 12,
-        paddingBottom: 8,
+        columnGap: 4,
+        paddingBottom: 4,
       }}
     >
       {children}
@@ -44,14 +45,15 @@ export function ModelChip({
       accessibilityRole="button"
       accessibilityLabel={t`Model: ${ph({ model: name })}`}
       accessibilityValue={model.thinking ? { text: model.thinking } : undefined}
-      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
       onPress={model.onPress}
       style={dimOnPress([
         {
           flexDirection: "row",
           alignItems: "center",
           gap: 4,
-          height: 32,
+          minWidth: nativeTouchTarget,
+          minHeight: nativeTouchTarget,
+          justifyContent: "center",
           flexShrink: 1,
         },
         style,
@@ -64,7 +66,10 @@ export function ModelChip({
         </Text>
       ) : null}
       {full && model.thinking ? (
-        <Text numberOfLines={1} style={{ color: tokens.mutedForeground, fontSize: 14 }}>
+        <Text
+          numberOfLines={1}
+          style={{ color: tokens.mutedForeground, fontSize: 14, flexShrink: 1 }}
+        >
           {model.thinking}
         </Text>
       ) : null}

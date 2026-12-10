@@ -1,16 +1,22 @@
 import type { NativeStackNavigationOptions } from "expo-router";
+import { Platform } from "react-native";
 import { threadEdgeOptions } from "../../../lib/thread/scroll/thread-edges";
 import { ChatHeaderTitle } from "./chat-header-title";
 
-/**
- * The conversation's header as its route declares it when the screen is created, before the
- * conversation has rendered: the title capsule, in its final place from the first frame of the
- * screen. The open conversation feeds the title its data and sets the buttons on the right.
- */
+/** Install the identity once, so an interactive back gesture keeps the outgoing screen's title. */
 export function chatRouteHeader(route: { key?: string }): NativeStackNavigationOptions {
+  const identity = () => <ChatHeaderTitle routeKey={route.key ?? ""} />;
   return {
-    headerTitleAlign: "center",
     ...threadEdgeOptions(),
-    headerTitle: () => <ChatHeaderTitle routeKey={route.key ?? ""} />,
+    ...(Platform.OS === "ios"
+      ? {
+          headerTitle: "",
+          headerBackVisible: true,
+          headerBlurEffect: "systemMaterial",
+          unstable_headerLeftItems: () => [
+            { type: "custom", element: identity(), hidesSharedBackground: true },
+          ],
+        }
+      : { headerTitleAlign: "left", headerTitle: identity }),
   };
 }

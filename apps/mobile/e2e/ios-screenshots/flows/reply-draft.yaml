@@ -1,0 +1,21 @@
+appId: com.rakazo.app
+name: Reply composer
+---
+- runFlow:
+    file: ../subflows/sign-in.yaml
+    env:
+      RAKAZO_ACTIVE_EMAIL: ${RAKAZO_SCREENSHOT_EMAIL}
+- openLink: "rakazo:///"
+- extendedWaitUntil:
+    visible: ".*The fixture workspace is ready.*"
+    timeout: 20000
+- longPressOn:
+    text: ".*The fixture workspace is ready.*"
+- tapOn: "Reply"
+- assertVisible: "Cancel reply"
+- tapOn: "Message Researcher"
+- inputText: "Which launch notes still need a review?"
+- waitForAnimationToEnd
+- takeScreenshot: 01-reply-draft
+- eraseText: 64
+- tapOn: "Cancel reply"

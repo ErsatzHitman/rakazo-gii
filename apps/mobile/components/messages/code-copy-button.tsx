@@ -4,6 +4,7 @@ import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import { Pressable, StyleSheet } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import { NativeSymbol } from "../native/native-symbol";
 
 const COPIED_MS = 2000;
@@ -44,10 +45,10 @@ export function CodeCopyButton({ code }: { code: string }) {
 // Match the code's horizontal padding while centring on its first line.
 const styles = StyleSheet.create({
   button: {
-    width: 40,
-    height: 40,
+    width: nativeTouchTarget,
+    height: nativeTouchTarget,
     alignItems: "flex-end",
-    paddingRight: 10,
+    paddingEnd: 12,
     justifyContent: "center",
   },
 });

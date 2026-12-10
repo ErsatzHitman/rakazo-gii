@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet } from "react-native";
-import { native, useMobileTokens } from "../../lib/native/native";
+import { useMobileTokens } from "../../lib/native/native";
+import { nativeTouchTarget } from "../../lib/native/native-controls";
 import { NativeSymbol } from "../native/native-symbol";
 
 export type ScrollToBottomButtonProps = {
@@ -17,33 +18,29 @@ export function ScrollToBottomButtonFallback({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       onPress={onPress}
-      android_ripple={{ color: native.fillPressed, borderless: true, radius: 22 }}
+      android_ripple={{ color: tokens.accent, borderless: true, radius: nativeTouchTarget / 2 }}
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: native.fill,
-          borderColor: native.fillPressed,
-          shadowColor: tokens.foreground,
+          backgroundColor: tokens.card,
+          borderColor: tokens.border,
           opacity: pressed ? 0.6 : 1,
         },
       ]}
     >
-      <NativeSymbol ios="chevron.down" android="chevron-down" size={20} />
+      <NativeSymbol ios="chevron.down" android="chevron-down" size={20} color={tokens.foreground} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   button: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: nativeTouchTarget,
+    height: nativeTouchTarget,
+    borderRadius: nativeTouchTarget / 2,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
     justifyContent: "center",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 4,
-    elevation: 2,
+    overflow: "hidden",
   },
 });

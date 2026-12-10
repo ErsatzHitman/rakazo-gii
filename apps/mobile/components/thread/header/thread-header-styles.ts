@@ -1,23 +1,17 @@
 import { typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet } from "react-native";
 import { mobileTokens } from "../../../lib/appearance/appearance";
-import { HEADER_CONTROL_SIZE } from "../../../lib/native/native-controls";
+import { nativeTouchTarget } from "../../../lib/native/native-controls";
 
 export function createThreadHeaderStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    titleCapsule: {
+    identity: {
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      maxWidth: 220,
-      minHeight: HEADER_CONTROL_SIZE,
-      paddingStart: 14,
-      paddingEnd: 10,
-      borderRadius: 999,
-    },
-    titleCapsuleFill: {
-      backgroundColor: tokens.glassFill,
+      minHeight: nativeTouchTarget,
+      minWidth: nativeTouchTarget,
     },
     title: {
       // A long name gives way to the avatars beside it and ends in "…".
@@ -25,21 +19,10 @@ export function createThreadHeaderStyles() {
       ...typeScale.cardTitle,
       color: tokens.foreground,
     },
-    headerActions: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 20,
-    },
-    circleButton: {
-      flex: 1,
-      borderRadius: 999,
-      alignItems: "center",
-      justifyContent: "center",
-    },
     composerFill: {
       borderWidth: StyleSheet.hairlineWidth,
-      borderColor: tokens.glassStroke,
-      backgroundColor: tokens.glassFill,
+      borderColor: tokens.input,
+      backgroundColor: tokens.card,
     },
   });
 }

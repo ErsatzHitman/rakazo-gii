@@ -3,12 +3,15 @@ import {
   accessibilityLabel,
   buttonBorderShape,
   buttonStyle,
+  contentShape,
   controlSize,
+  frame,
   labelStyle,
+  shapes,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
-import { iosAtLeast } from "../../lib/native/native-controls";
+import { iosAtLeast, nativeTouchTarget } from "../../lib/native/native-controls";
 import type { ScrollToBottomButtonProps } from "./scroll-to-bottom-button-fallback";
 import { ScrollToBottomButtonFallback } from "./scroll-to-bottom-button-fallback";
 
@@ -27,6 +30,8 @@ export function ScrollToBottomButton(props: ScrollToBottomButtonProps) {
           buttonBorderShape("circle"),
           controlSize("large"),
           labelStyle("iconOnly"),
+          frame({ width: nativeTouchTarget, height: nativeTouchTarget }),
+          contentShape(shapes.circle()),
           tint(tokens.foreground),
           accessibilityLabel(props.accessibilityLabel),
         ]}

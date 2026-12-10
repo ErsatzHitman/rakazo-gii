@@ -428,9 +428,18 @@ export const MessageRow = memo(function MessageRow({
     hasLike,
     optimisticLike,
   ]);
-  const layout = messageRowLayout(message.blocks, { activityBotId, inGroup, columnWidth });
   const choosable = selecting && canSelectMessage(message);
   const selectionInset = choosable ? 30 : 0;
+  const layout = messageRowLayout(message.blocks, {
+    activityBotId,
+    inGroup,
+    columnWidth: columnWidth - selectionInset,
+    readingColumn:
+      message.role === "bot" &&
+      message.blocks.every(
+        (block) => block.kind === "text" || block.kind === "steps" || block.kind === "progress",
+      ),
+  });
   const RowContent = entrance ? Animated.View : View;
   return (
     <View
@@ -438,7 +447,7 @@ export const MessageRow = memo(function MessageRow({
       onLayout={onLayout}
       style={{
         backgroundColor: highlighted || selected ? tokens.muted : undefined,
-        marginTop: headerAdjacent ? 0 : 12,
+        marginTop: headerAdjacent ? 0 : 16,
         width: "100%",
       }}
     >
@@ -463,7 +472,7 @@ export const MessageRow = memo(function MessageRow({
         }}
       >
         {activityBotId ? (
-          <View style={{ paddingTop: 22 }}>
+          <View style={{ paddingTop: 4 }}>
             <BotAvatar
               color={activityColor ?? tokens.mutedForeground}
               avatarSet={activityAvatarSet}
@@ -529,7 +538,7 @@ export const MessageRow = memo(function MessageRow({
                 onChoiceDismissed={onChoiceDismissed}
                 onPreviewFile={actions.previewFile}
                 onPreviewImage={actions.previewImage}
-                imageStackMaxWidth={layout.menuMaxWidth - selectionInset}
+                imageStackMaxWidth={layout.menuMaxWidth}
                 peerExchange={peerExchange}
                 actionProps={actionProps}
                 doubleTapSurface={Boolean(likeMessage)}

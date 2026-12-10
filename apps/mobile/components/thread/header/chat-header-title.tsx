@@ -3,12 +3,11 @@ import type { SpaceBot } from "@rakazo/contracts";
 import { displayName as safeDisplayName } from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useSyncExternalStore } from "react";
-import { Pressable } from "react-native";
+import { Pressable, useWindowDimensions } from "react-native";
 import type { MobileBot } from "../../../lib/api/mobile-types";
 import { dimOnPress } from "../../../lib/appearance/press";
 import { useThemedStyles } from "../../../lib/native/native";
 import type { ChatTitleRoute } from "../../../lib/navigation/chat-settings-route";
-import { GlassSurface } from "../../native/glass-surface";
 import { ChatTitleAvatar } from "./chat-title-avatar";
 import { ChatTitleLabel } from "./chat-title-label";
 import { createThreadHeaderStyles } from "./thread-header-styles";
@@ -47,7 +46,7 @@ function subscribe(listener: () => void): () => void {
 }
 
 /**
- * The conversation's title capsule: the Chief of Staff's avatar (or the avatar's reserved place)
+ * The conversation header pairs the Chief of Staff's avatar (or the avatar's reserved place)
  * and name, opening its profile. The route renders it from the screen's first native header,
  * until the open conversation publishes its own data.
  */
@@ -55,6 +54,7 @@ export function ChatHeaderTitle({ routeKey }: { routeKey: string }) {
   const { t } = useLingui();
   const router = useRouter();
   const styles = useThemedStyles(createThreadHeaderStyles);
+  const { width } = useWindowDimensions();
   const title = useSyncExternalStore(subscribe, () => titles.get(routeKey));
   const label = safeDisplayName(title?.name, t`Chief of Staff`) || t`Chief of Staff`;
   const opens = title?.opens ?? null;
@@ -66,16 +66,15 @@ export function ChatHeaderTitle({ routeKey }: { routeKey: string }) {
       onPress={() => {
         if (opens) router.push(opens);
       }}
-      style={dimOnPress()}
+      accessibilityState={{ disabled: !opens }}
+      style={dimOnPress([styles.identity, { maxWidth: Math.min(width / 2, 280) }])}
     >
-      <GlassSurface style={styles.titleCapsule} fallbackStyle={styles.titleCapsuleFill}>
-        <ChatTitleAvatar
-          bot={title?.bot}
-          status={title?.status}
-          composing={title?.composing ?? false}
-        />
-        <ChatTitleLabel label={label} placeholder={!title?.name} style={styles.title} />
-      </GlassSurface>
+      <ChatTitleAvatar
+        bot={title?.bot}
+        status={title?.status}
+        composing={title?.composing ?? false}
+      />
+      <ChatTitleLabel label={label} placeholder={!title?.name} style={styles.title} />
     </Pressable>
   );
 }

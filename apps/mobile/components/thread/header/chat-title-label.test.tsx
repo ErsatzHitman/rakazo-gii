@@ -19,10 +19,10 @@ vi.mock("react-native-reanimated", () => ({
     }) =>
       createElement("b", { "data-fade": entering?.fade, "data-fade-out": exiting?.fade }, children),
   },
+  useReducedMotion: () => false,
   FadeIn: { duration: (fade: number) => ({ fade }) },
   FadeOut: { duration: (fade: number) => ({ fade }) },
 }));
-vi.mock("../../../lib/native/native-controls", () => ({ HEADER_TITLE_MAX_FONT_SCALE: 1.35 }));
 const platform = vi.hoisted(() => ({ OS: "ios" }));
 vi.mock("react-native", () => ({ Platform: platform }));
 
