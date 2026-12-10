@@ -6,6 +6,11 @@ import type { ComponentProps } from "react";
 import type { ColorValue } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 
+const decorative = {
+  accessibilityElementsHidden: true,
+  importantForAccessibility: "no-hide-descendants",
+} as const;
+
 export function NativeSymbol({
   ios,
   android,
@@ -32,10 +37,11 @@ export function NativeSymbol({
       weight={weight}
       resizeMode="scaleAspectFit"
       fallback={
+        // The glyph is a font character: a screen reader would read it into the row's name.
         typeof android === "string" ? (
-          <Ionicons name={android} size={size} color={tint} />
+          <Ionicons name={android} size={size} color={tint} {...decorative} />
         ) : (
-          <MaterialDesignIcons name={android.material} size={size} color={tint} />
+          <MaterialDesignIcons name={android.material} size={size} color={tint} {...decorative} />
         )
       }
     />
