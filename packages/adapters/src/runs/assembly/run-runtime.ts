@@ -342,6 +342,13 @@ export function createRunRuntime(
       })
     : undefined;
   const notesKey = officeNotesKey(env.encryptionKey);
+  const deploymentSecrets = [
+    env.deploymentModelKey ?? "",
+    localModelsApiKey() ?? "",
+    env.composioApiKey ?? "",
+    env.cursorApiKey ?? "",
+    process.env.TYPESAFE_API_KEY ?? "",
+  ].filter(Boolean);
   const executor = createRunExecutor({
     ...executorDeps,
     runtime,
@@ -352,13 +359,7 @@ export function createRunRuntime(
     mcpEvents: connectors.mcpEvents,
     userCloudAgents: connectors.userCloudAgents,
     listConnectedPlugins: (userId) => connectors.integrationSettings.listConnectedPlugins(userId),
-    secrets: [
-      env.deploymentModelKey ?? "",
-      localModelsApiKey() ?? "",
-      env.composioApiKey ?? "",
-      env.cursorApiKey ?? "",
-      process.env.TYPESAFE_API_KEY ?? "",
-    ].filter(Boolean),
+    secrets: deploymentSecrets,
     mcpAllowPrivateEndpoint: env.mcpAllowPrivateEndpoint,
     deploymentModelKey: env.deploymentModelKey,
     deploymentModelConfigured: env.deploymentModelConfigured,
@@ -403,6 +404,7 @@ export function createRunRuntime(
     runtime,
     notifications: deps.notifications instanceof ExpoPushProvider ? deps.notifications : undefined,
     secretStore: deps.secretStore,
+    secrets: deploymentSecrets,
     memoryProviders: deps.memoryProviders,
     deploymentModelKey: env.deploymentModelKey,
     deploymentModelConfigured: env.deploymentModelConfigured,

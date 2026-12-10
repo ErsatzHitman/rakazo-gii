@@ -173,7 +173,7 @@ describe("createBackgroundJobHandlers", () => {
     expect(teamChat.ambientJob).toHaveBeenCalledExactlyOnceWith("conversation-1");
   });
 
-  it("summarizes the requested thread log as the member who asked, with the executor's model resolver", async () => {
+  it("summarizes the requested thread log as the member who asked, with the executor's model resolver and the deployment's secrets", async () => {
     const prisma = { thread: owned() } as unknown as PrismaClient;
     const runtime = {} as unknown as AgentRuntime;
     const jobs = {} as unknown as JobPublisher & JobQueueOrder;
@@ -183,12 +183,13 @@ describe("createBackgroundJobHandlers", () => {
       prisma,
       runtime,
       jobs,
+      secrets: ["deployment-key"],
     } as unknown as Parameters<typeof createBackgroundJobHandlers>[0]);
 
     await handlers["optchat.summarize"]({ threadId: "thread-1", userId: "user-1" });
 
     expect(summarizeThreadLog).toHaveBeenCalledWith(
-      { prisma, runtime, jobs, resolveModel },
+      { prisma, runtime, jobs, resolveModel, secrets: ["deployment-key"] },
       "thread-1",
       { requesterId: "user-1" },
     );

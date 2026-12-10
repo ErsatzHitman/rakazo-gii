@@ -115,6 +115,8 @@ export function createBackgroundJobHandlers(deps: {
   workerId: string;
   runtime: AgentRuntime;
   secretStore: SecretStore;
+  /** The deployment's own secret values, kept out of what conversation summaries are built from. */
+  secrets?: readonly string[];
   memoryProviders: MemoryProviderResolver;
   deploymentModelKey?: string;
   deploymentModelConfigured?: boolean;
@@ -409,6 +411,7 @@ export function createBackgroundJobHandlers(deps: {
           runtime: deps.runtime,
           jobs: deps.jobs,
           resolveModel: deps.executor.resolveModel,
+          ...(deps.secrets?.length ? { secrets: deps.secrets } : {}),
         },
         payload.threadId,
         payload.userId ? { requesterId: payload.userId } : {},
