@@ -7,6 +7,7 @@ import {
   font,
   foregroundStyle,
   frame,
+  lineLimit,
   listRowBackground,
   listRowSeparator,
   listRowSpacing,
@@ -117,7 +118,12 @@ export function BoardList({
                       modifiers={[
                         font({ textStyle: "body", weight: "semibold" }),
                         multilineTextAlignment("leading"),
-                        foregroundStyle(tokens.foreground),
+                        lineLimit(2),
+                        foregroundStyle(
+                          ticket.status === "done" || ticket.status === "closed"
+                            ? tokens.mutedForeground
+                            : tokens.foreground,
+                        ),
                       ]}
                     >
                       {ticket.title}
@@ -126,6 +132,7 @@ export function BoardList({
                       modifiers={[
                         font({ textStyle: "footnote" }),
                         monospacedDigit(),
+                        lineLimit(1),
                         foregroundStyle(tokens.mutedForeground),
                       ]}
                     >

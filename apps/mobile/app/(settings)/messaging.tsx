@@ -176,13 +176,8 @@ export default function MessagingSettings() {
   // A joined group names its agent only once a second chat app is linked: the
   // same group can then hold two of the caller's memberships, one per agent.
   const agentByIdentity = new Map(status?.identities.map((i) => [i.id, i.botName]) ?? []);
-  const channelDetail = (channel: MessagingChannelMembership) =>
-    [
-      messagingProviderName(channel.provider),
-      agentByIdentity.size > 1 ? agentByIdentity.get(channel.identityId) : undefined,
-    ]
-      .filter(Boolean)
-      .join(", ");
+  const channelAgent = (channel: MessagingChannelMembership) =>
+    agentByIdentity.size > 1 ? agentByIdentity.get(channel.identityId) : undefined;
   const { invites, connectionRequests } = messagingRequests({ status, channels, connections });
   const inviteTitle = (channel: MessagingChannelMembership, named: string | undefined) => {
     const agent = named ?? t`Your bot`;
@@ -264,6 +259,7 @@ export default function MessagingSettings() {
       prominence={prominence}
       size="compact"
       fill={false}
+      style={styles.rowAction}
       disabled={busy || issuingLink}
       onPress={() => act(onPress)}
     />
@@ -292,6 +288,7 @@ export default function MessagingSettings() {
           prominence="secondary"
           size="compact"
           fill={false}
+          style={styles.rowAction}
           disabled={disabled || !only}
           onPress={() => only && startLink(row, provider, only.id)}
         />
@@ -373,7 +370,8 @@ export default function MessagingSettings() {
       key={identity.id}
       leading={appTile}
       title={messagingProviderName(identity.provider)}
-      detail={`${identity.address}, ${identity.botName}`}
+      detail={identity.address}
+      value={identity.botName}
       trailing={rowMenu(
         identity.provider,
         movable && bots.length > 1
@@ -487,12 +485,8 @@ export default function MessagingSettings() {
             key={installation.id}
             leading={appTile}
             title={messagingProviderName(installation.provider)}
-            detail={[
-              installation.workspaceName,
-              installation.botName ?? botName(installation.botId),
-            ]
-              .filter(Boolean)
-              .join(", ")}
+            detail={installation.workspaceName}
+            value={installation.botName ?? botName(installation.botId)}
             trailing={rowMenu(
               installation.provider,
               status?.providers.includes(installation.provider)
@@ -521,6 +515,7 @@ export default function MessagingSettings() {
                 prominence="secondary"
                 size="compact"
                 fill={false}
+                style={styles.rowAction}
                 disabled={busy || issuingLink}
                 onPress={installSlack}
               />
@@ -567,7 +562,8 @@ export default function MessagingSettings() {
             key={channel.id}
             leading={<RowTile symbol={{ ios: "person.2", android: "people-outline" }} />}
             title={channel.name ?? t`Group`}
-            detail={channelDetail(channel)}
+            detail={messagingProviderName(channel.provider)}
+            value={channelAgent(channel)}
             trailing={textAction(t`Leave`, (send) =>
               send("messaging/channels/leave", { membershipId: channel.id }),
             )}
@@ -661,12 +657,14 @@ function MessagingRowMenu({
           style={children ? styles.menuText : styles.menuButton}
         >
           {children ?? (
-            <NativeSymbol
-              ios="ellipsis"
-              android="ellipsis-horizontal"
-              size={22}
-              color={tokens.foreground}
-            />
+            <View style={styles.menuCircle}>
+              <NativeSymbol
+                ios="ellipsis"
+                android="ellipsis-horizontal"
+                size={20}
+                color={tokens.foreground}
+              />
+            </View>
           )}
         </View>
       </MenuView>
@@ -709,14 +707,23 @@ function createStyles() {
       ...shape.pill,
     },
     disabled: { opacity: 0.45 },
-    menuButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-    menuText: {
-      minHeight: 44,
-      minWidth: 44,
-      justifyContent: "center",
+    rowAction: { alignSelf: "center" },
+    menuButton: {
+      width: 44,
+      height: 44,
       alignItems: "center",
-      paddingHorizontal: 4,
+      justifyContent: "center",
+      marginEnd: -4,
     },
+    menuCircle: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: mobileTokens().secondary,
+    },
+    menuText: { minHeight: 44, minWidth: 44, justifyContent: "center", alignItems: "flex-end" },
     errorCard: {
       ...shape.card,
       backgroundColor: native.groupedCell,

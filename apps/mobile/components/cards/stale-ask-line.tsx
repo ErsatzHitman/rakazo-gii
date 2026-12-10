@@ -34,7 +34,14 @@ export function StaleAskLine({
       >
         {title}
       </Text>
-      <Text style={{ color: tokens.faintForeground, ...typeScale.caption }}>
+      <Text
+        style={{
+          flexShrink: 0,
+          marginStart: "auto",
+          color: tokens.faintForeground,
+          ...typeScale.caption,
+        }}
+      >
         {t`No longer active`}
       </Text>
       {detail ? (
@@ -48,10 +55,11 @@ export function StaleAskLine({
     </>
   );
   const row = {
+    alignSelf: "stretch",
     maxWidth,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 12,
     minHeight: 32,
   } as const;
   return (

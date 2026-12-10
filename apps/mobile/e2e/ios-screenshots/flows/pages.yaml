@@ -64,6 +64,6 @@ name: Pages
 - takeScreenshot: 06-pages-menu
 - openLink: "rakazo:///shared-pages"
 - extendedWaitUntil:
-    visible: "No pages shared with you yet."
+    visible: "No pages shared with you"
     timeout: 20000
 - takeScreenshot: 07-shared-pages

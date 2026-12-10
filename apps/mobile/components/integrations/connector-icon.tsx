@@ -31,7 +31,7 @@ export function ConnectorIcon({
   // A row tile keeps its logo to 60%, as an app icon does; small marks fill more of theirs.
   const art = size >= 40 ? Math.round(size * 0.6) : size - 8;
   const initial = (
-    <Text style={[styles.letter, { fontSize: Math.round(size * 0.4) }]}>
+    <Text style={[styles.letter, { fontSize: Math.round(size * 0.45) }]}>
       {(name.trim()[0] || "?").toUpperCase()}
     </Text>
   );
@@ -135,6 +135,6 @@ function createStyles() {
       overflow: "hidden",
     },
     onCanvas: { backgroundColor: native.groupedCell },
-    letter: { color: native.label, fontWeight: "600" },
+    letter: { color: native.secondaryLabel, fontWeight: "500" },
   });
 }

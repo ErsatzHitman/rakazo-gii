@@ -12,6 +12,7 @@ import {
   specialistToneColor,
 } from "../../lib/specialists/specialists";
 import { PressableScale } from "../ui/pressable-scale";
+import { RowTile } from "../ui/row-accessories";
 
 /** A specialist's role, task, and latest progress. */
 export function SpecialistRow({
@@ -32,22 +33,25 @@ export function SpecialistRow({
       onPress={() => onPress(specialist)}
       style={styles.row}
     >
-      <View style={[styles.top, stacked && styles.stacked]}>
-        <Text numberOfLines={2} style={styles.name}>
-          {specialist.name}
-        </Text>
-        <SpecialistState onCard status={specialist.status} />
+      <RowTile symbol={{ ios: "person.2", android: "people-outline" }} />
+      <View style={styles.body}>
+        <View style={[styles.top, stacked && styles.stacked]}>
+          <Text numberOfLines={2} style={styles.name}>
+            {specialist.name}
+          </Text>
+          <SpecialistState onCard status={specialist.status} />
+        </View>
+        {task ? (
+          <Text numberOfLines={2} style={styles.task}>
+            {task}
+          </Text>
+        ) : null}
+        {progress ? (
+          <Text numberOfLines={1} style={styles.progress}>
+            {progress}
+          </Text>
+        ) : null}
       </View>
-      {task ? (
-        <Text numberOfLines={2} style={styles.task}>
-          {task}
-        </Text>
-      ) : null}
-      {progress ? (
-        <Text numberOfLines={1} style={styles.progress}>
-          {progress}
-        </Text>
-      ) : null}
     </PressableScale>
   );
 }
@@ -84,15 +88,18 @@ function createStyles() {
       ...shape.row,
       ...shape.card,
       backgroundColor: mobileTokens().card,
-      paddingVertical: 16,
-      gap: 4,
+      flexDirection: "row",
+      alignItems: "flex-start",
+      paddingVertical: 14,
+      gap: 12,
       overflow: "hidden",
     },
+    body: { flex: 1, gap: 4 },
     top: { flexDirection: "row", alignItems: "center", gap: 12 },
     stacked: { flexDirection: "column", alignItems: "flex-start", gap: 4 },
     name: { flexGrow: 1, flexShrink: 1, color: native.label, ...typeScale.cardTitle },
     task: { color: native.secondaryLabel, ...typeScale.secondary },
-    progress: { color: native.secondaryLabel, ...typeScale.secondary },
+    progress: { color: native.tertiaryLabel, ...typeScale.label },
     state: {
       ...shape.pill,
       flexDirection: "row",

@@ -71,9 +71,14 @@ export default function SkillsScreen() {
   useScreenHeader({
     action: {
       label: t`From GitHub`,
-      icon: { ios: "arrow.down.circle", android: "download-outline" },
+      icon: importing
+        ? { ios: "xmark", android: "close-outline" }
+        : { ios: "arrow.down.circle", android: "download-outline" },
       prominence: "secondary",
-      onPress: () => setImporting((open) => !open),
+      onPress: () => {
+        if (importing) setGitUrl("");
+        setImporting(!importing);
+      },
     },
   });
 
@@ -82,6 +87,12 @@ export default function SkillsScreen() {
   const skillSets = installs.filter((install) => pluginSkillCount(install) > 0);
   const openSkills = (params: PluginParams) =>
     router.push({ pathname: "/plugin", params: { ...params, skillsOnly: "1" } });
+  const organizationTrailing = (
+    <View style={styles.trailingRow}>
+      <Text style={styles.added}>{t`Organization`}</Text>
+      <Chevron />
+    </View>
+  );
   function setParams(install: CapabilityInstall): PluginParams {
     return installedPluginParams(install, entries);
   }
@@ -139,7 +150,7 @@ export default function SkillsScreen() {
                   <NativeSymbol
                     ios="plus"
                     android="add"
-                    color={native.page}
+                    color={native.label}
                     size={iconSize.row}
                     weight="regular"
                   />
@@ -155,8 +166,8 @@ export default function SkillsScreen() {
                 onPress={() => router.push({ pathname: "/skill", params: { id: skill.id } })}
                 leading={<RowTile symbol={SKILL_SYMBOL} />}
                 title={skill.name}
-                detail={skill.organization ? t`Organization` : skill.description}
-                trailing={<Chevron />}
+                detail={skill.description}
+                trailing={skill.organization ? organizationTrailing : <Chevron />}
               />
             ))}
           </CatalogGroup>
@@ -180,12 +191,8 @@ export default function SkillsScreen() {
                   />
                 }
                 title={params.name}
-                detail={
-                  install.organization
-                    ? t`Organization`
-                    : t`${plural(count, { one: "# skill", other: "# skills" })}`
-                }
-                trailing={<Chevron />}
+                detail={t`${plural(count, { one: "# skill", other: "# skills" })}`}
+                trailing={install.organization ? organizationTrailing : <Chevron />}
               />
             );
           })}
@@ -279,13 +286,14 @@ function createStyles() {
     // Both states carry the ring's width so focusing does not move the field.
     inputIdle: { borderWidth: fieldFocusRing, borderColor: "transparent" },
     inputFocused: { borderWidth: fieldFocusRing, borderColor: native.label },
-    /** The ink tile marks the create row among the skills. */
+    /** Muted like the skills' tiles, so the plus alone marks the create row. */
     newTile: {
       ...shape.tile,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: native.label,
+      backgroundColor: native.fillPressed,
     },
+    trailingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     added: {
       ...typeScale.label,
       color: native.secondaryLabel,

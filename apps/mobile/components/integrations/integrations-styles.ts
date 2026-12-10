@@ -62,14 +62,14 @@ export function createIntegrationsStyles() {
       fontSize: typeScale.body.fontSize,
     },
     grow: { flex: 1, gap: 2, minWidth: 0 },
-    title: { color: native.label, ...typeScale.cardTitle },
+    title: { color: native.label, ...typeScale.body, fontWeight: fontWeight.medium },
     secondary: { color: native.secondaryLabel, ...typeScale.secondary },
     inlineLink: {
       color: native.label,
       ...typeScale.secondary,
       textDecorationLine: "underline",
     },
-    link: { color: native.label, ...typeScale.secondary, fontWeight: fontWeight.semibold },
+    link: { color: native.secondaryLabel, ...typeScale.secondary, fontWeight: fontWeight.medium },
     error: { color: tokens.destructive, ...typeScale.secondary },
     /** A failure and its Retry, beside the list it is about. */
     errorRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
@@ -152,6 +152,7 @@ export function createIntegrationsStyles() {
     addCustom: {
       ...shape.circle,
       ...glassFallbackStyle(tokens),
+      marginEnd: 4,
       alignItems: "center",
       justifyContent: "center",
     },

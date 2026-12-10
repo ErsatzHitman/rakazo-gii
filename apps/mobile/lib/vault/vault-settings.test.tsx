@@ -692,7 +692,7 @@ it("offers an archived bot that is still chosen, so it can be let go of", async 
   );
   await render();
   await act(async () => button("Edit", menu("netbird-key"))!.click());
-  expect(dialog().getAttribute("data-bots")).toBe("Ada,Old · Archived");
+  expect(dialog().getAttribute("data-bots")).toBe("Ada,Old (Archived)");
 });
 
 it("offers every bot of a shared Space, one another member made too", async () => {

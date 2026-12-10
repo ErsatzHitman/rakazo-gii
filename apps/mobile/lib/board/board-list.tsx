@@ -101,7 +101,7 @@ export function BoardList({
               <NativeSymbol
                 ios={TICKET_STATUS_SYMBOLS[section.status].ios}
                 android={TICKET_STATUS_SYMBOLS[section.status].android}
-                color={native.secondaryLabel}
+                color={native.tertiaryLabel}
                 size={16}
               />
               <Text style={styles.sectionLabel}>{ticketStatusLabel(section.status)}</Text>
@@ -131,11 +131,14 @@ function TicketCard({
   onPress,
   disabled,
   dimmed,
+  muted,
 }: {
   ticket: Ticket;
   onPress?: () => void;
   disabled?: boolean;
   dimmed?: boolean;
+  /** A finished ticket reads quieter than live work. */
+  muted?: boolean;
 }) {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
@@ -149,8 +152,12 @@ function TicketCard({
       style={[styles.card, dimmed && styles.dimmed]}
     >
       <View style={styles.ticketCopy}>
-        <Text style={styles.title}>{ticket.title}</Text>
-        <Text style={styles.ref}>{ticket.ref}</Text>
+        <Text numberOfLines={2} style={[styles.title, muted && styles.mutedTitle]}>
+          {ticket.title}
+        </Text>
+        <Text numberOfLines={1} style={styles.ref}>
+          {ticket.ref}
+        </Text>
       </View>
       <View
         accessibilityElementsHidden
@@ -159,8 +166,8 @@ function TicketCard({
       >
         <NativeSymbol
           ios="chevron.up.chevron.down"
-          android="swap-vertical-outline"
-          color={native.secondaryLabel}
+          android="chevron-expand"
+          color={native.tertiaryLabel}
           size={18}
         />
       </View>
@@ -186,11 +193,12 @@ function TicketMoveCard({
   const menu = useRef<MenuComponentRef>(null);
   // Android's menu host handles pointer input but is not itself accessible.
   const openMenu = Platform.OS === "android" ? () => menu.current?.show() : undefined;
+  const muted = ticket.status === "done" || ticket.status === "closed";
   // The menu stays off while a move saves, but the card keeps the width the menu's host gave it.
   if (moving) {
     return (
       <View style={{ width }}>
-        <TicketCard ticket={ticket} disabled dimmed={dimmed} />
+        <TicketCard ticket={ticket} disabled dimmed={dimmed} muted={muted} />
       </View>
     );
   }
@@ -207,7 +215,7 @@ function TicketMoveCard({
     >
       {/* Android MenuView measures its trigger at its intrinsic width. Pass the board's width. */}
       <View style={{ width }}>
-        <TicketCard ticket={ticket} onPress={openMenu} />
+        <TicketCard ticket={ticket} onPress={openMenu} muted={muted} />
       </View>
     </MenuView>
   );
@@ -229,7 +237,12 @@ function createStyles() {
       gap: 6,
       paddingHorizontal: inset,
     },
-    sectionLabel: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.label },
+    sectionLabel: {
+      flexShrink: 1,
+      color: native.label,
+      ...typeScale.secondary,
+      fontWeight: "600",
+    },
     sectionCount: {
       ...shape.pill,
       paddingHorizontal: 8,
@@ -249,12 +262,8 @@ function createStyles() {
     },
     ticketCopy: { flex: 1, gap: 4 },
     title: { color: native.label, ...typeScale.cardTitle },
-    moveMark: {
-      ...shape.circleCompact,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: native.fill,
-    },
+    mutedTitle: { color: native.secondaryLabel },
+    moveMark: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
     ref: { color: native.secondaryLabel, ...typeScale.caption, fontVariant: ["tabular-nums"] },
     dimmed: { opacity: 0.6 },
   });

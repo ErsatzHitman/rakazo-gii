@@ -6,6 +6,9 @@ import { shape } from "../../lib/appearance/shape";
 import { useThemedStyles } from "../../lib/native/native";
 import { PressableScale } from "../ui/pressable-scale";
 
+/** The page gutter the screen pads its content with; the chip row bleeds back out through it. */
+export const VAULT_GUTTER = 16;
+
 /**
  * The kind filter as content-sized chips in a row that scrolls sideways, for more kinds than a
  * segmented control fits without clipping a label.
@@ -26,6 +29,7 @@ export function VaultKindChips<T extends string>({
       accessibilityLabel={t`Kind`}
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={styles.scroll}
       contentContainerStyle={styles.row}
       keyboardShouldPersistTaps="handled"
     >
@@ -36,6 +40,7 @@ export function VaultKindChips<T extends string>({
             key={option.value}
             accessibilityRole="button"
             accessibilityState={{ selected }}
+            hitSlop={{ top: 4, bottom: 4 }}
             onPress={() => onChange(option.value)}
             style={[styles.chip, selected ? styles.selected : styles.idle]}
           >
@@ -53,7 +58,8 @@ function createStyles() {
   const tokens = mobileTokens();
   const label = { ...typeScale.caption, fontWeight: "600" } as const;
   return StyleSheet.create({
-    row: { gap: 8 },
+    scroll: { marginHorizontal: -VAULT_GUTTER },
+    row: { gap: 8, paddingHorizontal: VAULT_GUTTER },
     chip: {
       height: 36,
       paddingHorizontal: 14,

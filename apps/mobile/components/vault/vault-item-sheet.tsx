@@ -180,7 +180,7 @@ export function VaultItemSheet({
                     use.site ? siteHost(use.site) : "",
                   ]
                     .filter(Boolean)
-                    .join(" · ")}
+                    .join("\n")}
                   value={formatActivityRelativeTime(use.at)}
                 />
               ))}

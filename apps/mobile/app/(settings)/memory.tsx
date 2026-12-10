@@ -14,6 +14,7 @@ import {
   useLoadedLate,
 } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
+import { shape } from "../../lib/appearance/shape";
 import { formatActivityRelativeTime } from "../../lib/i18n/relative-time";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -62,7 +63,7 @@ export default function MemoryScreen() {
         ) : null}
         {notes?.length ? (
           <Reveal when={loadedLate}>
-            <SettingsGroup footer={error ?? undefined}>
+            <SettingsGroup footer={error ?? undefined} leadingWidth={shape.tile.width}>
               {notes.map((note) => (
                 <SettingsRow
                   key={note.id}

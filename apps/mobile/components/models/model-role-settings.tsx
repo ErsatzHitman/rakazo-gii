@@ -493,7 +493,7 @@ export function ModelRoleSettings({
           leading={
             ordered ? number(0) : <ModelTile mark={deployment ? markFor(deployment) : undefined} />
           }
-          title={deploymentName ?? defaultLabel}
+          title={deploymentName ? rowModelName(deploymentName) : defaultLabel}
           detail={deployment ? (included ?? namesFor(deployment).providerName) : undefined}
           chevron="right"
           disabled={locked}
@@ -551,7 +551,7 @@ export function ModelRoleSettings({
             key={modelRoleChoiceKey(choice)}
             accessibilityRole="button"
             leading={ordered ? number(index + offset) : <ModelTile mark={markFor(choice)} />}
-            title={name}
+            title={rowModelName(name)}
             detail={detail}
             disabled={locked}
             onPress={() => pick(index)}
@@ -614,6 +614,9 @@ export function ModelRoleSettings({
   );
 }
 
+/** The catalog prefixes some labels with their maker; the row's tile already shows it. */
+export const rowModelName = (label: string) => label.replace(/^[^:]{1,24}:\s+/, "");
+
 /**
  * A row with its options menu at the end. `leading` is a prop of this element, so the group
  * draws its separators at the row's text.
@@ -671,7 +674,7 @@ function RowMenuButton({
         ios="ellipsis"
         android="ellipsis-horizontal"
         color={tokens.mutedForeground}
-        size={20}
+        size={18}
       />
     </View>
   );
@@ -701,6 +704,8 @@ export function RowMenu({
   title: string;
   actions: MenuAction[];
   onAction: (id: string) => void;
+  /** Not rendered: a group reads it from this element to inset its separators at the row's text. */
+  leading?: ReactNode;
   children: ReactNode;
 }) {
   const colorScheme = useResolvedAppearance();
@@ -730,7 +735,13 @@ const rowMenuStyles = StyleSheet.create({
   row: { flexDirection: "row", alignItems: "center" },
   content: { flex: 1 },
   button: { borderRadius: 22, overflow: "hidden" },
-  buttonInner: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  buttonInner: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+    marginEnd: -4,
+  },
 });
 
 function createStyles() {

@@ -96,7 +96,9 @@ export default function WalletSettings() {
             {status.status === "disconnected" ? (
               <SettingsRow
                 accessibilityRole="button"
+                chevron="right"
                 disabled={pending}
+                leading={<RowIcon ios="wallet.pass" android="wallet-outline" />}
                 onPress={() => change.run("connect")}
                 title={t`Connect ${ph({ name: provider.name })}`}
               />
@@ -105,6 +107,7 @@ export default function WalletSettings() {
                 leading={<RowIcon ios="wallet.pass" android="wallet-outline" />}
                 title={provider.name}
                 value={status.status === "connecting" ? status.userCode : t`Connected`}
+                valueEmphasis={status.status === "connecting"}
               />
             )}
             {status.status === "connecting" ? (
@@ -124,6 +127,7 @@ export default function WalletSettings() {
               <SettingsRow
                 accessibilityRole="button"
                 disabled={pending}
+                leading={<RowIcon ios="xmark.circle" android="close-circle-outline" />}
                 onPress={disconnect}
                 title={t`Cancel`}
               />

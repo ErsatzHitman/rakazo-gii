@@ -97,9 +97,11 @@ export function ModelProviders({
               : []),
           { id: "disconnect", title: t`Disconnect`, attributes: { destructive: true } },
         ];
+        const leading = <ModelTile mark={modelMark({ provider: credential.provider })} />;
         return (
           <RowMenu
             key={credential.id}
+            leading={leading}
             title={name}
             actions={actions}
             onAction={(id) => act(credential, name, id)}
@@ -108,7 +110,7 @@ export function ModelProviders({
               accessibilityRole="button"
               title={name}
               detail={detail}
-              leading={<ModelTile mark={modelMark({ provider: credential.provider })} />}
+              leading={leading}
               chevron="right"
               onPress={() => onManage(credential)}
               accessibilityActions={actions.map((action) => ({

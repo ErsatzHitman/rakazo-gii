@@ -26,7 +26,7 @@ import { bestEffort } from "@rakazo/logging/best-effort";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AddCustomForm, AddCustomMenu } from "../../components/integrations/add-custom-integration";
 import { CatalogGroup } from "../../components/integrations/catalog-group";
 import {
@@ -68,6 +68,7 @@ import { useScreenQuery } from "../../lib/query/screen-query";
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
 export default function Integrations() {
   const sideInsets = useSideInsets();
+  const insets = useSafeAreaInsets();
   const router = useRouter();
   // A merged brand's plugin page sends people back here to manage the app's accounts.
   const { app: appToOpen } = useLocalSearchParams<{ app?: string }>();
@@ -358,32 +359,41 @@ export default function Integrations() {
     return isCatalogItemConnected(connections, item);
   }
 
-  function renderCatalogActions(item: ConnectionCatalogItem, label: string) {
+  function renderCatalogActions(
+    item: ConnectionCatalogItem,
+    label: string,
+    inConnectedSection: boolean,
+  ) {
     const key = catalogItemKey(item);
     const connected = itemConnected(item);
     const connecting = pending === key;
     if (connected) {
       const accounts = catalogItemAccounts(connections, item);
       if (item.connected || accounts.some((row) => row.status === "connected"))
-        return <ConnectionStatus state="connected" />;
+        // The Connected section's title already says it; only exceptions get a label there.
+        return inConnectedSection ? null : <ConnectionStatus state="connected" />;
       return <ConnectionStatus state="needs_sign_in" />;
     }
     return (
       <NativeActionButton
         accessibilityLabel={t`Connect ${ph({ name: label })}`}
         disabled={connecting}
-        fill={false}
         label={connecting ? t`Working…` : t`Connect`}
         onPress={() => (organizationName ? openDetail(item) : connect(item))}
-        prominence="secondary"
+        prominence="plain"
         size="compact"
+        variant="text"
         style={styles.rowAction}
       />
     );
   }
 
   /** A catalog app's row in a grouped card: its logo, its name, then Connect or how it stands. */
-  function renderCatalogTile(item: ConnectionCatalogItem, label: string) {
+  function renderCatalogTile(
+    item: ConnectionCatalogItem,
+    label: string,
+    inConnectedSection = false,
+  ) {
     const connected = itemConnected(item);
     const brandPlugin = pluginForApp.get(catalogItemKey(item));
     const body = (
@@ -407,7 +417,7 @@ export default function Integrations() {
             </Text>
           ) : null}
         </View>
-        {renderCatalogActions(item, label)}
+        {renderCatalogActions(item, label, inConnectedSection)}
         {connected ? <Chevron /> : null}
       </>
     );
@@ -496,12 +506,12 @@ export default function Integrations() {
           <Text style={styles.secondary}>{t`Added`}</Text>
         ) : (
           <NativeActionButton
-            fill={false}
             label={t`Connect`}
             accessibilityLabel={t`Connect ${ph({ name: preset.name })}`}
             onPress={() => startAdding({ id: preset.id, label: preset.name, kind: "mcp", preset })}
-            prominence="secondary"
+            prominence="plain"
             size="compact"
+            variant="text"
             style={styles.rowAction}
           />
         )}
@@ -550,10 +560,10 @@ export default function Integrations() {
     ) : null;
 
   return (
-    <SafeAreaView edges={["bottom"]} style={styles.screen}>
+    <View style={styles.screen}>
       <ScrollView
         style={sideInsets}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 48 }]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
@@ -574,7 +584,7 @@ export default function Integrations() {
             {!detailItem && !filtering ? (
               <ConnectedApps
                 connectedCatalog={connectedCatalog.map((item) =>
-                  renderCatalogTile(item, item.name),
+                  renderCatalogTile(item, item.name, true),
                 )}
                 connectorPlugins={connectorPlugins}
                 mcpServers={mcpServers}
@@ -734,6 +744,6 @@ export default function Integrations() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

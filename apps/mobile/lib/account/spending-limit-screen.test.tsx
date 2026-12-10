@@ -226,7 +226,7 @@ it("lists the payments that count under the limit", async () => {
   ]);
   await render();
   expect(button("shop.example.test").textContent).toBe(
-    "shop.example.test | $23.40 | Shopper · 2h ago",
+    "shop.example.test | $23.40 | Shopper\n2h ago",
   );
   expect(button("other.example.test").textContent).toBe("other.example.test | €5.00 | just now");
 });

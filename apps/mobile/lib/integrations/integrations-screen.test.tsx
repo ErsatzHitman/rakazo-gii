@@ -109,7 +109,7 @@ vi.mock("../../components/native/native-symbol", () => ({
 }));
 vi.mock("../../components/ui/row-accessories", () => ({ Chevron: () => null }));
 vi.mock("react-native-safe-area-context", () => ({
-  SafeAreaView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
 vi.mock("../../components/ui/menu-picker", () => ({
   MenuPicker: ({
@@ -354,7 +354,7 @@ const listed = () => queryClient.getQueryData(rpcQuery("connections/list").query
 /** A connected app's row, which opens it. */
 const appRow = (name = "Example app") =>
   [...container.querySelectorAll("button")].find(
-    (entry) => entry.textContent === `${name}Connected`,
+    (entry) => entry.textContent === name || entry.textContent === `${name}Connected`,
   );
 const button = (label: string) =>
   [...container.querySelectorAll("button")].find((entry) => entry.textContent === label);
@@ -374,7 +374,7 @@ it("keeps Search visible and shows rows on a cold load until the first success",
   await act(async () => catalog.resolve([item]));
   await settle();
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
-  expect(container.textContent).toContain("Example appConnected");
+  expect(container.textContent).toContain("ConnectedExample app");
 });
 it("leads from an app that is also a chat app here to messaging", async () => {
   state.rpc.mockImplementation((proc: string) =>
@@ -398,18 +398,18 @@ it("leads from an app that is also a chat app here to messaging", async () => {
 it("paints the cached list and Added state before replacing it in the background", async () => {
   cached([item], [account]);
   await render();
-  expect(container.textContent).toContain("Example appConnected");
+  expect(container.textContent).toContain("ConnectedExample app");
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
   await act(async () => catalog.resolve([{ ...item, name: "Refreshed app" }]));
   await settle();
-  expect(container.textContent).toContain("Refreshed appConnected");
+  expect(container.textContent).toContain("ConnectedRefreshed app");
 });
 it("keeps cached rows after a refresh failure and offers Retry", async () => {
   cached([item], [account]);
   await render();
   await act(async () => catalog.reject(new Error("Unavailable")));
   await settle();
-  expect(container.textContent).toContain("Example appConnected");
+  expect(container.textContent).toContain("ConnectedExample app");
   expect(button("Retry")).toBeDefined();
   state.rpc.mockImplementation((proc: string) =>
     Promise.resolve(
@@ -768,7 +768,7 @@ it("shows a completed connection before refreshing", async () => {
   await act(async () => button("Connect")?.click());
   await settle();
   expect(queryClient.getQueryData(rpcQuery("connections/catalog").queryKey)).toEqual([item]);
-  expect(container.textContent).toContain("Example appConnected");
+  expect(container.textContent).toContain("ConnectedExample app");
   expect(container.textContent).toContain("Could not load integrations");
   expect(container.textContent).not.toContain("Could not connect");
 });
@@ -1144,7 +1144,7 @@ it("lists a plugin connector under Connected, with its servers kept under the pl
   await settle();
   // An install from before parts could be chosen has both; its skills are listed in Skills.
   expect(container.querySelector('[data-testid="connected-apps"]')?.textContent).toBe(
-    "ConnectedExample appConnectedCCalcom1 connectorSign in",
+    "ConnectedExample appCCalcom1 connectorSign in",
   );
   expect(container.querySelector('[data-testid="connected-skills"]')).toBeNull();
   expect(container.querySelectorAll('[data-testid="registered-mcp-server"]')).toHaveLength(0);
@@ -1220,7 +1220,7 @@ it.each([
     await act(async () => catalog.resolve([item]));
     await settle();
     expect(container.querySelector('[data-testid="connected-apps"]')?.textContent).toBe(
-      `ConnectedExample appConnectedCCalcom1 connector${action}`,
+      `ConnectedExample appCCalcom1 connector${action}`,
     );
   },
 );
@@ -1764,7 +1764,7 @@ it("lists a connected app once, under Connected, until a search", async () => {
   cached([item, { ...item, slug: "other", name: "Other app", connected: false }], [account]);
   await render();
   const apps = container.querySelector('[data-testid="connected-apps"]');
-  expect(apps?.textContent).toBe("ConnectedExample appConnected");
+  expect(apps?.textContent).toBe("ConnectedExample app");
   expect(container.textContent?.match(/Example app/g)).toHaveLength(1);
   expect(button("Connect")).toBeDefined();
   await searchFor("example");

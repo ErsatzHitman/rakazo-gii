@@ -13,6 +13,7 @@ import type { ModelPickerRequest } from "../../lib/models/model-picker-selection
 import { queryClient, useSave } from "../../lib/query/query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
+import { rowModelName } from "./model-role-settings";
 import { ModelTile } from "./model-row-marks";
 
 const choiceKey = (choice: MediaModelChoice) =>
@@ -69,8 +70,8 @@ export function MediaModelSettings({
                 ? withConnectionName(shown.label, shown.connectionLabel)
                 : t`Choose a model`,
             }}
-            title={title}
-            detail={shown?.label ?? t`Choose a model`}
+            title={shown ? rowModelName(shown.label) : title}
+            detail={shown ? title : t`Choose a model`}
             leading={
               <ModelTile
                 glyph={{

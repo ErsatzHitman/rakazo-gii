@@ -91,7 +91,7 @@ export default function Routines() {
       ) : routines ? (
         <EmptyState
           symbol={{ ios: "clock.arrow.circlepath", android: "time-outline" }}
-          title={t`Ask this Bot in chat to set up a routine.`}
+          title={t`No routines yet`}
           action={{ label: t`New routine`, onPress: create }}
         />
       ) : error ? (

@@ -7,6 +7,7 @@ import { accountRpcQuery, queryClient, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
 import { SettingsSwitch } from "../settings/settings-group";
+import { RowIcon } from "../ui/row-accessories";
 
 /**
  * The row that lets the account use its own voice key for live calls, or null where it cannot
@@ -37,6 +38,7 @@ export function useLiveCallSwitch(enabled: boolean): ReactElement | null {
     <SettingsSwitch
       key="live-calls"
       label={t`Live voice calls`}
+      leading={<RowIcon ios="phone" android="call-outline" />}
       value={change.pending ? change.input === true : live.optedIn}
       disabled={change.pending}
       onChange={(next) => change.run(next)}

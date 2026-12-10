@@ -84,8 +84,8 @@ vi.mock("expo-router", () => ({
 }));
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({ children }: { children?: ReactNode }) => createElement("section", {}, children),
-  SettingsRow: ({ title, detail }: { title: string; detail?: string }) =>
-    createElement("p", {}, `${title} | ${detail ?? ""}`),
+  SettingsRow: ({ title, detail, value }: { title: string; detail?: string; value?: string }) =>
+    createElement("p", {}, `${title} | ${detail ?? ""}${value ? ` | ${value}` : ""}`),
 }));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
@@ -156,12 +156,12 @@ it("shows a share change made in the sheet once the sheet is dismissed", async (
   expect(host.pushed.at(-1)).toEqual({ pathname: "/page-share", params: { pageId: "p1" } });
   await rpc("pages/setVisibility", { pageId: "p1", visibility: "link" });
   await act(async () => host.focus?.());
-  expect(rows(container)).toEqual(["Plan | Shared · now"]);
+  expect(rows(container)).toEqual(["Plan | now | Shared"]);
   expect(actions("Plan")).toContain("copy");
 
   await rpc("pages/setVisibility", { pageId: "p1", visibility: "people" });
   await act(async () => host.focus?.());
-  expect(rows(container)).toEqual(["Plan | Specific people · now"]);
+  expect(rows(container)).toEqual(["Plan | now | Specific people"]);
   expect(actions("Plan")).not.toContain("copy");
 
   // And private again.

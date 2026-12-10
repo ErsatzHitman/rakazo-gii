@@ -7,6 +7,7 @@ import { RowTile } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
+import { shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { rpcQuery } from "../../lib/query/query";
@@ -59,8 +60,10 @@ export default function SpecialistProfilesScreen() {
             title={t`No specialists yet`}
           />
         ) : null}
-        <SettingsGroup>{active.map((profile) => row(profile))}</SettingsGroup>
-        <SettingsGroup label={t`Retired`}>
+        <SettingsGroup leadingWidth={shape.tile.width}>
+          {active.map((profile) => row(profile))}
+        </SettingsGroup>
+        <SettingsGroup label={t`Retired`} leadingWidth={shape.tile.width}>
           {retired.map((profile) => row(profile, true))}
         </SettingsGroup>
       </ScrollView>
@@ -71,6 +74,6 @@ export default function SpecialistProfilesScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 28 },
   });
 }

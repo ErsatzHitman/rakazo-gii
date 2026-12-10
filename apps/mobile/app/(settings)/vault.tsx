@@ -51,7 +51,7 @@ import {
 import { useIdentityConfirmation } from "../../components/vault/confirm-identity";
 import { VaultItemEditor } from "../../components/vault/vault-item-editor";
 import { VaultItemSheet } from "../../components/vault/vault-item-sheet";
-import { VaultKindChips } from "../../components/vault/vault-kind-chips";
+import { VAULT_GUTTER, VaultKindChips } from "../../components/vault/vault-kind-chips";
 import { VaultNewMenu } from "../../components/vault/vault-new-menu";
 import { VaultTile } from "../../components/vault/vault-tile";
 import type { MobileBot } from "../../lib/api/mobile-types";
@@ -205,7 +205,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
       .then(([list, navigation, overrides, archived]) => {
         if (!current) return;
         setPicker({
-          bots: vaultBotChoices(list, archived, chosen, (name) => `${name} · ${t`Archived`}`),
+          bots: vaultBotChoices(list, archived, chosen, (name) => t`${ph({ name })} (Archived)`),
           spaces: navigation?.spaces.length ?? 1,
           ownVault: Boolean(overrides?.includes("credentials")),
         });
@@ -501,7 +501,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
             {items && items.length === 0 ? (
               <EmptyState
                 symbol={{ ios: "key", android: "key-outline" }}
-                title={t`Nothing saved yet.`}
+                title={t`Nothing saved yet`}
                 inline
               />
             ) : null}
@@ -625,7 +625,7 @@ function createStyles() {
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: {
       width: "100%",
-      paddingHorizontal: 16,
+      paddingHorizontal: VAULT_GUTTER,
       paddingTop: 8,
       paddingBottom: 40,
       gap: 24,

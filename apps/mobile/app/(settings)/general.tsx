@@ -76,21 +76,47 @@ import { createSettingsPageStyles } from "../../lib/settings/settings-page-style
 
 let hapticsSaveVersion = 0;
 
-/** A title with its segmented control below it, as one row of a settings card. */
-function SegmentedRow({ title, children }: { title: string; children: ReactNode }) {
+/** A title with its segmented control: on one line, or stacked at large text sizes. */
+function SegmentedRow({
+  title,
+  controlWidth,
+  children,
+}: {
+  title: string;
+  controlWidth: number;
+  children: ReactNode;
+}) {
   const styles = useThemedStyles(createSegmentedRowStyles);
+  const stacked = useStackedSettings();
+  if (stacked) {
+    return (
+      <View style={styles.stackedRow}>
+        <Text style={styles.title}>{title}</Text>
+        {children}
+      </View>
+    );
+  }
   return (
     <View style={styles.row}>
-      <Text style={styles.title}>{title}</Text>
-      {children}
+      <Text style={[styles.title, styles.rowTitle]}>{title}</Text>
+      <View style={[styles.control, { minWidth: controlWidth }]}>{children}</View>
     </View>
   );
 }
 
 function createSegmentedRowStyles() {
   return StyleSheet.create({
-    row: { ...shape.row, paddingVertical: 12, gap: 10, justifyContent: "center" },
+    row: {
+      ...shape.row,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    stackedRow: { ...shape.row, paddingVertical: 12, gap: 10, justifyContent: "center" },
     title: { color: native.label, ...typeScale.body },
+    rowTitle: { flexShrink: 1 },
+    control: { flexShrink: 0 },
   });
 }
 
@@ -267,7 +293,7 @@ export default function General() {
         contentInsetAdjustmentBehavior="automatic"
       >
         <SettingsGroup>
-          <SegmentedRow title={t`Appearance`}>
+          <SegmentedRow title={t`Appearance`} controlWidth={200}>
             <NativeSegmentedControl
               accessibilityLabel={t`Appearance`}
               onChange={(value) => void setAppearancePreference(value)}
@@ -280,7 +306,7 @@ export default function General() {
             />
           </SegmentedRow>
           {me ? (
-            <SegmentedRow title={t`Bot style`}>
+            <SegmentedRow title={t`Bot style`} controlWidth={170}>
               <NativeSegmentedControl
                 accessibilityLabel={t`Bot style`}
                 disabled={botStyle.pending}
@@ -329,60 +355,55 @@ export default function General() {
         </SettingsGroup>
 
         {Platform.OS === "android" ? (
-          <>
-            <View>
-              <SettingsGroup accessibilityLabel={t`Notifications`} label={t`Notifications`}>
-                {notificationPermission === "denied" ? (
-                  <SettingsRow
-                    accessibilityRole="button"
-                    chevron="right"
-                    detail={t`Blocked in Android settings`}
-                    leading={<RowIcon ios="bell.slash" android="notifications-off-outline" />}
-                    onPress={() => void openLiveNotificationSettings()}
-                    title={t`Allow notifications`}
-                  />
-                ) : null}
-                <SettingsSwitch
-                  label={t`Live working status`}
-                  leading={<RowIcon ios="dot.radiowaves.left.and.right" android="pulse-outline" />}
-                  value={notifications.liveConnection}
-                  disabled={!notificationsReady}
-                  onChange={(liveConnection) =>
-                    void updateNotifications({ ...notifications, liveConnection })
-                  }
+          <View>
+            <SettingsGroup accessibilityLabel={t`Notifications`} label={t`Notifications`}>
+              {notificationPermission === "denied" ? (
+                <SettingsRow
+                  accessibilityRole="button"
+                  chevron="right"
+                  detail={t`Blocked in Android settings`}
+                  leading={<RowIcon ios="bell.slash" android="notifications-off-outline" />}
+                  onPress={() => void openLiveNotificationSettings()}
+                  title={t`Allow notifications`}
                 />
-                <SettingsSwitch
-                  label={t`Agent messages`}
-                  leading={<RowIcon ios="bubble.left" android="chatbubble-outline" />}
-                  detail={t`Replies and completed work`}
-                  value={notifications.messages}
-                  disabled={!notificationsReady}
-                  onChange={(messages) => void updateNotifications({ ...notifications, messages })}
-                />
-                <SettingsSwitch
-                  label={t`Scheduled tasks`}
-                  leading={<RowIcon ios="clock" android="time-outline" />}
-                  value={notifications.scheduledTasks}
-                  disabled={!notificationsReady}
-                  onChange={(scheduledTasks) =>
-                    void updateNotifications({ ...notifications, scheduledTasks })
-                  }
-                />
-                <SettingsSwitch
-                  label={t`Needs attention`}
-                  leading={<RowIcon ios="exclamationmark.bubble" android="alert-circle-outline" />}
-                  detail={t`Questions, approvals, takeover`}
-                  value={notifications.needsAttention}
-                  disabled={!notificationsReady}
-                  onChange={(needsAttention) =>
-                    void updateNotifications({ ...notifications, needsAttention })
-                  }
-                />
-                {soundSwitch}
-              </SettingsGroup>
-              {notificationError ? <Text style={styles.error}>{notificationError}</Text> : null}
-            </View>
-            <SettingsGroup>
+              ) : null}
+              <SettingsSwitch
+                label={t`Live working status`}
+                leading={<RowIcon ios="dot.radiowaves.left.and.right" android="pulse-outline" />}
+                value={notifications.liveConnection}
+                disabled={!notificationsReady}
+                onChange={(liveConnection) =>
+                  void updateNotifications({ ...notifications, liveConnection })
+                }
+              />
+              <SettingsSwitch
+                label={t`Agent messages`}
+                leading={<RowIcon ios="bubble.left" android="chatbubble-outline" />}
+                detail={t`Replies and completed work`}
+                value={notifications.messages}
+                disabled={!notificationsReady}
+                onChange={(messages) => void updateNotifications({ ...notifications, messages })}
+              />
+              <SettingsSwitch
+                label={t`Scheduled tasks`}
+                leading={<RowIcon ios="clock" android="time-outline" />}
+                value={notifications.scheduledTasks}
+                disabled={!notificationsReady}
+                onChange={(scheduledTasks) =>
+                  void updateNotifications({ ...notifications, scheduledTasks })
+                }
+              />
+              <SettingsSwitch
+                label={t`Needs attention`}
+                leading={<RowIcon ios="exclamationmark.bubble" android="alert-circle-outline" />}
+                detail={t`Questions, approvals, takeover`}
+                value={notifications.needsAttention}
+                disabled={!notificationsReady}
+                onChange={(needsAttention) =>
+                  void updateNotifications({ ...notifications, needsAttention })
+                }
+              />
+              {soundSwitch}
               {hasLiveUpdateSettings() ? (
                 <SettingsRow
                   accessibilityRole="button"
@@ -400,7 +421,8 @@ export default function General() {
                 title={t`Notification settings`}
               />
             </SettingsGroup>
-          </>
+            {notificationError ? <Text style={styles.error}>{notificationError}</Text> : null}
+          </View>
         ) : soundSwitch ? (
           <SettingsGroup accessibilityLabel={t`Notifications`} label={t`Notifications`}>
             {soundSwitch}

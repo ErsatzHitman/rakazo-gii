@@ -52,7 +52,7 @@ const glyphs: Record<DrawerDestinationId, Glyph> = {
 const FOOTER_HEIGHT = shape.circle.height + 24;
 
 /** The drawer's outer margin: identity, switcher and rows all sit in the same band. */
-const OUTER_MARGIN = 8;
+const OUTER_MARGIN = 12;
 
 /**
  * What the navigation drawer holds: who is signed in, where the conversation is
@@ -272,8 +272,13 @@ function Switcher({ menu }: { menu: ConversationMenu }) {
             {menu.title}
           </Text>
           {menu.detail.map((detail, index) => (
-            <Text key={`${index}:${detail}`} numberOfLines={1} style={styles.detail}>
-              {detail}
+            <Text
+              key={`${index}:${detail}`}
+              numberOfLines={1}
+              ellipsizeMode="middle"
+              style={styles.detail}
+            >
+              {detail.replace(/^https?:\/\//, "")}
             </Text>
           ))}
         </View>
@@ -334,10 +339,10 @@ function createDrawerStyles() {
       minHeight: shape.field.minHeight,
       paddingHorizontal: 12,
       paddingVertical: 8,
-      ...shape.card,
-      ...borderlessGlass(tokens),
+      borderRadius: 24,
+      borderCurve: "continuous",
     },
-    switcherTitle: { ...typeScale.cardTitle, color: tokens.sidebarForeground },
+    switcherTitle: { ...typeScale.body, color: tokens.sidebarForeground },
     destinations: { marginTop: 20, paddingHorizontal: OUTER_MARGIN, gap: 4 },
     row: {
       flexDirection: "row",
@@ -359,7 +364,7 @@ function createDrawerStyles() {
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
-      paddingHorizontal: 16,
+      paddingHorizontal: OUTER_MARGIN,
       paddingTop: 12,
       backgroundColor: tokens.sidebar,
     },

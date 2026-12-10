@@ -13,6 +13,8 @@ vi.mock(
   () => import("../../components/ui/screen-state.test-support"),
 );
 
+vi.mock("../../components/ui/row-accessories", () => ({ RowTile: () => null }));
+
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   push: vi.fn(),

@@ -39,7 +39,6 @@ import { MenuPicker } from "../../components/ui/menu-picker";
 import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
-import { mobileTokens } from "../../lib/appearance/appearance";
 import {
   loadCallAutoLanguage,
   saveCallAutoLanguage,
@@ -648,11 +647,27 @@ export default function VoiceSettings() {
   const connectionForm = managesConnection && !linked && showKeyForm;
   const liveCallSwitch = useLiveCallSwitch(deviceSettings);
   const callSwitches = [
-    { label: t`Call sounds`, value: callSounds, change: toggleCallSounds },
-    { label: t`Waiting sound`, value: waitSound, change: toggleWaitSound },
-    { label: t`Call greeting`, value: callGreeting, change: toggleCallGreeting },
+    {
+      label: t`Call sounds`,
+      icon: <RowIcon ios="bell" android="notifications-outline" />,
+      value: callSounds,
+      change: toggleCallSounds,
+    },
+    {
+      label: t`Waiting sound`,
+      icon: <RowIcon ios="hourglass" android="hourglass-outline" />,
+      value: waitSound,
+      change: toggleWaitSound,
+    },
+    {
+      label: t`Call greeting`,
+      icon: <RowIcon ios="hand.wave" android="hand-left-outline" />,
+      value: callGreeting,
+      change: toggleCallGreeting,
+    },
     {
       label: t`Detect call language automatically`,
+      icon: <RowIcon ios="character.bubble" android="language-outline" />,
       value: autoLanguage,
       change: (next: boolean) => saveCallPref(next, setAutoLanguage, saveCallAutoLanguage),
     },
@@ -666,7 +681,7 @@ export default function VoiceSettings() {
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
-        {loading || !deviceVoiceReady ? <LoadingState inline style={styles.loading} /> : null}
+        {loading && !providerChoices.length ? <LoadingState inline style={styles.loading} /> : null}
         {failure && !status ? (
           <ErrorState
             message={failure}
@@ -678,9 +693,9 @@ export default function VoiceSettings() {
             inline
           />
         ) : shownError ? (
-          <Text accessibilityRole="alert" style={styles.error}>
-            {shownError}
-          </Text>
+          <SettingsGroup>
+            <SettingsRow accessibilityRole="alert" title={shownError} destructive />
+          </SettingsGroup>
         ) : null}
         {providerChoices.length ? (
           // What speaks, then how it sounds: the choices people change most, in one card.
@@ -937,10 +952,11 @@ export default function VoiceSettings() {
         {deviceSettings ? (
           <SettingsGroup label={t`Calls`}>
             {liveCallSwitch}
-            {callSwitches.map(({ label, value, change }) => (
+            {callSwitches.map(({ label, icon, value, change }) => (
               <SettingsSwitch
                 key={label}
                 label={label}
+                leading={icon}
                 value={value === true}
                 disabled={value === null}
                 onChange={(next) => void change(next)}
@@ -965,12 +981,10 @@ function LabeledField({ label, children }: { label: string; children: ReactNode 
 }
 
 function createStyles() {
-  const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 16 },
     loading: { minHeight: 44, paddingVertical: 0, justifyContent: "center" },
-    error: { color: tokens.destructive, ...typeScale.secondary, paddingHorizontal: 16 },
     section: { gap: 12 },
     field: { gap: 8 },
     fieldLabel: { color: native.secondaryLabel, ...typeScale.label, paddingStart: 16 },

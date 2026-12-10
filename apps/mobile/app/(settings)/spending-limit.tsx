@@ -182,6 +182,7 @@ export default function SpendingLimitSettings() {
                   ? formatMinorAmount(limit.amount, limit.currency, dateLocaleForUi(locale))
                   : t`None`
               }
+              valueEmphasis={Boolean(limit)}
             />
             {limit
               ? chooser(t`Currency`, limit.currency, currencies, (key) =>
@@ -216,7 +217,7 @@ export default function SpendingLimitSettings() {
                 leading={<RowIcon ios="globe" android="globe-outline" />}
                 detail={[payment.botName, formatActivityRelativeTime(payment.createdAt)]
                   .filter(Boolean)
-                  .join(" · ")}
+                  .join("\n")}
                 title={payment.site}
                 valueEmphasis
                 value={formatMinorAmount(payment.amount, payment.currency, dateLocaleForUi(locale))}

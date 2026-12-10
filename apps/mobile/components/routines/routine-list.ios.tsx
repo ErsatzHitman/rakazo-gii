@@ -40,8 +40,6 @@ import { routineRowDetail, routineRowLabel } from "../../lib/routines/routine";
 import { NativeInsetList, useInsetListEdges } from "../native/native-inset-list";
 import type { RoutineListProps } from "./routine-list";
 
-const PAUSED_OPACITY = 0.45;
-
 /**
  * A SwiftUI inset list, for the system switch and swipe to delete. Spacing the rows apart makes
  * each routine its own card, as on Android.
@@ -81,16 +79,14 @@ export function RoutineList({
               >
                 <HStack
                   spacing={12}
-                  modifiers={[
-                    padding({ horizontal: 16, vertical: 12 }),
-                    frame({ minHeight: 56 }),
-                    opacity(routine.active ? 1 : PAUSED_OPACITY),
-                  ]}
+                  modifiers={[padding({ horizontal: 16, vertical: 12 }), frame({ minHeight: 56 })]}
                 >
                   <ZStack
                     modifiers={[
                       frame({ width: 40, height: 40 }),
                       background(tokens.glassFill, shapes.roundedRectangle({ cornerRadius: 12 })),
+                      // A paused routine quiets only its mark; the name and switch stay full.
+                      opacity(routine.active ? 1 : 0.5),
                     ]}
                   >
                     <Image

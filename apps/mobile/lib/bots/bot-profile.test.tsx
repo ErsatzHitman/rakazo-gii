@@ -770,7 +770,7 @@ describe("routines screen", () => {
 
     expect(rowTexts()).toEqual([
       "Morning digestEvery day at 7:30 AM",
-      "Weekly reportEvery 2 hours at :43, Paused",
+      "Weekly reportEvery 2 hours at :43",
     ]);
     expect(rowFor("Morning digest, On")).toBeTruthy();
     expect(rowFor("Weekly report, Off")).toBeTruthy();
@@ -805,7 +805,7 @@ describe("routines screen", () => {
 
     await act(async () => load.resolve([]));
     expect(spinner()).toBeNull();
-    expect(container.textContent).toBe("Ask this Bot in chat to set up a routine.New routine");
+    expect(container.textContent).toBe("No routines yetNew routine");
     button("New routine").click();
     expect(push).toHaveBeenCalledWith({
       pathname: "/routine",
@@ -871,14 +871,14 @@ describe("routines screen", () => {
     await act(async () => switchFor("Morning digest")!.click());
     expect(switchFor("Morning digest")!.checked).toBe(false);
     expect(rowTexts()).toEqual([
-      "Morning digestEvery day at 7:30 AM, Paused",
-      "Weekly reportEvery 2 hours at :43, Paused",
+      "Morning digestEvery day at 7:30 AM",
+      "Weekly reportEvery 2 hours at :43",
     ]);
     expect(updateRoutine).toHaveBeenCalledExactlyOnceWith({ routineId: "r1", active: false });
 
     // Pausing clears the next run; the row still stays first.
     await act(async () => save.resolve({ ...digest(), active: false, nextRunAt: null }));
-    expect(rowTexts()[0]).toBe("Morning digestEvery day at 7:30 AM, Paused");
+    expect(rowTexts()[0]).toBe("Morning digestEvery day at 7:30 AM");
     expect(alert).not.toHaveBeenCalled();
 
     act(() => root.unmount());
@@ -964,7 +964,7 @@ describe("routines screen", () => {
     expect(switchFor("Weekly report")!.checked).toBe(false);
     expect(rowTexts()).toEqual([
       "Morning digestEvery day at 7:30 AM",
-      "Weekly reportEvery 2 hours at :43, Paused",
+      "Weekly reportEvery 2 hours at :43",
     ]);
     expect(alert).toHaveBeenCalledExactlyOnceWith(
       "Could not update routine",

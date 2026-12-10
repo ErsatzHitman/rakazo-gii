@@ -17,7 +17,7 @@ export function ReplyActions({
   const tokens = useMobileTokens();
   const color = tokens.mutedForeground;
   return (
-    <View style={{ flexDirection: "row", gap: 4, marginTop: 8, marginStart: -8 }}>
+    <View style={{ flexDirection: "row", gap: 8, marginTop: 8, marginStart: -9 }}>
       {onCopy ? (
         <Pressable
           accessibilityRole="button"
@@ -35,7 +35,7 @@ export function ReplyActions({
           <NativeSymbol
             ios="doc.on.doc"
             android="copy-outline"
-            size={20}
+            size={18}
             color={color}
             weight="regular"
           />
@@ -59,7 +59,7 @@ export function ReplyActions({
           <NativeSymbol
             ios={liked ? "hand.thumbsup.fill" : "hand.thumbsup"}
             android={liked ? "thumbs-up" : "thumbs-up-outline"}
-            size={20}
+            size={18}
             color={liked ? tokens.foreground : color}
             weight="regular"
           />

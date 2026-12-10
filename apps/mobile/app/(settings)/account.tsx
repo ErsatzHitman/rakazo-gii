@@ -279,7 +279,7 @@ export default function Account() {
     {
       title: t`Memory`,
       href: "/memory",
-      icon: { ios: "brain", android: { material: "brain" } },
+      icon: { ios: "brain", android: "bulb-outline" },
     },
     ...(messagingEnabled
       ? [
@@ -362,15 +362,17 @@ export default function Account() {
 
         {usageFocused ? (
           <>
-            {usageCard}
+            <View style={styles.topCluster}>
+              {usageCard}
+              {identity}
+            </View>
             {usageModels}
-            {identity}
           </>
         ) : (
-          <>
+          <View style={styles.topCluster}>
             {identity}
             {usageCard}
-          </>
+          </View>
         )}
 
         <SettingsGroup>{preferences.map(settingsLink)}</SettingsGroup>
@@ -596,15 +598,15 @@ function createAccountStyles() {
     title: {
       ...typeScale.display,
       color: native.label,
-      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingHorizontal: 0,
       marginBottom: -4,
     },
+    topCluster: { gap: 12 },
     usageCard: {
       ...shape.card,
       backgroundColor: native.groupedCell,
       paddingHorizontal: shape.row.paddingHorizontal,
-      paddingVertical: 16,
-      minHeight: 88,
+      paddingVertical: 14,
       justifyContent: "center",
       gap: 16,
     },

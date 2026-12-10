@@ -43,7 +43,7 @@ const { element } = vi.hoisted(() => ({
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
-vi.mock("../../components/ui/row-accessories", () => ({ RowIcon: () => null }));
+vi.mock("../../components/ui/row-accessories", () => ({ RowTile: () => null }));
 vi.mock("../native/native", () => ({
   native: {},
   useResolvedAppearance: () => "light",

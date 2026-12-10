@@ -7,6 +7,7 @@ import { SettingsGroup, SettingsRow } from "../components/settings/settings-grou
 import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, Reveal, SkeletonList, useLoadedLate } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { shape } from "../lib/appearance/shape";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { usePageReviewSignals } from "../lib/pages/page-review-reads";
@@ -48,7 +49,7 @@ export default function SharedPagesScreen() {
     return (
       <EmptyState
         symbol={{ ios: "doc.text", android: "document-text-outline" }}
-        title={t`No pages shared with you yet.`}
+        title={t`No pages shared with you`}
       />
     );
   }
@@ -56,7 +57,7 @@ export default function SharedPagesScreen() {
     <Reveal when={loadedLate} style={styles.screen}>
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
         {items.length ? (
-          <SettingsGroup>
+          <SettingsGroup leadingWidth={shape.tile.width}>
             {items.map(({ id, title }) => (
               <SettingsRow
                 key={id}
