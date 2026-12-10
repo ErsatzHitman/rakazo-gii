@@ -108,6 +108,18 @@ export async function getModelRole(
   target: ModelRoleTarget,
   role: StoredRole,
 ): Promise<ModelRoleSettings> {
+  const saved = await storedModelRole(prisma, target, role);
+  return {
+    primary: saved.primary?.creditOfferingId ? null : saved.primary,
+    backups: saved.backups.filter((choice) => !choice.creditOfferingId),
+  };
+}
+
+async function storedModelRole(
+  prisma: RoleClient,
+  target: ModelRoleTarget,
+  role: StoredRole,
+): Promise<ModelRoleSettings> {
   const { table, owner } = roleRows(prisma, target);
   const rows = await table.findMany({
     where: { ...owner, role },
@@ -132,7 +144,9 @@ export async function listModelRoleChoices(
     orderBy: [{ role: "asc" }, { position: "asc" }],
     select: storedChoice,
   });
-  return rows.map((row) => ({ ...roleChoice(row), role: row.role, position: row.position }));
+  return rows
+    .filter((row) => !row.creditOfferingId)
+    .map((row) => ({ ...roleChoice(row), role: row.role, position: row.position }));
 }
 
 /**
@@ -202,7 +216,7 @@ export async function writeModelRole(
   patch: Partial<ModelRoleSettings>,
 ): Promise<ModelRoleSettings> {
   const { table, owner } = roleRows(tx, target);
-  const current = await getModelRole(tx, target, role);
+  const current = await storedModelRole(tx, target, role);
   const saved = [...(current.primary ? [current.primary] : []), ...current.backups];
   // The same row first, then the same model on another connection.
   const savedThinking = (choice: ModelRoleChoice) =>

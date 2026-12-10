@@ -28,7 +28,7 @@ DATABASE_URL=postgres://USER:PASSWORD@127.0.0.1:5432/postgres pnpm ios:screensho
 Run some sections only:
 
 ```sh
-pnpm ios:screenshots -- --section settings --section billing
+pnpm ios:screenshots -- --section settings --section spending
 ```
 
 Add `--publish` to a full run to upload the gallery page and its screenshots to the

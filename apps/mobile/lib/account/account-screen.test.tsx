@@ -61,7 +61,6 @@ const { element, account } = vi.hoisted(() => ({
     rules: [] as { id: string }[],
     messaging: { enabled: true },
     plans: [] as unknown[],
-    billing: {} as Record<string, unknown>,
   },
 }));
 
@@ -283,9 +282,7 @@ vi.mock("../api/api", async (importOriginal) => ({
             ? account.messaging
             : method === "usage/limits"
               ? account.plans
-              : method === "billing/status"
-                ? account.billing
-                : {},
+              : {},
   ),
   selectedSpaceId: () => "space-1",
   captureApiRequestContext: async (spaceId: string | null = "space-1") => ({
@@ -310,11 +307,6 @@ vi.mock("../api/session", async (importOriginal) => ({
 vi.mock("../platform/app-version", () => ({
   formatUpdateLabel: () => "",
   getAppVersionInfo: () => ({ version: "1.0.0", build: "1" }),
-}));
-const storeReview = vi.hoisted(() => ({ url: null as string | null, open: vi.fn() }));
-vi.mock("../platform/store-review", () => ({
-  openWriteReview: storeReview.open,
-  writeReviewUrl: () => storeReview.url,
 }));
 const storeUpdate = vi.hoisted(() => ({ available: false, open: vi.fn() }));
 vi.mock("../platform/store-update", () => ({
@@ -435,10 +427,8 @@ beforeEach(() => {
   account.rules = [];
   account.messaging = { enabled: true };
   account.plans = [];
-  account.billing = {};
   haptics.enabled = true;
   storeUpdate.available = false;
-  storeReview.url = null;
   haptics.listeners.clear();
   haptics.save.mockReset().mockResolvedValue(undefined);
   haptics.load.mockReset().mockResolvedValue(undefined);
@@ -633,17 +623,6 @@ it("offers a store update beside the version only when one is available", async 
   const updatable = await renderAccount();
   await updatable.press("Update");
   expect(storeUpdate.open).toHaveBeenCalled();
-});
-
-it("offers rating the app only on store builds", async () => {
-  const view = await renderAccount();
-  expect(view.button("Rate Rakazo")).toBeUndefined();
-  act(() => root?.unmount());
-
-  storeReview.url = "https://apps.apple.com/app/rakazo/id6801531099?action=write-review";
-  const rateable = await renderAccount();
-  await rateable.press("Rate Rakazo");
-  expect(storeReview.open).toHaveBeenCalled();
 });
 
 it("shows a device haptics switch that follows and saves the local preference", async () => {
@@ -1137,11 +1116,10 @@ it("hangs up the active call before signing out", async () => {
   expect(order).toEqual(["hang-up", "sign-out"]);
 });
 
-it("shows subscription allowances and credits only for members who have them", async () => {
+it("shows model provider limits only for members who have them", async () => {
   let view = await renderAccount();
   expect(view.screen.textContent).toContain("Usage");
   expect(view.screen.textContent).not.toContain("Session");
-  expect(view.screen.textContent).not.toContain("Credits");
 
   act(() => root?.unmount());
   container?.remove();
@@ -1153,13 +1131,8 @@ it("shows subscription allowances and credits only for members who have them", a
       windows: [{ period: "session", usedPercent: 37.6, resetsAt: null }],
     },
   ];
-  account.billing = { funding: "credits", balanceUsd: 12.5 };
   view = await renderAccount();
   const text = (node: Element) => Array.from(node.children, (child) => child.textContent);
   const session = view.screen.querySelector('[role="progressbar"][aria-label="Session"]')!;
   expect(text(session.firstElementChild!)).toEqual(["Session", "38% used"]);
-  const credits = Array.from(view.screen.querySelectorAll("div")).find(
-    (node) => text(node).join("|") === "Credits|$12.50 left",
-  );
-  expect(credits).toBeDefined();
 });

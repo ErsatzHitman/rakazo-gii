@@ -22,7 +22,11 @@ describe("readShellOverlay", () => {
       spaceId: "sp_1",
     });
     expect(read("?settings")).toEqual({ kind: "settings", section: "general", spaceId: null });
-    expect(read("?settings=nope")).toEqual({ kind: "settings", section: "general", spaceId: null });
+    expect(read("?settings=billing")).toEqual({
+      kind: "settings",
+      section: "general",
+      spaceId: null,
+    });
   });
 
   it("binds settings to a space only alongside settings", () => {
@@ -74,7 +78,7 @@ describe("withShellOverlay", () => {
   });
 
   it("round-trips through readShellOverlay", () => {
-    const overlay = { kind: "settings", section: "billing", spaceId: "sp_2" } as const;
+    const overlay = { kind: "settings", section: "models", spaceId: "sp_2" } as const;
     expect(readShellOverlay(withShellOverlay(new URLSearchParams(), overlay))).toEqual(overlay);
   });
 });

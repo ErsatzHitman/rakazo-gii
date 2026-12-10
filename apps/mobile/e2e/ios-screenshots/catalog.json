@@ -15,7 +15,7 @@
     "id": "thread",
     "title": "Thread",
     "flow": "flows/thread.yaml",
-    "screens": ["index", "artifact", "invite"]
+    "screens": ["index", "artifact"]
   },
   {
     "id": "thread-errors",
@@ -119,16 +119,10 @@
     "screens": ["messaging", "team-conversation"]
   },
   {
-    "id": "billing",
-    "title": "Billing",
-    "flow": "flows/billing.yaml",
-    "screens": ["billing", "wallet", "spending-limit"]
-  },
-  {
-    "id": "new-account",
-    "title": "New account",
-    "flow": "flows/new-account.yaml",
-    "screens": ["signup-survey", "paywall"]
+    "id": "spending",
+    "title": "Spending",
+    "flow": "flows/spending.yaml",
+    "screens": ["wallet", "spending-limit"]
   },
   {
     "id": "pages",
@@ -143,7 +137,6 @@
     "screens": [
       "account",
       "new-organization",
-      "paywall",
       "index",
       "organization/index",
       "organization/members",

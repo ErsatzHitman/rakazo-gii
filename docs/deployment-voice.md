@@ -137,18 +137,9 @@ the `Sec-WebSocket-Protocol` header and lasts 30 seconds, so keep that header ou
 Only trusted origins can open the socket. The API server and the bundled web server both forward
 the path.
 
-## Allowance
+## Usage
 
-Each organization may spend a fifth of its plan's monthly list price on included speech per
-billing period: the own-key tier's price, or the monthly credit amount on a credit plan. A trial
-gets the Standard tier's share; a cancelled trial and an organization without a live plan get none.
-Yearly plans renew monthly on the day their period began, as the computer allowance does. A
-deployment without model-credit billing does not limit speech.
-
-Usage is every reservation and recorded cost from `speech_costs` for any of the organization's
-Spaces since the period began. Admission locks the organization, so concurrent requests on several
-API instances cannot overspend it. A spent allowance stops advertising included voice, which
-leaves device speech and personal setup in place.
+The configured speech provider supplies capacity. Atlas records the cost of speech across an organization's Spaces. See the provider account for its spending and rate limits.
 
 ## Cost evidence and recovery
 

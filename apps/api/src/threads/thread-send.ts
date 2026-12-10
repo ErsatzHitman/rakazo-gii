@@ -48,7 +48,6 @@ export async function sendAsUser(
     await assertTeachingSendAllowed(deps.prisma, actor.spaceId, target.botId);
   }
   const confirmingImages = input.imageHandling === "confirm" && Boolean(input.artifactIds?.length);
-  // Reuse the funding modelSetup resolved; a send never asks billing twice.
   const deployment = setup.hasDeployment
     ? { provider: deps.env.defaultProvider, model: deps.env.defaultModel }
     : null;
@@ -61,7 +60,6 @@ export async function sendAsUser(
         ? {
             secrets: deps.secrets,
             deployment,
-            hostedProvider: setup.creditsAvailable ? deployment?.provider : undefined,
             codexCatalog: deps.codexCatalog,
           }
         : undefined,

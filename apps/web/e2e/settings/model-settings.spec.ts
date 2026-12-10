@@ -517,76 +517,6 @@ test("project-scoped model connection keeps its routing after reopening", async 
   await expect(saved.getByLabel("Region", { exact: true })).toHaveValue("global");
 });
 
-test("model funding connections", async ({ page }, testInfo) => {
-  const stamp = Date.now();
-  await signup(page, `model-funding-${stamp}@rakazo.test`, "password12", "Model Settings");
-  await completeOnboarding(page);
-  const model = {
-    provider: "example",
-    providerName: "Example",
-    id: "reasoning-example",
-    label: "Reasoning model",
-    billing: "",
-    creditOfferingId: "offering-example",
-  };
-  let settings: ModelRoleSettings = {
-    primary: { provider: model.provider, modelId: model.id, credentialId: "personal-example" },
-    backups: [],
-  };
-  await page.route("**/rpc/models/credentials", (route) =>
-    route.fulfill({
-      json: {
-        json: [
-          {
-            id: "personal-example",
-            provider: model.provider,
-            label: "Personal",
-            hasKey: true,
-            isDefault: true,
-          },
-        ],
-      },
-    }),
-  );
-  await page.route("**/rpc/models/forRole", (route) => route.fulfill({ json: { json: [model] } }));
-  await page.route("**/rpc/models/role", (route) => route.fulfill({ json: { json: settings } }));
-  await page.route("**/rpc/models/setRole", async (route) => {
-    const { json } = route.request().postDataJSON() as { json: Partial<ModelRoleSettings> };
-    settings = { ...settings, ...json };
-    await route.fulfill({ json: { json: settings } });
-  });
-  await page.reload();
-  await openUserSettings(page, "models");
-  const main = page.getByTestId("model-role-main");
-  await main.getByRole("button", { name: "Change Reasoning model", exact: true }).click();
-  await expect(page.locator("[cmdk-group]").filter({ hasText: "Rakazo credits" })).toBeVisible();
-  await captureScreenshot(page, testInfo, "model-funding-connections-picker");
-  await page
-    .locator("[cmdk-group]")
-    .filter({ hasText: "Rakazo credits" })
-    .getByRole("option", { name: "Reasoning model", exact: true })
-    .click();
-  await expect(main.getByTestId("model-role-row-1")).toContainText("Rakazo credits");
-  expect(settings.primary).toEqual({
-    provider: model.provider,
-    modelId: model.id,
-    creditOfferingId: model.creditOfferingId,
-  });
-  await captureScreenshot(page, testInfo, "model-funding-connections-credits");
-  await main.getByRole("button", { name: "Change Reasoning model", exact: true }).click();
-  await page
-    .locator("[cmdk-group]")
-    .filter({ hasText: "Example (Personal)" })
-    .getByRole("option", { name: "Reasoning model", exact: true })
-    .click();
-  await expect(main.getByTestId("model-role-row-1")).toContainText("Example (Personal)");
-  expect(settings.primary).toEqual({
-    provider: model.provider,
-    modelId: model.id,
-    credentialId: "personal-example",
-  });
-});
-
 test("image and video models are chosen from the connections that make them", async ({
   page,
 }, testInfo) => {
@@ -685,7 +615,7 @@ test("an approval default the deployment pays for reads as included", async ({
     id: "judge-example",
     label: "Judge",
     billing: "",
-    creditOfferingId: "offering-example",
+    managed: true,
   };
   let settings: ModelRoleSettings = { primary: null, backups: [] };
   const view = () => ({
@@ -733,7 +663,6 @@ test("a device-code sign-in shows its setup before issuing the code", async ({
     const response = await route.fetch();
     const body = (await response.json()) as { json: Record<string, unknown> };
     body.json.needsModel = true;
-    body.json.needsSignupSurvey = false;
     await route.fulfill({ response, json: body });
   });
   let codesIssued = 0;
@@ -788,7 +717,6 @@ test("a pasted-code sign-in opens its page from a click and then takes the code"
     const response = await route.fetch();
     const body = (await response.json()) as { json: Record<string, unknown> };
     body.json.needsModel = true;
-    body.json.needsSignupSurvey = false;
     await route.fulfill({ response, json: body });
   });
   await page.route("**/rpc/models/beginOAuth", (route) =>

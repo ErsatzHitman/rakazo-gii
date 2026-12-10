@@ -3,6 +3,7 @@ import { destroyBot } from "@rakazo/adapters";
 import { deferred } from "@rakazo/core/test-async";
 import type * as Db from "@rakazo/db";
 import {
+  billingAccountForOrganization,
   claimOrganizationForDeletion,
   deleteClaimedSpace,
   recordAuditEvent,
@@ -20,6 +21,7 @@ vi.mock("@rakazo/adapters", async (importOriginal) => ({
 vi.mock("@rakazo/db", async (importOriginal) => ({
   ...(await importOriginal<typeof Db>()),
   assertOrganizationOwner: vi.fn(async () => undefined),
+  billingAccountForOrganization: vi.fn(async () => null),
   claimOrganizationForDeletion: vi.fn(),
   keepOrganizationTrialUse: vi.fn(async () => undefined),
   setOrganizationDeletionLease: vi.fn(),
@@ -79,7 +81,7 @@ describe("deleteOrganization lease", () => {
       deleteOrganization(
         deps({
           meetingCalendar: { disconnectSpace },
-          billing: { cancelOrganizationSubscriptions },
+          cancelLegacySubscriptions: cancelOrganizationSubscriptions,
           artifacts: { remove },
         }),
         "user-1",
@@ -94,6 +96,19 @@ describe("deleteOrganization lease", () => {
       organizationId: "org-1",
       claimId: "organization-deletion:org-1:attempt",
     });
+  });
+
+  it("preserves an organization when an old subscription can still renew", async () => {
+    vi.mocked(billingAccountForOrganization).mockResolvedValueOnce({ status: "active" } as never);
+
+    await expect(deleteOrganization(deps(), "user-1", "org-1")).rejects.toMatchObject({
+      kind: "CONFLICT",
+    });
+    expect(releaseOrganizationDeletionClaim).toHaveBeenCalledWith(prisma, {
+      organizationId: "org-1",
+      claimId: "organization-deletion:org-1:attempt",
+    });
+    expect(prisma.artifact.findMany).not.toHaveBeenCalled();
   });
 
   it("finishes and records a deletion whose last file cleanup outlasts the lease", async () => {
@@ -148,11 +163,9 @@ describe("deleteOrganization lease", () => {
 
     const deleting = deleteOrganization(
       deps({
-        billing: {
-          cancelOrganizationSubscriptions: () => {
-            billingCalled = true;
-            return billing.promise;
-          },
+        cancelLegacySubscriptions: () => {
+          billingCalled = true;
+          return billing.promise;
         },
       }),
       "user-1",

@@ -226,7 +226,6 @@ export async function openUserSettings(
     | "wallet"
     | "usage"
     | "computer"
-    | "billing"
     | "organization"
     | "labs"
     | "updates",

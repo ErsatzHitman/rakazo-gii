@@ -179,8 +179,7 @@ export function ModelRoleSettings({
   const deploymentName = deployment ? modelLabel(deployment) : null;
   // The deployment pays for its default, so it reads as included rather than as a provider bill.
   const included = state.settings?.deploymentIncluded ? t`Included` : undefined;
-  const connectionName = (choice: ModelRoleChoice) =>
-    choice.creditOfferingId ? t`Rakazo credits` : namesFor(choice).connectionName;
+  const connectionName = (choice: ModelRoleChoice) => namesFor(choice).connectionName;
   const isPrimarySlot = (slot: Slot) => slot === "empty" || (slot === 0 && primary !== null);
   const markFor = (choice: Pick<ModelRoleChoice, "provider" | "modelId">) =>
     modelMark({
@@ -281,7 +280,9 @@ export function ModelRoleSettings({
         )
       : options;
     const pool = all.filter(
-      (option) => !narrowed || option.credentialId === narrowed.choice.credentialId,
+      (option) =>
+        !option.creditOfferingId &&
+        (!narrowed || option.credentialId === narrowed.choice.credentialId),
     );
     const current = narrowed
       ? narrowed.selected
@@ -336,12 +337,9 @@ export function ModelRoleSettings({
           )
           .map((option) => ({
             key: modelRoleChoiceKey(option),
-            label: withConnectionName(
-              option.label,
-              option.creditOfferingId ? t`Rakazo credits` : option.connectionName,
-            ),
+            label: withConnectionName(option.label, option.connectionName),
             modelLabel: option.label,
-            providerLabel: option.creditOfferingId ? t`Rakazo credits` : option.connectionName,
+            providerLabel: option.connectionName,
             provider: option.provider,
             modelId: option.modelId,
           })),
@@ -398,7 +396,6 @@ export function ModelRoleSettings({
         const picked: ModelRoleChoice = {
           provider: option.provider,
           modelId: option.modelId,
-          ...(option.creditOfferingId ? { creditOfferingId: option.creditOfferingId } : {}),
           ...(option.credentialId ? { credentialId: option.credentialId } : {}),
         };
         // Saving a main model replaces the organization model on the server.

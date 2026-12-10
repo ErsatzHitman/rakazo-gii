@@ -25,6 +25,8 @@ describe.skipIf(!databaseUrl)("raw routes", () => {
   beforeAll(async () => {
     dataDir = await mkdtemp(join(tmpdir(), "rakazo-raw-routes-"));
     stubMeetingEnv();
+    vi.stubEnv("BILLING_EMULATOR", "true");
+    vi.stubEnv("STRIPE_SECRET_KEY", "retired-fake-key");
     // Every optional feature that mounts a raw route is switched on.
     handles = await createApp({
       databaseUrl: databaseUrl!,
@@ -37,7 +39,6 @@ describe.skipIf(!databaseUrl)("raw routes", () => {
       slackClientId: "raw-routes-client-id",
       slackClientSecret: "raw-routes-client-secret",
       slackSigningSecret: "raw-routes-signing-secret",
-      billingEmulator: true,
       userDevicesEnabled: true,
       emailEmulator: true,
       nodeEnv: "development",
@@ -84,6 +85,16 @@ describe.skipIf(!databaseUrl)("raw routes", () => {
         "caller by a signed link, a shared secret or a signature, add it to SESSIONLESS_ROUTES " +
         "with how. If only one branch of it answers, add that branch by its query.",
     ).toEqual([]);
+  });
+
+  it("does not mount the old billing endpoints even when their environment is present", async () => {
+    const webhook = await handles.app.request("/api/v1/billing/webhook", {
+      method: "POST",
+      body: "{}",
+    });
+    const checkoutReturn = await handles.app.request("/api/v1/billing/return?client=mobile");
+    expect(webhook.status).toBe(404);
+    expect(checkoutReturn.status).toBe(404);
   });
 
   it("rejects unsigned meeting events", async () => {

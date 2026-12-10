@@ -12,7 +12,6 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { PlanUsage } from "../../components/billing/PlanUsage";
 import {
   CloudComputerSizes,
   useCloudComputers,
@@ -24,6 +23,7 @@ import {
 } from "../../components/computers/ComputerDeviceSettings";
 import { computersAreUnavailable } from "../../components/computers/ComputersUnavailableHint";
 import { ApprovalRulesSettings } from "../../components/settings/ApprovalRulesSettings";
+import { ProviderUsage } from "../../components/settings/ProviderUsage";
 import { SETTINGS_CONTENT_WIDTH } from "../../components/settings/SettingsRows";
 import { SpecialistProfilesSettings } from "../../components/specialists/SpecialistProfilesSettings";
 import { VaultSettings } from "../../components/vault/VaultSettings";
@@ -41,7 +41,6 @@ import {
   GeneralSettingsPanels,
   UpdatesSettingsPanel,
 } from "./AccountSettingsOverlay";
-import { BillingSettingsPanel } from "./BillingSettingsPanel";
 import { LabsSettingsPanel } from "./LabsSettingsPanel";
 import { MemorySettingsOverlay } from "./MemorySettingsOverlay";
 import { MessagingSettingsPanel } from "./MessagingSettingsPanel";
@@ -74,7 +73,6 @@ export function SettingsOverlay({
   labs,
   labsAvailable,
   onLabsChange,
-  billingEnabled = false,
   sandboxProvider,
   onSandboxProviderChange,
   canConfigureComputers = false,
@@ -86,7 +84,6 @@ export function SettingsOverlay({
   onClose,
   onVoiceStatusMaybeChanged,
   onLeftSpace,
-  shellRpc,
 }: {
   /** The space the Space page edits; it need not be the selected space. */
   space?: SettingsSpace | null;
@@ -109,7 +106,6 @@ export function SettingsOverlay({
   /** The Labs features this account can switch; Labs is hidden when there are none. */
   labsAvailable: readonly LabFeature[];
   onLabsChange: (labs: LabFeature[], client: RpcClient) => Promise<void>;
-  billingEnabled?: boolean;
   sandboxProvider?: string | null;
   onSandboxProviderChange?: (sandboxProvider: string) => void;
   /** Admins choose where new computers run. */
@@ -124,8 +120,6 @@ export function SettingsOverlay({
   onVoiceStatusMaybeChanged?: () => void | Promise<void>;
   /** After leaving a space, with the space the server moved this person to. */
   onLeftSpace?: (spaceId: string, activeSpaceId: string) => void;
-  /** Pinned to the space this window shows; billing acts on it. */
-  shellRpc: RpcClient;
 }) {
   const { t, i18n } = useLingui();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -157,10 +151,8 @@ export function SettingsOverlay({
     thisComputer !== null ||
     plainHttp;
   const showUpdates = Boolean(desktopBridge()?.update);
-  // A section that isn't available yet (billing before its flag loads) shows General until it is.
   const section =
     (requestedSection === "computer" && !showComputer) ||
-    (requestedSection === "billing" && !billingEnabled) ||
     (requestedSection === "messaging" && !messagingEnabled) ||
     (requestedSection === "wallet" && !paymentWalletProvider) ||
     (requestedSection === "updates" && !showUpdates) ||
@@ -191,7 +183,6 @@ export function SettingsOverlay({
     messaging: messagingEnabled,
     wallet: Boolean(paymentWalletProvider),
     computer: showComputer,
-    billing: billingEnabled,
     updates: showUpdates,
     labs: labsAvailable.length > 0,
   });
@@ -225,7 +216,6 @@ export function SettingsOverlay({
     nav,
     section,
     showComputer,
-    billingEnabled,
     messagingEnabled,
     paymentWalletProvider,
     showUpdates,
@@ -458,7 +448,7 @@ export function SettingsOverlay({
                   ) : null}
                   {section === "usage" ? (
                     <>
-                      <PlanUsage />
+                      <ProviderUsage />
                       <UsageSettingsPanel panelRef={usageRef} />
                     </>
                   ) : null}
@@ -476,9 +466,7 @@ export function SettingsOverlay({
                           computerSettingsEnabled={computerSettingsEnabled}
                         />
                       ) : null}
-                      <CloudComputerSizes
-                        onUpgrade={billingEnabled ? () => onSectionChange("billing") : undefined}
-                      />
+                      <CloudComputerSizes />
                       <ComputerDeviceSettings />
                     </div>
                   ) : null}
@@ -488,9 +476,6 @@ export function SettingsOverlay({
                       available={labsAvailable}
                       onLabsChange={onLabsChange}
                     />
-                  ) : null}
-                  {section === "billing" && billingEnabled ? (
-                    <BillingSettingsPanel client={shellRpc} />
                   ) : null}
                   {section === "updates" && showUpdates ? <UpdatesSettingsPanel /> : null}
                   {section === "models" ? (

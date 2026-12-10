@@ -1,7 +1,6 @@
 # Set up Rakazo with a coding agent
 
-Prefer no self-hosting? Use [Rakazo Cloud](https://app.rakazo.com).
-Otherwise, copy the relevant prompt below into a coding agent.
+To set up an organization server, copy the relevant prompt below into a coding agent.
 
 ## Published images (no checkout)
 

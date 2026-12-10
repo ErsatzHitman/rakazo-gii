@@ -7,7 +7,6 @@ import {
   deploymentModelProviders,
   finishSecretCleanup,
   loadAdminDeploymentModelKey,
-  modelCreditOfferings,
   recordSecretCleanup,
   savedSecretIn,
   verifyCatalogProviderApiKey,
@@ -22,38 +21,24 @@ import { modelConnectionErrorMessage } from "./model-credentials.js";
 
 export type DeploymentModelSettingsDeps = Pick<
   RouterDeps,
-  "prisma" | "secrets" | "jobs" | "billing" | "modelConnectionFetch" | "modelConnectionCheck"
+  "prisma" | "secrets" | "jobs" | "modelConnectionFetch" | "modelConnectionCheck"
 > & { env: Pick<RouterDeps["env"], "adminEmails"> };
 
 const SAVED = {
   deploymentModelProvider: true,
   deploymentModelId: true,
   deploymentModelCredentialCipher: true,
-  modelCreditsEnabled: true,
 } as const;
 
 type SavedSettings = Prisma.DeploymentSettingsGetPayload<{ select: typeof SAVED }>;
 
-function available(
-  deps: DeploymentModelSettingsDeps,
-  saved: Pick<SavedSettings, "modelCreditsEnabled"> | null,
-) {
-  return (
-    !deps.billing?.modelCreditsEnabled && !saved?.modelCreditsEnabled && !modelCreditOfferings()
-  );
-}
-
-function view(
-  deps: DeploymentModelSettingsDeps,
-  saved: SavedSettings | null,
-): DeploymentModelSettings {
-  const canSet = available(deps, saved);
-  const active = canSet ? adminDeploymentModel(saved) : null;
+function view(saved: SavedSettings | null): DeploymentModelSettings {
+  const active = adminDeploymentModel(saved);
   return {
     provider: active?.provider ?? null,
     modelId: active?.modelId ?? null,
     keySaved: Boolean(saved?.deploymentModelCredentialCipher),
-    providers: canSet ? deploymentModelProviders() : [],
+    providers: deploymentModelProviders(),
   };
 }
 
@@ -68,7 +53,7 @@ export async function getDeploymentModelSettings(
   actor: Actor,
 ): Promise<DeploymentModelSettings> {
   await requireAdmin(deps, actor.userId);
-  return view(deps, await readSaved(deps));
+  return view(await readSaved(deps));
 }
 
 /**
@@ -107,9 +92,6 @@ export async function updateDeploymentModelSettings(
           });
           const before = current?.deploymentModelCredentialCipher;
           if (input.provider === null && !before) return { saved: current };
-          if (input.provider !== null && !available(deps, current)) {
-            throw new ClientError("BAD_REQUEST", "This server's model is set by its operator");
-          }
           if (keptSecret && before !== keptSecret) {
             throw new ClientError("CONFLICT", "The model settings changed. Try again.");
           }
@@ -131,7 +113,7 @@ export async function updateDeploymentModelSettings(
               : undefined;
           if (cleanup) await recordSecretCleanup(deps, tx, cleanup);
           return {
-            saved: { ...data, modelCreditsEnabled: current?.modelCreditsEnabled ?? false },
+            saved: data,
             cleanup,
             event: {
               type:
@@ -159,7 +141,7 @@ export async function updateDeploymentModelSettings(
   });
   if (result.event) await recordSecurityEvent(result.event);
   if (result.cleanup) await finishSecretCleanup(deps, result.cleanup);
-  return view(deps, result.saved);
+  return view(result.saved);
 }
 
 async function prepareModel(
@@ -169,8 +151,6 @@ async function prepareModel(
   signal?: AbortSignal,
 ) {
   const previous = await readSaved(deps);
-  if (!available(deps, previous))
-    throw new ClientError("BAD_REQUEST", "This server's model is set by its operator");
   assertModelProviderAllowed(input.provider);
   const provider = deploymentModelProviders().find(
     (entry) => canonicalPiProviderId(entry.id) === canonicalPiProviderId(input.provider),

@@ -327,6 +327,8 @@ export interface SandboxKindCapabilities {
   maxFileBytes?: number;
   /** The provider confirms machine size for size-based allowance accounting. */
   sizedUsage?: boolean;
+  /** Sizes users can choose for this provider, smallest first. */
+  sizes?: readonly ComputerSize[];
   /** On the desktop app's own server, the person may give bots the host machine instead. */
   offersHostComputer?: boolean;
 }

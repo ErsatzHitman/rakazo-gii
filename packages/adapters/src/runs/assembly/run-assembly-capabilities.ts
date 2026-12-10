@@ -31,7 +31,6 @@ import { checkpointRunComputerWorkspace } from "../../computers/computer-workspa
 import { sandboxKindCapabilities } from "../../computers/sandbox/sandbox-kind-capabilities.js";
 import { teamWorkspaceInstruction } from "../../computers/screens/computer-support.prompt.js";
 import type { RunMediaSources } from "../../media/media-sources.js";
-import { approvedModelCreditOffering } from "../../model-credits/offerings.js";
 import { resolveDeploymentModel } from "../../models/deployment-model.js";
 import {
   ORGANIZATION_MODEL_CONNECTION_PREFIX,
@@ -125,10 +124,7 @@ export async function startTurnModel(
     run.modelPinned &&
     !(
       (await modelCreditBillingEnabled(deps)) &&
-      (modelChoice.modelProvider === runDeployment?.provider ||
-        (modelChoice.modelProvider &&
-          modelChoice.modelId &&
-          approvedModelCreditOffering(modelChoice.modelProvider, modelChoice.modelId)))
+      modelChoice.modelProvider === runDeployment?.provider
     )
       ? pinnedModelCredentialError(modelChoice, overrideCredential)
       : undefined;
@@ -944,7 +940,7 @@ export async function loadComputerInstructions(
   const { heldForTakeover } = hold.takeover;
   const { bot } = parts.records;
   const { context } = parts.connected;
-  const { computerKind, computerMode, graphical, runComputer, storedComputer } = parts.computer;
+  const { computerKind, computerMode, graphical, storedComputer } = parts.computer;
   const { disabledBuiltinTools, graphicalToolsAllowed } = parts.capabilities;
   const { tools } = parts.tools;
   const baseComputerInstruction = persistentComputerInstruction({

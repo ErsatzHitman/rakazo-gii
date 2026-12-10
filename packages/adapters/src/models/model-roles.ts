@@ -9,7 +9,6 @@ import { backupChoiceKey, modelRoleConnectionId, usableModelId } from "@rakazo/c
 import type { PrismaClient } from "@rakazo/db";
 import { appliedModelRole, organizationModelConnectionIn, runAsSystem } from "@rakazo/db";
 import { resolveAutoReviewChecker } from "../approvals/auto-review.js";
-import { approvedModelCreditOffering, modelCreditOfferings } from "../model-credits/offerings.js";
 import type { SavedDeploymentModel } from "./deployment-model.js";
 import { adminDeploymentModel } from "./deployment-model.js";
 import type { ModelChoice, ModelCredential } from "./model-selection.js";
@@ -41,24 +40,13 @@ export function deploymentModelRole(
   }
   // No computer model means the main model works the screen itself.
   if (role === "computer") return { primary: null, backups: [] };
-  const admin = adminDeploymentModel(defaults.settings, defaults.env);
+  const admin = adminDeploymentModel(defaults.settings);
   const provider =
     admin?.provider ?? defaults.settings?.defaultModelProvider ?? defaults.deployment?.provider;
   const modelId =
     admin?.modelId ??
     usableModelId(defaults.settings?.defaultModelId) ??
     usableModelId(defaults.deployment?.model);
-  const offerings = modelCreditOfferings(defaults.env);
-  if (
-    offerings &&
-    !offerings.offerings.some((entry) => entry.provider === provider && entry.modelId === modelId)
-  ) {
-    const fallback = offerings.offerings.find((entry) => entry.id === offerings.defaultOfferingId);
-    return {
-      primary: fallback ? { provider: fallback.provider, modelId: fallback.modelId } : null,
-      backups: [],
-    };
-  }
   return { primary: provider && modelId ? { provider, modelId } : null, backups: [] };
 }
 
@@ -148,16 +136,14 @@ export async function resolveMemberMainModel(
   if (organization) return organization;
   const { primary } = await appliedModelRole(deps.prisma, scope, "main");
   if (!primary) return null;
-  const credential = primary.creditOfferingId
-    ? null
-    : await findConnectedModelCredential(
-        deps.prisma,
-        deps.secretStore,
-        scope,
-        primary.provider,
-        primary.modelId,
-        { credentialId: primary.credentialId },
-      );
+  const credential = await findConnectedModelCredential(
+    deps.prisma,
+    deps.secretStore,
+    scope,
+    primary.provider,
+    primary.modelId,
+    { credentialId: primary.credentialId },
+  );
   return { ...primary, credential };
 }
 
@@ -173,26 +159,15 @@ export function selectConfiguredModel(input: {
   const { override: bot, overrideCredential, main } = input;
   const hasOverride = Boolean(bot?.modelProvider && usableModelId(bot.modelId));
   // A model runs on its own connection, or on the deployment's for its funded provider.
-  const runnable = (
-    provider: string | null | undefined,
-    credential: ModelCredential,
-    modelId?: string | null,
-  ) =>
-    Boolean(
-      credential ||
-        (provider &&
-          input.hostedProvider &&
-          (modelCreditOfferings()
-            ? modelId && approvedModelCreditOffering(provider, modelId)
-            : provider === input.hostedProvider)),
-    );
+  const runnable = (provider: string | null | undefined, credential: ModelCredential) =>
+    Boolean(credential || (provider && input.hostedProvider === provider));
   // The override provider, model and credential must win together.
-  const useOverride = hasOverride && runnable(bot?.modelProvider, overrideCredential, bot?.modelId);
+  const useOverride = hasOverride && runnable(bot?.modelProvider, overrideCredential);
   const useMain =
     !useOverride &&
     main !== null &&
-    (Boolean(main.credentialId || main.creditOfferingId || main.organizationConnectionId) ||
-      runnable(main.provider, main.credential, main.modelId));
+    (Boolean(main.credentialId || main.organizationConnectionId) ||
+      runnable(main.provider, main.credential));
   const fallback = deploymentModelRole("main", input.defaults).primary;
   const selected = useOverride
     ? {

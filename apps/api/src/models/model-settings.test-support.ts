@@ -21,7 +21,6 @@ export function setupModelSettings(
     credentialProvider?: string;
     allowPrivateEndpoint?: boolean;
     codexCatalog?: RouterDeps["codexCatalog"];
-    credits?: boolean;
     existing?: Array<Record<string, unknown>>;
     /** An openai-compatible connection with this stored list and own model. */
     compatible?: { enabledModelIds: string[]; defaultModel: string; baseUrl?: string };
@@ -122,7 +121,6 @@ export function setupModelSettings(
     userModelCredential: {
       findMany: vi.fn(
         async ({ where }: { where: { userId: string; provider?: string | { in: string[] } } }) =>
-          !options.credits &&
           where.userId === owner.userId &&
           (!where.provider ||
             (typeof where.provider === "string"
@@ -132,7 +130,7 @@ export function setupModelSettings(
             : [],
       ),
       findFirst: vi.fn(async ({ where }: { where: { id?: string; userId: string } }) =>
-        !options.credits && where.userId === owner.userId && where.id === credential.id
+        where.userId === owner.userId && where.id === credential.id
           ? { ...credential, userPreferences: [] }
           : null,
       ),
@@ -155,7 +153,6 @@ export function setupModelSettings(
   });
   const deps = {
     codexCatalog: options.codexCatalog,
-    billing: options.credits ? { modelCreditsEnabled: true } : undefined,
     prisma,
     secrets: {
       // A fixture ciphertext that is already a stored secret decrypts to itself.

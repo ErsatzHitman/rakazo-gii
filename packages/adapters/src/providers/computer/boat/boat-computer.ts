@@ -1,5 +1,6 @@
 import type { SandboxTypeEnum } from "@boatdev/sdk";
 import type { ComputerSize } from "@rakazo/contracts";
+import { ComputerSizeSchema } from "@rakazo/contracts";
 import type { ComputerProviderDefinition } from "../../../computers/computer-provider-descriptor.js";
 
 export const BOAT_MACHINE_TYPES: Record<ComputerSize, SandboxTypeEnum> = {
@@ -26,6 +27,7 @@ export const boatComputer: ComputerProviderDefinition = {
     storedHomeIsBackup: false,
     readStoppedFiles: true,
     sizedUsage: true,
+    sizes: ComputerSizeSchema.options,
     browserVmMemory: true,
   },
   env: {

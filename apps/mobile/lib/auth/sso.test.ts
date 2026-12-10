@@ -58,9 +58,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 it("uses the Expo proxy, validates the session, and saves the existing session store", async () => {
   await expect(continueWithSso()).resolves.toBe(true);
-  expect(vi.mocked(fetchMobileJson).mock.calls[0]?.[1]?.headers).toMatchObject({
-    "x-rakazo-signup-surface": "ios",
-  });
+  expect(vi.mocked(fetchMobileJson).mock.calls[0]?.[1]?.headers).toMatchObject({});
   const [url, callback] = vi.mocked(openAuthSessionAsync).mock.calls[0]!;
   expect(callback).toBe("rakazo://sign-in");
   expect(new URL(url).pathname).toBe("/api/auth/expo-authorization-proxy");

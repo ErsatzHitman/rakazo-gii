@@ -29,7 +29,7 @@ export function selectedSpaceId(): string | null {
   }
 }
 
-/** Fired after the selected Space changes, so per-organization state (billing) can reload. */
+/** Fired after the selected Space changes so Space-scoped listeners can follow it. */
 export const SPACE_SELECTED_EVENT = "rakazo:space-selected";
 
 export function selectSpace(id: string): boolean {

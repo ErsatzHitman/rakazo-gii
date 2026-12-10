@@ -419,11 +419,9 @@ describe("a roster re-read while the shell opens a chat in another space", () =>
   });
 });
 
-it("keeps the linked pricing plan when the shell opens an existing chat", async () => {
+it("drops retired plan selection when the shell opens an existing chat", async () => {
   await openApp("/app?plans=pro&interval=month");
-  expect(window.location.pathname + window.location.search).toBe(
-    "/app/home?plans=pro&interval=month",
-  );
+  expect(window.location.pathname + window.location.search).toBe("/app/home");
 });
 
 describe("another page under /app whose code is still loading", () => {

@@ -1,8 +1,7 @@
 import type { BillingProvider } from "@rakazo/adapter-kit";
-import { StripeBillingProvider, stripeBillingConfigFromEnv } from "@rakazo/adapters";
-import type { AppEnv } from "../../env.js";
+import { StripeBillingProvider } from "@rakazo/adapters";
 
-export function adminBillingProvider(env: AppEnv): BillingProvider | undefined {
-  const config = stripeBillingConfigFromEnv(env);
-  return config ? new StripeBillingProvider(config) : undefined;
+export function adminBillingProvider(): BillingProvider | undefined {
+  const secretKey = process.env.STRIPE_SECRET_KEY?.trim();
+  return secretKey ? new StripeBillingProvider({ secretKey }) : undefined;
 }

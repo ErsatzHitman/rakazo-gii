@@ -17,8 +17,6 @@ import {
   modelCredentialProviderFilter,
   organizationForMember,
 } from "@rakazo/db";
-import { approvedModelCreditOffering, modelCreditOfferings } from "../model-credits/offerings.js";
-import { availableModelCreditOfferings } from "../model-credits/routing.js";
 import type { ModelCredentialAuthKind } from "../runtime/pi/models/pi-catalog-availability.js";
 import {
   catalogModelAvailableForAuth,
@@ -247,9 +245,7 @@ export async function modelCredentialAuthKindsForSpace(
   hostedProvider?: string,
 ): Promise<SpaceCatalogAuth> {
   const allowlist = modelProviderAllowlist();
-  const providers =
-    modelCreditOfferings()?.offerings.map((entry) => entry.provider) ??
-    (hostedProvider ? [hostedProvider] : []);
+  const providers = hostedProvider ? [hostedProvider] : [];
   const managedProviders = hostedProvider
     ? (
         await Promise.all(
@@ -334,7 +330,6 @@ export async function modelCredentialAuthKindsForSpace(
   }
   const empty: SpaceCatalogAuth = {
     managedProvider: hosted ? hostedProvider : undefined,
-    ...(modelCreditOfferings() ? { managedProviders } : {}),
     byProvider: {},
     byModel: {},
     secretIdByProvider: {},
@@ -822,12 +817,7 @@ export async function validateBotModelChange(
       ? null
       : await findConnectedModelCredential(deps.prisma, deps.secretStore, scope, provider, model);
     if (!credential) {
-      if (
-        hosted &&
-        (modelCreditOfferings()
-          ? approvedModelCreditOffering(provider, model)
-          : isCatalogModelChoice(provider, model))
-      ) {
+      if (hosted && isCatalogModelChoice(provider, model)) {
         if (!creditsCanPriceModel({ provider, id: model }))
           return { ok: false, error: MODEL_UNPRICED_FOR_CREDITS_ERROR };
         const allowed = listPiCatalog().find(
@@ -996,13 +986,7 @@ export async function validateConnectedModelChoice(
   resolution: ConnectedModelResolution = {},
 ) {
   if (resolution.hostedProvider && (await hasHostedModelCredits(prisma, actor, provider))) {
-    return (
-      modelCreditOfferings()
-        ? approvedModelCreditOffering(provider, modelId)
-        : isCatalogModelChoice(provider, modelId)
-    )
-      ? undefined
-      : UNKNOWN_PROVIDER_MODEL;
+    return isCatalogModelChoice(provider, modelId) ? undefined : UNKNOWN_PROVIDER_MODEL;
   }
   const credential = await findConnectedModelCredential(
     prisma,
@@ -1169,13 +1153,7 @@ export async function hasHostedModelCredits(
   allowPersonal = false,
 ): Promise<boolean> {
   const deployment = resolveDeploymentModel();
-  if (
-    !deployment.configured ||
-    (modelCreditOfferings()
-      ? !modelCreditOfferings()!.offerings.some((entry) => entry.provider === provider)
-      : deployment.provider !== provider)
-  )
-    return false;
+  if (!deployment.configured || deployment.provider !== provider) return false;
   const space = await prisma.space.findFirst({
     where: {
       id: scope.spaceId,
@@ -1201,21 +1179,4 @@ export async function hasHostedModelCredits(
     where: { userId: scope.userId, provider: modelCredentialProviderFilter(provider) },
     select: { id: true },
   }));
-}
-
-/** A saved credit route must still name the exact approved offering, even if BYOK exists. */
-export async function validateCreditOfferingChoice(
-  prisma: PrismaClient,
-  secrets: Pick<SecretStore, "load">,
-  scope: { userId: string; spaceId: string },
-  provider: string,
-  modelId: string,
-  offeringId: string,
-  reads?: CatalogReads,
-) {
-  return (
-    approvedModelCreditOffering(provider, modelId)?.id === offeringId &&
-    (await hasHostedModelCredits(prisma, scope, provider, true)) &&
-    (await availableModelCreditOfferings(prisma, secrets, { offeringId, reads })).length > 0
-  );
 }

@@ -32,10 +32,10 @@ import { parseScreenLeaseId, screenLeaseId } from "@rakazo/core/node/screen-leas
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
   computerLeaseTopic,
+  computerStartSize,
   expireComputerExecutionLeases,
   isUniqueViolation,
   parseComputerMode,
-  planComputerSize,
   recordComputerRunEnd,
   recordComputerRunStart,
   spaceTakesWork,
@@ -289,7 +289,11 @@ export async function provisionComputer(
     }
   }
   const homePath = resolveAgentHomePath(deps.home, existing.homeKey, deps.dataDir ?? "./data");
-  const size = await planComputerSize(deps.prisma, computerId);
+  const size = await computerStartSize(
+    deps.prisma,
+    computerId,
+    sandboxKindCapabilities(existing.kind).sizes ?? [],
+  );
 
   // Re-provisioning a live computer enters booting and revokes its screen URLs.
   // A provider-confirmed live reference needs setup, not a new lifecycle claim.

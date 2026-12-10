@@ -112,8 +112,7 @@ export const ComputerSignInCompleteSchema = z.object({
 });
 
 /**
- * The Space's cloud computers whose size can be chosen. `available` is what the plan allows;
- * the larger sizes still show so an owner can see where an upgrade leads.
+ * The Space's cloud computers with a selectable size and the choices their providers support.
  */
 export const CloudComputersSchema = z.object({
   computers: z.array(
@@ -121,19 +120,19 @@ export const CloudComputersSchema = z.object({
       id: Id,
       scope: ComputerModeSchema,
       botName: z.string().nullable(),
-      /** The size it starts at: the saved size, or the largest the plan allows below it. */
+      /** The size it starts at, after applying the provider's supported sizes. */
       size: ComputerSizeSchema,
-      /** The size its owner chose, which `size` returns to if the plan grows again. */
+      /** The size its owner chose. */
       savedSize: ComputerSizeSchema,
     }),
   ),
   available: z.array(ComputerSizeSchema),
-  /** Size changes what the organization's hours buy, so only who manages billing makes them. */
+  /** Only the organization owner manages computer sizes. */
   canManage: z.boolean(),
 });
 export type CloudComputers = z.infer<typeof CloudComputersSchema>;
 
-/** Record a confirmed size without inventing a missing row or overriding the list's plan limits. */
+/** Record a confirmed size without inventing a missing row or overriding the provider's available sizes. */
 export function applySavedCloudComputerSize(
   listed: CloudComputers | null | undefined,
   computerId: string,

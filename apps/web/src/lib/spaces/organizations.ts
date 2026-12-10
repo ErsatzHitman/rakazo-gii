@@ -128,14 +128,14 @@ export function organizationMembersQuery(userId: string | null, organizationId: 
 }
 
 /**
- * Refreshes organization lists, billing settings and computer sizes on screens showing them.
+ * Refreshes organization lists, connection settings and computer sizes on screens showing them.
  */
 export function organizationsChanged(client = queryClient): Promise<void> {
   return client.invalidateQueries({
     predicate: ({ queryKey }) =>
       queryKey[1] === ORGANIZATIONS_KEY ||
       (Array.isArray(queryKey[0]) &&
-        (["billing.status", "cloudComputers.list"].includes(queryKey[0].slice(-2).join(".")) ||
+        (queryKey[0].slice(-2).join(".") === "cloudComputers.list" ||
           ["organizations.vault.settings", "models.organizationConnections.available"].includes(
             queryKey[0].slice(-3).join("."),
           ))),

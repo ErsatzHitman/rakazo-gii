@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   generation: 1,
 }));
 
-vi.mock("expo-router", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("../api/api", () => ({
   rpc: mocks.rpc,
   currentApiBase: () => "https://api.example",
@@ -20,8 +19,6 @@ vi.mock("../api/api", () => ({
 }));
 vi.mock("../api/api-server", () => ({ selectInitialSpace: mocks.selectInitialSpace }));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => mocks.generation }));
-vi.mock("../billing/billing", () => ({ isPaywallShown: () => false }));
-vi.mock("../billing/referral", () => ({ forgetReferrals: vi.fn(), rememberReferral: vi.fn() }));
 vi.mock("../i18n/device-timezone", () => ({ checkDeviceTimezone: vi.fn(async () => undefined) }));
 vi.mock("../i18n/i18n", () => ({ getActiveUiLocale: () => "en" }));
 vi.mock("../notifications/app-badge", () => ({ appBadgeGeneration: () => 1 }));
@@ -31,7 +28,7 @@ vi.mock("../thread/saved-chats", () => ({ saveChief: mocks.saveChief }));
 const { useChief } = await import("./use-chief");
 const { forgetChiefRequests } = await import("./first-chief");
 
-const me = { userId: "user-1", spaceId: "space-1", name: "Ada", billingEnabled: false };
+const me = { userId: "user-1", spaceId: "space-1", name: "Ada" };
 const chief = { id: "chief-1", name: "Chief of Staff", kind: "chief" };
 const navigation = (bots: unknown[]) => ({
   current: { id: "space-1", bots, groups: [], botSections: [], firstBotDue: false },

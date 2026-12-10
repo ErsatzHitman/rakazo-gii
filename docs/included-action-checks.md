@@ -1,19 +1,6 @@
 # Included action checks: operator setup
 
-Hosted model-credit billing enables the included decision checker for members without an
-account or Space approval-model choice. The existing Auto / Ask / Never modes, block rules,
-mandatory approvals and ordered backups still apply. A deliberate ask or uncertainty never
-advances to a backup. When a member's own checker or backup cannot run, the included checker
-decides as the last backup. Errors and timeouts ultimately ask the owner. The existing run-access gates govern eligibility, including trials and free access periods.
-There is no second paid-history gate that can make a configured checker unavailable. Personal
-checker choices and general LLM deployment checkers keep their existing funding behavior. A deployment decision checker without a personal connection records operator expenses.
-
-The default uses the decision model in the adapter catalog when the deployment has its existing
-API connection key. No user setup, additional checkout, provider subscription login or personal
-connection guessing is involved. Self-hosting keeps the existing default resolution and requires
-no hosted service. Its checker usage remains visible in the normal usage views; only hosted
-operator expenses are excluded from customer totals. An explicit deployment checker selection
-still wins. A matching backup does not change the primary checker’s funding source.
+When configuring automatic approvals, select the checker through the deployment's model settings. Members can choose an approval model and backups where their organization permits it. Block rules and mandatory approvals still apply. If a decision cannot be made, the owner is asked to review it.
 
 ## Remaining operator work
 
@@ -25,9 +12,7 @@ still wins. A matching backup does not change the primary checker’s funding so
    OPENROUTER_API_KEY=fake-operator-key-replace-in-secret-manager
    ```
 
-   Hosted billing must already have `modelCreditsEnabled` enabled through the existing billing
-   composition. The key needs access to `typesafe/jev-1.14` on the Decisions endpoint.
-   Alternatively pin the same choice with the existing generic settings:
+   The configured connection needs access to the selected decision model. To pin it explicitly:
 
    ```dotenv
    RAKAZO_AUTO_REVIEW_PROVIDER=openrouter
@@ -61,8 +46,7 @@ still wins. A matching backup does not change the primary checker’s funding so
    reconcile it against the provider invoice rather than calling it free. There is no automatic
    invoice reconciliation in this change. Provider-reported amounts are confirmed evidence;
    catalog or request-token estimates remain estimates. Unknown token counts stay null.
-   Included expenses are excluded from customer usage totals and never reserve or settle
-   purchased model credits.
+   Operator-funded checks are recorded separately from member-funded usage.
 
 ## Economics and qualification
 

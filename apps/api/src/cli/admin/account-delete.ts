@@ -27,11 +27,11 @@ import {
 import { bestEffort } from "@rakazo/logging";
 import { accountDeletionHooks } from "../../auth/session-hooks.js";
 import { revokeUserDevices } from "../../auth/user-devices.js";
-import { createBillingService } from "../../billing/billing.js";
 import { adminEmail, findAdminAccount } from "./account-target.js";
 import type { AdminCommand, AdminContext } from "./admin-command.js";
 import { AdminCommandError } from "./admin-command.js";
 import { adminBillingProvider } from "./billing-provider.js";
+import { legacyBillingMaintenance } from "./legacy-billing-maintenance.js";
 
 export const accountDeleteCommand: AdminCommand = {
   path: ["account", "delete"],
@@ -57,7 +57,7 @@ export const accountDeleteCommand: AdminCommand = {
 async function deleteAccount({ env, pool, prisma, secrets }: AdminContext, userId: string) {
   if (env.wakeupDriver === "memory")
     throw new AdminCommandError("Account deletion from the CLI requires the database job runner");
-  const provider = adminBillingProvider(env);
+  const provider = adminBillingProvider();
   if (!provider) {
     const departing = new Set(await personalOrganizationIds(prisma, userId));
     const billing = await ownedBillingAccounts(prisma, userId);
@@ -108,8 +108,8 @@ async function deleteAccount({ env, pool, prisma, secrets }: AdminContext, userI
     });
     const hooks = accountDeletionHooks({
       events,
-      billing:
-        provider && createBillingService({ prisma, provider, realtime, webOrigin: env.webOrigin }),
+      cancelLegacySubscriptions:
+        provider && legacyBillingMaintenance(prisma, provider).cancelForDeletedUser,
       pushTokens,
       workActivities,
       spaceDeletion: {
@@ -169,7 +169,6 @@ async function deleteAccount({ env, pool, prisma, secrets }: AdminContext, userI
           }),
         ),
       );
-      await hooks.afterDeleteUser(userId);
     }
   } finally {
     await starter.stop();

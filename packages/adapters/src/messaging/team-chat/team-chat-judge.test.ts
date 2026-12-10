@@ -642,7 +642,7 @@ describe("team chat engagement judge", () => {
     { provider: "amazon-bedrock", key: undefined, personal: true },
     { provider: "amazon-bedrock", key: undefined, personal: false },
   ])(
-    "uses $provider personal connection when present, otherwise meters host credentials",
+    "uses $provider personal connection when present, otherwise uses host credentials",
     async ({ provider, key, personal }) => {
       vi.stubEnv("PI_DEFAULT_PROVIDER", provider);
       vi.stubEnv("PI_DEFAULT_MODEL", "fixture-model");
@@ -700,11 +700,7 @@ describe("team chat engagement judge", () => {
           messages: [],
         });
         expect(run).toHaveBeenCalledOnce();
-        if (personal) expect(run.mock.calls[0]?.[0]).not.toHaveProperty("model.callObserver");
-        else
-          expect(run.mock.calls[0]?.[0]).toMatchObject({
-            model: { callObserver: expect.any(Object) },
-          });
+        expect(run.mock.calls[0]?.[0]).not.toHaveProperty("model.callObserver");
         const expectedKey = personal ? "fixture-personal-key" : key;
         if (expectedKey) expect(run.mock.calls[0]?.[0]).toHaveProperty("model.apiKey", expectedKey);
         else expect(run.mock.calls[0]?.[0]).not.toHaveProperty("model.apiKey");
@@ -715,7 +711,7 @@ describe("team chat engagement judge", () => {
     },
   );
 
-  it("blocks a hosted judge without credit access before running the model", async () => {
+  it("uses a configured deployment model despite retired billing flags and an empty balance", async () => {
     const run = vi.fn(async function* () {
       yield { type: "done", text: '{"act":true}' };
     });
@@ -748,8 +744,8 @@ describe("team chat engagement judge", () => {
         rules: "",
         messages: [],
       }),
-    ).resolves.toEqual({ act: false });
-    expect(run).not.toHaveBeenCalled();
+    ).resolves.toEqual({ act: true });
+    expect(run).toHaveBeenCalledOnce();
   });
   it.each(["saved", "lookup failure"])(
     "judges with optional owner timezone (%s)",
@@ -810,7 +806,7 @@ describe("team chat engagement judge", () => {
   );
 });
 
-it.each(["personal-main", "legacy-main", "missing-personal-pin", "withdrawn-credit-pin"])(
+it.each(["personal-main", "legacy-main", "missing-personal-pin"])(
   "keeps team judging funded without replacing an explicit choice (%s)",
   async (mode) => {
     const personal = mode === "personal-main";
@@ -829,27 +825,8 @@ it.each(["personal-main", "legacy-main", "missing-personal-pin", "withdrawn-cred
       provider: personal ? "openrouter" : "anthropic",
       modelId: personal ? "personal-model" : "unfunded-model",
       credential: personal ? credential : null,
-      ...(mode === "missing-personal-pin"
-        ? { credentialId: "removed" }
-        : mode === "withdrawn-credit-pin"
-          ? { creditOfferingId: "withdrawn" }
-          : {}),
+      ...(mode === "missing-personal-pin" ? { credentialId: "removed" } : {}),
     });
-    vi.stubEnv(
-      "MODEL_CREDIT_OFFERINGS",
-      JSON.stringify({
-        defaultOfferingId: "approved",
-        offerings: [
-          {
-            id: "approved",
-            connectionId: "operator",
-            provider: "openrouter",
-            modelId: "approved-model",
-            price: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
-          },
-        ],
-      }),
-    );
     const run = vi.fn(async function* (_request: AgentRunRequest) {
       yield { type: "done", text: '{"act":true}' };
     });

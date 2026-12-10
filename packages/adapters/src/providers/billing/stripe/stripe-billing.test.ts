@@ -11,7 +11,6 @@ import {
   STRIPE_API_VERSION,
   StripeBillingProvider,
   signStripeWebhook,
-  stripeBillingConfigFromEnv,
 } from "./stripe-billing.js";
 import type { StripeFailure } from "./stripe-emulator.js";
 import { StripeEmulator } from "./stripe-emulator.js";
@@ -587,33 +586,5 @@ describe("Stripe billing HTTP boundary", () => {
     const headers = new Headers({ "stripe-signature": `t=${t},v1=deadbeef,${valid}` });
     expect(parseStripeWebhook("whsec_fake", body, headers, now)).toBe("ignored");
     expect(parseStripeWebhook("whsec_other", body, headers, now)).toBeNull();
-  });
-});
-
-describe("stripeBillingConfigFromEnv", () => {
-  it("is disabled when unset and complete when all are set", () => {
-    expect(stripeBillingConfigFromEnv({})).toBeUndefined();
-    expect(
-      stripeBillingConfigFromEnv({
-        stripeSecretKey: "sk_test_fake",
-        stripeWebhookSecret: "whsec_fake",
-        stripePriceId: "price_fake",
-      }),
-    ).toEqual({ secretKey: "sk_test_fake", webhookSecret: "whsec_fake", priceId: "price_fake" });
-  });
-
-  it("supports model credits without a legacy seat price", () => {
-    expect(
-      stripeBillingConfigFromEnv({
-        stripeSecretKey: "sk_test_fake",
-        stripeWebhookSecret: "whsec_fake",
-      }),
-    ).toEqual({ secretKey: "sk_test_fake", webhookSecret: "whsec_fake" });
-  });
-
-  it("names the missing variables when partially configured", () => {
-    expect(() => stripeBillingConfigFromEnv({ stripeSecretKey: "sk_test_fake" })).toThrow(
-      "STRIPE_WEBHOOK_SECRET",
-    );
   });
 });

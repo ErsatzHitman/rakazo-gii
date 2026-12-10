@@ -8,9 +8,7 @@ test("server admins can open the admin tools from one page", async ({ page }, te
   await page.route("**/rpc/bootstrap", (route) => makeAdmin(route, "bootstrap"));
   await page.goto("/admin");
 
-  const freeAccess = page.getByRole("link", { name: "Free access" });
   const pluginSubmissions = page.getByRole("link", { name: "Plugin submissions" });
-  await expect(freeAccess).toHaveAttribute("href", "/admin/access");
   await expect(pluginSubmissions).toHaveAttribute("href", "/admin/plugins");
 
   for (const theme of ["dark", "light"]) {
@@ -32,5 +30,5 @@ test("an admin can retry a failed access check", async ({ page }) => {
   await expect(page).toHaveURL(/\/admin$/);
   online = true;
   await retry.click();
-  await expect(page.getByRole("link", { name: "Free access" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Plugin submissions" })).toBeVisible();
 });

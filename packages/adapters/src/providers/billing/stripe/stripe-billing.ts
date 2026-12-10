@@ -38,7 +38,7 @@ const MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 
 export interface StripeBillingConfig {
   secretKey: string;
-  webhookSecret: string;
+  webhookSecret?: string;
   priceId?: string;
   fetch?: typeof fetch;
   apiBase?: string;
@@ -870,7 +870,8 @@ export class StripeBillingProvider implements BillingProvider {
   }
 
   parseWebhook(rawBody: string, headers: Headers) {
-    return parseStripeWebhook(this.config.webhookSecret, rawBody, headers, this.now());
+    const secret = this.config.webhookSecret;
+    return secret ? parseStripeWebhook(secret, rawBody, headers, this.now()) : null;
   }
 
   async expireOpenCheckouts(customerId: string): Promise<void> {
@@ -1205,29 +1206,6 @@ export function parseStripeWebhook(
   return object?.object === "dispute" && typeof object.charge === "string"
     ? { paymentId: object.charge }
     : "ignored";
-}
-
-export function stripeBillingConfigFromEnv(env: {
-  stripeSecretKey?: string;
-  stripeWebhookSecret?: string;
-  stripePriceId?: string;
-}): StripeBillingConfig | undefined {
-  const values = {
-    STRIPE_SECRET_KEY: env.stripeSecretKey?.trim(),
-    STRIPE_WEBHOOK_SECRET: env.stripeWebhookSecret?.trim(),
-    STRIPE_PRICE_ID: env.stripePriceId?.trim(),
-  };
-  if (!Object.values(values).some(Boolean)) return undefined;
-  const missing = Object.entries(values)
-    .filter(([name, value]) => name !== "STRIPE_PRICE_ID" && !value)
-    .map(([name]) => name);
-  if (missing.length)
-    throw new Error(`Stripe billing is partially configured; set ${missing.join(", ")}`);
-  return {
-    secretKey: values.STRIPE_SECRET_KEY!,
-    webhookSecret: values.STRIPE_WEBHOOK_SECRET!,
-    ...(values.STRIPE_PRICE_ID ? { priceId: values.STRIPE_PRICE_ID } : {}),
-  };
 }
 
 const BYOK_PLAN_METADATA = "rakazo_plan";

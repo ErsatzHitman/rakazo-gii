@@ -4,7 +4,7 @@ export class ModelCreditOfferingUnavailableError extends ClientError {
   constructor() {
     super(
       "BAD_REQUEST",
-      "Selected credit offering is unavailable",
+      "Selected model connection is unavailable",
       "MODEL_CREDIT_OFFERING_UNAVAILABLE",
     );
   }

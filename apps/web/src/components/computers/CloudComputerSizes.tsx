@@ -18,7 +18,7 @@ export function useCloudComputers() {
 }
 
 /** Each of the Space's cloud computers with the size it starts at next. */
-export function CloudComputerSizes({ onUpgrade }: { onUpgrade?: () => void }) {
+export function CloudComputerSizes() {
   const { data, error, isFetching, refetch } = useCloudComputers();
   if (!data && error) {
     return (
@@ -52,7 +52,6 @@ export function CloudComputerSizes({ onUpgrade }: { onUpgrade?: () => void }) {
           computer={computer}
           available={data.available}
           canManage={data.canManage}
-          onUpgrade={onUpgrade}
         />
       ))}
     </SettingsGroup>
@@ -63,19 +62,15 @@ function CloudComputerRow({
   computer,
   available,
   canManage,
-  onUpgrade,
 }: {
   computer: CloudComputers["computers"][number];
   available: readonly ComputerSize[];
   canManage: boolean;
-  onUpgrade?: () => void;
 }) {
   const { t } = useLingui();
   const queries = useSpaceQueries();
   const queryClient = useQueryClient();
   const cloudKey = queries.cloudComputers.list.queryKey();
-  // A size above the plan is chosen only to see that it needs an upgrade; nothing is saved.
-  const [beyondPlan, setBeyondPlan] = useState<ComputerSize | null>(null);
   const [changed, setChanged] = useState(false);
   const change = useSave({
     stale: [queries.cloudComputers.list.key()],
@@ -89,9 +84,10 @@ function CloudComputerRow({
     onSaved: () => setChanged(true),
   });
   const name = computerName(computer);
-  // A plan that grew to include the size chosen above it no longer needs the upgrade prompt.
-  const overPlan = beyondPlan && !available.includes(beyondPlan) ? beyondPlan : null;
-  const shown = overPlan ?? (change.pending ? change.input : undefined) ?? computer.size;
+  const shown = (change.pending ? change.input : undefined) ?? computer.size;
+  const options = ComputerSizeSchema.options
+    .filter((size) => available.includes(size) || size === shown)
+    .map((size) => ({ value: size, label: computerSizeLabel(size) }));
 
   return (
     <SettingsRow
@@ -104,17 +100,12 @@ function CloudComputerRow({
             aria-label={t`Size of ${name}`}
             data-testid={`computer-size-${computer.id}`}
             value={shown}
-            options={ComputerSizeSchema.options.map((size) => ({
-              value: size,
-              label: computerSizeLabel(size),
-            }))}
+            options={options}
             disabled={change.pending}
             onValueChange={(size) => {
               change.reset();
               setChanged(false);
-              const choice = computerSizeChoice(size, computer, available);
-              setBeyondPlan(choice === "upgrade" ? size : null);
-              if (choice === "save") change.run(size);
+              if (computerSizeChoice(size, computer, available) === "save") change.run(size);
             }}
           />
         ) : (
@@ -124,18 +115,6 @@ function CloudComputerRow({
         )
       }
     >
-      {overPlan ? (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-body-sm text-muted-foreground">
-            <Trans>Your plan does not include this size.</Trans>
-          </p>
-          {onUpgrade ? (
-            <Button variant="secondary" size="sm" onClick={onUpgrade}>
-              <Trans>Upgrade</Trans>
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
       {changed ? (
         <p className="mt-2 text-body-sm text-muted-foreground" role="status">
           <Trans>Applies on its next start.</Trans>

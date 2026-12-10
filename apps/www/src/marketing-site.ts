@@ -3,8 +3,8 @@ import type { AstroIntegration } from "astro";
 import type { Locale } from "./i18n/locales";
 
 /**
- * Marketing pages beyond the home page and docs are cloned into `src/marketing/` at build time. Without it the site builds the home page
- * and docs alone, and every link into marketing pages is left dangling.
+ * Deployments can supply additional public pages in `src/marketing/`.
+ * The organization site builds its home page and docs from the repository alone.
  */
 
 export type AgentResource = { id: string; name: string; path: string; summary?: string };

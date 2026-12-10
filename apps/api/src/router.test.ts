@@ -671,34 +671,23 @@ describe("account preferences", () => {
   });
 });
 
-describe("billing", () => {
-  const surveyCreatedAt = new Date("2026-10-23T12:00:00Z");
-  const upsertSignupSurvey = vi.fn().mockResolvedValue({ createdAt: surveyCreatedAt });
-
-  function billingDeps(
-    isDeploymentOwner: boolean,
-    billing?: RouterDeps["billing"],
-    signupSurvey: { userId: string } | null = null,
-    analytics?: RouterDeps["analytics"],
-  ) {
+describe("retired retail endpoints", () => {
+  function billingDeps() {
     const prisma = {
       user: {
         findUniqueOrThrow: vi.fn().mockResolvedValue({
           email: "user@rakazo.test",
           name: "Test User",
           avatarStyle: "robot",
-          signupSurvey,
           secrets: [],
         }),
       },
-      signupSurvey: { upsert: upsertSignupSurvey },
+      spaceMember: { findUnique: vi.fn().mockResolvedValue(null) },
       userModelPreference: { findFirst: vi.fn().mockResolvedValue(null) },
       deploymentSettings: { findUnique: vi.fn().mockResolvedValue(null) },
     } as unknown as PrismaClient;
     const deps = {
       prisma,
-      billing,
-      analytics,
       env: {
         defaultProvider: "fake",
         defaultModel: "fake-model",
@@ -712,13 +701,13 @@ describe("billing", () => {
       spaceId: "workspace-1",
       userId: "user-1",
       email: "user@rakazo.test",
-      isDeploymentOwner,
+      isDeploymentOwner: false,
     } satisfies Actor;
     return createRouterClient(createRouter(deps), { context: { actor } });
   }
 
   it("is not found when the deployment does not bill", async () => {
-    const client = billingDeps(false);
+    const client = billingDeps();
     await expect(client.billing.status()).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(client.billing.checkout()).rejects.toMatchObject({ code: "NOT_FOUND" });
     await expect(client.billing.selectFunding({ funding: "credits" })).rejects.toMatchObject({
@@ -733,93 +722,10 @@ describe("billing", () => {
     await expect(client.me()).resolves.toMatchObject({ billingEnabled: false });
   });
 
-  it("enables billing on me for admins too", async () => {
-    const billing = { status: vi.fn() } as unknown as RouterDeps["billing"];
-    await expect(billingDeps(false, billing).me()).resolves.toMatchObject({
-      billingEnabled: true,
+  it("refuses survey submissions from older clients", async () => {
+    await expect(billingDeps().onboarding.signupSurvey({ use: "work" })).rejects.toMatchObject({
+      code: "NOT_FOUND",
     });
-    await expect(billingDeps(true, billing).me()).resolves.toMatchObject({
-      billingEnabled: true,
-    });
-  });
-
-  it("asks hosted users the signup survey until they answer or skip it", async () => {
-    const billing = { status: vi.fn() } as unknown as RouterDeps["billing"];
-    await expect(billingDeps(false).me()).resolves.toMatchObject({ needsSignupSurvey: false });
-    await expect(billingDeps(false, billing).me()).resolves.toMatchObject({
-      needsSignupSurvey: true,
-    });
-    await expect(billingDeps(false, billing, { userId: "user-1" }).me()).resolves.toMatchObject({
-      needsSignupSurvey: false,
-    });
-  });
-
-  it("sends only the fixed survey choices to analytics", async () => {
-    const capture = vi.fn();
-    const client = billingDeps(false, undefined, null, {
-      capture,
-      setPersonProperties: vi.fn(),
-      flush: async () => undefined,
-    });
-    await client.onboarding.signupSurvey({
-      use: "work",
-      teamSize: "2-10",
-      reason: "Private plans",
-      source: "A friend",
-    });
-    await client.onboarding.signupSurvey({});
-    expect(capture.mock.calls.map(([userId, event]) => [userId, event])).toEqual([
-      ["user-1", { name: "signup_survey_answered", skipped: false, use: "work", teamSize: "2-10" }],
-      ["user-1", { name: "signup_survey_answered", skipped: true }],
-    ]);
-    expect(capture.mock.calls.map(([, , identity]) => identity)).toEqual([
-      { id: "user-1", at: surveyCreatedAt },
-      { id: "user-1", at: surveyCreatedAt },
-    ]);
-  });
-
-  it("records a blank survey as skipped", async () => {
-    await billingDeps(false).onboarding.signupSurvey({});
-    expect(upsertSignupSurvey).toHaveBeenLastCalledWith({
-      where: { userId: "user-1" },
-      create: { userId: "user-1", reason: null, use: null, teamSize: null, source: null },
-      update: { reason: null, use: null, teamSize: null, source: null },
-    });
-  });
-
-  it("keeps team size only for work or both", async () => {
-    const client = billingDeps(false);
-    await client.onboarding.signupSurvey({
-      reason: "  Run my inbox  ",
-      use: "personal",
-      teamSize: "11-50",
-      source: "",
-    });
-    expect(upsertSignupSurvey).toHaveBeenLastCalledWith({
-      where: { userId: "user-1" },
-      create: {
-        userId: "user-1",
-        reason: "Run my inbox",
-        use: "personal",
-        teamSize: null,
-        source: null,
-      },
-      update: { reason: "Run my inbox", use: "personal", teamSize: null, source: null },
-    });
-
-    await client.onboarding.signupSurvey({ use: "work", teamSize: "11-50" });
-    expect(upsertSignupSurvey).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        update: { reason: null, use: "work", teamSize: "11-50", source: null },
-      }),
-    );
-
-    await client.onboarding.signupSurvey({ use: "both", teamSize: "2-10" });
-    expect(upsertSignupSurvey).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        update: { reason: null, use: "both", teamSize: "2-10", source: null },
-      }),
-    );
   });
 });
 

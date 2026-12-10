@@ -150,3 +150,48 @@ for (const enabled of [undefined, false]) {
     await captureScreenshot(page, testInfo, "computer-settings-hidden");
   });
 }
+
+test("a Space owner sets a cloud computer size from the available sizes", async ({
+  page,
+}, testInfo) => {
+  await signup(
+    page,
+    `computer-size-${randomUUID()}@rakazo.test`,
+    "password12",
+    "Computer settings",
+  );
+  await completeOnboarding(page);
+  const computer = {
+    id: "computer-team",
+    scope: "team",
+    botName: null,
+    size: "standard",
+    savedSize: "standard",
+  };
+  await page.route("**/rpc/cloudComputers/list", (route) =>
+    route.fulfill({
+      json: {
+        json: { computers: [computer], available: ["standard", "large"], canManage: true },
+      },
+    }),
+  );
+  await page.route("**/rpc/cloudComputers/setSize", async (route) => {
+    expect(route.request().postDataJSON().json).toEqual({
+      computerId: computer.id,
+      size: "large",
+    });
+    computer.size = "large";
+    computer.savedSize = "large";
+    await route.fulfill({ json: { json: { ok: true } } });
+  });
+  await page.reload();
+  const settings = await openUserSettings(page, "computer");
+  const size = settings.getByRole("combobox", { name: "Size of Team Computer" });
+  await expect(size).toHaveText("Standard");
+  await size.click();
+  await expect(page.getByRole("option", { name: "Extra large" })).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "computers-cloud-sizes");
+  await page.getByRole("option", { name: "Large", exact: true }).click();
+  await expect(size).toHaveText("Large");
+  await expect(settings.getByText("Applies on its next start.")).toBeVisible();
+});

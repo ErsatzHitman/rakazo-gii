@@ -1,3 +1,4 @@
+import { ComputerSizeSchema } from "@rakazo/contracts";
 import { DEFAULT_COMPUTER_SCREEN } from "@rakazo/core";
 import type { ComputerProviderDefinition } from "../../../computers/computer-provider-descriptor.js";
 
@@ -12,6 +13,7 @@ export const instaboxComputer: ComputerProviderDefinition = {
     serverOwnsStoredTeamHome: true,
     storedHomeIsBackup: false,
     sizedUsage: true,
+    sizes: ComputerSizeSchema.options,
   },
   env: { instaboxApiKey: { name: "INSTABOX_API_KEY", required: true } },
   settings: {

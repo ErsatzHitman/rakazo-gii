@@ -1,7 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { isRetryableError, reportUiLocale } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
-import { useRouter } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { currentApiBase, rpc, selectedSpaceId } from "../api/api";
 import { selectInitialSpace } from "../api/api-server";
@@ -9,8 +8,6 @@ import type { MobileBot, MobileMe, MobileSpace } from "../api/mobile-types";
 import { currentSessionGeneration } from "../api/session";
 import type { LoadFailureKind } from "../api/user-error";
 import { errorText, loadFailureKind } from "../api/user-error";
-import { isPaywallShown } from "../billing/billing";
-import { forgetReferrals, rememberReferral } from "../billing/referral";
 import { checkDeviceTimezone } from "../i18n/device-timezone";
 import { getActiveUiLocale } from "../i18n/i18n";
 import { appBadgeGeneration } from "../notifications/app-badge";
@@ -27,12 +24,11 @@ type ChiefMe = Pick<MobileMe, "userId" | "spaceId" | "name"> &
 
 /**
  * The Space's Chief of Staff, the Spaces to switch between, and the account, with the load that
- * fetches them. The load also keeps what the app needs once per launch: the selected Space, the
- * referral and paywall, the saved language and timezone, and the app icon's unread count.
+ * fetches them. The load also keeps the selected Space, the saved language and timezone,
+ * and the app icon's unread count.
  */
 export function useChief() {
   const { t } = useLingui();
-  const router = useRouter();
   const [chief, setChief] = useState<MobileBot | null>(null);
   const [spaces, setSpaces] = useState<MobileSpace[]>([]);
   const [me, setMe] = useState<ChiefMe | null>(null);
@@ -64,22 +60,6 @@ export function useChief() {
         throw new Error(t`Could not save the default space`);
       }
       if (stale()) return;
-      if (!nextMe.billingEnabled) forgetReferrals();
-      else {
-        // Filed under the Space it was fetched for, so a late answer never shows in another.
-        const spaceId = selectedSpaceId();
-        void bestEffort(
-          "read the billing status",
-          rpc("billing/status").then((billing) => {
-            // Only while this session is still the live one: a reply after sign-out must not
-            // restore the previous owner's link.
-            if (stale()) return;
-            rememberReferral(spaceId, billing.referral);
-            if (billing.funding !== undefined && !billing.access && !isPaywallShown())
-              router.push("/paywall");
-          }),
-        );
-      }
       const nextChief = navigation.current.bots[0] ?? null;
       setChief((current) => (nextChief ? retainValue(current, nextChief) : null));
       setSpaces((current) => retainValue(current, navigation.spaces));

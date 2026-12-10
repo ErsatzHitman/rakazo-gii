@@ -46,13 +46,13 @@ import {
   normalizeServerUrl,
   probeFailureMessage,
   readProbeJson,
+  resolveStartupTarget,
   serverHeadersFor,
 } from "./setup/setup-config.js";
 import {
   clearSetup,
   readSetup,
   readUiLocale,
-  savedStartupTarget,
   writeSetup,
   writeUiLocale,
 } from "./setup/setup-store.js";
@@ -804,7 +804,7 @@ app.whenReady().then(async () => {
     useStack,
   );
   if (desktop.currentSetup?.mode === "new") await settleLocalStack();
-  const target = await savedStartupTarget(userDataDir, {
+  const target = resolveStartupTarget({
     envUrl: process.env.RAKAZO_WEB_URL,
     saved: desktop.currentSetup,
     forceSetup: process.env.RAKAZO_FORCE_SETUP === "1",

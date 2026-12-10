@@ -1266,7 +1266,7 @@ it("names a default the deployment pays for as included instead of by its provid
   expect(container.textContent).toContain("Included");
 });
 
-it("keeps native picker credit and personal selections distinct for the same model", async () => {
+it("offers credential-backed choices for a model even when the server lists a credit offering", async () => {
   saved.roleSettings.deploymentPrimary = { provider: "openrouter", modelId: "default-model" };
   saved.roleCatalog = [
     {
@@ -1297,23 +1297,16 @@ it("keeps native picker credit and personal selections distinct for the same mod
   const request = modelPickerRequest(
     (push.mock.calls.at(-1)![0] as { params: { requestId: string } }).params.requestId,
   )!;
-  const credit = request.choices.find((choice) => choice.providerLabel === "Rakazo credits")!;
-  const personal = request.choices.find((choice) => choice.providerLabel?.includes("Personal"))!;
-  expect(credit.key).not.toBe(personal.key);
+  const choices = request.choices.filter((choice) => choice.modelId === "model-example");
+  expect(choices).toHaveLength(1);
+  const [personal] = choices;
+  expect(personal?.providerLabel).toContain("Personal");
   await act(async () => {
-    request.onSelect(credit);
+    request.onSelect(personal!);
   });
   expect(saved.roleSettings.backups).toEqual([
-    { provider: "anthropic", modelId: "model-example", creditOfferingId: "offering-example" },
+    { provider: "anthropic", modelId: "model-example", credentialId: "personal-example" },
   ]);
-  await act(async () => {
-    request.onSelect(personal);
-  });
-  expect(saved.roleSettings.backups).toContainEqual({
-    provider: "anthropic",
-    modelId: "model-example",
-    credentialId: "personal-example",
-  });
 });
 
 it("runs the main model on an organization model until another model is picked", async () => {

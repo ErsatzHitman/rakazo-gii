@@ -4,7 +4,7 @@ import {
   isTransientModelError,
   SecretStoreUnavailableError,
 } from "@rakazo/adapter-kit";
-import type { CatalogReads, PiOAuthPersist } from "@rakazo/adapters";
+import type { PiOAuthPersist } from "@rakazo/adapters";
 import {
   assertModelProviderAllowed,
   compatibleEndpointPreset,
@@ -201,13 +201,10 @@ export function modelsRoutes(ctx: RouterContext) {
         if (input.expectedUserId && input.expectedUserId !== context.actor.userId)
           throw new ORPCError("FORBIDDEN");
         const { role, primary, backups, scope } = input;
-        const reads: CatalogReads = new Map();
-        await validateRoleChoices(
-          context.actor,
-          role,
-          [...(primary ? [primary] : []), ...(backups ?? [])],
-          reads,
-        );
+        await validateRoleChoices(context.actor, role, [
+          ...(primary ? [primary] : []),
+          ...(backups ?? []),
+        ]);
         const deployment = await deploymentDefault(context.actor, role);
         const settings = await updateModelRole(
           deps.prisma,
@@ -221,7 +218,7 @@ export function modelsRoutes(ctx: RouterContext) {
             accountPreferencesChangesScope(context.actor.userId),
             "preferences",
           );
-        return withImageInput(context.actor, role, { ...settings, ...deployment }, reads);
+        return withImageInput(context.actor, role, { ...settings, ...deployment });
       }),
       media: authed.models.media.handler(async ({ context, input }) => {
         if (input.expectedUserId && input.expectedUserId !== context.actor.userId)
@@ -244,11 +241,10 @@ export function modelsRoutes(ctx: RouterContext) {
       }),
       backups: authed.models.backups.handler(async ({ context }) =>
         (await appliedModelRole(deps.prisma, context.actor, "main")).backups.map(
-          ({ provider, modelId, credentialId, creditOfferingId }) => ({
+          ({ provider, modelId, credentialId }) => ({
             provider,
             modelId,
             ...(credentialId ? { credentialId } : {}),
-            ...(creditOfferingId ? { creditOfferingId } : {}),
           }),
         ),
       ),
@@ -259,13 +255,11 @@ export function modelsRoutes(ctx: RouterContext) {
           const matches = previous.filter(
             (saved) => backupChoiceKey(saved) === backupChoiceKey(choice),
           );
-          if (matches.length > 1)
-            throw new ClientError("CONFLICT", "Choose one funding connection");
+          if (matches.length > 1) throw new ClientError("CONFLICT", "Choose one model connection");
           const saved = matches[0];
           return {
             ...choice,
             ...(saved?.credentialId ? { credentialId: saved.credentialId } : {}),
-            ...(saved?.creditOfferingId ? { creditOfferingId: saved.creditOfferingId } : {}),
           };
         });
         await validateRoleChoices(context.actor, "main", backups);

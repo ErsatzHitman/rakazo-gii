@@ -71,23 +71,16 @@ interface MeRow {
   spaceId: string;
 }
 
-/** Finishes a plan checkout in the billing provider, as paying does in production. */
-export type CompleteCheckout = (customerId: string) => void;
-
 export async function seedIosScreenshotFixture(input: {
   apiUrl: string;
   databaseUrl: string;
   email: string;
   emptyEmail: string;
-  freeEmail: string;
   password: string;
   /** Present when the API bills: the main user then pays for Pro, the empty one is on a trial. */
-  completeCheckout: CompleteCheckout;
 }): Promise<IosScreenshotFixture> {
   const populated = await ensureUser(input.apiUrl, input.email, input.password, "Screenshot User");
-  const empty = await ensureUser(input.apiUrl, input.emptyEmail, input.password, "Empty User");
-  // Signs in without a plan or a survey answer, to show what a new account meets first.
-  await ensureUser(input.apiUrl, input.freeEmail, input.password, "Free User");
+  await ensureUser(input.apiUrl, input.emptyEmail, input.password, "Empty User");
   // Home shows the Chief of Staff's conversation, so the fixture's main bot is the Chief.
   await chiefBot((procedure, body) => rpc(input.apiUrl, populated.headers, procedure, body), {
     name: "Researcher",
@@ -268,7 +261,6 @@ export async function seedIosScreenshotFixture(input: {
     }));
 
   const me = await rpc<MeRow>(input.apiUrl, populated.headers, "me");
-  const emptyMe = await rpc<MeRow>(input.apiUrl, empty.headers, "me");
   const db = createDb(input.databaseUrl, { applicationName: "ios-screenshots" });
   try {
     await ensureThreadCopy(db.prisma, {
@@ -307,17 +299,6 @@ export async function seedIosScreenshotFixture(input: {
       researcher,
       writer,
     });
-    const billing = { apiUrl: input.apiUrl, prisma: db.prisma, complete: input.completeCheckout };
-    await ensurePlan({ ...billing, headers: populated.headers, userId: me.userId, trial: false });
-    await ensurePlan({ ...billing, headers: empty.headers, userId: emptyMe.userId, trial: true });
-    for (const userId of [me.userId, emptyMe.userId]) {
-      // Hosted sign-ups answer a survey first; the free user's flow shows it.
-      await db.prisma.signupSurvey.upsert({
-        where: { userId },
-        create: { userId, use: "work" },
-        update: {},
-      });
-    }
     return {
       botId: researcher.id,
       routineId: routine.id,
@@ -725,31 +706,6 @@ async function ensureTickets(
       }),
     );
   }
-}
-
-/** Subscribes through the API and the billing provider, so every billing screen reads it back. */
-export async function ensurePlan(input: {
-  apiUrl: string;
-  headers: Record<string, string>;
-  prisma: ReturnType<typeof createDb>["prisma"];
-  complete: CompleteCheckout;
-  userId: string;
-  trial: boolean;
-}) {
-  const status = await rpc<{ access: boolean }>(input.apiUrl, input.headers, "billing/status");
-  if (status.access) return;
-  await rpc(input.apiUrl, input.headers, "billing/checkout", { client: "mobile" });
-  const member = await input.prisma.member.findFirstOrThrow({
-    where: { userId: input.userId },
-    select: { organizationId: true },
-  });
-  const account = await input.prisma.billingAccount.findUniqueOrThrow({
-    where: { organizationId: member.organizationId },
-    select: { customerId: true },
-  });
-  input.complete(account.customerId);
-  await rpc(input.apiUrl, input.headers, "billing/refresh");
-  if (!input.trial) await rpc(input.apiUrl, input.headers, "billing/endTrial");
 }
 
 export async function ensureUser(apiUrl: string, email: string, password: string, name: string) {

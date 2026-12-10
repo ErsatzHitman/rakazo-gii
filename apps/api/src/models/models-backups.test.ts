@@ -34,21 +34,23 @@ describe("model catalog offered to pickers", () => {
 });
 
 describe("model backup settings API", () => {
-  it("reads and saves a personal model when default-model billing is unavailable", async () => {
+  it("reads and saves a personal model alongside the deployment default", async () => {
     const { call, deps, roles } = setup();
     const primary = { provider: availableModel.provider, modelId: availableModel.id };
     deps.env.deploymentModelConfigured = true;
-    deps.billing = {
-      status: vi.fn().mockRejectedValue(new Error("Fixture billing read failed")),
-    } as unknown as NonNullable<typeof deps.billing>;
-
     const save = await call("models/setRole", { role: "main", primary });
     expect(save.response.status).toBe(200);
-    expect((await save.response.json()).json).toMatchObject({ primary, deploymentPrimary: null });
+    expect((await save.response.json()).json).toMatchObject({
+      primary,
+      deploymentPrimary: { provider: deps.env.defaultProvider, modelId: deps.env.defaultModel },
+    });
     expect(roles()).toEqual([expect.objectContaining({ ...primary, position: 0 })]);
     const read = await call("models/role", { role: "main" });
     expect(read.response.status).toBe(200);
-    expect((await read.response.json()).json).toMatchObject({ primary, deploymentPrimary: null });
+    expect((await read.response.json()).json).toMatchObject({
+      primary,
+      deploymentPrimary: { provider: deps.env.defaultProvider, modelId: deps.env.defaultModel },
+    });
   });
 
   it("replaces a Space's organization model only when a main model is chosen", async () => {
@@ -386,33 +388,14 @@ describe("role-based model settings API", () => {
       },
     );
 
-    it.each([true, false])(
-      "says whether the deployment pays for its approval default with credits on: %s",
-      async (credits) => {
-        clearApprovalEnvironment();
-        vi.stubEnv("OPENROUTER_API_KEY", "fake-key");
-        const { call } = setup({ credits });
-        for (const procedure of ["models/role", "models/setRole"]) {
-          const { response } = await call(procedure, { role: "approval" });
-          expect(response.status).toBe(200);
-          const view = (await response.json()).json;
-          expect(view.deploymentPrimary).toMatchObject({ provider: "openrouter" });
-          expect(view.deploymentIncluded).toBe(credits ? true : undefined);
-        }
-        const main = await call("models/role", { role: "main" });
-        expect((await main.response.json()).json.deploymentIncluded).toBeUndefined();
-      },
-    );
-
-    it("marks a verifier the deployment pays for as included", async () => {
+    it("offers the configured deployment verifier", async () => {
       clearApprovalEnvironment();
       vi.stubEnv("RAKAZO_AUTO_REVIEW_PROVIDER", "jev");
       vi.stubEnv("TYPESAFE_API_KEY", "fake-key");
-      const { call } = setup({ credits: true });
+      const { call } = setup();
       const { response } = await call("models/role", { role: "approval" });
       expect((await response.json()).json).toMatchObject({
         deploymentPrimary: { provider: "jev" },
-        deploymentIncluded: true,
       });
     });
 
@@ -755,96 +738,60 @@ describe("role-based model settings API", () => {
     });
     expect(gone.response.status).toBe(400);
   });
-  it.each([false, true])(
-    "offers and accepts only serving personal connections alongside credits (credits=%s)",
-    async (credits) => {
-      const { call, prisma, deps } = setup();
-      if (credits) {
-        deps.billing = { modelCreditsEnabled: true } as never;
-        vi.stubEnv(
-          "MODEL_CREDIT_OFFERINGS",
-          JSON.stringify({
-            defaultOfferingId: "approved",
-            offerings: [
-              {
-                id: "approved",
-                connectionId: "operator",
-                provider: availableModel.provider,
-                modelId: availableModel.id,
-                price: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
-              },
-            ],
-          }),
-        );
-        Object.assign(prisma.userModelCredential, {
-          findUnique: vi.fn(async () => ({
-            id: "operator",
-            userId: "operator-owner",
-            provider: availableModel.provider,
-            secretId: "operator-secret",
-          })),
-        });
+  it("offers and accepts only serving personal connections", async () => {
+    const { call, prisma } = setup();
+    const connection = (id: string) => ({
+      id,
+      userId: owner.userId,
+      provider: "openrouter",
+      label: id,
+      secretId: `${id}-secret`,
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+      userPreferences: [],
+    });
+    Object.assign(prisma.userModelCredential, {
+      findMany: vi.fn(async () => [
+        connection("credential-personal"),
+        connection("credential-work"),
+      ]),
+      findFirst: vi.fn(async ({ where }: { where: { id: string } }) => connection(where.id)),
+    });
+    const serves = vi
+      .spyOn(adapters, "connectionServesModel")
+      .mockImplementation(
+        async (_deps, _userId, credential, _provider, modelId) =>
+          modelId !== availableModel.id || credential.secretId === "credential-personal-secret",
+      );
+    try {
+      for (const [procedure, input] of [
+        ["models/forRole", { role: "main" }],
+        ["models/list", null],
+      ] as const) {
+        const catalog = (await (await call(procedure, input)).response.json()).json as Array<{
+          id: string;
+          credentialIds?: string[];
+        }>;
+        expect(catalog.find((entry) => entry.id === availableModel.id)?.credentialIds).toEqual([
+          "credential-personal",
+        ]);
       }
-      const connection = (id: string) => ({
-        id,
-        userId: owner.userId,
-        provider: "openrouter",
-        label: id,
-        secretId: `${id}-secret`,
-        createdAt: new Date(0),
-        updatedAt: new Date(0),
-        userPreferences: [],
+      const model = { provider: availableModel.provider, modelId: availableModel.id };
+      const wrong = await call("models/setRole", {
+        role: "main",
+        primary: { ...model, credentialId: "credential-work" },
       });
-      Object.assign(prisma.userModelCredential, {
-        findMany: vi.fn(async () => [
-          connection("credential-personal"),
-          connection("credential-work"),
-        ]),
-        findFirst: vi.fn(async ({ where }: { where: { id: string } }) => connection(where.id)),
+      expect(wrong.response.status).toBe(400);
+      const right = await call("models/setRole", {
+        role: "main",
+        primary: { ...model, credentialId: "credential-personal" },
       });
-      const serves = vi
-        .spyOn(adapters, "connectionServesModel")
-        .mockImplementation(
-          async (_deps, _userId, credential, _provider, modelId) =>
-            modelId !== availableModel.id || credential.secretId === "credential-personal-secret",
-        );
-      try {
-        for (const [procedure, input] of [
-          ["models/forRole", { role: "main" }],
-          ["models/list", null],
-        ] as const) {
-          const catalog = (await (await call(procedure, input)).response.json()).json as Array<{
-            id: string;
-            credentialIds?: string[];
-          }>;
-          expect(catalog.find((entry) => entry.id === availableModel.id)?.credentialIds).toEqual([
-            "credential-personal",
-          ]);
-        }
-        const model = { provider: availableModel.provider, modelId: availableModel.id };
-        const wrong = await call("models/setRole", {
-          role: "main",
-          primary: { ...model, credentialId: "credential-work" },
-        });
-        expect(wrong.response.status).toBe(400);
-        const right = await call("models/setRole", {
-          role: "main",
-          primary: { ...model, credentialId: "credential-personal" },
-        });
-        expect(right.response.status).toBe(200);
-        if (credits) {
-          const funded = await call("models/setRole", {
-            role: "main",
-            primary: { ...model, creditOfferingId: "approved" },
-          });
-          expect(funded.response.status).toBe(200);
-        }
-      } finally {
-        vi.unstubAllEnvs();
-        serves.mockRestore();
-      }
-    },
-  );
+      expect(right.response.status).toBe(200);
+    } finally {
+      vi.unstubAllEnvs();
+      serves.mockRestore();
+    }
+  });
   it("reads each connection's key and the saved choices once for the whole catalog", async () => {
     const { call, prisma } = setup();
     const connection = (id: string) => ({
@@ -989,30 +936,4 @@ describe("role-based model settings API", () => {
     const legacy = await call("models/backups", {});
     expect((await legacy.response.json()).json).toEqual(backups);
   });
-});
-
-it("lets a deployment-managed model lead the main model like any other purpose", async () => {
-  vi.stubEnv("PI_DEFAULT_PROVIDER", "openrouter");
-  vi.stubEnv("OPENROUTER_API_KEY", "fake-hosted-key");
-  try {
-    const { call, prisma, roles } = setup({ credits: true });
-    const primary = { provider: availableModel.provider, modelId: availableModel.id };
-    const catalog = await call("models/forRole", { role: "main" });
-    expect((await catalog.response.json()).json).toContainEqual(
-      expect.objectContaining({ id: primary.modelId, managed: true }),
-    );
-    const main = await call("models/setRole", { role: "main", primary });
-    expect(main.response.status).toBe(200);
-    expect(roles()).toEqual([expect.objectContaining({ role: "main", position: 0 })]);
-    const preferences = prisma.userModelPreference as unknown as {
-      upsert: ReturnType<typeof vi.fn>;
-      updateMany: ReturnType<typeof vi.fn>;
-    };
-    expect(preferences.upsert).not.toHaveBeenCalled();
-    expect(preferences.updateMany).not.toHaveBeenCalled();
-    const approval = await call("models/setRole", { role: "approval", primary });
-    expect(approval.response.status).toBe(200);
-  } finally {
-    vi.unstubAllEnvs();
-  }
 });

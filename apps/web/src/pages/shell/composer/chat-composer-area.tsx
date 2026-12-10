@@ -104,7 +104,6 @@ export function ChatComposerArea({
           setModelFocusRequest(Date.now());
         }}
         onOpenConnections={() => openSettings("models")}
-        onOpenBilling={() => openSettings("billing")}
         runError={composer.displayedRunError}
         runErrorId={composer.displayedRunErrorId}
         onRunErrorPresented={composer.handleRunErrorPresented}

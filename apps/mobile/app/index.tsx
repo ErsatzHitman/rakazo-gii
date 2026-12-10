@@ -26,13 +26,11 @@ import { signOut } from "../lib/auth/api-auth";
 import { explicitSignInRoute } from "../lib/auth/auth-routing";
 import { offerPasskeyOnce } from "../lib/auth/passkey";
 import { hasSignedInBefore, rememberSignedIn } from "../lib/auth/returning-user";
-import { offerSelfHostedSupportOnce } from "../lib/billing/self-hosted-support";
 import { useChief } from "../lib/chief/use-chief";
 import { native } from "../lib/native/native";
 import { forgetAppBadge, syncInboxAppBadge, unreadChatCount } from "../lib/notifications/app-badge";
 import { registerPushToken } from "../lib/notifications/push";
 import { subscribeAppState } from "../lib/platform/app-foreground";
-import { askForReviewIfDue } from "../lib/platform/store-review";
 import { organizationSwitchEpoch, subscribeOrganizationSwitch } from "../lib/spaces/organizations";
 import { loadSavedChief } from "../lib/thread/saved-chats";
 import { confirmUnsentSendLoss } from "../lib/thread/send/unsent-send-warning";
@@ -77,14 +75,9 @@ function Home() {
     useCallback(() => {
       if (!userId) return;
       let active = true;
-      // One prompt per visit: the passkey offer, then the support offer, then the store rating.
       void bestEffort(
-        "home prompts",
-        (async () => {
-          if (await offerPasskeyOnce(userId, () => active)) return;
-          if (await offerSelfHostedSupportOnce(() => active)) return;
-          await askForReviewIfDue(() => active);
-        })(),
+        "offer a passkey",
+        offerPasskeyOnce(userId, () => active),
       );
       return () => {
         active = false;

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { i18n } from "@lingui/core";
 import type { ComputerStatus } from "@rakazo/contracts";
 import { COMPUTER_ALLOWANCE_USED_ERROR } from "@rakazo/contracts";
 import type { Deferred } from "@rakazo/core/test-async";
@@ -11,6 +12,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Computer from "../../app/computer";
+
+i18n.loadAndActivate({ locale: "en", messages: {} });
 
 const rpc = vi.hoisted(() => vi.fn());
 const textScale = vi.hoisted(() => ({ fontScale: 1 }));
@@ -1251,19 +1254,20 @@ describe("computer screen", () => {
       expect(tryAgain(view)?.disabled).toBe(false);
     });
 
-    it("offers Upgrade instead of Try again once the computer hours are spent", async () => {
+    it("shows the exhausted allowance without a recovery button", async () => {
       const view = await render();
       await act(async () => boots[0]?.reject(new Error(COMPUTER_ALLOWANCE_USED_ERROR)));
       await settle();
 
-      expect(view.textContent).toContain(COMPUTER_ALLOWANCE_USED_ERROR);
+      expect(view.textContent).toContain(
+        "Computer access is unavailable. Contact your administrator.",
+      );
       expect(view.textContent).not.toContain("Couldn't start the computer");
       expect(tryAgain(view)).toBeUndefined();
       const upgrade = Array.from(view.querySelectorAll("button")).find(
         (button) => button.textContent === "Upgrade",
       );
-      await act(async () => upgrade?.click());
-      expect(routerPush).toHaveBeenCalledWith("/billing");
+      expect(upgrade).toBeUndefined();
     });
 
     it("offers Try again after a failed boot", async () => {

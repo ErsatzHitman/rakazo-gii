@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import type { ComputerMode } from "@rakazo/contracts";
-import { ComputerModeSchema } from "@rakazo/contracts";
+import type { ComputerMode, ComputerSize } from "@rakazo/contracts";
+import { ComputerModeSchema, ComputerSizeSchema } from "@rakazo/contracts";
 import { ClientError } from "@rakazo/core";
 import type { PrismaClient } from "../database/client.js";
 import { Prisma } from "../database/client.js";
@@ -8,6 +8,25 @@ import { runAsSystem, runAsSystemInTransaction } from "../database/row-security.
 import { withTransactionRetry } from "../database/transaction-retry.js";
 
 export type { ComputerMode } from "@rakazo/contracts";
+
+/** A stored size the provider does not support runs at its largest supported size. */
+export function effectiveComputerSize(stored: string, allowed: readonly ComputerSize[]) {
+  const size = ComputerSizeSchema.catch("standard").parse(stored);
+  return allowed.includes(size) ? size : (allowed.at(-1) ?? "standard");
+}
+
+/** The saved size used at the next start, clamped to the computer provider's supported choices. */
+export async function computerStartSize(
+  prisma: Pick<PrismaClient, "computer">,
+  computerId: string,
+  allowed: readonly ComputerSize[] = ComputerSizeSchema.options,
+): Promise<ComputerSize> {
+  const computer = await prisma.computer.findUnique({
+    where: { id: computerId },
+    select: { size: true },
+  });
+  return effectiveComputerSize(computer?.size ?? "standard", allowed);
+}
 
 /**
  * Whether this person may act on a computer's user control. Members of a Space share its

@@ -51,9 +51,6 @@ vi.mock("./lib/preferences/remote-images-preference", () => ({
 }));
 vi.mock("./lib/platform/performance", () => ({ markOnce: () => {}, markAfterPaint: () => {} }));
 vi.mock("./lib/query/rpc", () => ({ rpc: { analytics: { screen: capability.screen } } }));
-vi.mock("./components/billing/SubscriptionGate", () => ({
-  SubscriptionGate: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("./pages/Shell", () => ({ ShellPage: () => <div>Shell</div> }));
 vi.mock("./components/call/CallLayout", async () => {
   const { Outlet } = await import("react-router-dom");

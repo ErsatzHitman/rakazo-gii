@@ -21,7 +21,6 @@ vi.mock(
 const mocks = vi.hoisted(() => ({
   cloud: vi.fn(),
   setSize: vi.fn(),
-  push: vi.fn(),
 }));
 
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
@@ -52,7 +51,6 @@ vi.mock("../account/user-devices", () => ({
   removeUserDevice: vi.fn(),
 }));
 vi.mock("expo-router", () => ({
-  useRouter: () => ({ push: mocks.push }),
   useFocusEffect: (effect: () => (() => void) | undefined) =>
     useEffect(() => effect() ?? undefined, [effect]),
 }));
@@ -306,7 +304,7 @@ it("lists cloud computers above paired ones and changes a size", async () => {
   const text = container.textContent ?? "";
   expect(text.indexOf("Cloud computers")).toBeLessThan(text.indexOf("Your devices"));
   expect(text).toContain("Team ComputerStandard");
-  expect(text).toContain("ResearcherLarge (uses 2× hours)");
+  expect(text).toContain("ResearcherLarge");
 
   // Team Computer is already Standard, so the unchecked Standard choice is the Researcher's.
   await act(async () =>
@@ -346,29 +344,20 @@ it("keeps a confirmed size selected when refreshing the cloud list fails", async
   expect(mocks.setSize).toHaveBeenCalledOnce();
 });
 
-it("points a size above the plan to Billing without saving it", async () => {
+it("offers only the cloud computer sizes available to the Space", async () => {
   vi.mocked(listUserDevices).mockResolvedValue([]);
   mocks.cloud.mockResolvedValue({ ...cloud, computers: [cloud.computers[0]] });
   await render();
-  expect(container.textContent).not.toContain("No paired computers");
-  await act(async () => button("Choose Extra large (uses 4× hours)")?.click());
-  expect(mocks.setSize).not.toHaveBeenCalled();
-  expect(vi.mocked(Alert.alert).mock.calls.at(-1)?.[0]).toBe(
-    "Your plan does not include this size.",
-  );
-  await act(async () =>
-    lastAlertButtons()
-      .find((b) => b.text === "Upgrade")
-      ?.onPress?.(),
-  );
-  expect(mocks.push).toHaveBeenCalledWith("/billing");
+  expect(button("Choose Standard")).toBeDefined();
+  expect(button("Choose Large")).toBeDefined();
+  expect(button("Choose Extra large")).toBeUndefined();
 });
 
-it("shows sizes without a menu to members who do not manage billing", async () => {
+it("shows sizes without a menu to members who cannot change them", async () => {
   vi.mocked(listUserDevices).mockResolvedValue([]);
   mocks.cloud.mockResolvedValue({ ...cloud, canManage: false });
   await render();
-  expect(container.textContent).toContain("ResearcherLarge (uses 2× hours)");
+  expect(container.textContent).toContain("ResearcherLarge");
   expect(button("Choose Standard")).toBeUndefined();
 });
 
@@ -377,7 +366,7 @@ it("alerts when a size change fails", async () => {
   mocks.cloud.mockResolvedValue({ ...cloud, computers: [cloud.computers[0]] });
   mocks.setSize.mockRejectedValue(new Error("nope"));
   await render();
-  await act(async () => button("Choose Large (uses 2× hours)")?.click());
+  await act(async () => button("Choose Large")?.click());
   await settle();
   expect(Alert.alert).toHaveBeenCalledWith("Could not change computer size");
   expect(button("Team Computer")?.textContent).toBe("Team ComputerStandard");

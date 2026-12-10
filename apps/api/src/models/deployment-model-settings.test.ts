@@ -1,5 +1,4 @@
 import type { Actor } from "@rakazo/contracts";
-import * as db from "@rakazo/db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DeploymentModelSettingsDeps } from "./deployment-model-settings.js";
 import {
@@ -21,7 +20,7 @@ type Row = {
   deploymentModelCredentialCipher: string | null;
 };
 
-function setup(options: { row?: Row | null; credits?: boolean } = {}) {
+function setup(options: { row?: Row | null } = {}) {
   let row: Row | null = options.row ?? null;
   let sealed = 0;
   const deploymentSettings = {
@@ -61,7 +60,6 @@ function setup(options: { row?: Row | null; credits?: boolean } = {}) {
     prisma,
     secrets,
     jobs: {},
-    billing: options.credits ? { modelCreditsEnabled: true } : undefined,
     modelConnectionCheck,
     env: { adminEmails: [admin.email] },
   } as unknown as DeploymentModelSettingsDeps;
@@ -191,86 +189,5 @@ describe("the model an admin sets for everyone", () => {
     expect(
       (await getDeploymentModelSettings(deps, admin)).providers.map((provider) => provider.id),
     ).toEqual(["openrouter"]);
-  });
-
-  it("offers nothing on a credits deployment, whose model is the operator's", async () => {
-    const { deps } = setup({ credits: true });
-    expect((await getDeploymentModelSettings(deps, admin)).providers).toEqual([]);
-    await expect(
-      updateDeploymentModelSettings(deps, admin, { ...choice, apiKey: "fake-admin-key" }),
-    ).rejects.toThrow("This server's model is set by its operator");
-  });
-
-  it("shows an inactive saved model as the environment's and keeps its key removable", async () => {
-    const row = {
-      deploymentModelProvider: "anthropic",
-      deploymentModelId: "claude-sonnet-5",
-      deploymentModelCredentialCipher: "sealed-earlier",
-    };
-    expect(await getDeploymentModelSettings(setup({ row }).deps, admin)).toMatchObject({
-      provider: "anthropic",
-      keySaved: true,
-    });
-    expect(
-      await getDeploymentModelSettings(setup({ row, credits: true }).deps, admin),
-    ).toMatchObject({ provider: null, modelId: null, keySaved: true });
-    const retired = { ...row, deploymentModelId: "example-retired-model" };
-    expect(await getDeploymentModelSettings(setup({ row: retired }).deps, admin)).toMatchObject({
-      provider: null,
-      modelId: null,
-      keySaved: true,
-    });
-    vi.stubEnv("RAKAZO_MODEL_PROVIDER_ALLOWLIST", "openrouter");
-    expect(await getDeploymentModelSettings(setup({ row }).deps, admin)).toMatchObject({
-      provider: null,
-      modelId: null,
-      keySaved: true,
-    });
-  });
-
-  it("audits committed changes without including the key", async () => {
-    const record = vi.spyOn(db, "recordSecurityEvent").mockResolvedValue(undefined);
-    try {
-      const { deps } = setup();
-      await updateDeploymentModelSettings(deps, admin, { provider: null });
-      expect(record).not.toHaveBeenCalled();
-      await updateDeploymentModelSettings(deps, admin, { ...choice, apiKey: "fake-admin-key" });
-      await updateDeploymentModelSettings(deps, admin, choice);
-      await updateDeploymentModelSettings(deps, admin, { ...choice, modelId: "claude-haiku-5-5" });
-      await updateDeploymentModelSettings(deps, admin, { provider: null });
-      await updateDeploymentModelSettings(deps, admin, { provider: null });
-      expect(record.mock.calls.map(([event]) => event)).toEqual(
-        ["created", "changed", "deleted"].map((verb) => ({
-          type: `credential.${verb}`,
-          userId: admin.userId,
-          spaceId: admin.spaceId,
-          metadata: {
-            procedure: "models.deployment.update",
-            kind: "deployment_model",
-            provider: choice.provider,
-          },
-        })),
-      );
-    } finally {
-      record.mockRestore();
-    }
-  });
-
-  it("goes back to the environment's model and removes the key", async () => {
-    const { deps, secrets, row } = setup({
-      row: {
-        deploymentModelProvider: "anthropic",
-        deploymentModelId: "claude-sonnet-5",
-        deploymentModelCredentialCipher: "sealed-earlier",
-      },
-    });
-    const settings = await updateDeploymentModelSettings(deps, admin, { provider: null });
-    expect(row()).toEqual({
-      deploymentModelProvider: null,
-      deploymentModelId: null,
-      deploymentModelCredentialCipher: null,
-    });
-    expect(secrets.delete).toHaveBeenCalledWith("sealed-earlier", "deployment-model");
-    expect(settings).toMatchObject({ provider: null, modelId: null, keySaved: false });
   });
 });

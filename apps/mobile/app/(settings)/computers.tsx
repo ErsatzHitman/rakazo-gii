@@ -9,7 +9,6 @@ import {
 import { writeSaved } from "@rakazo/core/query";
 import { computerName, computerSizeLabel } from "@rakazo/i18n/computer-usage";
 import { typeScale } from "@rakazo/ui-tokens";
-import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -32,7 +31,6 @@ export default function ComputersSettings() {
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const { t } = useLingui();
-  const router = useRouter();
   const devicesRead = accountQuery("userDevices", listUserDevices);
   const devicesQuery = useScreenQuery(devicesRead);
   const cloudRead = rpcQuery("cloudComputers/list");
@@ -99,14 +97,7 @@ export default function ComputersSettings() {
   function chooseSize(computer: CloudComputer, size: ComputerSize) {
     if (!cloud) return;
     const choice = computerSizeChoice(size, computer, cloud.available);
-    if (choice === "unchanged") return;
-    if (choice === "upgrade") {
-      Alert.alert(t`Your plan does not include this size.`, undefined, [
-        { text: t`Cancel`, style: "cancel" },
-        { text: t`Upgrade`, onPress: () => router.push("/billing") },
-      ]);
-      return;
-    }
+    if (choice !== "save") return;
     setResized(null);
     resize.run({ computerId: computer.id, size });
   }
@@ -130,7 +121,7 @@ export default function ComputersSettings() {
     return (
       <MenuView
         key={computer.id}
-        actions={ComputerSizeSchema.options.map((option) => ({
+        actions={cloud.available.map((option) => ({
           id: option,
           title: computerSizeLabel(option),
           state: option === size ? ("on" as const) : ("off" as const),

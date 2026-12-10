@@ -404,3 +404,15 @@ test("desktop notification sound starts off and saves the account choice", async
   await page.reload();
   await expect(sound).toBeChecked();
 });
+
+test("a retired billing link opens General settings", async ({ page }, testInfo) => {
+  const stamp = Date.now();
+  await signup(page, `settings-legacy-${stamp}@rakazo.test`, "password12", "Settings");
+  await completeOnboarding(page);
+  await page.goto("/app?settings=billing&plans=pro&interval=month");
+  const settings = page.getByTestId("user-settings");
+  await expect(settings).toHaveAttribute("data-settings-section", "general");
+  await expect(settings.getByTestId("settings-nav-usage")).toBeVisible();
+  await expect(settings.getByTestId("settings-nav-billing")).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "settings-retired-billing-link");
+});

@@ -21,7 +21,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { iconSize, shape } from "../../lib/appearance/shape";
-import { useReferral } from "../../lib/billing/referral";
 import type { ConversationMenu } from "../../lib/chief/use-conversation-menu";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import type { DrawerHome } from "../../lib/navigation/drawer";
@@ -56,7 +55,7 @@ const OUTER_MARGIN = 12;
 
 /**
  * What the navigation drawer holds: who is signed in, where the conversation is
- * (Space, organization, server), the places to go, and Settings, Search and Invite at its foot.
+ * (Space, organization, server), the places to go, and Settings and Search at its foot.
  */
 export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClose: boolean }) {
   const { t } = useLingui();
@@ -75,7 +74,6 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
     { ...rpcQuery("bots/get", { botId: botId ?? "" }), enabled: Boolean(botId) },
     queryClient,
   ).data;
-  const canInvite = Boolean(useReferral());
   const account = accountDisplay(me ?? {}, t`Your account`);
   const accountDetail = me?.email && me.email !== account.label ? me.email : undefined;
 
@@ -216,15 +214,6 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
             {t`Search`}
           </Text>
         </PressableScale>
-        {canInvite ? (
-          <GlassIconButton
-            accessibilityLabel={t`Invite a friend`}
-            testID="drawer-invite"
-            ios="gift"
-            android="gift-outline"
-            onPress={() => go("/invite")}
-          />
-        ) : null}
       </View>
     </View>
   );
