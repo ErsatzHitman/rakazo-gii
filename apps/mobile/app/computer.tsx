@@ -73,6 +73,21 @@ import { useScreenHeader } from "../lib/navigation/screen-header";
 import { useAppForeground } from "../lib/platform/app-foreground";
 
 export default function Computer() {
+  const { botId } = useLocalSearchParams<{ botId?: string }>();
+  if (!botId) return <LeaveComputer />;
+  return <ComputerScreen botId={botId} />;
+}
+
+/** Only a hand-typed link opens this without a bot: go back to the chat beneath it, never a second one. */
+function LeaveComputer() {
+  const router = useRouter();
+  useEffect(() => {
+    router.dismissTo("/");
+  }, [router]);
+  return null;
+}
+
+function ComputerScreen({ botId }: { botId: string }) {
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const tokens = useMobileTokens();
@@ -80,7 +95,7 @@ export default function Computer() {
   const windowSize = useWindowDimensions();
   const stacked = stacksAtTextScale(windowSize.fontScale);
   const folds = useFoldRegions();
-  const { botId, name: nameParam } = useLocalSearchParams<{ botId?: string; name?: string }>();
+  const { name: nameParam } = useLocalSearchParams<{ name?: string }>();
   const name = displayName(nameParam, t`Bot`);
   const foreground = useAppForeground();
   const {
