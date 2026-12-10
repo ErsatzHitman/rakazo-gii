@@ -14,6 +14,7 @@ import {
   isRunWorking,
   newClientId,
   pendingCallSecretAsk,
+  resolvePersonaColorDef,
   spokenMemory,
   WAITING_ON_USER_RUN_STATUSES,
   withBotSpeech,
@@ -28,6 +29,7 @@ import { errorText } from "../api/user-error";
 import { hapticImpact, hapticSuccess } from "../native/haptics";
 import { reportMobileError } from "../platform/monitoring";
 import type { DictationGiveUp } from "../voice/dictation";
+import type { PlaybackSpeaker } from "../voice/voice";
 import type { VoiceClip } from "../voice/voice-clip";
 import { ExpectedTurnFailure } from "../voice/voice-clip";
 import { MAX_TURN_FAILURES, productionDeps } from "./call-deps";
@@ -111,7 +113,7 @@ export type CallDeps = {
   /** Tells the server the caller hung up, so it files the call marker and the wrap-up run. */
   endCall: (botId: string, callId: string) => Promise<void>;
   /** Says `text` immediately, or queues it after the current sentence during a streamed reply. */
-  speak: (botId: string, text: string, queue?: boolean) => Promise<void>;
+  speak: (botId: string, text: string, queue?: boolean, speaker?: PlaybackSpeaker) => Promise<void>;
   /** Cuts the reply off when the call ends. */
   stopSpeaking: () => void;
   /** The opening cue as the call starts, the closing one once the caller's turn is heard. */
@@ -871,6 +873,10 @@ function speakAndListen(text: string, { queue = false, continues = false } = {})
   if (!state) return;
   clearEchoGuard();
   const { botId } = state;
+  const speaker = {
+    name: state.botName,
+    color: resolvePersonaColorDef(botId, state.botColor).hex,
+  };
   const speakingCallId = callId;
   // Sentences of a reply said as it is written, as opposed to its rest or a goodbye.
   const writtenRunId = queue ? streamRunId : null;
@@ -896,7 +902,7 @@ function speakAndListen(text: string, { queue = false, continues = false } = {})
   }
   set({ phase: "speaking", heard: "" });
   void deps
-    .speak(botId, text, queue)
+    .speak(botId, text, queue, speaker)
     .catch((error: unknown) => {
       // A failed clip may have gone unheard: the finished reply is said whole instead. Later
       // sentences of the same speech fail with it, so this holds even when one superseded it.

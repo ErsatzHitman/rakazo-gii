@@ -17,7 +17,7 @@ import type { MobileMessage, MobileSnapshot } from "../api/mobile-types";
 import { currentSessionGeneration } from "../api/session";
 import { deviceLanguage, getActiveUiLocale } from "../i18n/i18n";
 import * as dictation from "../voice/dictation";
-import type { SpeechOwner } from "../voice/voice";
+import type { PlaybackSpeaker, SpeechOwner } from "../voice/voice";
 import {
   createSpeechOwner,
   ensureVoiceConsent,
@@ -111,8 +111,8 @@ export function productionDeps({
         }),
       ),
     endCall: async (botId, id) => closeCall(botId, id, await callContext()),
-    speak: (botId, text, queue) =>
-      speakReply(botId, text, speechOwner, sessionCallId, requestContext, queue),
+    speak: (botId, text, queue, speaker) =>
+      speakReply(botId, text, speechOwner, sessionCallId, requestContext, queue, speaker),
     stopSpeaking: () => stopSpeaking(speechOwner),
     audio: setCallAudio,
     cue: playCallCue,
@@ -156,9 +156,10 @@ async function speakReply(
   callId: string,
   requestContext?: ApiRequestContext,
   queue = false,
+  speaker?: PlaybackSpeaker,
 ): Promise<void> {
   const say = queue ? queueSpeech : speakText;
-  if (!(await say(text, { botId, owner, callId, requestContext }))) {
+  if (!(await say(text, { botId, owner, callId, requestContext, speaker }))) {
     throw new Error(t`Add a voice provider in Voice settings.`);
   }
 }
