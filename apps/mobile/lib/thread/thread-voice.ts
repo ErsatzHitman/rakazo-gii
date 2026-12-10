@@ -32,6 +32,7 @@ import { onShortcutVoiceChat, takeShortcutVoiceChat } from "../calls/voice-chat-
 import { nextAutoSpeakAction } from "../voice/auto-speak";
 import { loadDeviceVoiceEnabled } from "../voice/device-voice";
 import { available as dictationAvailable } from "../voice/dictation";
+import { speechAccessHint } from "../voice/speech-access";
 import { speakQueue, speakText } from "../voice/voice";
 import { speakerColorFor } from "./thread-message-text";
 
@@ -233,9 +234,7 @@ export function useThreadVoiceCall({
       if (plan.kind === "dictation") {
         Alert.alert(
           t`Calls need transcription`,
-          autoLanguage
-            ? autoLanguageNeedsTranscription()
-            : t`Allow speech recognition in Settings, or connect a voice provider that transcribes.`,
+          autoLanguage ? autoLanguageNeedsTranscription() : speechAccessHint(),
           [
             { text: t`Not now`, style: "cancel" },
             { text: t`Open Voice`, onPress: () => router.push("/voice") },

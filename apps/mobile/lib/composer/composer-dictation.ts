@@ -15,6 +15,7 @@ import { resolveVoiceCallPlan } from "../calls/voice-call-entry";
 import { deviceLanguage, getActiveUiLocale } from "../i18n/i18n";
 import { loadDeviceVoiceEnabled } from "../voice/device-voice";
 import * as dictation from "../voice/dictation";
+import { speechAccessHint } from "../voice/speech-access";
 import { ensureVoiceConsent } from "../voice/voice";
 import { microphonePermission, recordClip, transcribeClip } from "../voice/voice-clip";
 
@@ -171,14 +172,10 @@ export function useComposerDictation({
     }
     if (plan.kind === "dictation") {
       end(mine);
-      Alert.alert(
-        t`Could not dictate`,
-        t`Allow speech recognition in Settings, or connect a voice provider that transcribes.`,
-        [
-          { text: t`Not now`, style: "cancel" },
-          { text: t`Open Voice`, onPress: () => router.push("/voice") },
-        ],
-      );
+      Alert.alert(t`Could not dictate`, speechAccessHint(), [
+        { text: t`Not now`, style: "cancel" },
+        { text: t`Open Voice`, onPress: () => router.push("/voice") },
+      ]);
       return;
     }
     if (plan.kind === "provider" && plan.transcribe) {
