@@ -615,7 +615,6 @@ test("an approval default the deployment pays for reads as included", async ({
     id: "judge-example",
     label: "Judge",
     billing: "",
-    creditOfferingId: "offering-example",
   };
   let settings: ModelRoleSettings = { primary: null, backups: [] };
   const view = () => ({
