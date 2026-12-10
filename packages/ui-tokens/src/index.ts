@@ -295,11 +295,8 @@ export const typeScale = {
   footnote: { fontSize: 12, lineHeight: 16 },
 } as const;
 
-/**
- * Text grows with the iOS text size until body text reaches 23pt, the xxxLarge size. Larger
- * accessibility sizes keep that size, so message bubbles, rows and cards keep their layout.
- */
-export const MAX_FONT_SCALE = 23 / typeScale.body.fontSize;
+/** Native reading and input surfaces support text up to twice the default size. */
+export const MAX_FONT_SCALE = 2;
 
 /**
  * The rising bars on the page icon, the same in both themes. The folded icon was measured from

@@ -3,7 +3,7 @@ import {
   resolvePersonaColorDef,
   shouldShowBotSenderName,
 } from "@rakazo/core";
-import { botColors, darkTokens } from "@rakazo/ui-tokens";
+import { botColors, darkTokens } from "@rakazo/ui-tokens/mobile";
 import type { ComponentProps } from "react";
 import { createContext } from "react";
 import { renderToStaticMarkup } from "react-dom/server";

@@ -18,7 +18,7 @@ describe("stacksAtTextScale", () => {
     }
   });
 
-  it("stacks from the xxxLarge text size, where text reaches its cap, through the accessibility sizes", () => {
+  it("stacks from xxxLarge through the accessibility sizes", () => {
     expect(stacksAtTextScale(MAX_FONT_SCALE)).toBe(true);
     for (const fontScale of [1.353, 1.786, 2.143, 2.643, 3.143, 3.571]) {
       expect(stacksAtTextScale(fontScale)).toBe(true);
@@ -48,8 +48,8 @@ function rendered(component: unknown, props: object) {
 }
 
 describe("capTextScaling", () => {
-  it("stops body text at 23pt", () => {
-    expect(17 * MAX_FONT_SCALE).toBe(23);
+  it("supports double-size body text", () => {
+    expect(MAX_FONT_SCALE).toBeGreaterThanOrEqual(2);
   });
 
   it("caps every Text and TextInput unless it sets its own limit", () => {

@@ -2,7 +2,7 @@
 
 import { chartLayout } from "@rakazo/chat-ui/chart";
 import type { ChatChart } from "@rakazo/contracts";
-import { lightTokens } from "@rakazo/ui-tokens";
+import { lightTokens } from "@rakazo/ui-tokens/mobile";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";

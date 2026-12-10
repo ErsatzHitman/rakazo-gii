@@ -5,14 +5,13 @@ import type { ColorTokens } from "./index.js";
 import {
   botColors,
   cssVariableName,
-  darkTokens,
-  lightTokens,
   normalizeAppearancePreference,
   persistAppearancePreference,
   renderTokensCss,
   resolveAppearance,
   resolveAppearancePreference,
-  tokensForAppearance,
+  darkTokens as sharedDark,
+  lightTokens as sharedLight,
   UI_APPEARANCE_STORAGE_KEY,
   webDarkOverrides,
   webDarkTokens,
@@ -20,6 +19,7 @@ import {
   webLightTokens,
   webTokensForAppearance,
 } from "./index.js";
+import { darkTokens, lightTokens, tokensForAppearance } from "./mobile.js";
 
 describe("appearance preference", () => {
   it("defaults unknown values to system", () => {
@@ -190,7 +190,9 @@ describe.each([
     ["popoverForeground", "popover"],
     ["foreground", "muted"],
     ["chatUserForeground", "chatUser"],
-    ["chatUserForeground", "unread"],
+    ["unread", "background"],
+    ["mutedForeground", "card"],
+    ["faintForeground", "muted"],
     ["primaryForeground", "primary"],
     ["sidebarForeground", "sidebar"],
     ["sidebarAccentForeground", "sidebarAccent"],
@@ -230,8 +232,8 @@ describe("tokens.css", () => {
 
 describe("web palette", () => {
   it.each([
-    ["dark", darkTokens, webDarkOverrides, webDarkTokens],
-    ["light", lightTokens, webLightOverrides, webLightTokens],
+    ["dark", sharedDark, webDarkOverrides, webDarkTokens],
+    ["light", sharedLight, webLightOverrides, webLightTokens],
   ] as const)(
     "differs from the %s mobile palette only in its overrides",
     (theme, mobile, overrides, web) => {

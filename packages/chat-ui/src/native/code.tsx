@@ -1,6 +1,6 @@
 import type { ChatChart } from "@rakazo/contracts";
-import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
-import { darkTokens } from "@rakazo/ui-tokens";
+import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens/mobile";
+import { darkTokens } from "@rakazo/ui-tokens/mobile";
 import { Highlight, themes } from "prism-react-renderer";
 import type { ComponentType, ReactNode } from "react";
 import { createContext, useContext } from "react";

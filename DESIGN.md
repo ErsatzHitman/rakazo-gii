@@ -355,6 +355,21 @@ Proposed, not yet agreed with maintainers (observed in existing copy, not writte
 
 ## Mobile
 
+Conversation is the starting point. Keep the active assistant and the account entrance in the
+native header. The thread uses an open reading column. Only the sender's message has a filled
+bubble. Give replies, lists, code and file previews the available width. Keep the assistant's
+identity with its turn so authors remain clear in shared conversations.
+
+The composer grows with the draft. Replies and attachments sit above its input, with attachment
+and send or voice controls at the ends. A tool receipt names the work in one row and expands
+where it appeared. Keep approvals and other actions that need a response directly accessible.
+
+Show the current Space before the other Spaces. Keep search scoped to the place where it starts.
+In settings, group controls that change the same thing. Put the current value beside its label
+when it fits and below it at larger text sizes. Use fine dividers in dense collections and
+reserve a quiet filled surface for related controls. Let titles, field labels and reading text
+grow. Keep the full touch target inside its parent, including small glyphs in sheets.
+
 Native-first: Expo Router, Expo UI (SwiftUI, Liquid Glass), native sheets, menus, alerts,
 pickers and switches. Custom surfaces (thread, composer, avatars, cards) use `StyleSheet` with
 tokens from `apps/mobile/lib/appearance/appearance.ts`. System chrome uses `PlatformColor` via

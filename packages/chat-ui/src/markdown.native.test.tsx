@@ -265,7 +265,7 @@ vi.mock("react-native-enriched-markdown", async () => {
   return { EnrichedMarkdownText };
 });
 
-import { darkTokens, lightTokens, MAX_FONT_SCALE } from "@rakazo/ui-tokens";
+import { darkTokens, lightTokens, MAX_FONT_SCALE } from "@rakazo/ui-tokens/mobile";
 import { themes } from "prism-react-renderer";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";

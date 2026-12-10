@@ -7,7 +7,7 @@ import {
   useNativeState,
 } from "@expo/ui/jetpack-compose";
 import { useLingui } from "@lingui/react/macro";
-import { tokensForAppearance } from "@rakazo/ui-tokens";
+import { tokensForAppearance } from "@rakazo/ui-tokens/mobile";
 import { useEffect } from "react";
 import { AccessibilityInfo } from "react-native";
 import { useResolvedAppearance } from "../../lib/native/native";
