@@ -198,7 +198,7 @@ export default function SkillsScreen() {
             );
           })}
         </CatalogGroup>
-        <View style={[styles.section, styles.browse]}>
+        <View style={styles.section}>
           <SettingsLabel>{t`Browse`}</SettingsLabel>
           <ListSearchInput query={query} setQuery={setQuery} />
           {state === "partial" ? (
@@ -276,8 +276,6 @@ function createStyles() {
     section: { gap: 8 },
     // A state between a label and the rows under it takes less room than one alone on a screen.
     sectionState: { paddingVertical: 12 },
-    /** The search pill and the packs under it read as one unit. */
-    browse: { gap: 12 },
     input: {
       ...shape.field,
       backgroundColor: native.groupedCell,
