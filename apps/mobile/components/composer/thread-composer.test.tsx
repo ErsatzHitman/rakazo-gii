@@ -1463,6 +1463,14 @@ describe("thread composer isolation", () => {
     expect(props.startVoiceCall).toHaveBeenCalledOnce();
   });
 
+  it("offers Stop in place of Call while the bot replies", () => {
+    const onPress = vi.fn();
+    render({ stop: { onPress, pending: false } });
+    expect(container.querySelector(labelled("Call"))).toBeNull();
+    press("Stop");
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+
   it("adds dictated words after the draft, and drops them once the draft is edited", () => {
     type("Remind me");
     press("Dictate");
