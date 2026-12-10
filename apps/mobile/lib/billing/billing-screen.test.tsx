@@ -23,8 +23,9 @@ vi.mock("../i18n/i18n", () => ({ useDateLocale: () => mocks.locale }));
 vi.mock("./referral", () => ({ rememberReferral: vi.fn() }));
 vi.mock("../settings/settings-sheet", () => ({ openFromSettingsSheet: vi.fn() }));
 vi.mock("expo-web-browser", () => ({ openAuthSessionAsync: mocks.openAuthSessionAsync }));
+const router = vi.hoisted(() => ({ replace: vi.fn(), dismissTo: vi.fn() }));
 vi.mock("expo-router", () => ({
-  useRouter: () => ({ replace: vi.fn() }),
+  useRouter: () => router,
   useIsFocused: () => mocks.focused,
   useFocusEffect: (callback: () => undefined | (() => void)) => {
     useEffect(() => callback(), [callback]);
@@ -132,6 +133,7 @@ it.each([
 ])("formats available credits in %s for %s", async (locale, balanceUsd, amount) => {
   mocks.locale = locale;
   mocks.rpc.mockImplementation(async (method: string) => {
+    if (method === "me") return { billingEnabled: true };
     if (method === "billing/status") return { ...status, balanceUsd };
     throw new Error(`Unexpected ${method}`);
   });
@@ -145,6 +147,7 @@ it.each([
 it("opens the portal once for a double tap and refreshes the status in the Space it opened in", async () => {
   const portal = deferred<{ url: string }>();
   mocks.rpc.mockImplementation(async (method: string) => {
+    if (method === "me") return { billingEnabled: true };
     if (method === "billing/status") return status;
     if (method === "billing/portal") return portal.promise;
     if (method === "billing/refresh") return { ...status, balanceUsd: 5 };
@@ -168,6 +171,7 @@ it("opens the portal once for a double tap and refreshes the status in the Space
 
 it("says the card was not charged when the server refuses payment", async () => {
   mocks.rpc.mockImplementation(async (method: string) => {
+    if (method === "me") return { billingEnabled: true };
     if (method === "billing/status") return status;
     throw Object.assign(new Error("Payment required"), { status: 402 });
   });
@@ -180,6 +184,7 @@ it("says the card was not charged when the server refuses payment", async () => 
 it("does not alert over another page when the status read fails after leaving", async () => {
   const read = deferred<typeof status>();
   mocks.rpc.mockImplementation(async (method: string) => {
+    if (method === "me") return { billingEnabled: true };
     if (method === "billing/status") return read.promise;
     throw new Error(`Unexpected ${method}`);
   });
@@ -189,4 +194,16 @@ it("does not alert over another page when the status read fails after leaving", 
   await act(async () => read.reject(new Error("offline")));
   await act(async () => queryClient.cancelQueries());
   expect(mocks.alert).not.toHaveBeenCalled();
+});
+
+it("leaves without reading billing when the server has billing turned off", async () => {
+  mocks.rpc.mockImplementation(async (method: string) => {
+    if (method === "me") return { billingEnabled: false };
+    throw new Error(`Unexpected ${method}`);
+  });
+  await render();
+  await vi.waitFor(() => expect(router.dismissTo).toHaveBeenCalledWith("/"));
+  expect(sent("billing/status")).toHaveLength(0);
+  expect(mocks.alert).not.toHaveBeenCalled();
+  expect(container.textContent).toBe("");
 });

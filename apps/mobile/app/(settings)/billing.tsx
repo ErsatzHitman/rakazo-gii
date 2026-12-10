@@ -33,12 +33,25 @@ import { useDateLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { analyticsClient } from "../../lib/native/analytics-surface";
 import type { SaveSend } from "../../lib/query/query";
-import { formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
+import { accountRpcQuery, formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { openFromSettingsSheet } from "../../lib/settings/settings-sheet";
 
+/** A server with billing off has no billing to read, so a link to this screen leaves instead. */
 export default function BillingScreen() {
+  const router = useRouter();
+  const me = useScreenQuery(accountRpcQuery("me"));
+  const off = me.data?.billingEnabled === false;
+  useEffect(() => {
+    if (off) router.dismissTo("/");
+  }, [off, router]);
+  // A failed read of the account is no reason to hide billing: its own read reports its failure.
+  if (off || (!me.data && !me.error)) return null;
+  return <BillingContent />;
+}
+
+function BillingContent() {
   const sideInsets = useSideInsets();
   const stacked = useStackedSettings();
   const { t } = useLingui();
