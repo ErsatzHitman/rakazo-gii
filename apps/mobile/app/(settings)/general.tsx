@@ -76,47 +76,33 @@ import { createSettingsPageStyles } from "../../lib/settings/settings-page-style
 
 let hapticsSaveVersion = 0;
 
-/** A title with its segmented control: on one line, or stacked at large text sizes. */
+/** A title with its segmented control on its own full-width line, so every option keeps its room. */
 function SegmentedRow({
   title,
-  controlWidth,
+  leading,
   children,
 }: {
   title: string;
-  controlWidth: number;
+  leading: ReactNode;
   children: ReactNode;
 }) {
   const styles = useThemedStyles(createSegmentedRowStyles);
-  const stacked = useStackedSettings();
-  if (stacked) {
-    return (
-      <View style={styles.stackedRow}>
-        <Text style={styles.title}>{title}</Text>
-        {children}
-      </View>
-    );
-  }
   return (
     <View style={styles.row}>
-      <Text style={[styles.title, styles.rowTitle]}>{title}</Text>
-      <View style={[styles.control, { minWidth: controlWidth }]}>{children}</View>
+      <View style={styles.heading}>
+        {leading}
+        <Text style={styles.title}>{title}</Text>
+      </View>
+      {children}
     </View>
   );
 }
 
 function createSegmentedRowStyles() {
   return StyleSheet.create({
-    row: {
-      ...shape.row,
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "space-between",
-      gap: 12,
-    },
-    stackedRow: { ...shape.row, paddingVertical: 12, gap: 10, justifyContent: "center" },
-    title: { color: native.label, ...typeScale.body },
-    rowTitle: { flexShrink: 1 },
-    control: { flexShrink: 0 },
+    row: { ...shape.row, paddingVertical: 12, gap: 10, justifyContent: "center" },
+    heading: { flexDirection: "row", alignItems: "center", gap: 12 },
+    title: { color: native.label, flexShrink: 1, ...typeScale.body },
   });
 }
 
@@ -293,7 +279,10 @@ export default function General() {
         contentInsetAdjustmentBehavior="automatic"
       >
         <SettingsGroup>
-          <SegmentedRow title={t`Appearance`} controlWidth={200}>
+          <SegmentedRow
+            title={t`Appearance`}
+            leading={<RowIcon ios="circle.lefthalf.filled" android="contrast-outline" />}
+          >
             <NativeSegmentedControl
               accessibilityLabel={t`Appearance`}
               onChange={(value) => void setAppearancePreference(value)}
@@ -306,7 +295,10 @@ export default function General() {
             />
           </SegmentedRow>
           {me ? (
-            <SegmentedRow title={t`Bot style`} controlWidth={170}>
+            <SegmentedRow
+              title={t`Bot style`}
+              leading={<RowIcon ios="face.smiling" android="happy-outline" />}
+            >
               <NativeSegmentedControl
                 accessibilityLabel={t`Bot style`}
                 disabled={botStyle.pending}

@@ -32,6 +32,7 @@ import { CatalogGroup } from "../../components/integrations/catalog-group";
 import {
   ConnectedApps,
   ConnectionStatus,
+  RowChevron,
   SavedServerRow,
 } from "../../components/integrations/connected-apps";
 import { ConnectorIcon } from "../../components/integrations/connector-icon";
@@ -46,7 +47,6 @@ import { useConnectionActions } from "../../components/integrations/use-connecti
 import { useCustomSourceForm } from "../../components/integrations/use-custom-source-form";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeMenuPicker } from "../../components/native/native-menu-picker";
-import { Chevron } from "../../components/ui/row-accessories";
 import { EmptyState, ErrorState } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
 import { useLiveStream, useSpaceChanges } from "../../lib/api/roster-signals";
@@ -380,9 +380,9 @@ export default function Integrations() {
         disabled={connecting}
         label={connecting ? t`Working…` : t`Connect`}
         onPress={() => (organizationName ? openDetail(item) : connect(item))}
-        prominence="plain"
+        fill={false}
+        prominence="secondary"
         size="compact"
-        variant="text"
         style={styles.rowAction}
       />
     );
@@ -411,14 +411,14 @@ export default function Integrations() {
               numberOfLines={1}
               accessibilityRole="link"
               onPress={() => router.push("/messaging")}
-              style={styles.link}
+              style={styles.inlineLink}
             >
               {t`Chat from ${ph({ name: label })}`}
             </Text>
           ) : null}
         </View>
         {renderCatalogActions(item, label, inConnectedSection)}
-        {connected ? <Chevron /> : null}
+        {connected ? <RowChevron /> : null}
       </>
     );
     if (connected || brandPlugin) {
@@ -509,9 +509,9 @@ export default function Integrations() {
             label={t`Connect`}
             accessibilityLabel={t`Connect ${ph({ name: preset.name })}`}
             onPress={() => startAdding({ id: preset.id, label: preset.name, kind: "mcp", preset })}
-            prominence="plain"
+            fill={false}
+            prominence="secondary"
             size="compact"
-            variant="text"
             style={styles.rowAction}
           />
         )}

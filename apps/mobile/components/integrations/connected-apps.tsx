@@ -58,9 +58,19 @@ function InstalledPluginRow({
           style={styles.rowAction}
         />
       ) : (
-        <Chevron />
+        <RowChevron />
       )}
     </Pressable>
+  );
+}
+
+/** The disclosure chevron, pulled out by its side bearing so it ends where trailing text does. */
+export function RowChevron() {
+  const styles = useThemedStyles(createIntegrationsStyles);
+  return (
+    <View style={styles.chevron}>
+      <Chevron />
+    </View>
   );
 }
 
@@ -96,7 +106,10 @@ export function ConnectionStatus({ state }: { state: McpServerConnection }) {
           <NativeSymbol {...symbol} size={14} color={color} />
         </View>
       ) : null}
-      <Text numberOfLines={1} style={styles.secondary}>
+      <Text
+        numberOfLines={1}
+        style={[styles.secondary, state === "not_working" && { color: tokens.destructive }]}
+      >
         {mcpServerStatusLabel(state)}
       </Text>
     </View>
@@ -140,7 +153,7 @@ export function SavedServerRow({
           ) : null}
         </View>
         <ConnectionStatus state={state} />
-        <Chevron />
+        <RowChevron />
       </Pressable>
       {server.manageable !== false &&
       server.enabled &&
@@ -264,7 +277,7 @@ export function ConnectedApps({
                 {sourceKindLabel(source)}
               </Text>
             </View>
-            <Chevron />
+            <RowChevron />
           </Pressable>
         ))}
       </CatalogGroup>

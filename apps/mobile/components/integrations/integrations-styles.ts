@@ -30,7 +30,7 @@ export function createIntegrationsStyles() {
     /** One borderless card holding a list of rows. */
     group: { ...shape.card, overflow: "hidden", backgroundColor: native.groupedCell },
     separator: {
-      height: StyleSheet.hairlineWidth * 2,
+      height: StyleSheet.hairlineWidth,
       marginStart: ROW_TEXT_INSET,
       backgroundColor: native.separator,
     },
@@ -75,7 +75,8 @@ export function createIntegrationsStyles() {
     /** A failure and its Retry, beside the list it is about. */
     errorRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
     dimmed: { opacity: 0.6 },
-    connectionStatus: { flexDirection: "row", alignItems: "center", gap: 4, flexShrink: 0 },
+    connectionStatus: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 0 },
+    chevron: { marginEnd: -2 },
     logoPlaceholder: { ...shape.tile, backgroundColor: native.fillPressed },
     titlePlaceholder: {
       width: "55%",
@@ -145,7 +146,7 @@ export function createIntegrationsStyles() {
     toolPicker: { width: 100 },
     toolName: { color: native.label, ...typeScale.body },
     toolSeparator: {
-      height: StyleSheet.hairlineWidth * 2,
+      height: StyleSheet.hairlineWidth,
       marginStart: shape.row.paddingHorizontal,
       backgroundColor: native.separator,
     },

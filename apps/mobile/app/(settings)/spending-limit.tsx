@@ -4,6 +4,7 @@ import { SPENDING_CURRENCIES } from "@rakazo/contracts";
 import { formatMinorAmount, parseLimitInput } from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
 import { useFocusEffect } from "expo-router";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { NativeSymbol } from "../../components/native/native-symbol";
@@ -120,6 +121,7 @@ export default function SpendingLimitSettings() {
   const currencies = SPENDING_CURRENCIES.map((key) => ({ key, label: key.toUpperCase() }));
   const chooser = (
     label: string,
+    leading: ReactNode,
     value: string,
     choices: Array<{ key: string; label: string }>,
     onChange: (key: string) => void,
@@ -137,6 +139,7 @@ export default function SpendingLimitSettings() {
           accessibilityLabel={label}
           accessibilityRole="button"
           dimmed={pending}
+          leading={leading}
           title={label}
           trailing={
             <NativeSymbol
@@ -175,6 +178,7 @@ export default function SpendingLimitSettings() {
               chevron="right"
               detail={limit ? spendingSpentSummary(locale, status.spent, limit) : undefined}
               dimmed={pending}
+              leading={<RowIcon ios="banknote" android="cash-outline" />}
               onPress={askAmount}
               title={t`Amount`}
               value={
@@ -182,16 +186,24 @@ export default function SpendingLimitSettings() {
                   ? formatMinorAmount(limit.amount, limit.currency, dateLocaleForUi(locale))
                   : t`None`
               }
-              valueEmphasis={Boolean(limit)}
+              valueEmphasis
             />
             {limit
-              ? chooser(t`Currency`, limit.currency, currencies, (key) =>
-                  save({ ...limit, currency: key as SpendingCurrency }),
+              ? chooser(
+                  t`Currency`,
+                  <RowIcon ios="coloncurrencysign.circle" android="card-outline" />,
+                  limit.currency,
+                  currencies,
+                  (key) => save({ ...limit, currency: key as SpendingCurrency }),
                 )
               : null}
             {limit
-              ? chooser(t`Resets`, limit.period, periods, (key) =>
-                  save({ ...limit, period: key as SpendingPeriod }),
+              ? chooser(
+                  t`Resets`,
+                  <RowIcon ios="arrow.triangle.2.circlepath" android="repeat-outline" />,
+                  limit.period,
+                  periods,
+                  (key) => save({ ...limit, period: key as SpendingPeriod }),
                 )
               : null}
           </SettingsGroup>

@@ -27,30 +27,27 @@ export function StaleAskLine({
   const [open, setOpen] = useState(false);
   const line = (
     <>
-      <Text
-        {...textProps}
-        numberOfLines={open ? undefined : 2}
-        style={{ flexShrink: 1, color: tokens.mutedForeground, ...typeScale.secondary }}
-      >
-        {title}
-      </Text>
-      <Text
-        style={{
-          flexShrink: 0,
-          marginStart: "auto",
-          color: tokens.faintForeground,
-          ...typeScale.caption,
-        }}
-      >
-        {t`No longer active`}
-      </Text>
+      <View style={{ flexShrink: 1, gap: 2, maxWidth }}>
+        <Text
+          {...textProps}
+          numberOfLines={open ? undefined : 2}
+          style={{ color: tokens.mutedForeground, ...typeScale.secondary }}
+        >
+          {title}
+        </Text>
+        <Text style={{ color: tokens.mutedForeground, ...typeScale.caption }}>
+          {t`No longer active`}
+        </Text>
+      </View>
       {detail ? (
-        <NativeSymbol
-          ios={open ? "chevron.up" : "chevron.down"}
-          android={open ? "chevron-up" : "chevron-down"}
-          size={12}
-          color={tokens.mutedForeground}
-        />
+        <View style={{ alignSelf: "center", marginStart: "auto" }}>
+          <NativeSymbol
+            ios={open ? "chevron.up" : "chevron.down"}
+            android={open ? "chevron-up" : "chevron-down"}
+            size={16}
+            color={tokens.mutedForeground}
+          />
+        </View>
       ) : null}
     </>
   );
@@ -60,7 +57,8 @@ export function StaleAskLine({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    minHeight: 32,
+    minHeight: 44,
+    paddingVertical: 4,
   } as const;
   return (
     <View style={{ maxWidth }}>
