@@ -1,5 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Ticket, TicketStatus } from "@rakazo/contracts";
+import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
 import { NativeActionButton } from "../components/native/native-action-button";
@@ -9,6 +10,7 @@ import { boardSections } from "../lib/board/board";
 import { BoardList } from "../lib/board/board-list";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useThemedStyles } from "../lib/native/native";
+import { useScreenHeader } from "../lib/navigation/screen-header";
 import { queryClient, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { useBackToSettings } from "../lib/settings/back-to-settings";
@@ -17,6 +19,7 @@ import { useBackToSettings } from "../lib/settings/back-to-settings";
 export default function BoardScreen() {
   useBackToSettings();
   const { t } = useLingui();
+  const router = useRouter();
   const styles = useThemedStyles(createStyles);
   const sideInsets = useSideInsets();
   const [refreshingEmpty, setRefreshingEmpty] = useState(false);
@@ -37,6 +40,9 @@ export default function BoardScreen() {
     },
     stale: [listRead.queryKey],
     onFailed: (cause) => Alert.alert(t`Could not move the ticket`, errorText(cause, t`Try again.`)),
+  });
+  useScreenHeader({
+    action: { label: t`New ticket`, onPress: () => router.push("/new-ticket") },
   });
   const tickets = list.data?.tickets;
   const error = list.error ? errorText(list.error, t`Try again.`) : "";

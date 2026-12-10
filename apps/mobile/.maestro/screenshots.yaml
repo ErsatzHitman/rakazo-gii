@@ -222,6 +222,19 @@ tags:
     timeout: 10000
 - takeScreenshot: "21-routine"
 
+- openLink: "rakazo:///board"
+- extendedWaitUntil:
+    visible: "New ticket"
+    timeout: 10000
+- tapOn: "New ticket"
+- tapOn: "Title"
+- inputText: "Fixture ticket"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Fixture ticket.*"
+    timeout: 10000
+- takeScreenshot: "21b-board"
+
 # Verify saved appearance changes on already-mounted screens and modal routes.
 - openLink: "rakazo:///general"
 - extendedWaitUntil:

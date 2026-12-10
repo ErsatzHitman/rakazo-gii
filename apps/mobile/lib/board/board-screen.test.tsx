@@ -10,7 +10,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import BoardScreen from "../../app/board";
 import { queryClient } from "../query/query";
 
-const state = vi.hoisted(() => ({ rpc: vi.fn(), foreground: true }));
+const state = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  foreground: true,
+  push: vi.fn(),
+  header: undefined as { label: string; onPress: () => void } | undefined,
+}));
 const { rpc } = state;
 vi.mock("../api/api", () => ({
   rpc: state.rpc,
@@ -27,6 +32,12 @@ vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => state.for
 vi.mock("../settings/back-to-settings", () => ({ useBackToSettings: () => undefined }));
 vi.mock("expo-router", () => ({
   useFocusEffect: (effect: EffectCallback) => useEffect(effect, [effect]),
+  useRouter: () => ({ push: state.push }),
+}));
+vi.mock("../navigation/screen-header", () => ({
+  useScreenHeader: ({ action }: { action: typeof state.header }) => {
+    state.header = action;
+  },
 }));
 vi.mock("react-native", () => ({
   ActivityIndicator: () => createElement("div", { role: "progressbar" }),
@@ -105,6 +116,8 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   state.foreground = true;
   rpc.mockReset();
+  state.push.mockReset();
+  state.header = undefined;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -120,6 +133,15 @@ const button = (label: string) =>
     (element) => (element.getAttribute("aria-label") ?? element.textContent) === label,
   );
 const render = () => act(async () => root.render(createElement(BoardScreen)));
+
+it("opens the new ticket form from the header, also on an empty board", async () => {
+  rpc.mockResolvedValueOnce({ tickets: [] });
+  await render();
+  await vi.waitFor(() => expect(host.textContent).toContain("No tickets yet."));
+  expect(state.header?.label).toBe("New ticket");
+  state.header?.onPress();
+  expect(state.push).toHaveBeenCalledWith("/new-ticket");
+});
 
 it("retries a failed first load without leaving the screen", async () => {
   const retry = deferred<{ tickets: Ticket[] }>();
