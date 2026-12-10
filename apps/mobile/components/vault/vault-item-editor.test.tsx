@@ -10,11 +10,14 @@ import { resetI18nForTests } from "../../lib/i18n/i18n";
 import type { VaultItem } from "../../lib/vault/vault";
 import { VaultItemEditor } from "./vault-item-editor";
 
-const { element } = vi.hoisted(() => ({
+const { element, requestClose, alert } = vi.hoisted(() => ({
   element:
     (tag: string) =>
     ({ children }: { children?: ReactNode }) =>
       createElement(tag, null, children),
+  // The sheet's system close (Android Back, hardware Esc), as the Modal is given it.
+  requestClose: { current: undefined as (() => void) | undefined },
+  alert: vi.fn(),
 }));
 
 vi.mock("../../lib/appearance/appearance", () => ({ mobileTokens: () => ({}) }));
@@ -23,7 +26,11 @@ vi.mock("../../lib/native/native", () => ({
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
 vi.mock("react-native", () => ({
-  Modal: element("div"),
+  Alert: { alert },
+  Modal: ({ children, onRequestClose }: { children?: ReactNode; onRequestClose?: () => void }) => {
+    requestClose.current = onRequestClose;
+    return createElement("div", null, children);
+  },
   Platform: { OS: "ios" },
   ScrollView: element("div"),
   StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
@@ -75,6 +82,7 @@ let root: Root;
 
 beforeEach(() => {
   resetI18nForTests();
+  alert.mockClear();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   container = document.createElement("div");
   document.body.append(container);
@@ -86,17 +94,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function render(props: {
-  kind: "api_key" | "contact" | "login";
-  item?: VaultItem;
-  revealed?: VaultRevealed;
-  ask?: boolean;
-}) {
+async function render(
+  props: {
+    kind: "api_key" | "contact" | "login";
+    item?: VaultItem;
+    revealed?: VaultRevealed;
+    ask?: boolean;
+  },
+  onClose: () => void = () => {},
+) {
   await act(async () =>
-    root.render(
-      createElement(VaultItemEditor, { ...props, onClose: () => {}, onSave: async () => {} }),
-    ),
+    root.render(createElement(VaultItemEditor, { ...props, onClose, onSave: async () => {} })),
   );
+}
+
+function type(label: string, text: string) {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(
+    input(label),
+    text,
+  );
+  input(label).dispatchEvent(new Event("input", { bubbles: true }));
 }
 
 const input = (label: string) =>
@@ -133,4 +150,26 @@ it("caps a contact's Label at the same title length", async () => {
   await render({ kind: "contact" });
   expect(input("Label").maxLength).toBe(80);
   expect(input("When to use").maxLength).toBe(200);
+});
+
+it("asks before Back or Esc drops typed text, and keeps the sheet open until Discard", async () => {
+  const onClose = vi.fn();
+  await render({ kind: "contact" }, onClose);
+  await act(async () => type("Label", "Home"));
+  await act(async () => requestClose.current?.());
+  expect(alert).toHaveBeenCalledWith("Discard changes?", undefined, [
+    { text: "Cancel", style: "cancel" },
+    { text: "Discard", style: "destructive", onPress: expect.any(Function) },
+  ]);
+  expect(onClose).not.toHaveBeenCalled();
+  await act(async () => alert.mock.calls[0]?.[2]?.[1]?.onPress?.());
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+it("closes on Back without asking when nothing was typed", async () => {
+  const onClose = vi.fn();
+  await render({ kind: "contact" }, onClose);
+  await act(async () => requestClose.current?.());
+  expect(alert).not.toHaveBeenCalled();
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
 });

@@ -121,7 +121,18 @@ tags:
     visible: "API key"
     timeout: 5000
 - takeScreenshot: "46b-vault-new-item"
+# Android Back on an edited sheet asks before dropping what was typed.
+- tapOn: "API key"
+- tapOn: "Title"
+- inputText: "Unsaved key"
+- hideKeyboard
 - back
+- assertVisible: "Discard changes?"
+- tapOn: "Discard"
+- extendedWaitUntil:
+    visible: "New item"
+    timeout: 5000
+- assertNotVisible: "Unsaved key"
 
 - openLink: "rakazo:///"
 - extendedWaitUntil:
