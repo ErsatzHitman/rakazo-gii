@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { useIsFocused, useRouter } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { LoadFailure } from "../../components/ui/load-failure";
+import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -43,15 +43,19 @@ export default function SpecialistProfilesScreen() {
         contentInsetAdjustmentBehavior="automatic"
       >
         {profiles.data ? null : profiles.error ? (
-          <LoadFailure
+          <ErrorState
             message={errorText(profiles.error, t`Could not load specialists`)}
             onRetry={() => void profiles.refetch()}
+            inline
           />
         ) : (
-          <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
+          <SkeletonList rows={3} detail />
         )}
         {profiles.data?.length === 0 ? (
-          <Text style={styles.secondary}>{t`No specialists yet`}</Text>
+          <EmptyState
+            symbol={{ ios: "person.2", android: "people-outline" }}
+            title={t`No specialists yet`}
+          />
         ) : null}
         <SettingsGroup>{active.map((profile) => row(profile, false))}</SettingsGroup>
         <SettingsGroup label={t`Retired`}>
@@ -65,7 +69,6 @@ export default function SpecialistProfilesScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { padding: 20, gap: 16 },
-    secondary: { color: native.secondaryLabel, fontSize: 15 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
   });
 }

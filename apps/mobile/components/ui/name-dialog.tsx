@@ -12,6 +12,7 @@ import {
   View,
 } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { dimOnPress } from "../../lib/appearance/press";
 import { isNameDialogAvailable } from "../../lib/native/name-dialog-available";
 import { useThemedStyles } from "../../lib/native/native";
 
@@ -123,7 +124,7 @@ export function TextFieldDialog({
               accessibilityRole="button"
               disabled={saving}
               onPress={onClose}
-              style={styles.action}
+              style={dimOnPress(styles.action)}
             >
               <Text style={[styles.actionText, saving && styles.disabled]}>{t`Cancel`}</Text>
             </Pressable>
@@ -132,7 +133,7 @@ export function TextFieldDialog({
                 accessibilityRole="button"
                 disabled={saving}
                 onPress={extraAction.onPress}
-                style={styles.action}
+                style={dimOnPress(styles.action)}
               >
                 <Text style={[styles.actionText, saving && styles.disabled]}>
                   {extraAction.label}
@@ -143,7 +144,7 @@ export function TextFieldDialog({
               accessibilityRole="button"
               disabled={disabled}
               onPress={() => onSubmit(value)}
-              style={styles.action}
+              style={dimOnPress(styles.action)}
             >
               <Text style={[styles.actionText, disabled && styles.disabled]}>{submitLabel}</Text>
             </Pressable>

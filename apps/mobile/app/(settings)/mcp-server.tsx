@@ -13,12 +13,12 @@ import { NativeActionButton } from "../../components/native/native-action-button
 import { NativeSegmentedControl } from "../../components/native/native-segmented-control";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import {
-  SettingsFooter,
   SettingsGroup,
   SettingsInputRow,
   SettingsRow,
   SettingsSwitch,
 } from "../../components/settings/settings-group";
+import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { RemoteMcpServerEdit } from "../../lib/integrations/mcp-server-edit";
@@ -131,6 +131,11 @@ function McpServerScreen({ id }: { id: string }) {
     if (gone) router.back();
   }, [gone, router]);
   const loadFailure = servers.error ?? botsQuery.error ?? assignments.error;
+  function retryLoad() {
+    void servers.refetch();
+    void botsQuery.refetch();
+    void assignments.refetch();
+  }
   const error = save.error
     ? saveFailure(save.error)
     : test.error
@@ -197,9 +202,7 @@ function McpServerScreen({ id }: { id: string }) {
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
     >
-      {!server && servers.isFetching ? (
-        <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
-      ) : null}
+      {!server && servers.isFetching ? <SkeletonList rows={3} /> : null}
       {server && state ? (
         <>
           <SettingsGroup>
@@ -238,7 +241,11 @@ function McpServerScreen({ id }: { id: string }) {
               tools.data.length > 0 ? (
                 <ToolPermissions tools={tools.data} slug={server.slug} compact />
               ) : (
-                <SettingsFooter>{t`No configurable tools.`}</SettingsFooter>
+                <EmptyState
+                  symbol={{ ios: "wrench.and.screwdriver", android: "construct-outline" }}
+                  title={t`No configurable tools.`}
+                  inline
+                />
               )
             ) : (
               <ActivityIndicator
@@ -450,20 +457,18 @@ function McpServerScreen({ id }: { id: string }) {
           ) : null}
         </>
       ) : null}
-      {error ? (
+      {error && loadFailure && !server && !servers.isFetching ? (
+        <ErrorState message={error} onRetry={retryLoad} inline />
+      ) : error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
         </Text>
       ) : null}
-      {loadFailure && !servers.isFetching ? (
+      {loadFailure && server && !servers.isFetching ? (
         <NativeActionButton
           fill={false}
           label={t`Retry`}
-          onPress={() => {
-            void servers.refetch();
-            void botsQuery.refetch();
-            void assignments.refetch();
-          }}
+          onPress={retryLoad}
           prominence="secondary"
         />
       ) : null}
@@ -483,7 +488,7 @@ function McpServerScreen({ id }: { id: string }) {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { padding: 16, gap: 20 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     segment: { paddingHorizontal: 16, paddingVertical: 10 },
     error: { color: mobileTokens().destructive, fontSize: 13 },
   });

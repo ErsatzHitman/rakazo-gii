@@ -14,6 +14,7 @@ import {
 } from "../../lib/api/session";
 import { errorText } from "../../lib/api/user-error";
 import { verifiedScope } from "../../lib/api/verified-scope";
+import { dimOnPress } from "../../lib/appearance/press";
 import { useMobileTokens } from "../../lib/native/native";
 import {
   threadRouteSpaceOnFocus,
@@ -184,7 +185,11 @@ export function ConversationScreen({
           <Text style={{ color: tokens.foreground, fontSize: 16 }}>
             {lt`Could not switch spaces`}
           </Text>
-          <Pressable accessibilityRole="button" onPress={() => setAttempt((count) => count + 1)}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setAttempt((count) => count + 1)}
+            style={dimOnPress()}
+          >
             <Text style={{ color: tokens.foreground, fontSize: 16 }}>{lt`Try again.`}</Text>
           </Pressable>
         </View>

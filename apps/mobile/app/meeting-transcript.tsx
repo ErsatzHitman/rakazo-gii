@@ -1,9 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import { transcriptTime } from "@rakazo/i18n/meeting";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
-import { ActivityIndicator, Alert, FlatList, StyleSheet, Text, View } from "react-native";
+import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
-import { LoadFailure } from "../components/ui/load-failure";
+import { ErrorState, LoadingState } from "../components/ui/screen-state";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
@@ -43,6 +43,7 @@ export default function MeetingTranscriptScreen() {
     closesScreen: true,
   });
   const turns = transcript.error ? undefined : transcript.data?.turns;
+  const loading = !turns && transcript.isFetching;
   const confirmDelete = () =>
     Alert.alert(t`Delete this transcript?`, t`The transcript will be removed from Rakazo.`, [
       { text: t`Cancel`, style: "cancel" },
@@ -79,21 +80,31 @@ export default function MeetingTranscriptScreen() {
         </View>
       )}
       ListHeaderComponent={
-        <View style={styles.actions}>
-          {!turns && transcript.isFetching ? (
-            <ActivityIndicator accessibilityLabel={t`Loading transcript…`} />
-          ) : null}
-          {transcript.error ? (
-            <LoadFailure
-              message={errorText(transcript.error, t`Could not open the transcript`)}
-              onRetry={() => void transcript.refetch({ cancelRefetch: false })}
-            />
-          ) : removal.error ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {errorText(removal.error, t`Could not delete transcript`)}
-            </Text>
-          ) : null}
-        </View>
+        // Nothing to say leaves no header, so the first turn starts at the top of the page.
+        loading || transcript.error || removal.error ? (
+          <View style={styles.actions}>
+            {loading ? (
+              <View
+                accessible
+                accessibilityLabel={t`Loading transcript…`}
+                accessibilityRole="progressbar"
+              >
+                <LoadingState inline />
+              </View>
+            ) : null}
+            {transcript.error ? (
+              <ErrorState
+                inline
+                message={errorText(transcript.error, t`Could not open the transcript`)}
+                onRetry={() => void transcript.refetch({ cancelRefetch: false })}
+              />
+            ) : removal.error ? (
+              <Text accessibilityRole="alert" style={styles.error}>
+                {errorText(removal.error, t`Could not delete transcript`)}
+              </Text>
+            ) : null}
+          </View>
+        ) : undefined
       }
       ListFooterComponent={
         transcript.data?.artifactAvailable === false ? (
@@ -120,9 +131,9 @@ export default function MeetingTranscriptScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { padding: 16, gap: 12 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 12 },
     turn: { gap: 5, paddingVertical: 6 },
-    actions: { gap: 10, marginBottom: 12 },
+    actions: { gap: 10 },
     byline: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", gap: 8 },
     time: { color: native.secondaryLabel, fontVariant: ["tabular-nums"] },
     speaker: { color: native.label, fontWeight: "600" },

@@ -28,6 +28,11 @@ import {
 } from "./model-connection-request";
 import { modelPickerRequest } from "./model-picker-selection";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const savedEndpoint = "https://models.example.test/v1";
 const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoisted(() => ({
   focus: { on: true },

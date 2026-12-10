@@ -1,7 +1,7 @@
 import { Pressable, Text, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
-
 /** The pre-native segmented control, kept for Android and for an empty selection. */
 export function SegmentedPills<T extends string>({
   accessibilityLabel,
@@ -27,14 +27,14 @@ export function SegmentedPills<T extends string>({
             accessibilityState={{ selected, disabled }}
             disabled={disabled}
             onPress={() => onChange(option.value)}
-            style={{
+            style={dimOnPress({
               flex: 1,
               alignItems: "center",
               backgroundColor: selected ? selectedFill : "transparent",
               borderRadius: 8,
               paddingVertical: 8,
               opacity: disabled ? 0.5 : 1,
-            }}
+            })}
           >
             <Text style={{ color: selected ? tokens.foreground : tokens.mutedForeground }}>
               {option.label}

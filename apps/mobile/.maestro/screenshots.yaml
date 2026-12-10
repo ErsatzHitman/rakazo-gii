@@ -49,15 +49,8 @@ tags:
     timeout: 30000
 - takeScreenshot: "04-inbox"
 
-- tapOn:
-    id: "home-search-button"
-    optional: true
-- runFlow:
-    when:
-      notVisible:
-        id: "search-sheet-field"
-    commands:
-      - tapOn: "Search"
+- tapOn: "Account"
+- tapOn: "Search"
 - tapOn:
     id: "search-sheet-field"
 - inputText: "fixture"

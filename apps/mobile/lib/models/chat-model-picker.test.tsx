@@ -23,6 +23,11 @@ import {
 } from "./model-connection-request";
 import { modelPickerRequest } from "./model-picker-selection";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const mocks = vi.hoisted(() => ({
   showMenu: vi.fn(),
   scrollToLocation: vi.fn(),

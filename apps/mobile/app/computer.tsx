@@ -42,6 +42,7 @@ import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { currentApiBase, rpc } from "../lib/api/api";
 import { errorText } from "../lib/api/user-error";
+import { dimOnPress } from "../lib/appearance/press";
 import { stacksAtTextScale } from "../lib/appearance/text-scale";
 import {
   COMPUTER_LIFECYCLE_TIMEOUT_MS,
@@ -71,7 +72,6 @@ import { useMobileTokens } from "../lib/native/native";
 import { iosAtLeast } from "../lib/native/native-controls";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { useAppForeground } from "../lib/platform/app-foreground";
-
 export default function Computer() {
   const { botId } = useLocalSearchParams<{ botId?: string }>();
   if (!botId) return <LeaveComputer />;
@@ -578,7 +578,7 @@ function ComputerScreen({ botId }: { botId: string }) {
           accessibilityState={{ disabled: bootPending, busy: bootPending }}
           disabled={bootPending}
           onPress={() => void openComputer({ takeControl: false })}
-          style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+          style={dimOnPress({ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 })}
         />
       </View>
       <View

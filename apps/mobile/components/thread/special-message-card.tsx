@@ -15,6 +15,7 @@ import Animated, {
 } from "react-native-reanimated";
 import type { MobileBot, MobileSnapshot } from "../../lib/api/mobile-types";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { UserBubble } from "../../lib/messages/user-bubble";
 import { withUserBubble } from "../../lib/messages/user-bubble";
 import { useResolvedAppearance } from "../../lib/native/native";
@@ -120,7 +121,12 @@ function HelperMessageCard({
         }}
         accessibilityRole="button"
         accessibilityState={{ expanded: subagentOpen }}
-        style={{ paddingHorizontal: 16, paddingTop: 14, paddingBottom: 14, minHeight: 44 }}
+        style={dimOnPress({
+          paddingHorizontal: 16,
+          paddingTop: 14,
+          paddingBottom: 14,
+          minHeight: 44,
+        })}
       >
         <View ref={helperHeader} collapsable={false}>
           <View
@@ -258,13 +264,13 @@ export function SpecialMessageCard(props: SpecialMessageCardProps) {
         accessibilityRole={href ? "link" : "text"}
         accessibilityLabel={`${title}: ${statusLabel}`}
         disabled={!href}
-        style={{
+        style={dimOnPress({
           width: "90%",
           borderRadius: 18,
           backgroundColor: tokens.card,
           paddingHorizontal: 16,
           paddingVertical: 14,
-        }}
+        })}
       >
         <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
           <Text style={{ flexShrink: 1, color: tokens.cardForeground, ...typeScale.cardTitle }}>

@@ -10,6 +10,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import BoardScreen from "../../app/board";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const state = vi.hoisted(() => ({
   rpc: vi.fn(),
   foreground: true,
@@ -42,6 +47,7 @@ vi.mock("../navigation/screen-header", () => ({
 vi.mock("react-native", () => ({
   ActivityIndicator: () => createElement("div", { role: "progressbar" }),
   Alert: { alert: vi.fn() },
+  ScrollView: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
   StyleSheet: { create: <T,>(styles: T) => styles },
   Text: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
   View: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
@@ -186,9 +192,8 @@ it("refreshes an empty board to show the first ticket without leaving", async ()
   expect(rpc).toHaveBeenCalledTimes(1);
 
   await act(async () => button("Refresh")?.click());
-  await vi.waitFor(() => expect(host.querySelector('[role="progressbar"]')).not.toBeNull());
+  await vi.waitFor(() => expect(button("Refresh")?.disabled).toBe(true));
   expect(host.textContent).toContain("No tickets yet.");
-  expect(button("Refresh")?.disabled).toBe(true);
   await act(async () => button("Refresh")?.click());
   expect(rpc).toHaveBeenCalledTimes(2);
   expect(rpc.mock.lastCall?.slice(0, 2)).toEqual(["tickets/list", {}]);

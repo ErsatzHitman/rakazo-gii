@@ -2,7 +2,7 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { sourceKindLabel } from "../../components/integrations/connected-apps";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
@@ -11,6 +11,7 @@ import {
   SpaceAvailabilityPicker,
   useOwnSpaces,
 } from "../../components/settings/space-availability";
+import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -73,8 +74,10 @@ export default function ToolSourceScreen() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
     >
-      {!source && installs.isFetching ? (
-        <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
+      {source ? null : installs.isFetching ? (
+        <LoadingState />
+      ) : error ? (
+        <ErrorState message={error} inline />
       ) : null}
       {source ? (
         <>
@@ -96,7 +99,7 @@ export default function ToolSourceScreen() {
           />
         </>
       ) : null}
-      {error ? (
+      {source && error ? (
         <Text accessibilityRole="alert" style={styles.error}>
           {error}
         </Text>
@@ -108,7 +111,8 @@ export default function ToolSourceScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { padding: 16, gap: 20 },
+    // Grows to the screen so the first load centres in it.
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     error: { color: mobileTokens().destructive, fontSize: 13 },
   });
 }

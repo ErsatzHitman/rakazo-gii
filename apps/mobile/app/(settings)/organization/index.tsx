@@ -10,7 +10,7 @@ import {
   SettingsInputRow,
   SettingsRow,
 } from "../../../components/settings/settings-group";
-import { LoadFailure } from "../../../components/ui/load-failure";
+import { ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { useLiveStream } from "../../../lib/api/roster-signals";
 import { errorText } from "../../../lib/api/user-error";
 import { mobileTokens } from "../../../lib/appearance/appearance";
@@ -64,11 +64,19 @@ export default function OrganizationSettings() {
   if (!organization) {
     return (
       <SafeAreaView edges={["bottom"]} style={styles.screen}>
-        <ScrollView style={sideInsets} contentContainerStyle={styles.content}>
+        <ScrollView
+          style={sideInsets}
+          contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
+        >
           {query.error ? (
-            <LoadFailure message={errorText(query.error)} onRetry={() => void query.refetch()} />
+            <ErrorState
+              message={errorText(query.error)}
+              onRetry={() => void query.refetch()}
+              inline
+            />
           ) : (
-            <ActivityIndicator color={native.secondaryLabel} />
+            <SkeletonList rows={3} />
           )}
         </ScrollView>
       </SafeAreaView>
@@ -209,7 +217,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", padding: 20, gap: 24, paddingBottom: 40 },
+    content: { width: "100%", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     error: { color: tokens.destructive, fontSize: 14 },
   });
 }

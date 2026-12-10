@@ -22,16 +22,7 @@ import {
   useRouter,
 } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PluginIcon } from "../../components/integrations/plugin-icon";
 import { SkillSymbol } from "../../components/integrations/skill-symbol";
@@ -43,9 +34,11 @@ import {
   SpaceAvailabilityPicker,
   useOwnSpaces,
 } from "../../components/settings/space-availability";
+import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { useLiveStream } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { dimOnPress } from "../../lib/appearance/press";
 import { loadChiefId } from "../../lib/chief/chief-id";
 import { signInToMcpServer } from "../../lib/integrations/mcp-oauth";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
@@ -176,6 +169,13 @@ function PluginScreen() {
         : null;
   const run = (key: string, act: (send: SaveSend) => Promise<unknown>, failure: string) =>
     change.run({ key, failure, act });
+  // Nothing to show and nothing on its way: the failed read can be tried again.
+  const retryable = !installed && !preview && !previewLoading && loaded;
+  // Back to the placeholder while it reads again.
+  function retryPreview() {
+    if (change.error) change.reset();
+    void queryClient.resetQueries({ queryKey: previewRead.queryKey });
+  }
 
   /** The first part installs the plugin; later changes keep its pinned version. */
   const setParts = (key: string, next: PluginPart[], failure: string) =>
@@ -349,7 +349,7 @@ function PluginScreen() {
                 accessibilityRole="link"
                 hitSlop={8}
                 onPress={() => void openExternalUrl(source)}
-                style={styles.sourceLink}
+                style={dimOnPress(styles.sourceLink)}
               >
                 <Text style={styles.secondary}>{t`View source`}</Text>
                 <NativeSymbol
@@ -386,27 +386,23 @@ function PluginScreen() {
           />
         ) : null}
 
-        {error ? (
+        {error && retryable && !change.error ? (
+          <ErrorState message={error} onRetry={retryPreview} inline />
+        ) : error ? (
           <View style={styles.errorRow}>
             <Text style={styles.error}>{error}</Text>
-            {!installed && !preview && !previewLoading && loaded ? (
+            {retryable ? (
               <NativeActionButton
                 fill={false}
                 label={t`Retry`}
-                // Back to the spinner while it reads again.
-                onPress={() => {
-                  if (change.error) change.reset();
-                  void queryClient.resetQueries({ queryKey: previewRead.queryKey });
-                }}
+                onPress={retryPreview}
                 prominence="secondary"
               />
             ) : null}
           </View>
         ) : null}
 
-        {!loaded || previewLoading ? (
-          <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
-        ) : null}
+        {!loaded || previewLoading ? <SkeletonList rows={3} /> : null}
 
         {!skillsOnly && (managed || connectorCount) ? (
           <View style={styles.section}>
@@ -551,7 +547,7 @@ function PluginScreen() {
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => setAllSkills(true)}
-                  style={[styles.item, styles.divider]}
+                  style={dimOnPress([styles.item, styles.divider])}
                 >
                   <Text style={styles.more}>
                     {t`${ph({ count: skills.length - shownSkills.length })} more`}
@@ -593,7 +589,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 20, gap: 20 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 20 },
     hero: { flexDirection: "row", alignItems: "center", gap: 14 },
     grow: { flex: 1, gap: 3, minWidth: 0 },
     name: { color: native.label, fontSize: 22, fontWeight: "600" },

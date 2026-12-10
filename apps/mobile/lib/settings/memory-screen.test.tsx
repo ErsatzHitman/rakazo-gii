@@ -8,6 +8,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MemoryScreen from "../../app/(settings)/memory";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   rpc: vi.fn(),

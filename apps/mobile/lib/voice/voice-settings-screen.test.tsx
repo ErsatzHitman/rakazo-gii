@@ -9,6 +9,11 @@ import VoiceSettings from "../../app/(settings)/voice";
 import { queryClient } from "../query/query";
 import { saveDeviceVoiceEnabled } from "./device-voice";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const mocks = vi.hoisted(() => ({
   calls: vi.fn(),
   waiting: vi.fn(),

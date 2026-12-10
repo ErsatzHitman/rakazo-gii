@@ -42,6 +42,7 @@ import { SettingsGroup, SettingsRow } from "../../components/settings/settings-g
 import { ListSearchInput } from "../../components/ui/list-search-input";
 import { LoadFailure } from "../../components/ui/load-failure";
 import { LongPressMenu } from "../../components/ui/long-press-menu";
+import { EmptyState, ErrorState } from "../../components/ui/screen-state";
 import { useIdentityConfirmation } from "../../components/vault/confirm-identity";
 import { VaultItemEditor } from "../../components/vault/vault-item-editor";
 import { VaultItemSheet } from "../../components/vault/vault-item-sheet";
@@ -445,6 +446,11 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
   const failure = error ?? loadError;
   // A list that can't be read is always offered again, read before or not.
   const unread = items ? loadError : failure;
+  const readAgain = () => {
+    setError(null);
+    void refetchList();
+    if (scope === "account") void refetchOverrides();
+  };
   const openedItem = items?.find((item) => item.name === opened);
   const contacts = items ? billingChoices(items) : [];
   const billingTitle = (name?: string) => contacts.find((contact) => contact.key === name)?.label;
@@ -462,120 +468,126 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
             {error}
           </Text>
         ) : null}
-        {unread ? (
-          <LoadFailure
-            message={unread}
-            onRetry={() => {
-              setError(null);
-              void refetchList();
-              if (scope === "account") void refetchOverrides();
-            }}
-          />
-        ) : null}
+        {!unread ? null : items ? (
+          // The list read before stays on screen, so this sits above it.
+          <LoadFailure message={unread} onRetry={readAgain} />
+        ) : (
+          <ErrorState message={unread} onRetry={readAgain} inline />
+        )}
         {items && !iosAtLeast(26) ? (
           // Older iOS and Android have no header menu, so New sits above the list.
-          <MenuView
-            colorScheme={colorScheme}
-            title={t`New item`}
-            actions={[
-              ...VAULT_KINDS.map((kind) => ({ id: kind, title: vaultKindLabel(kind) })),
-              { id: IMPORT, title: t`Import CSV`, attributes: { disabled: !listed } },
-            ]}
-            onPressAction={({ nativeEvent }) =>
-              nativeEvent.event === IMPORT
-                ? void reviewImport()
-                : startAdding(nativeEvent.event as VaultKind)
-            }
-          >
-            {/* A plain view: on Android the menu opens from its own Pressable, which a
-                nested Pressable would take the touch from. */}
-            <View
-              accessible
-              accessibilityRole="button"
-              accessibilityLabel={t`New item`}
-              style={styles.add}
-            >
-              <NativeSymbol ios="plus" android="add" size={18} />
-              <Text style={styles.addLabel}>{t`New item`}</Text>
-            </View>
-          </MenuView>
-        ) : null}
-        {items && items.length >= VAULT_SEARCH_MIN_ITEMS ? (
-          <ListSearchInput query={query} setQuery={setQuery} />
-        ) : null}
-        {kinds.length > 1 ? (
-          <NativeSegmentedControl
-            accessibilityLabel={t`Kind`}
-            value={activeFilter}
-            onChange={setFilter}
-            options={[
-              { value: "all" as const, label: t`All` },
-              ...kinds.map((kind) => ({ value: kind, label: filterLabel(kind) })),
-            ]}
-          />
-        ) : null}
-        {ownVault ? <Text style={styles.note}>{vaultOwnSpaceNote()}</Text> : null}
-        {items && items.length === 0 ? (
-          <Text style={styles.empty}>{t`Nothing saved yet.`}</Text>
-        ) : null}
-        {shown.length ? (
           <SettingsGroup>
-            {shown.map((item) => {
-              const readable = readableItem(item);
-              const symbol = readable
-                ? vaultKindSymbol(vaultKind(readable.auth.type))
-                : { ios: "exclamationmark.triangle", android: "warning-outline" };
-              return (
-                // A long press opens the row's actions; a tap opens the item.
-                <LongPressMenu
-                  key={item.name}
-                  actions={[
-                    ...(readable
-                      ? [{ id: "edit", title: t`Edit`, attributes: { disabled: pending } }]
-                      : []),
-                    {
-                      id: "remove",
-                      title: t`Remove`,
-                      attributes: { destructive: true, disabled: pending },
-                    },
-                  ]}
-                  colorScheme={colorScheme}
-                  onPressAction={(event) => {
-                    const action = event.nativeEvent.event;
-                    if (action === "edit" || action === "remove") runAction(item, action);
-                  }}
-                  title={item.title}
-                >
-                  {(onLongPress) => (
-                    <SettingsRow
-                      accessibilityRole="button"
-                      dimmed={pending}
-                      onPress={() => {
-                        setNotice(null);
-                        setOpened(item.name);
-                      }}
-                      onLongPress={onLongPress}
-                      title={item.title}
-                      detail={vaultItemSubtitle(item) || undefined}
-                      chevron="right"
-                      leading={
-                        <VaultTile
-                          origin={readable?.auth.type === "login" ? item.origin : undefined}
-                          style={styles.tile}
-                        >
-                          <NativeSymbol
-                            ios={symbol.ios}
-                            android={symbol.android as never}
-                            size={17}
-                          />
-                        </VaultTile>
-                      }
-                    />
-                  )}
-                </LongPressMenu>
-              );
-            })}
+            <MenuView
+              colorScheme={colorScheme}
+              title={t`New item`}
+              actions={[
+                ...VAULT_KINDS.map((kind) => ({ id: kind, title: vaultKindLabel(kind) })),
+                { id: IMPORT, title: t`Import CSV`, attributes: { disabled: !listed } },
+              ]}
+              onPressAction={({ nativeEvent }) =>
+                nativeEvent.event === IMPORT
+                  ? void reviewImport()
+                  : startAdding(nativeEvent.event as VaultKind)
+              }
+            >
+              {/* A row that is not pressable: on Android the menu opens from its own Pressable,
+                  which a nested Pressable would take the touch from. */}
+              <SettingsRow
+                accessible
+                accessibilityRole="button"
+                accessibilityLabel={t`New item`}
+                leading={
+                  <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
+                }
+                title={t`New item`}
+              />
+            </MenuView>
           </SettingsGroup>
+        ) : null}
+        {items || ownVault ? (
+          <View style={styles.list}>
+            {items && items.length >= VAULT_SEARCH_MIN_ITEMS ? (
+              <ListSearchInput query={query} setQuery={setQuery} />
+            ) : null}
+            {kinds.length > 1 ? (
+              <NativeSegmentedControl
+                accessibilityLabel={t`Kind`}
+                value={activeFilter}
+                onChange={setFilter}
+                options={[
+                  { value: "all" as const, label: t`All` },
+                  ...kinds.map((kind) => ({ value: kind, label: filterLabel(kind) })),
+                ]}
+              />
+            ) : null}
+            {ownVault ? <Text style={styles.note}>{vaultOwnSpaceNote()}</Text> : null}
+            {items && items.length === 0 ? (
+              <EmptyState
+                symbol={{ ios: "key", android: "key-outline" }}
+                title={t`Nothing saved yet.`}
+                inline
+              />
+            ) : null}
+            {shown.length ? (
+              <SettingsGroup>
+                {shown.map((item) => {
+                  const readable = readableItem(item);
+                  const symbol = readable
+                    ? vaultKindSymbol(vaultKind(readable.auth.type))
+                    : { ios: "exclamationmark.triangle", android: "warning-outline" };
+                  return (
+                    // A long press opens the row's actions; a tap opens the item.
+                    <LongPressMenu
+                      key={item.name}
+                      actions={[
+                        ...(readable
+                          ? [{ id: "edit", title: t`Edit`, attributes: { disabled: pending } }]
+                          : []),
+                        {
+                          id: "remove",
+                          title: t`Remove`,
+                          attributes: { destructive: true, disabled: pending },
+                        },
+                      ]}
+                      colorScheme={colorScheme}
+                      onPressAction={(event) => {
+                        const action = event.nativeEvent.event;
+                        if (action === "edit" || action === "remove") runAction(item, action);
+                      }}
+                      title={item.title}
+                    >
+                      {(onLongPress) => (
+                        <SettingsRow
+                          accessibilityRole="button"
+                          dimmed={pending}
+                          onPress={() => {
+                            setNotice(null);
+                            setOpened(item.name);
+                          }}
+                          onLongPress={onLongPress}
+                          title={item.title}
+                          detail={vaultItemSubtitle(item) || undefined}
+                          chevron="right"
+                          leading={
+                            <VaultTile
+                              origin={readable?.auth.type === "login" ? item.origin : undefined}
+                              style={styles.tile}
+                            >
+                              <NativeSymbol
+                                ios={symbol.ios}
+                                android={symbol.android as never}
+                                size={17}
+                              />
+                            </VaultTile>
+                          }
+                        />
+                      )}
+                    </LongPressMenu>
+                  );
+                })}
+              </SettingsGroup>
+            ) : null}
+          </View>
         ) : null}
         {scope === "account" ? <BotEmailAddressesGroup /> : null}
       </ScrollView>
@@ -633,12 +645,17 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", padding: 20, gap: 16, paddingBottom: 40 },
+    content: {
+      width: "100%",
+      paddingHorizontal: 16,
+      paddingTop: 16,
+      paddingBottom: 32,
+      gap: 28,
+    },
+    // Search, the kind filter and the items they narrow read as one group.
+    list: { gap: 16 },
     error: { color: tokens.destructive, fontSize: 14 },
     note: { color: native.secondaryLabel, fontSize: 14 },
-    empty: { color: native.secondaryLabel, fontSize: 15, textAlign: "center", paddingVertical: 24 },
-    add: { flexDirection: "row", alignItems: "center", gap: 8, alignSelf: "flex-end", padding: 8 },
-    addLabel: { color: native.label, fontSize: 17 },
     tile: {
       width: 32,
       height: 32,

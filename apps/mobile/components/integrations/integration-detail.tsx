@@ -7,6 +7,7 @@ import { catalogItemKey } from "@rakazo/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { AppWatch } from "./app-watch";
@@ -14,7 +15,6 @@ import { ConnectionOwnerPicker } from "./connection-owner-picker";
 import { ConnectorIcon } from "./connector-icon";
 import { createIntegrationsStyles, LOGO_SIZE } from "./integrations-styles";
 import { ToolPermissions } from "./tool-permissions";
-
 export type ConnectionTool = RpcOutput<"connections/tools">[number];
 
 /** One connected app: its accounts, their labels, and the tools it gives bots. */
@@ -68,7 +68,7 @@ export function IntegrationDetail({
             accessibilityRole="button"
             accessibilityLabel={t`Back`}
             onPress={onBack}
-            style={styles.backButton}
+            style={dimOnPress(styles.backButton)}
           >
             <Text style={styles.link}>{t`Back`}</Text>
           </Pressable>

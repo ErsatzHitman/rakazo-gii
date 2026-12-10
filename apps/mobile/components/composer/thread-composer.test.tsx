@@ -22,6 +22,9 @@ const input = vi.hoisted(() => ({
   select: (_event: { nativeEvent: { selection: { start: number; end: number } } }) => {},
 }));
 const mentionApi = vi.hoisted(() => ({ rpc: vi.fn(), capture: vi.fn(), generation: 1 }));
+vi.mock("./composer-action-swap", () => ({
+  ComposerActionSwap: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock("../../lib/api/api", () => ({
   rpc: mentionApi.rpc,
   captureApiRequestContext: mentionApi.capture,
@@ -125,7 +128,7 @@ vi.mock("react-native", () => {
       accessibilityLabel?: string;
       accessible?: boolean;
       disabled?: boolean;
-      style?: object;
+      style?: object | ((state: { pressed: boolean }) => object);
     }) =>
       createElement(
         "button",
@@ -135,7 +138,9 @@ vi.mock("react-native", () => {
           "aria-label": accessibilityLabel,
           "data-accessible": accessible,
           disabled,
-          "data-style": JSON.stringify(style),
+          "data-style": JSON.stringify(
+            typeof style === "function" ? style({ pressed: false }) : style,
+          ),
         },
         children,
       ),

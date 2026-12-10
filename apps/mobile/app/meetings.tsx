@@ -4,14 +4,14 @@ import { showCalendarStatusRetry } from "@rakazo/core";
 import { meetingPlatformLabel, meetingStatusLabel, meetingTime } from "@rakazo/i18n/meeting";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeActionButton } from "../components/native/native-action-button";
 import {
   SettingsGroup,
   SettingsInputRow,
   SettingsRow,
 } from "../components/settings/settings-group";
-import { LoadFailure } from "../components/ui/load-failure";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
@@ -66,7 +66,7 @@ export default function MeetingsScreen() {
       automaticallyAdjustKeyboardInsets
     >
       {list.data?.enabled ? (
-        <>
+        <View style={styles.join}>
           <SettingsGroup
             label={t`Meeting link`}
             footer={t`Get permission to record and share the transcript with this Space.`}
@@ -90,14 +90,20 @@ export default function MeetingsScreen() {
             disabled={busy || !url.trim()}
             onPress={() => join.run(url.trim())}
           />
-        </>
+        </View>
       ) : list.isFetching ? (
-        <ActivityIndicator accessibilityLabel={t`Loading meetings…`} />
+        <View accessible accessibilityLabel={t`Loading meetings…`} accessibilityRole="progressbar">
+          <LoadingState inline />
+        </View>
       ) : list.data || !botId ? (
-        <Text style={styles.note}>{t`Meeting joins are unavailable.`}</Text>
+        <EmptyState
+          symbol={{ ios: "video", android: "videocam-outline" }}
+          title={t`Meeting joins are unavailable.`}
+        />
       ) : null}
       {list.error && !list.data ? (
-        <LoadFailure
+        <ErrorState
+          inline
           message={errorMessage}
           onRetry={() => void list.refetch({ cancelRefetch: false })}
         />
@@ -172,8 +178,9 @@ export default function MeetingsScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { padding: 16, gap: 16 },
-    note: { color: native.secondaryLabel },
-    error: { color: mobileTokens().destructive },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    // The link field and the button that joins it read as one step.
+    join: { gap: 16 },
+    error: { color: mobileTokens().destructive, paddingHorizontal: 16 },
   });
 }

@@ -13,16 +13,19 @@ import {
   meetingPlatformLabel,
 } from "@rakazo/i18n/meeting";
 import { useIsFocused, useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, Alert, Platform, ScrollView } from "react-native";
-import { SettingsFooter, SettingsGroup, SettingsRow } from "../components/settings/settings-group";
+import { Alert, Platform, ScrollView } from "react-native";
+import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
+import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { useDateLocale } from "../lib/i18n/i18n";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { showIOSActionSheet } from "../lib/native/ios-action-sheet";
+import { useThemedStyles } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
+import { createSettingsPageStyles } from "../lib/settings/settings-page-styles";
 
 type Action =
   | { kind: "connect"; platform: MeetingCalendarPlatform }
@@ -96,6 +99,7 @@ export default function MeetingCalendarScreen() {
   });
   useScreenHeader({ title: t`Auto-join` });
   const sideInsets = useSideInsets();
+  const styles = useThemedStyles(createSettingsPageStyles);
   const format = new Intl.DateTimeFormat(dateLocale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -131,15 +135,20 @@ export default function MeetingCalendarScreen() {
   }
 
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={sideInsets}>
+    <ScrollView
+      style={[styles.screen, sideInsets]}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
       {error ? (
-        <SettingsGroup label={t`Could not load calendar`}>
-          <SettingsRow title={t`Try again`} onPress={() => void refetch()} />
-        </SettingsGroup>
+        <ErrorState inline message={t`Could not load calendar`} onRetry={() => void refetch()} />
       ) : !data ? (
-        <ActivityIndicator />
+        <SkeletonList rows={4} />
       ) : !data.available ? (
-        <SettingsFooter>{t`Calendar scheduling is unavailable.`}</SettingsFooter>
+        <EmptyState
+          symbol={{ ios: "calendar", android: "calendar-outline" }}
+          title={t`Calendar scheduling is unavailable.`}
+        />
       ) : data.disconnecting || data.connecting ? (
         <SettingsGroup
           label={data.disconnecting ? t`Disconnecting calendar…` : t`Connecting calendar…`}
@@ -166,9 +175,9 @@ export default function MeetingCalendarScreen() {
         </SettingsGroup>
       ) : (
         <>
-          <SettingsGroup label={t`Upcoming meetings`}>
-            {data.events.length ? (
-              data.events.map((event) => {
+          {data.events.length ? (
+            <SettingsGroup label={t`Upcoming meetings`}>
+              {data.events.map((event) => {
                 const title = event.title || t`Untitled meeting`;
                 const value = meetingCalendarStatusLabel(event);
                 return (
@@ -182,11 +191,15 @@ export default function MeetingCalendarScreen() {
                     onPress={() => pick(event, title)}
                   />
                 );
-              })
-            ) : (
-              <SettingsRow title={t`No upcoming meetings`} />
-            )}
-          </SettingsGroup>
+              })}
+            </SettingsGroup>
+          ) : (
+            <EmptyState
+              inline
+              symbol={{ ios: "calendar", android: "calendar-outline" }}
+              title={t`No upcoming meetings`}
+            />
+          )}
           <SettingsGroup>
             <SettingsRow
               title={t`Disconnect calendar`}

@@ -3,10 +3,11 @@ import { normalizeSpecialistName } from "@rakazo/core";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { SettingsGroup, SettingsInputRow } from "../../components/settings/settings-group";
+import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -105,8 +106,10 @@ function ProfileEditor({ id }: { id: string }) {
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
-        {query.isFetching && !profile ? (
-          <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
+        {profile ? null : query.isFetching ? (
+          <LoadingState />
+        ) : error ? (
+          <ErrorState message={error} onRetry={() => void query.refetch()} inline />
         ) : null}
         {profile ? (
           <>
@@ -141,18 +144,10 @@ function ProfileEditor({ id }: { id: string }) {
             </SettingsGroup>
           </>
         ) : null}
-        {error ? (
+        {profile && error ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
           </Text>
-        ) : null}
-        {!profile && query.error ? (
-          <NativeActionButton
-            fill={false}
-            label={t`Retry`}
-            onPress={() => void query.refetch()}
-            prominence="secondary"
-          />
         ) : null}
         {profile?.canEdit ? (
           <NativeActionButton
@@ -174,7 +169,8 @@ function ProfileEditor({ id }: { id: string }) {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { padding: 20, gap: 16 },
+    // Grows to the screen so the first load centres in it.
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     editor: {
       minHeight: 240,
       color: native.label,

@@ -21,15 +21,15 @@ import { bestEffort } from "@rakazo/logging/best-effort";
 import { isCancelledError } from "@tanstack/react-query";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LiveCallSwitch } from "../../components/calls/live-call-switch";
 import { DisclosureRow } from "../../components/models/model-connection-fields";
 import { VoiceModelConnectionActions } from "../../components/models/voice-model-connection-actions";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSwitch } from "../../components/native/native-switch";
-import { LoadFailure } from "../../components/ui/load-failure";
 import { MenuPicker } from "../../components/ui/menu-picker";
+import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import {
   loadCallAutoLanguage,
@@ -639,18 +639,19 @@ export default function VoiceSettings() {
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
         style={sideInsets}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, page.content]}
         contentInsetAdjustmentBehavior="automatic"
       >
-        {loading || !deviceVoiceReady ? <ActivityIndicator color={native.secondaryLabel} /> : null}
+        {loading || !deviceVoiceReady ? <LoadingState inline style={page.loading} /> : null}
         {failure && !status ? (
-          <LoadFailure
+          <ErrorState
             message={failure}
             onRetry={() => {
               setLoadError(null);
               setLoading(true);
               open();
             }}
+            inline
           />
         ) : shownError ? (
           <Text style={styles.error}>{shownError}</Text>
@@ -920,12 +921,14 @@ export default function VoiceSettings() {
         {deviceSettings && (deviceVoice || status?.ready) ? (
           <NativeActionButton
             disabled={pending !== null}
+            fill
             label={t`Hear a sample`}
             onPress={() => void testVoice()}
+            prominence="secondary"
           />
         ) : null}
         {deviceSettings ? (
-          <View style={styles.group}>
+          <View style={[styles.group, page.nextGroup]}>
             <LiveCallSwitch />
             <View style={styles.groupRow}>
               <View style={styles.rowCopy}>
@@ -979,3 +982,10 @@ export default function VoiceSettings() {
     </SafeAreaView>
   );
 }
+
+const page = StyleSheet.create({
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+  loading: { paddingVertical: 8 },
+  // With the content's own gap, the call settings sit 28 below the provider's group.
+  nextGroup: { marginTop: 18 },
+});

@@ -14,7 +14,7 @@ import { isCancelledError, useQuery } from "@tanstack/react-query";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MediaModelSettings } from "../../components/models/media-model-settings";
 import { ModelProviders } from "../../components/models/model-providers";
@@ -24,7 +24,7 @@ import type {
 } from "../../components/models/model-role-settings";
 import { ModelRoleSettings } from "../../components/models/model-role-settings";
 import { SpaceBotsModel } from "../../components/settings/space-bots-model";
-import { LoadFailure } from "../../components/ui/load-failure";
+import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import type { MobileBot, MobileModel, MobileModelCredential } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -270,8 +270,14 @@ export default function Models() {
     !loadError
   ) {
     return (
-      <SafeAreaView edges={["bottom"]} style={[styles.screen, styles.centered]}>
-        <ActivityIndicator color={native.secondaryLabel} />
+      <SafeAreaView edges={["bottom"]} style={styles.screen}>
+        <ScrollView
+          style={sideInsets}
+          contentContainerStyle={styles.content}
+          contentInsetAdjustmentBehavior="automatic"
+        >
+          <SkeletonList rows={3} />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -299,13 +305,14 @@ export default function Models() {
         contentInsetAdjustmentBehavior="automatic"
       >
         {failure && !me ? (
-          <LoadFailure
+          <ErrorState
             message={failure}
             onRetry={() => {
               connectionChange.reset();
               setLoadError(null);
               void load();
             }}
+            inline
           />
         ) : shownError ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -389,15 +396,12 @@ function createModelsStyles() {
       flex: 1,
       backgroundColor: native.page,
     },
-    centered: {
-      alignItems: "center",
-      justifyContent: "center",
-    },
     content: {
       width: "100%",
-      padding: 20,
-      gap: 24,
-      paddingBottom: 40,
+      paddingHorizontal: 16,
+      paddingTop: 16,
+      paddingBottom: 32,
+      gap: 28,
     },
     error: {
       color: tokens.destructive,

@@ -3,9 +3,10 @@ import { ChatMarkdown } from "@rakazo/chat-ui/native";
 import { errorCode } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SpecialistTranscript } from "../components/specialists/specialist-transcript";
 import { LoadFailure } from "../components/ui/load-failure";
+import { ErrorState, LoadingState } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
 import { useSideInsets } from "../lib/layout/side-insets";
@@ -53,6 +54,11 @@ export default function SpecialistScreen() {
   });
   const notFound = missing || errorCode(detail.error) === "NOT_FOUND";
   const failed = (notFound ? null : detail.error) ?? list.error ?? stop.error;
+  const retry = () => {
+    if (detail.error) void detail.refetch({ cancelRefetch: false });
+    else if (list.error) void list.refetch({ cancelRefetch: false });
+    else stop.reset();
+  };
   return (
     <ScrollView
       style={[styles.screen, sideInsets]}
@@ -94,19 +100,17 @@ export default function SpecialistScreen() {
           ) : null}
         </>
       ) : notFound ? (
-        <Text style={styles.task}>{t`Specialist not found`}</Text>
+        <ErrorState inline message={t`Specialist not found`} />
       ) : failed ? null : (
-        <ActivityIndicator color={native.secondaryLabel} />
+        <LoadingState inline />
       )}
       {failed ? (
-        <LoadFailure
-          message={errorText(failed)}
-          onRetry={() => {
-            if (detail.error) void detail.refetch({ cancelRefetch: false });
-            else if (list.error) void list.refetch({ cancelRefetch: false });
-            else stop.reset();
-          }}
-        />
+        specialist || notFound ? (
+          // A failure beside what is already shown stays a quiet line under it.
+          <LoadFailure message={errorText(failed)} onRetry={retry} />
+        ) : (
+          <ErrorState inline message={errorText(failed)} onRetry={retry} />
+        )
       ) : null}
     </ScrollView>
   );
@@ -115,7 +119,7 @@ export default function SpecialistScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 20, gap: 14 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 14 },
     status: { ...typeScale.caption },
     task: { color: native.label, ...typeScale.body },
     progress: { color: native.secondaryLabel, ...typeScale.secondary },

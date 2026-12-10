@@ -10,6 +10,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import SpaceSettings from "../../app/(settings)/space";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const state = vi.hoisted(() => ({
   push: vi.fn(),
   rpc: vi.fn(),

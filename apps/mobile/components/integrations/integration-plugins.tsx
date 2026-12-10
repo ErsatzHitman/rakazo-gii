@@ -3,6 +3,7 @@ import type { ConnectionCatalogItem, PluginMarketplaceEntry } from "@rakazo/cont
 import { OTHER_PLUGINS, pluginSite } from "@rakazo/core";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import { pluginParams } from "../../lib/integrations/plugin-marketplace";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -121,6 +122,7 @@ export function PluginSection({
                 accessibilityRole="button"
                 hitSlop={8}
                 onPress={() => onViewCategory(name)}
+                style={dimOnPress()}
               >
                 <Text style={styles.link}>{t`View all`}</Text>
               </Pressable>

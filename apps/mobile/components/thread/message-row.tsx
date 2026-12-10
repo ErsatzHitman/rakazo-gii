@@ -21,9 +21,10 @@ import * as Clipboard from "expo-clipboard";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
 import { Platform, Pressable, View } from "react-native";
-import Animated, { useReducedMotion, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeInDown, useReducedMotion, ZoomIn } from "react-native-reanimated";
 import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mobile-types";
 import { blockText } from "../../lib/api/mobile-types";
+import { motion } from "../../lib/appearance/motion";
 import type { ImageArtifactPreviewTarget } from "../../lib/artifacts/artifact-gallery";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { useUiLocale } from "../../lib/i18n/i18n";
@@ -126,6 +127,8 @@ type MessageRowProps = {
   /** Messages are being chosen to copy together. */
   selecting: boolean;
   selected: boolean;
+  /** The newest message, when it arrived while the chat was open: it rises into place once. */
+  onEntrance?: (seq: number) => void;
 };
 
 export const MessageRow = memo(function MessageRow({
@@ -167,6 +170,7 @@ export const MessageRow = memo(function MessageRow({
   index,
   selecting,
   selected,
+  onEntrance,
 }: MessageRowProps) {
   const tokens = useMobileTokens();
   const colorScheme = useResolvedAppearance();
@@ -191,6 +195,11 @@ export const MessageRow = memo(function MessageRow({
   const [optimisticLike, setOptimisticLike] = useState(false);
   const likeInFlight = useRef(false);
   const reducedMotion = useReducedMotion();
+  // Decided when the row mounts, so scrolling it away and back never replays it.
+  const [entrance] = useState(Boolean(onEntrance) && !reducedMotion);
+  useEffect(() => {
+    if (message.seq !== undefined) onEntrance?.(message.seq);
+  }, [message.seq, onEntrance]);
   const hasLike = messageReactions?.has("👍") ?? false;
   useEffect(() => {
     if (hasLike) setOptimisticLike(false);
@@ -422,6 +431,7 @@ export const MessageRow = memo(function MessageRow({
   const layout = messageRowLayout(message.blocks, { activityBotId, inGroup, columnWidth });
   const choosable = selecting && canSelectMessage(message);
   const selectionInset = choosable ? 30 : 0;
+  const RowContent = entrance ? Animated.View : View;
   return (
     <View
       key={message.id}
@@ -434,7 +444,14 @@ export const MessageRow = memo(function MessageRow({
     >
       {separator ? <TimeSeparator createdAt={message.createdAt} /> : null}
       {unreadDivider ? <UnreadDivider afterSeparator={separator} /> : null}
-      <View
+      <RowContent
+        entering={
+          entrance
+            ? FadeInDown.duration(motion.duration.enter)
+                .easing(motion.easing.out)
+                .withInitialValues({ transform: [{ translateY: motion.enterOffset * 2 }] })
+            : undefined
+        }
         style={{
           width: "100%",
           // Room for the check mark, so it never sits on the bubble.
@@ -573,7 +590,7 @@ export const MessageRow = memo(function MessageRow({
             </View>
           </Pressable>
         ) : null}
-      </View>
+      </RowContent>
     </View>
   );
 });

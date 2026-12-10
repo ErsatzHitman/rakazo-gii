@@ -11,6 +11,11 @@ import AddApprovalRule from "../../app/(settings)/approval-rule-add";
 import Approvals from "../../app/(settings)/approvals";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 type Rule = {
   id: string;
   effect: "always_allow" | "require_approval" | "deny";
@@ -170,7 +175,7 @@ let root: Root;
 let container: HTMLDivElement;
 /** Each rule as "group: title", in the order shown. */
 const rows = () =>
-  [...container.querySelectorAll("span")].map(
+  [...container.querySelectorAll("section span")].map(
     (node) => `${node.closest("section")?.getAttribute("data-label")}: ${node.textContent}`,
   );
 const menu = (title: string) => container.querySelector(`[aria-label="${title}"]`)!;
@@ -353,7 +358,8 @@ it("offers a retry when the first load fails, then shows the rules", async () =>
 it("adds a tool from the picker, which searches and leaves out tools that have a rule", async () => {
   state.rules = [rule({ id: "blocked", effect: "deny", matchValue: "write_file" })];
   await renderPicker();
-  const picker = () => [...container.querySelectorAll("span")].map((node) => node.textContent);
+  const picker = () =>
+    [...container.querySelectorAll("section span")].map((node) => node.textContent);
   expect(picker()).toContain("Shell");
   expect(picker()).not.toContain("Write file");
 

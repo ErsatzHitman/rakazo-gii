@@ -12,6 +12,10 @@ vi.mock("../../lib/appearance/appearance", () => ({
 }));
 vi.mock("../bots/activity-mark", () => ({ ActivityMark: () => null }));
 vi.mock("./scroll-to-bottom-button", () => ({ ScrollToBottomButton: () => null }));
+vi.mock("react-native-reanimated", () => ({
+  default: { View: "div" },
+  useReducedMotion: () => true,
+}));
 vi.mock("react-native", () => ({
   ActivityIndicator: ({ accessibilityLabel }: { accessibilityLabel: string }) => (
     <span role="progressbar" aria-label={accessibilityLabel} />

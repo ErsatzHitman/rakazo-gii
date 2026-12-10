@@ -5,6 +5,7 @@ import { mentionChipKey } from "@rakazo/core";
 import type { Ref } from "react";
 import type { ScrollViewInstance } from "react-native";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import { useMobileTokens } from "../../lib/native/native";
 import { BotAvatar } from "../bots/bot-avatar";
 import { NativeSymbol } from "../native/native-symbol";
@@ -66,14 +67,14 @@ export function ComposerMentionPicker({
             accessibilityLabel={t`@${ph({ name: mention.name })}`}
             accessibilityState={{ selected: index === highlightedIndex }}
             onPress={() => onPick(mention)}
-            style={{
+            style={dimOnPress({
               flexDirection: "row",
               alignItems: "center",
               gap: MENTION_ROW_GAP,
               minHeight: MENTION_ROW_HEIGHT,
               paddingHorizontal: MENTION_ROW_PADDING,
               backgroundColor: index === highlightedIndex ? tokens.muted : undefined,
-            }}
+            })}
           >
             <MentionOptionIcon mention={mention} />
             <Text

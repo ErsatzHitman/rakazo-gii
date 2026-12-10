@@ -10,7 +10,6 @@ import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "e
 import type { ReactNode } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   Alert,
   Image,
   Platform,
@@ -25,9 +24,11 @@ import { PdfPreview } from "../components/media/pdf-preview";
 import { SandboxedHtmlPreview } from "../components/media/sandboxed-html-preview";
 import { VideoPreview } from "../components/media/video-preview";
 import { NativeSymbol } from "../components/native/native-symbol";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { dimOnPress } from "../lib/appearance/press";
 import { artifactContentRead } from "../lib/artifacts/artifact-detail-read";
 import { downloadArtifactToDevice } from "../lib/artifacts/artifact-download";
 import { isMediaArtifact, parseArtifactGallery } from "../lib/artifacts/artifact-gallery";
@@ -316,7 +317,7 @@ function ArtifactDetail({
   const versionPicker =
     content && versions && versions.length > 1 ? (
       <View style={styles.pillRow}>
-        <Pressable accessibilityRole="button" onPress={pickVersion} style={styles.pill}>
+        <Pressable accessibilityRole="button" onPress={pickVersion} style={dimOnPress(styles.pill)}>
           <Text style={styles.pillText}>
             {`v${content.artifact.version} (${formatActivityRelativeTime(content.artifact.createdAt)})`}
           </Text>
@@ -338,16 +339,10 @@ function ArtifactDetail({
       name={content.artifact.name}
       onOpenImage={openImage}
     />
+  ) : loadError ? (
+    <ErrorState message={errorText(loadError, t`Could not load this artifact.`)} />
   ) : (
-    <View style={styles.centered}>
-      {loadError ? (
-        <Text style={styles.errorText}>
-          {errorText(loadError, t`Could not load this artifact.`)}
-        </Text>
-      ) : (
-        <ActivityIndicator color={native.secondaryLabel} />
-      )}
-    </View>
+    <LoadingState />
   );
 
   return (
@@ -444,16 +439,17 @@ function ArtifactPreview({
         accessibilityLabel={name}
         disabled={!onOpenImage}
         onPress={onOpenImage ?? undefined}
-        style={styles.imageWrap}
+        style={dimOnPress(styles.imageWrap)}
       >
         <Image source={{ uri: preview.uri }} style={styles.image} resizeMode="contain" />
       </Pressable>
     );
   }
   return (
-    <View style={styles.centered}>
-      <Text style={styles.errorText}>{t`No preview for this file type.`}</Text>
-    </View>
+    <EmptyState
+      symbol={{ ios: "doc", android: "document-outline" }}
+      title={t`No preview for this file type.`}
+    />
   );
 }
 
@@ -473,10 +469,8 @@ function createStyles() {
     },
     pillText: { color: native.label, fontSize: 13, fontWeight: "600" },
     body: { flex: 1, margin: 16, marginTop: 8, borderRadius: 18, overflow: "hidden" },
-    centered: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-    errorText: { color: native.secondaryLabel, fontSize: 14, textAlign: "center" },
     previewCard: { flex: 1, borderRadius: 18, overflow: "hidden" },
-    markdownScroll: { padding: 20 },
+    markdownScroll: { padding: 16 },
     plainText: {
       color: native.label,
       fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),

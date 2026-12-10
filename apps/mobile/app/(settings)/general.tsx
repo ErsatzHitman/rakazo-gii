@@ -302,6 +302,7 @@ export default function General() {
             {notificationPermission === "denied" ? (
               <SettingsRow
                 accessibilityRole="button"
+                chevron="right"
                 detail={t`Android blocked notifications.`}
                 onPress={() => void openLiveNotificationSettings()}
                 title={t`Notifications`}
@@ -343,12 +344,14 @@ export default function General() {
             {hasLiveUpdateSettings() ? (
               <SettingsRow
                 accessibilityRole="button"
+                chevron="right"
                 onPress={() => void openPromotedNotificationSettings()}
                 title={t`Live update settings`}
               />
             ) : null}
             <SettingsRow
               accessibilityRole="button"
+              chevron="right"
               onPress={() => void openLiveNotificationSettings()}
               title={t`Notification settings`}
             />

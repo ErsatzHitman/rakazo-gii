@@ -8,6 +8,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PluginRoute from "../../app/(settings)/plugin";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const SOURCE = "https://plugins.example.test/notes";
 vi.mock("../spaces/organizations", () => ({
   useOrganizations: () => ({}),

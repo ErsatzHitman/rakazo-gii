@@ -36,6 +36,7 @@ import { NativeSymbol } from "../components/native/native-symbol";
 import { useAccountDeletion } from "../components/settings/account-deletion";
 import { errorText } from "../lib/api/user-error";
 import { translucentColor } from "../lib/appearance/color";
+import { dimOnPress } from "../lib/appearance/press";
 import { signOut } from "../lib/auth/api-auth";
 import { replaceWithSignIn } from "../lib/auth/auth-routing";
 import type { Plan } from "../lib/billing/billing";
@@ -648,7 +649,7 @@ function PlanCard({
           .filter(Boolean)
           .join(", ")}
         onPress={onPress}
-        style={styles.planPress}
+        style={dimOnPress(styles.planPress)}
       >
         <View style={styles.planHeader}>
           <NativeSymbol
@@ -723,7 +724,12 @@ function TimelineStep({
 function LegalLink({ label, url }: { label: string; url: string }) {
   const tokens = useMobileTokens();
   return (
-    <Pressable accessibilityRole="link" hitSlop={8} onPress={() => void openExternalUrl(url)}>
+    <Pressable
+      accessibilityRole="link"
+      hitSlop={8}
+      onPress={() => void openExternalUrl(url)}
+      style={dimOnPress()}
+    >
       <Text style={[styles.legalLabel, { color: tokens.mutedForeground }]}>{label}</Text>
     </Pressable>
   );

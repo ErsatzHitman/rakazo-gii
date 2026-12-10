@@ -31,6 +31,7 @@ import { currentApiBase } from "../lib/api/api";
 import { displayApiHost, usesCustomApiBase } from "../lib/api/endpoint";
 import { loadSessionToken } from "../lib/api/session";
 import { credentialIssueText, errorText } from "../lib/api/user-error";
+import { dimOnPress } from "../lib/appearance/press";
 import type { PasswordResetCapabilities } from "../lib/auth/api-auth";
 import {
   passwordResetCapabilities,
@@ -316,14 +317,14 @@ export default function SignIn() {
                       setError(null);
                       setEmailStep(false);
                     }}
-                    style={{
+                    style={dimOnPress({
                       alignSelf: "flex-start",
                       flexDirection: "row",
                       alignItems: "center",
                       gap: 2,
                       minHeight: 32,
                       marginBottom: 8,
-                    }}
+                    })}
                   >
                     <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
                       <Path
@@ -385,6 +386,7 @@ export default function SignIn() {
                         setResetSent(false);
                         setCodeSent(false);
                       }}
+                      style={dimOnPress()}
                     >
                       <Text style={{ color: tokens.foreground, fontSize: 15, fontWeight: "600" }}>
                         {t`Back to sign in`}
@@ -550,7 +552,7 @@ export default function SignIn() {
                             accessibilityRole="button"
                             hitSlop={8}
                             onPress={() => setEmail(emailSuggestion)}
-                            style={{ marginTop: 8, paddingHorizontal: 4 }}
+                            style={dimOnPress({ marginTop: 8, paddingHorizontal: 4 })}
                           >
                             <Text style={{ color: tokens.warning, fontSize: 14 }}>
                               {t`Did you mean ${ph({ email: emailSuggestion })}?`}
@@ -650,7 +652,7 @@ export default function SignIn() {
                               setMode("forgot");
                               setError(null);
                             }}
-                            style={{ alignSelf: "center", marginTop: 16 }}
+                            style={dimOnPress({ alignSelf: "center", marginTop: 16 })}
                           >
                             <Text
                               style={{ color: tokens.foreground, fontSize: 14, fontWeight: "600" }}
@@ -682,7 +684,7 @@ export default function SignIn() {
                                 setMode((current) => (current === "in" ? "up" : "in"));
                                 setError(null);
                               }}
-                              style={{ marginLeft: 5 }}
+                              style={dimOnPress({ marginLeft: 5 })}
                             >
                               <Text
                                 style={{
@@ -715,12 +717,12 @@ export default function SignIn() {
               }
               hitSlop={12}
               onPress={() => router.push("/server")}
-              style={{
+              style={dimOnPress({
                 alignItems: "center",
                 paddingHorizontal: 24,
                 paddingBottom: 12,
                 paddingTop: 8,
-              }}
+              })}
             >
               {custom ? (
                 <>

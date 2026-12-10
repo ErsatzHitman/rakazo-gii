@@ -14,6 +14,11 @@ import { MenuPicker } from "../../components/ui/menu-picker";
 import { afterChatNotifyChange } from "../notifications/live-notifications";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const mocks = vi.hoisted(() => ({
   instructions: "",
   description: "",
@@ -268,7 +273,9 @@ vi.mock("react-native", () => {
           "data-hint": accessibilityHint,
           role: accessibilityRole,
           "aria-expanded": accessibilityState?.expanded,
-          "data-style": JSON.stringify(style),
+          "data-style": JSON.stringify(
+            typeof style === "function" ? style({ pressed: false }) : style,
+          ),
           "data-hit-slop": hitSlop,
         },
         children,

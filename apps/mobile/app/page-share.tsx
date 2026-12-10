@@ -5,22 +5,14 @@ import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Platform,
-  ScrollView,
-  Share,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Platform, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { NativeSymbol } from "../components/native/native-symbol";
 import {
   SettingsGroup,
   SettingsInputRow,
   SettingsRow,
 } from "../components/settings/settings-group";
+import { SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
@@ -66,19 +58,22 @@ export default function PageShareScreen() {
       void grants.refetch();
     },
   });
+  if (page.isPending) {
+    return (
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+        <SkeletonList rows={4} />
+      </ScrollView>
+    );
+  }
   if (!page.data || (page.isError && pageLoadProblem(page.error) === "gone")) {
     return (
       <View style={styles.center}>
-        {page.isPending ? (
-          <ActivityIndicator color={tokens.mutedForeground} />
-        ) : (
-          <PageLoadFailure
-            error={page.error}
-            fallback={t`Could not load this page.`}
-            gone={t`This page isn't available`}
-            onRetry={() => void page.refetch()}
-          />
-        )}
+        <PageLoadFailure
+          error={page.error}
+          fallback={t`Could not load this page.`}
+          gone={t`This page isn't available`}
+          onRetry={() => void page.refetch()}
+        />
       </View>
     );
   }
@@ -277,6 +272,6 @@ export default function PageShareScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
-  content: { paddingTop: 12, paddingBottom: 24 },
-  error: { paddingHorizontal: 20, fontSize: 13 },
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+  error: { paddingHorizontal: 16, fontSize: 13 },
 });

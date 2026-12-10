@@ -21,17 +21,20 @@ import { computerUsageDetails, tierComputerDescription } from "@rakazo/i18n/comp
 import { useIsFocused, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Alert, ScrollView, Share, StyleSheet } from "react-native";
+import { NativeSymbol } from "../../components/native/native-symbol";
 import {
   SettingsGroup,
   SettingsRow,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
 import { currentPlan, openBillingPage, planEndsAt } from "../../lib/billing/billing";
 import { rememberReferral } from "../../lib/billing/referral";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { analyticsClient } from "../../lib/native/analytics-surface";
+import { native } from "../../lib/native/native";
 import type { SaveSend } from "../../lib/query/query";
 import { accountRpcQuery, formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
@@ -102,7 +105,25 @@ function BillingContent() {
   });
   const pending = change.pending;
   const action = (work: BillingChange, failure?: string) => change.run({ work, failure });
-  if (!status) return null;
+  if (!status) {
+    return (
+      <ScrollView
+        style={sideInsets}
+        contentContainerStyle={[styles.content, stacked && styles.compactContent]}
+        contentInsetAdjustmentBehavior="automatic"
+      >
+        {readError ? (
+          <ErrorState
+            message={t`Could not load billing`}
+            onRetry={() => void statusQuery.refetch()}
+            inline
+          />
+        ) : (
+          <SkeletonList rows={3} />
+        )}
+      </ScrollView>
+    );
+  }
   const usageDetails =
     status.canManage && showComputerUsage ? computerUsageDetails(computerUsage, locale) : null;
   const usd = (cents: number) => formatBillingAmount(cents, "usd", locale);
@@ -278,6 +299,7 @@ function BillingContent() {
           <SettingsRow
             title={plan && !status.byokFreeUntil ? t`Change plan` : t`Choose a plan`}
             prominent
+            chevron="right"
             onPress={() => openFromSettingsSheet(router, "/paywall?dismissible=1")}
           />
         ) : null}
@@ -349,6 +371,7 @@ function BillingContent() {
           ) : cancelledTrial && status.canManage && status.hasCustomer ? (
             <SettingsRow
               title={t`Renew plan`}
+              chevron="right"
               disabled={pending}
               onPress={() =>
                 action(async (send) => {
@@ -448,7 +471,9 @@ function BillingContent() {
             >
               <SettingsRow
                 title={t`Add credits`}
-                chevron="right"
+                leading={
+                  <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
+                }
                 disabled={pending || !status.creditPurchasesEnabled}
               />
             </MenuView>

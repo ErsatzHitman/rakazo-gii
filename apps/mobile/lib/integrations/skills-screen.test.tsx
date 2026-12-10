@@ -9,6 +9,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import SkillsScreen from "../../app/(settings)/skills";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
   t: (text: string, values?: Record<string, unknown>) =>
@@ -40,10 +45,13 @@ vi.mock("react-native-safe-area-context", () => ({
 vi.mock("../../components/integrations/plugin-icon", () => ({ PluginIcon: () => null }));
 vi.mock("../../components/ui/row-accessories", () => ({ Chevron: () => null }));
 vi.mock("../../components/integrations/skill-symbol", () => ({ SkillSymbol: () => null }));
-vi.mock("../../components/ui/load-failure", () => ({
-  LoadFailure: ({ message, onRetry }: { message: string; onRetry: () => void }) => (
-    <button type="button" onClick={onRetry}>
-      {message}
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../../components/settings/settings-group", () => ({
+  SettingsGroup: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  SettingsLabel: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
+  SettingsRow: ({ title, onPress }: { title: string; onPress?: () => void }) => (
+    <button type="button" onClick={onPress}>
+      {title}
     </button>
   ),
 }));
@@ -61,7 +69,6 @@ vi.mock("react-native", () => {
     ScrollView: View,
     Text: ({ children }: { children?: ReactNode }) => <p>{children}</p>,
     Pressable: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
-    ActivityIndicator: () => <span role="status" />,
     TextInput: () => null,
     StyleSheet: { create: (styles: unknown) => styles },
   };
@@ -98,7 +105,7 @@ async function render() {
   await act(async () => root.render(<SkillsScreen />));
   await settle();
 }
-const spinner = () => container.querySelector('[role="status"]');
+const spinner = () => container.querySelector('[role="progressbar"]');
 const retry = () =>
   [...container.querySelectorAll("button")].find((button) => button.textContent === "Retry");
 
@@ -145,15 +152,15 @@ it("offers Retry when your skills fail to load and loads only them again", async
   });
   await render();
   const failure = () =>
-    [...container.querySelectorAll("button")].find((button) =>
-      button.textContent?.startsWith("Could not load your skills"),
+    [...container.querySelectorAll('[role="alert"]')].find((alert) =>
+      alert.textContent?.startsWith("Could not load your skills"),
     );
   expect(failure()).toBeDefined();
   expect(container.textContent).not.toContain("Some plugins could not be loaded.");
 
   const recovered = deferred<unknown[]>();
   mocks.rpc.mockReset().mockReturnValue(recovered.promise);
-  await act(async () => failure()?.click());
+  await act(async () => retry()?.click());
   await settle();
   expect(mocks.rpc.mock.calls).toEqual([["agentSkills/list"]]);
   expect(spinner()).not.toBeNull();

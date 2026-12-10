@@ -24,7 +24,7 @@ import {
 import { pluginCategoryLabel } from "@rakazo/i18n/plugin-catalog";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { AddCustomForm, AddCustomMenu } from "../../components/integrations/add-custom-integration";
 import {
@@ -44,9 +44,11 @@ import { useConnectionActions } from "../../components/integrations/use-connecti
 import { useCustomSourceForm } from "../../components/integrations/use-custom-source-form";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeMenuPicker } from "../../components/native/native-menu-picker";
+import { EmptyState, ErrorState } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
 import { useLiveStream, useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
+import { dimOnPress } from "../../lib/appearance/press";
 import { loadChiefId } from "../../lib/chief/chief-id";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import {
@@ -62,7 +64,6 @@ import { openExternalUrl } from "../../lib/platform/open-url";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
-
 export default function Integrations() {
   const sideInsets = useSideInsets();
   const router = useRouter();
@@ -406,7 +407,7 @@ export default function Integrations() {
           onPress={() =>
             brandPlugin ? openPlugin(managedPluginParams(brandPlugin, item)) : openDetail(item)
           }
-          style={tileStyle}
+          style={dimOnPress(tileStyle)}
         >
           {body}
         </Pressable>
@@ -448,7 +449,7 @@ export default function Integrations() {
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
         style={sideInsets}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, page.content]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
@@ -514,7 +515,10 @@ export default function Integrations() {
               </View>
             ) : null}
 
-            {catalogError ? (
+            {catalogError && !catalogReady && !failure ? (
+              // Nothing to list yet: the failed first load is the catalog's whole content.
+              <ErrorState message={catalogError} onRetry={retry} inline />
+            ) : catalogError ? (
               <View style={styles.catalogStack}>
                 <Text style={styles.error}>{catalogError}</Text>
                 <NativeActionButton
@@ -570,9 +574,11 @@ export default function Integrations() {
                 ) : null}
 
                 {catalogsReady && catalog.length === 0 && plugins.length === 0 && !filtering ? (
-                  <Text
-                    style={styles.secondary}
-                  >{t`Managed apps haven’t been enabled on this server.`}</Text>
+                  <EmptyState
+                    symbol={{ ios: "puzzlepiece.extension", android: "extension-puzzle-outline" }}
+                    title={t`Managed apps haven’t been enabled on this server.`}
+                    inline
+                  />
                 ) : null}
 
                 {directPresets
@@ -647,7 +653,11 @@ export default function Integrations() {
                 ) : null}
 
                 {noMatch && category ? (
-                  <Text style={styles.secondary}>{t`No apps match your search.`}</Text>
+                  <EmptyState
+                    symbol={{ ios: "magnifyingglass", android: "search-outline" }}
+                    title={t`No apps match your search.`}
+                    inline
+                  />
                 ) : null}
                 {catalogsReady && directReady ? (
                   <IntegrationCatalogSearch
@@ -711,3 +721,7 @@ export default function Integrations() {
     </SafeAreaView>
   );
 }
+
+const page = StyleSheet.create({
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+});

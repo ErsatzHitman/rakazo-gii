@@ -19,23 +19,17 @@ import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import type { DataTag, QueryFunction, QueryKey } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Keyboard,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { AccessibilityInfo, Keyboard, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LimitField } from "../../components/models/model-connection-fields";
 import { createModelsStyles } from "../../components/models/model-connection-styles";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSwitch } from "../../components/native/native-switch";
 import { MenuPicker } from "../../components/ui/menu-picker";
+import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import type { MobileModel, MobileModelCredential } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
-import { native, useThemedStyles } from "../../lib/native/native";
+import { useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formRead, queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
@@ -160,12 +154,8 @@ function ModelSettingsForm(route: ModelRoute) {
 
   if (!loaded) {
     return (
-      <SafeAreaView edges={["bottom"]} style={[styles.screen, styles.centered]}>
-        {error ? (
-          <Text style={styles.error}>{error}</Text>
-        ) : (
-          <ActivityIndicator color={native.secondaryLabel} />
-        )}
+      <SafeAreaView edges={["bottom"]} style={styles.screen}>
+        {error ? <ErrorState message={error} /> : <LoadingState />}
       </SafeAreaView>
     );
   }
@@ -224,7 +214,7 @@ function ModelSettingsForm(route: ModelRoute) {
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, page.content]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -306,3 +296,7 @@ function ModelSettingsForm(route: ModelRoute) {
     </SafeAreaView>
   );
 }
+
+const page = StyleSheet.create({
+  content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 },
+});

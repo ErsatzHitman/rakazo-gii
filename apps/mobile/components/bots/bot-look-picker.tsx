@@ -10,9 +10,9 @@ import {
 } from "@rakazo/core";
 import type { ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import { useMobileTokens } from "../../lib/native/native";
 import { BotAvatar } from "./bot-avatar";
-
 /**
  * The shape grid and color row for a bot's look, as on web. With `organicIdentities`, the grid
  * offers the organic body each identity draws (for a bot that has no id yet); without them,
@@ -94,14 +94,14 @@ export function BotLookPicker({
                 accessibilityState={{ checked: selected, disabled }}
                 disabled={disabled}
                 onPress={() => onChange(botLookWithColor(value, option))}
-                style={{
+                style={dimOnPress({
                   width: 40,
                   height: 40,
                   borderRadius: 20,
                   padding: 3,
                   borderWidth: 2,
                   borderColor: selected ? tokens.foreground : "transparent",
-                }}
+                })}
               >
                 <View
                   style={{
@@ -156,12 +156,12 @@ function Choice({
       accessibilityState={{ checked: selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={{
+      style={dimOnPress({
         padding: 4,
         borderRadius: 14,
         borderWidth: 2,
         borderColor: selected ? tokens.foreground : "transparent",
-      }}
+      })}
     >
       {children}
     </Pressable>

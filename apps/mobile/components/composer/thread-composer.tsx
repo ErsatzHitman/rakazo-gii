@@ -42,6 +42,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { dimOnPress } from "../../lib/appearance/press";
 import { useComposerDictation } from "../../lib/composer/composer-dictation";
 import type { ComposerDraftScope } from "../../lib/composer/composer-draft";
 import { readComposerDraft, writeComposerDraft } from "../../lib/composer/composer-draft";
@@ -51,6 +52,7 @@ import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native"
 import type { ComposerSnapshot } from "../../lib/thread/send/thread-feedback";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
+import { ComposerActionSwap } from "./composer-action-swap";
 import { ComposerKeyboard } from "./composer-keyboard";
 import { ComposerMentionPicker } from "./composer-mention-picker";
 import { ModelChip, TrailingControls } from "./composer-model-chip";
@@ -523,7 +525,7 @@ export function ThreadComposer({
       disabled={sendBlocked}
       hitSlop={pillHitSlop}
       onPress={sendOrFinish}
-      style={{ marginBottom: pillInset, opacity: sendBlocked ? 0.5 : 1 }}
+      style={dimOnPress({ marginBottom: pillInset, opacity: sendBlocked ? 0.5 : 1 })}
     >
       <GlassSurface
         tint={tokens.primary}
@@ -579,14 +581,14 @@ export function ThreadComposer({
               onLayout={(event) => {
                 pickerRowOffsets.current[index] = event.nativeEvent.layout.y;
               }}
-              style={{
+              style={dimOnPress({
                 flexDirection: "row",
                 alignItems: "flex-start",
                 gap: 10,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
                 backgroundColor: index === activePickerIndex ? tokens.muted : undefined,
-              }}
+              })}
             >
               <NativeSymbol
                 ios="cube"
@@ -618,7 +620,7 @@ export function ThreadComposer({
                 pickerRowOffsets.current[slashSkillOptions.length + index] =
                   event.nativeEvent.layout.y;
               }}
-              style={{
+              style={dimOnPress({
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 10,
@@ -626,7 +628,7 @@ export function ThreadComposer({
                 paddingVertical: 10,
                 backgroundColor:
                   slashSkillOptions.length + index === activePickerIndex ? tokens.muted : undefined,
-              }}
+              })}
             >
               <NativeSymbol
                 ios="gearshape"
@@ -742,6 +744,7 @@ export function ThreadComposer({
                       ),
                     );
                   }}
+                  style={dimOnPress()}
                 >
                   <NativeSymbol
                     ios="xmark"
@@ -758,14 +761,14 @@ export function ThreadComposer({
                 if (!draftRef.current) setEmptyRowHeight(event.nativeEvent.layout.height);
               }}
               onPress={() => inputRef.current?.focus()}
-              style={{
+              style={dimOnPress({
                 flexGrow: 1,
                 flexShrink: 1,
                 minWidth: 96,
                 // Keep the inset outside the scrolling native input: iOS can scroll its
                 // padding out of view, leaving a partially visible line at the edge.
                 paddingVertical: 11,
-              }}
+              })}
             >
               {!draft && !selectedSkill ? (
                 <Text
@@ -918,7 +921,7 @@ export function ThreadComposer({
                   accessibilityLabel={t`Dictate`}
                   hitSlop={pillHitSlop}
                   onPress={toggleDictation}
-                  style={{ marginBottom: pillInset }}
+                  style={dimOnPress({ marginBottom: pillInset })}
                 >
                   <View style={composerPillStyle}>
                     <NativeSymbol
@@ -930,51 +933,55 @@ export function ThreadComposer({
                   </View>
                 </Pressable>
               )}
-              {!canSend && stop && !onCall ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t`Stop`}
-                  disabled={stop.pending}
-                  hitSlop={pillHitSlop}
-                  onPress={stop.onPress}
-                  style={{ marginBottom: pillInset, opacity: stop.pending ? 0.5 : 1 }}
-                >
-                  <GlassSurface
-                    style={composerPillStyle}
-                    fallbackStyle={{ backgroundColor: tokens.muted }}
+              <ComposerActionSwap
+                kind={!canSend && !onCall ? (stop ? "stop" : botId ? "call" : "send") : "send"}
+              >
+                {!canSend && stop && !onCall ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t`Stop`}
+                    disabled={stop.pending}
+                    hitSlop={pillHitSlop}
+                    onPress={stop.onPress}
+                    style={dimOnPress({ marginBottom: pillInset, opacity: stop.pending ? 0.5 : 1 })}
                   >
-                    <NativeSymbol
-                      ios="stop.fill"
-                      android="stop"
-                      size={13}
-                      color={tokens.foreground}
-                    />
-                  </GlassSurface>
-                </Pressable>
-              ) : !canSend && botId && !onCall ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t`Call`}
-                  hitSlop={pillHitSlop}
-                  onPress={() => void startVoiceCall()}
-                  style={{ marginBottom: pillInset }}
-                >
-                  <GlassSurface
-                    tint={tokens.primary}
-                    style={composerPillStyle}
-                    fallbackStyle={{ backgroundColor: tokens.primary }}
+                    <GlassSurface
+                      style={composerPillStyle}
+                      fallbackStyle={{ backgroundColor: tokens.muted }}
+                    >
+                      <NativeSymbol
+                        ios="stop.fill"
+                        android="stop"
+                        size={13}
+                        color={tokens.foreground}
+                      />
+                    </GlassSurface>
+                  </Pressable>
+                ) : !canSend && botId && !onCall ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t`Call`}
+                    hitSlop={pillHitSlop}
+                    onPress={() => void startVoiceCall()}
+                    style={dimOnPress({ marginBottom: pillInset })}
                   >
-                    <NativeSymbol
-                      ios="waveform"
-                      android="pulse-outline"
-                      size={15}
-                      color={tokens.primaryForeground}
-                    />
-                  </GlassSurface>
-                </Pressable>
-              ) : (
-                sendButton
-              )}
+                    <GlassSurface
+                      tint={tokens.primary}
+                      style={composerPillStyle}
+                      fallbackStyle={{ backgroundColor: tokens.primary }}
+                    >
+                      <NativeSymbol
+                        ios="waveform"
+                        android="pulse-outline"
+                        size={15}
+                        color={tokens.primaryForeground}
+                      />
+                    </GlassSurface>
+                  </Pressable>
+                ) : (
+                  sendButton
+                )}
+              </ComposerActionSwap>
             </TrailingControls>
           )}
         </View>

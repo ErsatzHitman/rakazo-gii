@@ -9,6 +9,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AiDataSharing from "../../app/(settings)/ai-data-sharing";
 import { queryClient, resetRpcQueries } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 type AlertButton = { text: string; onPress?: () => void };
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -43,7 +48,6 @@ vi.mock("./ai-consent", () => ({
 }));
 vi.mock("../../components/settings/settings-group", () => ({
   useStackedSettings: () => false,
-  SettingsFooter: ({ children }: { children?: ReactNode }) => <small>{children}</small>,
   SettingsGroup: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
   SettingsRow: ({
     title,
@@ -79,7 +83,6 @@ vi.mock("../../components/settings/settings-group", () => ({
   ),
 }));
 vi.mock("react-native", () => ({
-  ActivityIndicator: () => <span role="status" />,
   Alert: { alert: mocks.alert },
   Linking: { openURL: vi.fn() },
   ScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -244,7 +247,7 @@ it("offers a retry in an alert when the permissions fail to load", async () => {
 
   await act(async () => lastAlert().press("Retry"));
   await settle();
-  expect(container.querySelector('[role="status"]')).not.toBeNull();
+  expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
   expect(container.textContent).not.toContain("Could not load permissions.");
   await act(async () => answer.resolve(opened));
   await settle();

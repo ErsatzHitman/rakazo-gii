@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
 import { deferred, flush } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
-import { act, useEffect } from "react";
+import { act, createElement, useEffect } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import MeetingTranscriptScreen from "../../app/meeting-transcript";
 import { queryClient } from "../query/query";
+
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -48,9 +53,6 @@ vi.mock("../../components/native/native-action-button", () => ({
   ),
 }));
 vi.mock("react-native", () => ({
-  ActivityIndicator: ({ accessibilityLabel }: { accessibilityLabel: string }) => (
-    <span role="status">{accessibilityLabel}</span>
-  ),
   Alert: { alert: vi.fn() },
   FlatList: ({
     data,
@@ -81,7 +83,16 @@ vi.mock("react-native", () => ({
     children?: ReactNode;
     accessibilityRole?: "alert";
   }) => <p role={accessibilityRole}>{children}</p>,
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  View: ({
+    children,
+    accessibilityLabel,
+    accessibilityRole,
+  }: {
+    children?: ReactNode;
+    accessibilityLabel?: string;
+    accessibilityRole?: "progressbar";
+  }) =>
+    createElement("div", { role: accessibilityRole, "aria-label": accessibilityLabel }, children),
 }));
 
 const fixture = {
@@ -108,7 +119,7 @@ async function render() {
   await act(flush);
 }
 const alerts = () => container.querySelectorAll('[role="alert"]');
-const spinner = () => container.querySelector('[role="status"]');
+const spinner = () => container.querySelector('[role="progressbar"]');
 const retry = () =>
   [...container.querySelectorAll("button")].find((button) => button.textContent === "Retry");
 
@@ -119,7 +130,7 @@ it("retries the same transcript after its first read fails", async () => {
     .mockImplementationOnce(() => first.promise)
     .mockImplementationOnce(() => second.promise);
   await render();
-  expect(spinner()?.textContent).toBe("Loading transcript…");
+  expect(spinner()?.getAttribute("aria-label")).toBe("Loading transcript…");
   expect(retry()).toBeUndefined();
 
   await act(async () => first.reject(new Error("Failed to fetch")));
@@ -134,7 +145,7 @@ it("retries the same transcript after its first read fails", async () => {
     ["meetings/transcript", { id: mocks.id }],
     ["meetings/transcript", { id: mocks.id }],
   ]);
-  expect(spinner()?.textContent).toBe("Loading transcript…");
+  expect(spinner()?.getAttribute("aria-label")).toBe("Loading transcript…");
   expect(alerts()).toHaveLength(0);
 
   await act(async () => second.resolve(fixture));

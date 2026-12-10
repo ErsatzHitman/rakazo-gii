@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLiveStream } from "../../lib/api/roster-signals";
+import { dimOnPress } from "../../lib/appearance/press";
 import { computerUpdates } from "../../lib/computers/computer-updates";
 import { useMobileTokens } from "../../lib/native/native";
 import { GlassSurface } from "../native/glass-surface";
@@ -78,6 +79,7 @@ export function ComputerUpdateProgress() {
               setError(false);
               computerUpdates.open(update.id);
             }}
+            style={dimOnPress()}
           >
             <GlassSurface
               style={styles.pill}

@@ -11,6 +11,11 @@ import TeamConversationSettings from "../../app/(settings)/team-conversation";
 import { rpc } from "../api/api";
 import { queryClient, rpcQuery } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const back = vi.fn();
 const alert = vi.hoisted(() => vi.fn());
 const navigation = vi.hoisted(() => ({ options: {} as Record<string, unknown> }));
@@ -66,6 +71,7 @@ vi.mock("../../components/settings/settings-group", () => ({
       {footer}
     </section>
   ),
+  SettingsLabel: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   SettingsRow: ({
     title,
     value,

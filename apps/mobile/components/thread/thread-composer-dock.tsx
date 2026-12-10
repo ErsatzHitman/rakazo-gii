@@ -5,10 +5,19 @@ import type { ReactNode } from "react";
 import { useContext, useEffect, useRef } from "react";
 import { Image, Platform, Pressable, Text, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
-import Animated, { interpolate, useAnimatedStyle } from "react-native-reanimated";
+import Animated, {
+  FadeOut,
+  interpolate,
+  LinearTransition,
+  useAnimatedStyle,
+  useReducedMotion,
+  ZoomIn,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { motion } from "../../lib/appearance/motion";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import type { ThreadColumnPadding } from "../../lib/thread/scroll/thread-edges";
@@ -19,7 +28,6 @@ import { ReplyDismissButton } from "../composer/reply-dismiss-button";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { ThreadEdgeFade } from "./thread-edge-fade";
-
 /**
  * Holds the composer above the keyboard, with the reply being written and the draft's
  * attachments over it.
@@ -64,6 +72,13 @@ export function ThreadComposerDock({
   const tokens = mobileTokens();
   const { t } = useLingui();
   const insets = useSafeAreaInsets();
+  const reducedMotion = useReducedMotion();
+  // An attachment grows into the tray, leaves quickly, and its neighbours slide to close the gap.
+  const chipEnter = ZoomIn.duration(motion.duration.quick)
+    .easing(motion.easing.out)
+    .withInitialValues({ transform: [{ scale: 0.85 }] });
+  const chipExit = FadeOut.duration(motion.duration.press);
+  const chipMove = LinearTransition.duration(motion.duration.quick).easing(motion.easing.out);
   const rootOwnsBottom = useContext(CallKeyboardContext);
   // An iPhone window that runs the screen's full height, status bar to home indicator, rests the
   // input on the safe area as system apps do. Other iOS windows (landscape, iPad, one pane of a
@@ -183,8 +198,11 @@ export function ThreadComposerDock({
                 }}
               >
                 {attachments.map((attachment) => (
-                  <View
+                  <Animated.View
                     key={attachment.id}
+                    entering={reducedMotion ? undefined : chipEnter}
+                    exiting={reducedMotion ? undefined : chipExit}
+                    layout={reducedMotion ? undefined : chipMove}
                     style={{
                       flexDirection: "row",
                       alignItems: "center",
@@ -216,6 +234,7 @@ export function ThreadComposerDock({
                     <Pressable
                       accessibilityLabel={t`Remove ${ph({ name: attachment.name })}`}
                       onPress={() => onRemoveAttachment(attachment.id)}
+                      style={dimOnPress()}
                     >
                       <NativeSymbol
                         ios="xmark"
@@ -224,7 +243,7 @@ export function ThreadComposerDock({
                         color={tokens.mutedForeground}
                       />
                     </Pressable>
-                  </View>
+                  </Animated.View>
                 ))}
               </View>
             ) : null}

@@ -6,6 +6,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, ScrollView, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { NativeSymbol } from "../../components/native/native-symbol";
 import { useAccountDeletion } from "../../components/settings/account-deletion";
 import {
   SettingsGroup,
@@ -33,7 +34,7 @@ import { promptPasskeyName } from "../../lib/auth/passkey-name-prompt";
 import { continueWithSso } from "../../lib/auth/sso";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
-import { useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
+import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import { accountRpcQuery, queryClient } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { createSettingsPageStyles } from "../../lib/settings/settings-page-styles";
@@ -272,6 +273,9 @@ export default function Profile() {
               accessibilityRole="button"
               disabled={passkeyPending}
               dimmed={passkeyPending}
+              leading={
+                <NativeSymbol ios="plus" android="add" size={18} color={native.secondaryLabel} />
+              }
               onPress={() => void passkeyAction(addPasskey)}
               title={t`Add passkey`}
             />

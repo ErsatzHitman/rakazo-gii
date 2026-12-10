@@ -6,9 +6,10 @@ import { pageReviewContent, pageReviewSections, pageStateRequest } from "@rakazo
 import { queryOptions } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { SandboxedHtmlPreview } from "../components/media/sandboxed-html-preview";
 import { SettingsGroup, SettingsRow } from "../components/settings/settings-group";
+import { LoadingState } from "../components/ui/screen-state";
 import { currentApiBase } from "../lib/api/api";
 import { errorText } from "../lib/api/user-error";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
@@ -133,18 +134,15 @@ function Review({ pageId }: { pageId: string }) {
   });
   if (!page || (draftId && draft.isError)) {
     const error = review.error ?? draft.error;
+    if (!error) return <LoadingState />;
     return (
       <View style={styles.center}>
-        {error ? (
-          <PageLoadFailure
-            error={error}
-            fallback={t`Could not load this page.`}
-            gone={t`This page isn't available`}
-            onRetry={() => void (draftId ? draft : review).refetch()}
-          />
-        ) : (
-          <ActivityIndicator color={tokens.mutedForeground} />
-        )}
+        <PageLoadFailure
+          error={error}
+          fallback={t`Could not load this page.`}
+          gone={t`This page isn't available`}
+          onRetry={() => void (draftId ? draft : review).refetch()}
+        />
       </View>
     );
   }
@@ -199,7 +197,7 @@ function Review({ pageId }: { pageId: string }) {
             }
           />
         ) : !document.isError ? (
-          <ActivityIndicator color={tokens.mutedForeground} />
+          <LoadingState />
         ) : null}
       </View>
       {showComments ? (

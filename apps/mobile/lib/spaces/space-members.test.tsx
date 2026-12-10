@@ -11,6 +11,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import SpaceMembersScreen from "../../app/space-members";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const { rpc, selectSpace, selectedSpaceId, alert, share, router } = vi.hoisted(() => ({
   rpc: vi.fn(),
   selectSpace: vi.fn(async () => true),

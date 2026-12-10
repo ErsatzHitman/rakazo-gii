@@ -12,6 +12,11 @@ import Integrations from "../../app/(settings)/integrations";
 import { ConnectorIcon } from "../../components/integrations/connector-icon";
 import { queryClient, rpcQuery } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const state = vi.hoisted(() => ({
   rpc: vi.fn(),
   lastBot: vi.fn(),

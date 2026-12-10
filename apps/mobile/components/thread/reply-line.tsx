@@ -4,10 +4,10 @@ import { isPageOriginReply, replyLineLabel } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Pressable, Text } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { dimOnPress } from "../../lib/appearance/press";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { ReplyThumbnail } from "../composer/reply-thumbnail";
 import { NativeSymbol } from "../native/native-symbol";
-
 export function ReplyLine({
   targetId,
   quote,
@@ -43,7 +43,7 @@ export function ReplyLine({
               if (targetId) onJump?.(targetId);
             }
       }
-      style={{ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 6 }}
+      style={dimOnPress({ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 6 })}
     >
       {unavailable ? null : (
         <NativeSymbol

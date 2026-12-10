@@ -5,9 +5,10 @@ import { isDeletableMemoryDocument } from "@rakazo/contracts";
 import { fetchFresh } from "@rakazo/core/query";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, TextInput } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
+import { EmptyState, ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -194,9 +195,7 @@ export default function MemoryNoteScreen() {
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
       >
-        {state === "loading" ? (
-          <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
-        ) : null}
+        {state === "loading" ? <LoadingState /> : null}
         {note ? (
           <TextInput
             value={draft}
@@ -208,21 +207,22 @@ export default function MemoryNoteScreen() {
             style={styles.editor}
           />
         ) : null}
-        {state === "gone" ? (
+        {state !== "gone" ? null : note ? (
+          // Under the draft it can no longer save.
           <Text style={styles.secondary}>{t`This note no longer exists`}</Text>
-        ) : null}
-        {error ? (
+        ) : (
+          <EmptyState
+            symbol={{ ios: "doc.text", android: "document-text-outline" }}
+            title={t`This note no longer exists`}
+            inline
+          />
+        )}
+        {error && state === "failed" ? (
+          <ErrorState message={error} onRetry={() => void refetch()} inline />
+        ) : error ? (
           <Text accessibilityRole="alert" style={styles.error}>
             {error}
           </Text>
-        ) : null}
-        {state === "failed" ? (
-          <NativeActionButton
-            fill={false}
-            label={t`Retry`}
-            onPress={() => void refetch()}
-            prominence="secondary"
-          />
         ) : null}
         {note && state !== "gone" && isDeletableMemoryDocument(note.path) ? (
           <NativeActionButton
@@ -241,7 +241,8 @@ export default function MemoryNoteScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 16, gap: 14 },
+    // Grows to the screen so the first load centres in it.
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 14 },
     editor: {
       minHeight: 320,
       borderRadius: 12,

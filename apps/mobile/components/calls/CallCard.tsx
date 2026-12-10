@@ -12,6 +12,7 @@ import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-nat
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { currentSessionGeneration, subscribeSessionGeneration } from "../../lib/api/session";
+import { dimOnPress } from "../../lib/appearance/press";
 import { startCallBackground, stopCallBackground } from "../../lib/calls/call-background";
 import type { CallPhase } from "../../lib/calls/call-session";
 import {
@@ -149,6 +150,7 @@ export function CallCard() {
           accessibilityRole="button"
           accessibilityLabel={t`On a call with ${ph({ name: call.botName })}`}
           onPress={() => router.dismissTo("/")}
+          style={dimOnPress()}
         >
           <Text numberOfLines={1} style={[styles.name, { color: tokens.foreground }]}>
             {call.botName}

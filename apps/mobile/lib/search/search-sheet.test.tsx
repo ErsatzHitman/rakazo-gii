@@ -9,6 +9,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import SearchSheet from "../../app/search";
 import type * as Search from "./search";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 const state = vi.hoisted(() => ({
   search: vi.fn(),
   replace: vi.fn(),
@@ -315,7 +320,7 @@ it("says the search failed instead of no results, ignoring superseded and cleare
   expect(container.textContent).not.toContain("No results");
 
   await act(async () =>
-    [...container.querySelectorAll("button")].find((b) => b.textContent === "Try again")!.click(),
+    [...container.querySelectorAll("button")].find((b) => b.textContent === "Retry")!.click(),
   );
   expect(container.textContent).toBe("CloseSearching…");
   await act(async () => vi.advanceTimersByTime(200));

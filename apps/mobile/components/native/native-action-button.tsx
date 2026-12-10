@@ -33,6 +33,7 @@ export function NativeActionButton({
   const press = actionPressHandler(inactive, onPress);
   const stretches = actionFills(prominence, fill);
   const small = size === "compact";
+  const bar = size === "bar";
   const effectiveProminence = actionProminence(prominence, selected);
   const compact = prominence === "plain" || prominence === "quiet";
   const colors =
@@ -63,13 +64,15 @@ export function NativeActionButton({
               ? 44
               : variant === "text" || small || compact
                 ? undefined
-                : 48,
+                : bar
+                  ? 40
+                  : 48,
           borderRadius: 12,
           alignItems: "center",
           justifyContent: "center",
           alignSelf: stretches ? "stretch" : "flex-start",
-          paddingHorizontal: variant === "text" ? 0 : small ? 6 : compact ? 0 : 16,
-          paddingVertical: variant === "text" ? 8 : small ? 6 : compact ? 8 : 12,
+          paddingHorizontal: variant === "text" ? 0 : small ? 6 : compact ? 0 : bar ? 14 : 16,
+          paddingVertical: variant === "text" ? 8 : small ? 6 : compact || bar ? 8 : 12,
           backgroundColor: colors.background,
           borderWidth: colors.border ? 1 : 0,
           borderColor: colors.border,

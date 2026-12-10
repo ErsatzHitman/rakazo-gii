@@ -10,17 +10,10 @@ import { writeSaved } from "@rakazo/core/query";
 import { computerName, computerSizeLabel } from "@rakazo/i18n/computer-usage";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-} from "react-native";
+import { Alert, RefreshControl, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { NativeActionButton } from "../../components/native/native-action-button";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
+import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { listUserDevices, removeUserDevice } from "../../lib/account/user-devices";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -76,7 +69,7 @@ export default function ComputersSettings() {
   );
   const loadFailure = devicesQuery.error ?? cloudQuery.error;
   const loadError = loadFailure ? errorText(loadFailure, t`Could not load`) : null;
-  const error = removal.error ? errorText(removal.error, t`Could not remove`) : loadError;
+  const removeError = removal.error ? errorText(removal.error, t`Could not remove`) : null;
   const cloudComputers = cloud?.computers ?? [];
 
   async function refresh() {
@@ -155,14 +148,15 @@ export default function ComputersSettings() {
         contentInsetAdjustmentBehavior="automatic"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} />}
       >
-        {!devices && !error ? (
-          <ActivityIndicator color={native.secondaryLabel} accessibilityLabel={t`Loading…`} />
-        ) : null}
         {cloudComputers.length ? (
           <SettingsGroup label={t`Cloud computers`}>{cloudComputers.map(cloudRow)}</SettingsGroup>
         ) : null}
+        {!devices && !loadError && !removeError ? <SkeletonList rows={3} /> : null}
         {devices?.length === 0 && cloud !== undefined && cloudComputers.length === 0 ? (
-          <Text style={styles.secondary}>{t`No paired computers`}</Text>
+          <EmptyState
+            symbol={{ ios: "laptopcomputer", android: "laptop-outline" }}
+            title={t`No paired computers`}
+          />
         ) : null}
         {devices?.length ? (
           <SettingsGroup label={cloudComputers.length ? t`Your devices` : undefined}>
@@ -182,17 +176,16 @@ export default function ComputersSettings() {
             })}
           </SettingsGroup>
         ) : null}
-        {error ? (
+        {removeError ? (
           <Text accessibilityRole="alert" style={styles.error}>
-            {error}
+            {removeError}
           </Text>
         ) : null}
         {loadError ? (
-          <NativeActionButton
-            fill={false}
-            label={t`Retry`}
-            onPress={() => void Promise.all([devicesQuery.refetch(), cloudQuery.refetch()])}
-            prominence="secondary"
+          <ErrorState
+            message={loadError}
+            onRetry={() => void Promise.all([devicesQuery.refetch(), cloudQuery.refetch()])}
+            inline
           />
         ) : null}
       </ScrollView>
@@ -204,8 +197,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 16 },
-    secondary: { color: native.secondaryLabel, fontSize: 15 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
     error: { color: tokens.destructive, fontSize: 15 },
   });
 }

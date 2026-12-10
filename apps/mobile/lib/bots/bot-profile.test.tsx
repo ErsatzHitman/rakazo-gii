@@ -19,6 +19,11 @@ import { queryClient } from "../query/query";
 import type * as RoutineHelpers from "../routines/routine";
 import { ROUTINES_RETRY_MS } from "../routines/routine-store";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 vi.mock("../native/haptics", () => ({
   hapticImpact: vi.fn(),
   hapticSelection: vi.fn(),
@@ -334,6 +339,9 @@ function button(label: string) {
   if (!match) throw new Error(`No button "${label}" in: ${container.textContent}`);
   return match;
 }
+
+/** A spinner a screen draws itself, or the shared loading state. */
+const spinner = () => container.querySelector('progress, [role="progressbar"]');
 
 const fixtureBot = {
   id: "bot-fixture",
@@ -780,20 +788,20 @@ describe("routines screen", () => {
       return load.promise;
     });
     await render(createElement(RoutinesScreen));
-    expect(container.querySelector("progress")).toBeTruthy();
+    expect(spinner()).toBeTruthy();
     expect(container.textContent).toBe("");
 
     await act(async () => load.resolve([]));
-    expect(container.querySelector("progress")).toBeNull();
+    expect(spinner()).toBeNull();
     expect(container.textContent).toBe("Ask this Bot in chat to set up a routine.New routine");
-    rowFor("New routine")!.click();
+    button("New routine").click();
     expect(push).toHaveBeenCalledWith({
       pathname: "/routine",
       params: { botId: "bot-fixture", botName: "Fixture", origin: "profile" },
     });
   });
 
-  it("offers Try again after a failed read and its retry, and reloads", async () => {
+  it("offers Retry after a failed read and its retry, and reloads", async () => {
     vi.useFakeTimers();
     let fail = true;
     profileRpc(async () => {
@@ -801,12 +809,12 @@ describe("routines screen", () => {
       return [digest()];
     });
     await render(createElement(RoutinesScreen));
-    expect(container.querySelector("progress")).toBeTruthy();
+    expect(spinner()).toBeTruthy();
     await act(async () => vi.advanceTimersByTimeAsync(ROUTINES_RETRY_MS));
-    expect(container.textContent).toBe("Could not load routinesTry again");
+    expect(container.textContent).toBe("Could not load routinesRetry");
 
     fail = false;
-    await act(async () => button("Try again").click());
+    await act(async () => button("Retry").click());
     expect(rowFor("Morning digest, On")).toBeTruthy();
   });
 
@@ -834,7 +842,7 @@ describe("routines screen", () => {
 
     profileRpc(() => new Promise(() => undefined));
     await render(createElement(RoutinesScreen));
-    expect(container.querySelector("progress")).toBeNull();
+    expect(spinner()).toBeNull();
     expect(rowFor("Morning digest, On")).toBeTruthy();
     expect(listCalls()).toHaveLength(2);
   });
@@ -1118,7 +1126,7 @@ describe("routine detail", () => {
     params.current = { botId: "bot-fixture", botName: "Fixture", routineId: "r1" };
     profileRpc(() => new Promise(() => undefined));
     await render(createElement(RoutineDetail));
-    expect(container.querySelector("progress")).toBeNull();
+    expect(spinner()).toBeNull();
     expect(container.textContent).toContain("Check the inbox");
     expect(listCalls()).toHaveLength(2);
   });
@@ -1183,7 +1191,7 @@ describe("routine detail", () => {
     params.current = { botId: "bot-fixture", botName: "Fixture", routineId: "r1" };
     await render(createElement(RoutineDetail));
     expect(container.textContent).not.toContain("This routine no longer exists");
-    expect(container.querySelector("progress")).toBeTruthy();
+    expect(spinner()).toBeTruthy();
 
     await act(async () => load.resolve([routine("r1", "Morning digest")]));
     expect(container.textContent).toContain("Check the inbox");
@@ -1583,7 +1591,7 @@ describe("artifacts opened for one bot", () => {
     });
     await act(async () => stale.resolve({ items: [file], nextCursor: null }));
     expect(container.textContent).not.toContain("report.md");
-    expect(container.querySelector("progress")).toBeNull();
+    expect(spinner()).toBeNull();
     expect(container.textContent).toContain("Could not load artifacts.");
     await act(async () => button("Refresh files").click());
     expect(container.textContent).toContain("No artifacts yet");
@@ -1614,7 +1622,7 @@ describe("artifacts opened for one bot", () => {
     expect(listSpaceArtifacts).toHaveBeenCalledTimes(2);
     expect(container.textContent).toContain("report.md");
     expect(container.textContent).not.toContain("Could not load artifacts.");
-    expect(container.querySelector("progress")).toBeNull();
+    expect(spinner()).toBeNull();
   });
 
   it("shows a failed pull-to-refresh above the displayed files until a read succeeds", async () => {

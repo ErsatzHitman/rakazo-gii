@@ -21,9 +21,13 @@ import { useContext, useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
-import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
-import { LoadFailure } from "../../components/ui/load-failure";
+import {
+  SettingsGroup,
+  SettingsLabel,
+  SettingsRow,
+} from "../../components/settings/settings-group";
 import { MenuPickerMenu } from "../../components/ui/menu-picker";
+import { ErrorState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
@@ -80,14 +84,12 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
 
   if (!loaded) {
     return loadError ? (
-      <View style={styles.content}>
-        <LoadFailure
-          message={loadError}
-          onRetry={() => {
-            for (const read of [spacesQuery, botsQuery]) if (read.isError) void read.refetch();
-          }}
-        />
-      </View>
+      <ErrorState
+        message={loadError}
+        onRetry={() => {
+          for (const read of [spacesQuery, botsQuery]) if (read.isError) void read.refetch();
+        }}
+      />
     ) : null;
   }
   const { conversation, bot } = loaded;
@@ -161,7 +163,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
       </SettingsGroup>
       <View>
         <View style={styles.labelRow}>
-          <Text style={styles.label}>{t`Instructions for this room`}</Text>
+          <SettingsLabel>{t`Instructions for this room`}</SettingsLabel>
           {rules !== null ? (
             <NativeActionButton
               label={t`Reset`}
@@ -254,18 +256,18 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
 
 function createStyles() {
   return StyleSheet.create({
-    content: { padding: 16, gap: 20 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    // The label brings its own inset. The row is as tall as Reset, which leaves the label the
+    // same 7 above the field as a group's label has above its card.
     labelRow: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       minHeight: 32,
-      paddingHorizontal: 4,
+      paddingEnd: 4,
     },
-    label: { color: native.secondaryLabel, fontSize: 13 },
     hint: { color: native.tertiaryLabel, fontSize: 13 },
     input: {
-      marginTop: 8,
       backgroundColor: native.fill,
       borderRadius: 11,
       padding: 14,
