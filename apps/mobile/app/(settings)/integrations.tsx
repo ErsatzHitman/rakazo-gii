@@ -51,6 +51,7 @@ import { EmptyState, ErrorState } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
 import { useLiveStream, useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
+import { dimOnPress } from "../../lib/appearance/press";
 import { loadChiefId } from "../../lib/chief/chief-id";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import {
@@ -407,14 +408,16 @@ export default function Integrations() {
             <Text style={styles.secondary}>{t`Organization`}</Text>
           ) : null}
           {item.chatApp && !connected ? (
-            <Text
-              numberOfLines={1}
+            <Pressable
               accessibilityRole="link"
+              hitSlop={8}
               onPress={() => router.push("/messaging")}
-              style={styles.inlineLink}
+              style={dimOnPress({ alignSelf: "flex-start" })}
             >
-              {t`Chat from ${ph({ name: label })}`}
-            </Text>
+              <Text numberOfLines={1} style={styles.inlineLink}>
+                {t`Chat from ${ph({ name: label })}`}
+              </Text>
+            </Pressable>
           ) : null}
         </View>
         {renderCatalogActions(item, label, inConnectedSection)}

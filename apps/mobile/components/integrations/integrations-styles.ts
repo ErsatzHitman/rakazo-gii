@@ -66,9 +66,9 @@ export function createIntegrationsStyles() {
     title: { color: native.label, ...typeScale.body, fontWeight: fontWeight.medium },
     secondary: { color: native.secondaryLabel, ...typeScale.secondary },
     inlineLink: {
-      color: native.label,
+      color: native.secondaryLabel,
       ...typeScale.secondary,
-      textDecorationLine: "underline",
+      fontWeight: fontWeight.medium,
     },
     link: { color: native.secondaryLabel, ...typeScale.secondary, fontWeight: fontWeight.medium },
     error: { color: tokens.destructive, ...typeScale.secondary },

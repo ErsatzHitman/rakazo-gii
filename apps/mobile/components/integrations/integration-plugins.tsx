@@ -8,8 +8,8 @@ import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import { pluginParams } from "../../lib/integrations/plugin-marketplace";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
-import { Chevron } from "../ui/row-accessories";
 import { CatalogGroup } from "./catalog-group";
+import { RowChevron } from "./connected-apps";
 import { createIntegrationsStyles, LOGO_SIZE } from "./integrations-styles";
 import { PluginIcon } from "./plugin-icon";
 
@@ -177,7 +177,7 @@ function PluginRow({
           </Text>
         ) : null}
       </View>
-      {installed ? <Text style={styles.secondary}>{t`Added`}</Text> : <Chevron />}
+      {installed ? <Text style={styles.secondary}>{t`Added`}</Text> : <RowChevron />}
     </Pressable>
   );
 }
