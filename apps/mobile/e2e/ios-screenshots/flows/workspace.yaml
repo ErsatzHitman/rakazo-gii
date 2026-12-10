@@ -12,6 +12,13 @@ name: Workspace
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 01-board
+- openLink: "rakazo:///new-ticket"
+- extendedWaitUntil:
+    visible: "Create"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 01b-new-ticket
 - openLink: "rakazo:///approvals"
 - extendedWaitUntil:
     visible: ".*example.com.*"
