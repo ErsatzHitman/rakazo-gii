@@ -456,7 +456,12 @@ export default function SignIn() {
                           }}
                         />
                         {error ? (
-                          <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text>
+                          <Text
+                            accessibilityRole="alert"
+                            style={{ color: tokens.destructive, marginTop: 12 }}
+                          >
+                            {error}
+                          </Text>
                         ) : null}
                         <NativeActionButton
                           disabled={pending || code.length < CODE_LENGTH}
@@ -603,7 +608,12 @@ export default function SignIn() {
                           </View>
                         ) : null}
                         {error ? (
-                          <Text style={{ color: tokens.destructive, marginTop: 12 }}>{error}</Text>
+                          <Text
+                            accessibilityRole="alert"
+                            style={{ color: tokens.destructive, marginTop: 12 }}
+                          >
+                            {error}
+                          </Text>
                         ) : null}
                         <NativeActionButton
                           disabled={pending}
