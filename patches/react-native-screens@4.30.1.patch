@@ -1,8 +1,75 @@
+diff --git a/android/src/fabric/java/com/swmansion/rnscreens/FabricEnabledViewGroup.kt b/android/src/fabric/java/com/swmansion/rnscreens/FabricEnabledViewGroup.kt
+index 46f7a72e1dd545aa77f51377a30f1bb0cf2e3d38..a69c3dcf8418e578fe9de1ac07149f9c54e0a338 100644
+--- a/android/src/fabric/java/com/swmansion/rnscreens/FabricEnabledViewGroup.kt
++++ b/android/src/fabric/java/com/swmansion/rnscreens/FabricEnabledViewGroup.kt
+@@ -30,6 +30,16 @@ abstract class FabricEnabledViewGroup(
+         mStateWrapper = wrapper
+     }
+ 
++    /** Whether the shadow state holds a frame other than [width] x [height] pixels. */
++    protected fun stateFrameDiffers(
++        width: Int,
++        height: Int,
++    ): Boolean {
++        val state = mStateWrapper?.stateData ?: return false
++        return abs(state.getDouble("frameWidth") - pxToDp(width.toFloat())) >= 1 ||
++            abs(state.getDouble("frameHeight") - pxToDp(height.toFloat())) >= 1
++    }
++
+     @UiThread
+     fun updateState(
+         width: Int,
+diff --git a/android/src/main/java/com/swmansion/rnscreens/Screen.kt b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+index 2f2133bf28c8e7e0fe0d63f71ba34c6b070ae06e..6e4550e8c96d82f7a982eb19b97bb2bd7cfb755e 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/Screen.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/Screen.kt
+@@ -241,6 +241,7 @@ class Screen(
+             val height = b - t
+ 
+             updateShadowNodeScreenSize(width, height, t)
++            republishFrameSizeIfStale()
+         }
+     }
+ 
+@@ -560,6 +561,19 @@ class Screen(
+         (container as ScreenStack?)?.updateA11yForVisibleScreens()
+     }
+ 
++    /** After the current frame, republishes this frame if the shadow state holds another. */
++    internal fun republishFrameSizeIfStale() {
++        post {
++            if (!isNativeStackScreen || usesFormSheetPresentation() || width == 0 || height == 0) {
++                return@post
++            }
++            if (stateFrameDiffers(width, height)) {
++                invalidateState()
++                updateShadowNodeScreenSize(width, height, top)
++            }
++        }
++    }
++
+     internal fun onSheetYTranslationChanged() {
+         // Translation is relative to the bottom edge, therefore it returns negative values.
+         updateShadowNodeScreenSize(width, height, top + translationY.toInt())
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenViewManager.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenViewManager.kt
+index df9e242f3ab0c62618cf593c34835a6c2e9105e2..0fcec4e51f237f415febd1bdf847888735a62397 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenViewManager.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenViewManager.kt
+@@ -86,6 +86,9 @@ open class ScreenViewManager :
+         stateWrapper: StateWrapper?,
+     ): Any? {
+         view.setStateWrapper(stateWrapper)
++        // A window resize (a fold) can leave the shadow state with a stale frame while the native
++        // frame stays the same, as for a screen beside the foldable sidebar: compare them again.
++        view.republishFrameSizeIfStale()
+         return super.updateState(view, props, stateWrapper)
+     }
+ 
 diff --git a/ios/RNSScreen.mm b/ios/RNSScreen.mm
 index 049fd22427b2bde17fd7ca59b8de65d0ee07b4b5..30a1f6c75724d1ed87544fde61396b1c7eee1ab8 100644
 --- a/ios/RNSScreen.mm
 +++ b/ios/RNSScreen.mm
-@@ -1469,6 +1469,21 @@ @implementation RNSScreen {
+@@ -1469,6 +1469,21 @@ Class<RCTComponentViewProtocol> RNSScreenCls(void)
  
  #pragma mark - Common
  
