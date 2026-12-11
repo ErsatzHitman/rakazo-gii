@@ -66,6 +66,12 @@ describe("search helpers", () => {
     ]);
   });
 
+  it("ignores a bare scheme left after trailing punctuation", () => {
+    expect(extractLinksFromText("see https://... or https://example.com/docs")).toEqual([
+      "https://example.com/docs",
+    ]);
+  });
+
   it.each(["`", "``", "```"])("excludes %s code delimiters and deduplicates links", (delimiter) => {
     const url = "https://example.com/docs";
     expect(extractLinksFromText(`${url} ${delimiter}${url}${delimiter}`)).toEqual([url]);
