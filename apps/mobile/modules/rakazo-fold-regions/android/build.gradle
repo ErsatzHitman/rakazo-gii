@@ -1,0 +1,19 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.rakazo.foldregions'
+version = '0.1.0'
+
+android {
+  namespace 'com.rakazo.foldregions'
+  defaultConfig {
+    versionName '0.1.0'
+  }
+}
+
+dependencies {
+  // The version React Native already ships, so the app resolves a single copy.
+  implementation 'androidx.window:window:1.5.1'
+}

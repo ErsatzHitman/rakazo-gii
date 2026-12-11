@@ -19,6 +19,7 @@ import { ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import { errorText } from "../lib/api/user-error";
+import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../lib/native/native";
 import { targetRpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
@@ -35,6 +36,7 @@ export default function SpaceMembersScreen() {
   const styles = useThemedStyles(createStyles);
   const appearance = useResolvedAppearance();
   const router = useRouter();
+  const sideInsets = useSideInsets();
   const { spaceId, name } = useLocalSearchParams<{ spaceId: string; name?: string }>();
   const target = useMemo(() => settingsTarget(spaceId), [spaceId]);
   const membersRead = targetRpcQuery(target, "spaces/members/list", { spaceId });
@@ -156,7 +158,7 @@ export default function SpaceMembersScreen() {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
-        style={styles.screen}
+        style={[styles.screen, sideInsets]}
         contentContainerStyle={styles.content}
       >
         {error ? (

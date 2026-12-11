@@ -211,7 +211,13 @@ export default function PageScreen() {
           {t`Your changes aren't saved. Check your connection.`}
         </Text>
       ) : null}
-      <View pointerEvents="box-none" style={[styles.controls, { top: insets.top + 6 }]}>
+      <View
+        pointerEvents="box-none"
+        style={[
+          styles.controls,
+          { top: insets.top + 6, left: 16 + insets.left, right: 16 + insets.right },
+        ]}
+      >
         <GlassIconButton
           accessibilityLabel={t`Close`}
           ios="xmark"
@@ -249,8 +255,6 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   controls: {
     position: "absolute",
-    left: 16,
-    right: 16,
     flexDirection: "row",
     justifyContent: "space-between",
   },

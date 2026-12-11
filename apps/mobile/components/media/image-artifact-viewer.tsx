@@ -309,6 +309,8 @@ export function ImageArtifactViewer({
           {
             borderBottomColor: tokens.border,
             borderBottomWidth: iosAtLeast(26) ? 0 : StyleSheet.hairlineWidth,
+            paddingLeft: 12 + insets.left,
+            paddingRight: 12 + insets.right,
           },
         ]}
       >
@@ -375,7 +377,7 @@ export function ImageArtifactViewer({
         )}
         {pictures.length > 1 ? (
           <>
-            <View style={[styles.pager, styles.pagerStart]}>
+            <View style={[styles.pager, { left: 12 + insets.left }]}>
               <GlassIconButton
                 accessibilityLabel={t`Previous picture`}
                 ios="chevron.left"
@@ -383,7 +385,7 @@ export function ImageArtifactViewer({
                 onPress={() => step(-1)}
               />
             </View>
-            <View style={[styles.pager, styles.pagerEnd]}>
+            <View style={[styles.pager, { right: 12 + insets.right }]}>
               <GlassIconButton
                 accessibilityLabel={t`Next picture`}
                 ios="chevron.right"
@@ -417,8 +419,6 @@ const styles = StyleSheet.create({
   },
   counter: { fontSize: 13 },
   pager: { position: "absolute", top: 0, bottom: 0, justifyContent: "center", zIndex: 10 },
-  pagerStart: { left: 12 },
-  pagerEnd: { right: 12 },
   stage: { flex: 1, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   message: { fontSize: 15, textAlign: "center", padding: 24 },
 });

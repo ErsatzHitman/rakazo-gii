@@ -1,16 +1,10 @@
 import type { MessageBlock } from "@rakazo/contracts";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
+import { usePaneWidth } from "../../lib/layout/pane-layout";
 import { fitImageSize } from "../../lib/messages/inline-image";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import type { MessageActionProps } from "./message-bubble";
@@ -41,7 +35,7 @@ export function ChartCard({
   fallback: ReactNode;
 }) {
   const tokens = mobileTokens();
-  const { width: windowWidth } = useWindowDimensions();
+  const paneWidth = usePaneWidth();
   const { data, isError } = useQuery(
     {
       ...rpcQuery("threads/chartImage", { ...target, messageId, blockIndex }),
@@ -59,7 +53,7 @@ export function ChartCard({
   }
   const size = fitImageSize(
     data,
-    Math.min(Math.round(windowWidth * 0.84), MAX_CHART_WIDTH),
+    Math.min(Math.round(paneWidth * 0.84), MAX_CHART_WIDTH),
     MAX_CHART_HEIGHT,
   );
   return (

@@ -18,6 +18,7 @@ import { EmptyState, Reveal, SkeletonList, useLoadedLate } from "../components/u
 import { rpc } from "../lib/api/api";
 import { iconSize, shape } from "../lib/appearance/shape";
 import { formatActivityRelativeTime } from "../lib/i18n/relative-time";
+import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { getLatestPage, removePage, renamePage } from "../lib/pages/pages";
@@ -27,6 +28,11 @@ import { usePagedPages } from "../lib/pages/use-paged-pages";
 export default function PagesScreen() {
   const { botId, groupId } = useLocalSearchParams<{ botId?: string; groupId?: string }>();
   const router = useRouter();
+  const sideInsets = useSideInsets();
+  const centerPadding = {
+    paddingLeft: 24 + sideInsets.paddingLeft,
+    paddingRight: 24 + sideInsets.paddingRight,
+  };
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const colorScheme = useResolvedAppearance();
@@ -37,14 +43,18 @@ export default function PagesScreen() {
 
   if (listed.status === "loading") {
     return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={sideInsets}
+        contentContainerStyle={styles.content}
+      >
         <SkeletonList rows={4} leading detail />
       </ScrollView>
     );
   }
   if (listed.status !== "ready") {
     return (
-      <View style={styles.center}>
+      <View style={[styles.center, centerPadding]}>
         <PageLoadFailure
           error={listed.error}
           fallback={t`Could not load pages.`}
@@ -169,7 +179,11 @@ export default function PagesScreen() {
   const displayedProblem = problem ?? (listed.paginationFailed ? t`Could not load pages.` : null);
   return (
     <Reveal when={loadedLate} style={styles.screen}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={sideInsets}
+        contentContainerStyle={styles.content}
+      >
         {displayedProblem ? (
           <Text
             accessibilityRole="alert"

@@ -5,21 +5,14 @@ import type { Ticket, TicketStatus } from "@rakazo/contracts";
 import { TICKET_STATUSES } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useState } from "react";
-import {
-  AccessibilityInfo,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { useStackedSettings } from "../../components/settings/settings-group";
 import { InkRefreshControl } from "../../components/ui/ink-refresh-control";
 import { PressableScale } from "../../components/ui/pressable-scale";
 import type { ResolvedAppearance } from "../appearance/appearance";
 import { shape } from "../appearance/shape";
+import { usePaneWidth } from "../layout/pane-layout";
 import { useSideInsets } from "../layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../native/native";
 import type { BoardSection } from "./board";
@@ -56,9 +49,9 @@ export function BoardList({
   const [refreshing, setRefreshing] = useState(false);
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   // Until Android measures the sections, the window less the padding already fills the first frame.
-  const { width: windowWidth } = useWindowDimensions();
+  const paneWidth = usePaneWidth();
   const estimatedWidth =
-    windowWidth -
+    paneWidth -
     (Number(sideInsets.paddingLeft) || 0) -
     (Number(sideInsets.paddingRight) || 0) -
     (stacked ? 16 : 32);

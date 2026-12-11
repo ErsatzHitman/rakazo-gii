@@ -61,6 +61,7 @@ vi.mock("../native/native-action-button", () => ({
   ),
 }));
 vi.mock("react-native", () => ({
+  Platform: { OS: "android" },
   AccessibilityInfo: { announceForAccessibility: announce },
   ActivityIndicator: () => <span>Loading</span>,
   I18nManager: {

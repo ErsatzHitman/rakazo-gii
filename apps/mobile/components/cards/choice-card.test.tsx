@@ -15,8 +15,15 @@ const alert = vi.hoisted(() => vi.fn());
 vi.mock("react-native", async () => {
   const { createElement } = await import("react");
 
-  function MockView(props: { children?: ReactNode; testID?: string }) {
-    return createElement("div", { "data-testid": props.testID }, props.children);
+  function MockView(props: { children?: ReactNode; testID?: string; style?: unknown }) {
+    return createElement(
+      "div",
+      {
+        "data-testid": props.testID,
+        "data-style": JSON.stringify(Object.assign({}, ...[props.style].flat())),
+      },
+      props.children,
+    );
   }
 
   function MockText(props: { children?: ReactNode; accessibilityRole?: string; style?: unknown }) {
@@ -100,6 +107,8 @@ vi.mock("../native/native-symbol", () => ({
   NativeSymbol: () => null,
 }));
 
+import { PaneLayoutContext } from "../../lib/layout/pane-layout";
+import { threadCardWidth } from "../../lib/messages/message-presentation";
 import { ChoiceCard } from "./ChoiceCard";
 
 type ChoiceBlock = Extract<MessageBlock, { kind: "choice" }>;
@@ -149,6 +158,25 @@ describe("ChoiceCard", () => {
     });
     return container;
   }
+
+  it("sizes the card from its pane, not the window", () => {
+    container = document.createElement("div");
+    document.body.append(container);
+    root = createRoot(container);
+    act(() => {
+      root?.render(
+        <PaneLayoutContext.Provider
+          value={{ width: 300, start: 0, persistent: true, sheet: { left: 0, right: 0 } }}
+        >
+          <ChoiceCard botId="bot-1" block={choice} />
+        </PaneLayoutContext.Provider>,
+      );
+    });
+
+    const card = container.querySelector<HTMLElement>("[data-testid='choice-card']");
+    expect(JSON.parse(card?.dataset.style ?? "{}").width).toBe(threadCardWidth(300));
+    expect(threadCardWidth(300)).not.toBe(threadCardWidth(393));
+  });
 
   it("sets the question as a card title and the subtitle as card text", () => {
     const view = render({ ...choice, subtitle: "Pick one to start." });

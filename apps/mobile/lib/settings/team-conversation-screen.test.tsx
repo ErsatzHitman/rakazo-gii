@@ -109,6 +109,9 @@ vi.mock("../../components/ui/menu-picker", () => ({
     </>
   ),
 }));
+vi.mock("../layout/side-insets", () => ({
+  useSideInsets: () => ({ paddingLeft: 0, paddingRight: 0 }),
+}));
 vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {

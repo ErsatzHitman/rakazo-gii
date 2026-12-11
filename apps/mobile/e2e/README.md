@@ -37,3 +37,17 @@ pnpm --filter @rakazo/mobile test:e2e -- \
 Run **Actions → mobile Android screenshots → Run workflow** to build the app, seed an isolated fake
 workspace, capture light and dark Android emulator views, upload diagnostics for seven days, and publish a
 persistent gallery beside the Playwright reports.
+
+## Foldables and large screens
+
+Create the emulators with `avdmanager create avd -n <name> -k <system image> -d <device id>` using the
+device ids `pixel_9_pro_fold`, `7.6in Foldable` (vertical hinge), `6.7in Foldable` (horizontal hinge),
+`pixel_tablet` and `resizable`. Install a development build made after a fresh `expo prebuild`, so it
+includes the fold module and the manifest plugin: Metro alone cannot change `configChanges`.
+
+- Posture: `adb shell cmd device_state print-states`, then `adb shell cmd device_state state <n>`. Also `adb emu fold`, `adb emu unfold` and `adb emu sensor set hinge-angle0 <degrees>` (0 to 30 closed, 30 to 150 half-open, 150 to 180 open). Rotate with `adb emu rotate`.
+- Window size: `adb shell wm size <w>x<h>` and `adb shell wm density <dpi>`, undone with `wm size reset` and `wm density reset`. Divide pixels by `density / 160` to get dp. Inner displays: about 690x829 dp (`1812x2176` at 420), exactly 841x701 dp (`2208x1840` at 420).
+- Activity survival: run `adb shell wm density 480` then `adb shell wm density reset` with a draft typed and a screen pushed. The app must keep its process id and `adb logcat -b events -d | grep -E 'wm_(create|destroy|relaunch|restart)_activity'` must show no new entries.
+- Stable captures: enable demo mode (`settings put global sysui_demo_allowed 1`, then the `com.android.systemui.demo` broadcasts) and use `adb exec-out screencap -p`.
+- Layout rules live in pure functions with unit tests: `lib/layout/window-class.test.ts`, `shell-layout.test.ts` and `fold-layout.test.ts`; the manifest change is covered by `plugins/with-android-fold-config-changes.test.js`.
+- A wide side system column (84 pt in the unit tests) cannot be reproduced on Android, and iOS needs a Mac.

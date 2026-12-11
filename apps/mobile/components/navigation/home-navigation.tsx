@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { Stack, useRouter } from "expo-router";
 import { useLayoutEffect, useMemo, useState } from "react";
 import { useConversationMenu } from "../../lib/chief/use-conversation-menu";
+import { usePaneLayout } from "../../lib/layout/pane-layout";
 import type { DrawerHome } from "../../lib/navigation/drawer";
 import { clearDrawerHome, publishDrawerHome } from "../../lib/navigation/drawer";
 import { useSpecialists } from "../../lib/specialists/use-specialists";
@@ -17,6 +18,7 @@ export function HomeNavigation({
   chief: DrawerHome["chief"];
 }) {
   const { t } = useLingui();
+  const persistent = usePaneLayout()?.persistent ?? false;
   const router = useRouter();
   const botId = chief?.id;
   const botName = chief?.name;
@@ -45,12 +47,12 @@ export function HomeNavigation({
   const options = useMemo(
     () => ({
       ...(!botId && { title: t`Chief of Staff` }),
-      ...drawerHeaderOptions(signedIn ? t`Open menu` : null),
+      ...drawerHeaderOptions(signedIn && !persistent ? t`Open menu` : null),
       ...conversationHeaderRight({
         specialists: showSpecialists ? () => router.push("/specialists") : undefined,
       }),
     }),
-    [botId, router, showSpecialists, signedIn, t],
+    [botId, persistent, router, showSpecialists, signedIn, t],
   );
   return <Stack.Screen options={options} />;
 }

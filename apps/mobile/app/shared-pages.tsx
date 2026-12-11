@@ -8,6 +8,7 @@ import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, Reveal, SkeletonList, useLoadedLate } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { shape } from "../lib/appearance/shape";
+import { useSideInsets } from "../lib/layout/side-insets";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { usePageReviewSignals } from "../lib/pages/page-review-reads";
@@ -17,6 +18,11 @@ import { ACCOUNT_SETTINGS } from "../lib/query/settings-target";
 
 export default function SharedPagesScreen() {
   const router = useRouter();
+  const sideInsets = useSideInsets();
+  const centerPadding = {
+    paddingLeft: 24 + sideInsets.paddingLeft,
+    paddingRight: 24 + sideInsets.paddingRight,
+  };
   const { t } = useLingui();
   const [cursor, setCursor] = useState<string>();
   const list = useScreenQuery(targetRpcQuery(ACCOUNT_SETTINGS, "pageReviews/list", { cursor }));
@@ -28,14 +34,18 @@ export default function SharedPagesScreen() {
 
   if (list.isPending) {
     return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={sideInsets}
+        contentContainerStyle={styles.content}
+      >
         <SkeletonList rows={4} leading />
       </ScrollView>
     );
   }
   if (list.error) {
     return (
-      <View style={styles.center}>
+      <View style={[styles.center, centerPadding]}>
         <PageLoadFailure
           error={list.error}
           fallback={errorText(list.error)}
@@ -55,7 +65,11 @@ export default function SharedPagesScreen() {
   }
   return (
     <Reveal when={loadedLate} style={styles.screen}>
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={sideInsets}
+        contentContainerStyle={styles.content}
+      >
         {items.length ? (
           <SettingsGroup leadingWidth={shape.tile.width}>
             {items.map(({ id, title }) => (

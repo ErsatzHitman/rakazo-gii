@@ -129,7 +129,9 @@ vi.mock("../../lib/auth/auth-routing", () => ({ replaceWithSignIn: vi.fn() }));
 vi.mock("../../lib/account/delete-account-prompt", () => ({
   promptAccountDeletion: vi.fn(() => false),
 }));
-vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 34 }) }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ bottom: 34, left: 0, right: 0 }),
+}));
 vi.mock("../../lib/auth/returning-user", () => ({ forgetSignedIn: vi.fn() }));
 vi.mock("../../lib/auth/sso", () => ({ continueWithSso: vi.fn() }));
 

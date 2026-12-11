@@ -10,10 +10,11 @@ import {
 import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import type { ViewProps } from "react-native";
-import { Alert, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Alert, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { dimOnPress } from "../../lib/appearance/press";
 import { shape } from "../../lib/appearance/shape";
+import { usePaneWidth } from "../../lib/layout/pane-layout";
 import { threadCardWidth } from "../../lib/messages/message-presentation";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { rpcQuery, useSave } from "../../lib/query/query";
@@ -64,7 +65,7 @@ export function ComputerCard({
   const readOnly = useThreadReadOnly();
   const tokens = useMobileTokens();
   const colorScheme = useResolvedAppearance();
-  const { width: windowWidth } = useWindowDimensions();
+  const paneWidth = usePaneWidth();
   const pending = block.state === TAKEOVER_COMPUTER_PENDING_STATE;
   const [expanded, setExpanded] = useState(false);
   const image = useComputerPreview(pending && !readOnly && runId ? botId : undefined, runId);
@@ -131,7 +132,7 @@ export function ComputerCard({
   return (
     <View
       testID="computer-card"
-      style={[cardSurface(tokens), { width: threadCardWidth(windowWidth) }]}
+      style={[cardSurface(tokens), { width: threadCardWidth(paneWidth) }]}
     >
       {pending ? (
         header

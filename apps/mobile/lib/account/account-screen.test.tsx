@@ -64,7 +64,10 @@ const { element, account } = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
+vi.mock("../layout/side-insets", () => ({
+  useSideInsets: () => ({}),
+  useSheetPadding: () => ({ paddingLeft: 0, paddingRight: 0 }),
+}));
 vi.mock("../thread/send/unsent-sends", () => ({ unsentSendsRestored: vi.fn(async () => true) }));
 // The unsent-message warning reads this without a screen subscription; tests flip it per case.
 vi.mock("../thread/send/thread-feedback", async (importOriginal) => ({

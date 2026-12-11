@@ -136,6 +136,8 @@ export default function ShareRoute() {
         flex: 1,
         backgroundColor: tokens.background,
         paddingTop: insets.top + 8,
+        paddingLeft: insets.left,
+        paddingRight: insets.right,
       }}
     >
       <View

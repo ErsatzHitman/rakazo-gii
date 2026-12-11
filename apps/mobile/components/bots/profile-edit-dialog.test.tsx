@@ -18,6 +18,9 @@ vi.mock("react-native", () => ({
   TextInput: () => null,
   View: () => null,
 }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 vi.mock("../../lib/native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
 vi.mock("../native/native-action-button", () => ({ NativeActionButton: () => null }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));

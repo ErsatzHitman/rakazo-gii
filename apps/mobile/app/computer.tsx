@@ -69,7 +69,7 @@ import {
   NATIVE_COMPUTER_KEYBOARD_BOOT,
 } from "../lib/computers/computer-keyboard";
 import { useComputerBoot } from "../lib/computers/use-computer-boot";
-import { tabletopLayout } from "../lib/layout/fold-layout";
+import { computerPreviewHeight, tabletopLayout } from "../lib/layout/fold-layout";
 import { useFoldRegions } from "../lib/layout/fold-regions";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
@@ -525,8 +525,7 @@ function ComputerScreen({ botId }: { botId: string }) {
       <View
         style={{
           ...shape.card,
-          height: 360,
-          minHeight: 220,
+          height: computerPreviewHeight(windowSize.height),
           overflow: "hidden",
           backgroundColor: tokens.card,
         }}

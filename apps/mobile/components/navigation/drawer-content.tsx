@@ -5,19 +5,11 @@ import { accountDisplay } from "@rakazo/core";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import type { Href } from "expo-router";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useRef } from "react";
 import type { PressableInstance, ViewStyle } from "react-native";
-import {
-  AccessibilityInfo,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { iconSize, shape } from "../../lib/appearance/shape";
@@ -25,14 +17,14 @@ import type { ConversationMenu } from "../../lib/chief/use-conversation-menu";
 import { useMobileTokens, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import type { DrawerHome } from "../../lib/navigation/drawer";
 import { closeDrawer } from "../../lib/navigation/drawer";
+import { openFromSidebar } from "../../lib/navigation/sidebar-navigation";
 import { accountRpcQuery, queryClient, rpcQuery } from "../../lib/query/query";
 import { GlassIconButton } from "../native/glass-icon-button";
 import { glassFallbackStyle } from "../native/glass-surface-style";
 import { NativeSymbol } from "../native/native-symbol";
 import { PressableScale } from "../ui/pressable-scale";
 import type { DrawerDestinationId } from "./drawer-destinations";
-import { drawerDestinations } from "./drawer-destinations";
-import { drawerWidth } from "./drawer-motion";
+import { destinationForPathname, drawerDestinations } from "./drawer-destinations";
 
 type Glyph = Pick<ComponentProps<typeof NativeSymbol>, "ios" | "android">;
 
@@ -57,9 +49,24 @@ const OUTER_MARGIN = 12;
  * What the navigation drawer holds: who is signed in, where the conversation is
  * (Space, organization, server), the places to go, and Settings and Search at its foot.
  */
-export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClose: boolean }) {
+export function DrawerContent({
+  home,
+  persistent,
+  width,
+  startInset,
+  focusClose,
+}: {
+  home: DrawerHome;
+  /** The menu sits beside the conversation: it follows the route and has nothing to close. */
+  persistent: boolean;
+  width: number;
+  /** The system's own column on the side the menu starts from. */
+  startInset: number;
+  focusClose: boolean;
+}) {
   const { t } = useLingui();
   const router = useRouter();
+  const pathname = usePathname();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(createDrawerStyles);
   const closeButton = useRef<PressableInstance>(null);
@@ -77,10 +84,8 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
   const account = accountDisplay(me ?? {}, t`Your account`);
   const accountDetail = me?.email && me.email !== account.label ? me.email : undefined;
 
-  const go = (href: Href) => {
-    closeDrawer();
-    router.push(href);
-  };
+  const open = (href: Href | null) => openFromSidebar(router, { href, persistent, pathname });
+  const selectedId = persistent ? destinationForPathname(pathname, Platform.OS) : "chat";
   const labels: Record<DrawerDestinationId, string> = {
     chat: t`Chat`,
     specialists: t`Specialists`,
@@ -101,6 +106,7 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
   return (
     <View style={styles.panel}>
       <ScrollView
+        style={{ paddingStart: startInset }}
         contentContainerStyle={{
           paddingTop: insets.top + 8,
           paddingBottom: insets.bottom + FOOTER_HEIGHT + 16,
@@ -112,7 +118,7 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
             accessibilityRole="button"
             accessibilityLabel={account.label}
             testID="drawer-account"
-            onPress={() => go("/account")}
+            onPress={() => open("/account")}
             style={styles.identityButton}
           >
             <View
@@ -144,21 +150,25 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
               ) : null}
             </View>
           </PressableScale>
-          <GlassIconButton
-            ref={closeButton}
-            accessibilityLabel={t`Close menu`}
-            testID="drawer-close"
-            ios="xmark"
-            android="close"
-            onPress={closeDrawer}
-          />
+          {persistent ? null : (
+            <GlassIconButton
+              ref={closeButton}
+              accessibilityLabel={t`Close menu`}
+              testID="drawer-close"
+              ios="xmark"
+              android="close"
+              onPress={closeDrawer}
+            />
+          )}
         </View>
 
-        {home.menu.actions.length > 0 ? <Switcher menu={home.menu} /> : null}
+        {home.menu.actions.length > 0 ? (
+          <Switcher menu={home.menu} width={width - startInset - OUTER_MARGIN * 2} />
+        ) : null}
 
         <View style={styles.destinations}>
           {destinations.map(({ id, href }) => {
-            const selected = id === "chat";
+            const selected = id === selectedId;
             return (
               <PressableScale
                 key={id}
@@ -166,7 +176,7 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
                 accessibilityLabel={labels[id]}
                 accessibilityState={selected ? { selected } : undefined}
                 testID={`drawer-${id}`}
-                onPress={() => (href ? go(href) : closeDrawer())}
+                onPress={() => open(href)}
                 style={[styles.row, selected && styles.rowSelected]}
               >
                 <View style={styles.iconSlot}>
@@ -189,19 +199,24 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
         </View>
       </ScrollView>
 
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+      <View
+        style={[
+          styles.footer,
+          { paddingBottom: insets.bottom + 12, paddingStart: OUTER_MARGIN + startInset },
+        ]}
+      >
         <GlassIconButton
           accessibilityLabel={t`Settings`}
           testID="drawer-settings"
           ios="gearshape"
           android="settings-outline"
-          onPress={() => go("/account")}
+          onPress={() => open("/account")}
         />
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={t`Search`}
           testID="drawer-search"
-          onPress={() => go("/search")}
+          onPress={() => open("/search")}
           style={styles.search}
         >
           <NativeSymbol
@@ -223,12 +238,11 @@ export function DrawerContent({ home, focusClose }: { home: DrawerHome; focusClo
  * The Space the conversation is in, with the organization and server around it, as one native
  * menu: the same choices the conversation header used to offer.
  */
-function Switcher({ menu }: { menu: ConversationMenu }) {
+function Switcher({ menu, width }: { menu: ConversationMenu; width: number }) {
   const { t } = useLingui();
   const appearance = useResolvedAppearance();
   const styles = useThemedStyles(createDrawerStyles);
   const tokens = useMobileTokens();
-  const { width: windowWidth } = useWindowDimensions();
   return (
     <MenuView
       style={styles.switcherHost}
@@ -245,7 +259,7 @@ function Switcher({ menu }: { menu: ConversationMenu }) {
         accessibilityLabel={[menu.title, ...menu.detail].join(", ")}
         accessibilityHint={t`Opens a menu to switch`}
         testID="organization-menu"
-        style={[styles.switcher, { width: drawerWidth(windowWidth) - OUTER_MARGIN * 2 }]}
+        style={[styles.switcher, { width }]}
       >
         <View style={styles.iconSlot}>
           <NativeSymbol

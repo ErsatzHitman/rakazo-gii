@@ -1,6 +1,6 @@
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { requireOptionalNativeModule } from "expo-modules-core";
-import { useEffect, useState } from "react";
-import { Platform } from "react-native";
+import { useSyncExternalStore } from "react";
 
 export type FoldRegion = { x: number; y: number; width: number; height: number };
 type FoldModule = {
@@ -11,30 +11,45 @@ type FoldModule = {
   ): { remove(): void };
 };
 
-const nativeFold =
-  Platform.OS === "ios" ? requireOptionalNativeModule<FoldModule>("RakazoFoldRegions") : null;
-
 /** Optional so an updated bundle also runs on binaries built before fold support. */
+const nativeFold = requireOptionalNativeModule<FoldModule>("RakazoFoldRegions");
+
+const noRegions: FoldRegion[] = [];
+const listeners = new Set<() => void>();
+let regions = noRegions;
+let subscription: { remove(): void } | null = null;
+
+function publish(next: FoldRegion[]) {
+  regions = next;
+  for (const listener of listeners) listener();
+}
+
+function startListening(fold: FoldModule) {
+  let changed = false;
+  const own = fold.addListener("onChange", (event) => {
+    changed = true;
+    publish(event.regions);
+  });
+  subscription = own;
+  void bestEffort("fold regions", fold.getRegions()).then((initial) => {
+    if (initial && !changed && subscription === own) publish(initial);
+  });
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (nativeFold && listeners.size === 1) startListening(nativeFold);
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size > 0) return;
+    subscription?.remove();
+    subscription = null;
+    regions = noRegions;
+  };
+}
+
+const getRegions = () => regions;
+
 export function useFoldRegions(): FoldRegion[] {
-  const [regions, setRegions] = useState<FoldRegion[]>([]);
-  useEffect(() => {
-    if (!nativeFold) return;
-    let current = true;
-    let changed = false;
-    const subscription = nativeFold.addListener("onChange", (event) => {
-      changed = true;
-      if (current) setRegions(event.regions);
-    });
-    void nativeFold
-      .getRegions()
-      .then((initial) => {
-        if (current && !changed) setRegions(initial);
-      })
-      .catch(() => undefined);
-    return () => {
-      current = false;
-      subscription.remove();
-    };
-  }, []);
-  return regions;
+  return useSyncExternalStore(subscribe, getRegions, getRegions);
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { drawerDestinations } from "./drawer-destinations";
+import { destinationForPathname, drawerDestinations } from "./drawer-destinations";
 
 const chief = { id: "bot-1", name: "Chief of Staff", meetingsEnabled: false };
 const ids = (input: Parameters<typeof drawerDestinations>[0]) =>
@@ -55,4 +55,19 @@ it("keeps the places that need no Chief of Staff before the conversation has loa
     { id: "artifacts", href: "/artifacts" },
     { id: "integrations", href: "/integrations" },
   ]);
+});
+
+it("names the place a route belongs to, and none for a route without a row", () => {
+  expect(destinationForPathname("/", "android")).toBe("chat");
+  expect(destinationForPathname("/routine-runs", "android")).toBe("routines");
+  expect(destinationForPathname("/page-review", "android")).toBe("pages");
+  expect(destinationForPathname("/mcp-server", "android")).toBe("integrations");
+  expect(destinationForPathname("/bot-profile", "android")).toBeNull();
+  expect(destinationForPathname("/nowhere", "android")).toBeNull();
+});
+
+it("selects no row on iOS for the places it presents as sheets", () => {
+  expect(destinationForPathname("/specialists", "ios")).toBeNull();
+  expect(destinationForPathname("/skills", "ios")).toBeNull();
+  expect(destinationForPathname("/routines", "ios")).toBe("routines");
 });

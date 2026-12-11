@@ -23,6 +23,9 @@ const host = vi.hoisted(() => ({
   sent: [] as string[],
 }));
 
+vi.mock("../layout/side-insets", () => ({
+  useSideInsets: () => ({ paddingLeft: 0, paddingRight: 0 }),
+}));
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   Image: () => null,

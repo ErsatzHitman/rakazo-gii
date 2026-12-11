@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLiveStream } from "../../lib/api/roster-signals";
 import { shape } from "../../lib/appearance/shape";
 import { computerUpdates } from "../../lib/computers/computer-updates";
+import { useSheetPadding } from "../../lib/layout/side-insets";
 import { useMobileTokens } from "../../lib/native/native";
 import { GlassSurface } from "../native/glass-surface";
 import { glassFallbackStyle } from "../native/glass-surface-style";
@@ -32,6 +33,7 @@ export function ComputerUpdateProgress() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const insets = useSafeAreaInsets();
+  const sides = useSheetPadding();
   const { isRTL } = I18nManager;
   const pathname = usePathname();
   const { updates, openId } = useSyncExternalStore(
@@ -111,8 +113,8 @@ export function ComputerUpdateProgress() {
               {
                 backgroundColor: tokens.background,
                 // Insets are physical, but the sheet's padding follows layout direction.
-                paddingStart: sheetPadding + (isRTL ? insets.right : insets.left),
-                paddingEnd: sheetPadding + (isRTL ? insets.left : insets.right),
+                paddingStart: sheetPadding + (isRTL ? sides.paddingRight : sides.paddingLeft),
+                paddingEnd: sheetPadding + (isRTL ? sides.paddingLeft : sides.paddingRight),
               },
             ]}
           >

@@ -54,6 +54,9 @@ vi.mock("expo-router", () => ({
   useFocusEffect: (effect: () => undefined | (() => void)) => useEffect(effect, [effect]),
   Stack: { Screen: () => null },
 }));
+vi.mock("../layout/side-insets", () => ({
+  useSideInsets: () => ({ paddingLeft: 0, paddingRight: 0 }),
+}));
 vi.mock("react-native", () => ({
   Appearance: { getColorScheme: () => "dark", addChangeListener: () => ({ remove() {} }) },
   Alert: { alert },

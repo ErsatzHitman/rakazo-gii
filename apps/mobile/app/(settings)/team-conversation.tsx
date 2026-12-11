@@ -33,6 +33,7 @@ import { ErrorState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { shape } from "../../lib/appearance/shape";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
+import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
@@ -48,6 +49,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const { t } = useLingui();
   const router = useRouter();
+  const sideInsets = useSideInsets();
   const tokens = useMobileTokens();
   const styles = useThemedStyles(createStyles);
   const spacesQuery = useQuery(formRead(rpcQuery("spaces/list")), queryClient);
@@ -128,6 +130,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
 
   return (
     <ScrollView
+      style={sideInsets}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
       automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}

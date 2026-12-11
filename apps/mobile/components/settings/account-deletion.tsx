@@ -26,6 +26,7 @@ import {
 import { replaceWithSignIn } from "../../lib/auth/auth-routing";
 import { forgetSignedIn } from "../../lib/auth/returning-user";
 import { continueWithSso } from "../../lib/auth/sso";
+import { useSheetPadding } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 
@@ -42,6 +43,7 @@ export function useAccountDeletion({
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
+  const sides = useSheetPadding();
   const [open, setOpen] = useState(false);
   const [security, setSecurityState] = useState<AccountSecurity | null>(null);
   const [codeSent, setCodeSent] = useState(false);
@@ -164,7 +166,17 @@ export function useAccountDeletion({
       allowSwipeDismissal={!pending}
       onRequestClose={close}
     >
-      <View style={Platform.OS === "ios" ? styles.sheet : styles.dialogOverlay}>
+      <View
+        style={
+          Platform.OS === "ios"
+            ? styles.sheet
+            : {
+                ...styles.dialogOverlay,
+                paddingLeft: DIALOG_MARGIN + sides.paddingLeft,
+                paddingRight: DIALOG_MARGIN + sides.paddingRight,
+              }
+        }
+      >
         {Platform.OS !== "ios" ? (
           <Pressable
             accessibilityLabel={t`Cancel`}
@@ -271,6 +283,7 @@ export function useAccountDeletion({
 }
 
 const DIALOG_PADDING = 24;
+const DIALOG_MARGIN = 24;
 
 function createStyles() {
   const tokens = mobileTokens();
@@ -286,11 +299,14 @@ function createStyles() {
     dialogOverlay: {
       flex: 1,
       justifyContent: "center",
-      padding: 24,
+      padding: DIALOG_MARGIN,
       backgroundColor: tokens.overlay,
     },
     dialogScroll: {
       ...shape.dialog,
+      alignSelf: "center",
+      width: "100%",
+      maxWidth: 420,
       flexGrow: 0,
       flexShrink: 1,
       maxHeight: "100%",

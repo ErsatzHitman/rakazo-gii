@@ -1,16 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import type { PressableProps } from "react-native";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
+import { usePaneWidth } from "../../lib/layout/pane-layout";
 import { fitImageSize } from "../../lib/messages/inline-image";
 import { useImagePreview } from "./use-image-preview";
 
@@ -40,8 +33,8 @@ export function InlineImageAttachment({
 }) {
   const { t } = useLingui();
   const tokens = mobileTokens();
-  const { width: windowWidth } = useWindowDimensions();
-  const maxWidth = Math.min(Math.round(windowWidth * 0.68), 400);
+  const paneWidth = usePaneWidth();
+  const maxWidth = Math.min(Math.round(paneWidth * 0.68), 400);
   const { preview: state } = useImagePreview(threadTarget, artifactId, mimeType);
 
   const canOpen = state.status !== "loading";

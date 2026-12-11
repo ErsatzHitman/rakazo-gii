@@ -20,7 +20,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useFocusEffect, useIsFocused, useRouter } from "expo-router";
 import { useHeaderHeight } from "expo-router/react-navigation";
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
-import { Alert, I18nManager, Platform, Text, useWindowDimensions, View } from "react-native";
+import { Alert, I18nManager, Platform, Text, View } from "react-native";
 import { KeyboardAvoidingView, useKeyboardContext } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -35,6 +35,7 @@ import { useComposerModel } from "../../lib/composer/composer-model";
 import { useUiLocale } from "../../lib/i18n/i18n";
 import { readableGutters } from "../../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../../lib/layout/content-bottom-inset";
+import { usePaneWidth } from "../../lib/layout/pane-layout";
 import { useThemedStyles } from "../../lib/native/native";
 import { NewestPageCards } from "../../lib/pages/page-card";
 import { useChatOnScreen } from "../../lib/pages/page-card-detail";
@@ -125,14 +126,14 @@ export function Thread({
   const focused = useIsFocused();
   const foreground = useAppForeground();
   const router = useRouter();
-  const windowWidth = useWindowDimensions().width;
+  const paneWidth = usePaneWidth();
   const nativeHeaderHeight = useHeaderHeight();
   const headerHeight = threadHeaderFloats() ? nativeHeaderHeight : 0;
   const headerClearance = threadHeaderClearance(headerHeight);
   const insets = useSafeAreaInsets();
   // An unfolded or tablet window keeps messages and the composer in a centred reading column.
-  const columnInsets = readableGutters(windowWidth, insets);
-  const columnWidth = windowWidth - columnInsets.left - columnInsets.right;
+  const columnInsets = readableGutters(paneWidth, insets);
+  const columnWidth = paneWidth - columnInsets.left - columnInsets.right;
   const columnPadding = useMemo(
     () => threadColumnPadding(columnInsets, I18nManager.isRTL),
     [columnInsets.left, columnInsets.right],
