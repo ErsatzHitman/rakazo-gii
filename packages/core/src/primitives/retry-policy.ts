@@ -28,6 +28,7 @@ export function parseRetryAfter(
   const trimmed = value?.trim();
   if (!trimmed) return undefined;
   const ms = /^\d+$/.test(trimmed) ? Number(trimmed) * 1000 : Date.parse(trimmed) - now;
+  if (ms === Number.POSITIVE_INFINITY) return MAX_RETRY_AFTER_MS;
   return Number.isFinite(ms) ? Math.min(Math.max(ms, 0), MAX_RETRY_AFTER_MS) : undefined;
 }
 

@@ -46,6 +46,10 @@ describe("retry policy", () => {
     expect(parseRetryAfter(null, now)).toBeUndefined();
   });
 
+  it("caps a Retry-After with so many digits that it overflows", () => {
+    expect(parseRetryAfter("9".repeat(400))).toBe(MAX_RETRY_AFTER_MS);
+  });
+
   it("waits at least the caller's backoff and at most the cap when the server asks", () => {
     const random = () => 0;
     expect(retryDelayMs({ status: 429, retryAfterMs: 10_000 }, 250, random)).toBe(10_000);
