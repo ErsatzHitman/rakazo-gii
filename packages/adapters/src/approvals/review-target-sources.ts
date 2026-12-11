@@ -1,3 +1,4 @@
+import { domainToUnicode } from "node:url";
 import { BACKGROUND_HELPER_TRIGGER, HELPER_RESULT_TRIGGER } from "@rakazo/core";
 import { sitesInText, urlSite } from "@rakazo/core/egress";
 
@@ -109,7 +110,9 @@ export function outsideOnlyTargets(
   return targets
     .filter(
       ({ value, site }) =>
-        containsWhole(sources.outsideText, value) &&
+        // A URL's host is punycode, while outside content writes an internationalized host in Unicode.
+        (containsWhole(sources.outsideText, value) ||
+          (site !== undefined && containsWhole(sources.outsideText, domainToUnicode(value)))) &&
         !containsWhole(owner, value) &&
         !(site && ownerSites.has(site)),
     )
