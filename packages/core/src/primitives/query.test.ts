@@ -70,4 +70,35 @@ describe("saves", () => {
     await expect(saveRefresh).resolves.toBe("second");
     await expect(eventRefresh).resolves.toBe("second");
   });
+
+  it("never fails a screen opening when a save or a newer refresh cancels its read", async () => {
+    const queryKey = key("opening-race-test");
+    const resolvers: Array<() => void> = [];
+    const answers = ["first", "after save", "third", "after refresh"];
+    const queryFn = vi.fn(
+      ({ signal }: { signal: AbortSignal }) =>
+        new Promise<string>((resolve, reject) => {
+          const answer = answers.shift() ?? "later";
+          signal.addEventListener("abort", () => reject(signal.reason));
+          resolvers.push(() => resolve(answer));
+        }),
+    );
+    const read = { queryKey, queryFn };
+
+    const openedBeforeSave = fetchFresh(client, read, { reuse: true });
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(1));
+    await writeSaved(client, queryKey, () => "saved");
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(2));
+    resolvers[1]?.();
+    await expect(openedBeforeSave).resolves.toBe("after save");
+
+    client.clear();
+    const openedBeforeRefresh = fetchFresh(client, read, { reuse: true });
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(3));
+    const refresh = fetchFresh(client, read);
+    await vi.waitFor(() => expect(queryFn).toHaveBeenCalledTimes(4));
+    resolvers[3]?.();
+    await expect(openedBeforeRefresh).resolves.toBe("after refresh");
+    await expect(refresh).resolves.toBe("after refresh");
+  });
 });

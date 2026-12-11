@@ -27,9 +27,20 @@ export async function fetchFresh<T, E>(
   options: { queryKey: DataTag<QueryKey, T, E>; queryFn: QueryFunction<T> },
   { reuse = false } = {},
 ): Promise<T> {
-  if (reuse) return client.fetchQuery({ ...options, staleTime: 0 });
-  // Claimed before cancelling, so a refresh this one cancels can wait for its final answer.
   const key = hashKey(options.queryKey);
+  if (reuse) {
+    for (;;) {
+      try {
+        return await client.fetchQuery({ ...options, staleTime: 0 });
+      } catch (error) {
+        if (!isCancelledError(error)) throw error;
+        // A save or a newer refresh cancelled this read: take the newer answer, or read again.
+        const newer = freshAnswers.get(key);
+        if (newer) return newer as Promise<T>;
+      }
+    }
+  }
+  // Claimed before cancelling, so a refresh this one cancels can wait for its final answer.
   let settle!: (answer: Promise<T>) => void;
   const answer = new Promise<T>((resolve) => {
     settle = resolve;
