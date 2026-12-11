@@ -23,6 +23,9 @@ describe("loadEnv", () => {
       ).toBe(count);
     }
   });
+  it("listens on 3100 when API_PORT is blank", () => {
+    expect(loadEnv({ ...base, API_PORT: "" }).port).toBe(3100);
+  });
   it.each(["0", "1e2", "101"])("rejects invalid attachment count %s", (value) => {
     expect(() => loadEnv({ ...base, MAX_ATTACHMENTS_PER_MESSAGE: value })).toThrow(
       "MAX_ATTACHMENTS_PER_MESSAGE",
