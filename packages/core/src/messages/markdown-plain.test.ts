@@ -264,6 +264,12 @@ describe("plainTextFromMarkdown", () => {
     expect(plainTextFromMarkdown(`${noise} keep \`*x*\``)).toBe(`${noise} keep *x*`);
   });
 
+  it("keeps a private-use character inside code unchanged", () => {
+    expect(plainTextFromMarkdown("a `\uE000` b")).toBe("a \uE000 b");
+    expect(plainTextFromMarkdown("```\n\uE000\n```")).toBe("\uE000");
+    expect(plainTextFromMarkdown("<https://x.y/\uE000>")).toBe("https://x.y/\uE000");
+  });
+
   it("keeps backslash-escaped punctuation as literal text", () => {
     expect(plainTextFromMarkdown("Use \\*literal\\*")).toBe("Use *literal*");
   });
