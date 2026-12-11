@@ -35,9 +35,7 @@ function linkUrl(text: string, start: number, end: number): string | null {
     beforeOpener !== "\\" &&
     url.at(-3) !== "\\" &&
     !(beforeOpener === "`" && text[end] === "`");
-  if (!hasBoldWrapper) return url;
-
-  const unwrapped = url.slice(0, -2);
+  const unwrapped = hasBoldWrapper ? url.slice(0, -2) : url;
   return /^https?:\/\/$/i.test(unwrapped) ? null : unwrapped;
 }
 
