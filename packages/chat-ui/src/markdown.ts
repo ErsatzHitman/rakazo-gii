@@ -118,7 +118,8 @@ function linkFirstName(
   trees: MentionTrees,
   parser: MentionParser,
 ): string | undefined {
-  const pattern = new RegExp(`(^|[^\\p{L}\\p{N}_])${escapeRegExp(name)}(?![\\p{L}\\p{N}_])`, "u");
+  // "!" is excluded from the prefix: "![name](url)" would parse as an image, not a link.
+  const pattern = new RegExp(`(^|[^\\p{L}\\p{N}_!])${escapeRegExp(name)}(?![\\p{L}\\p{N}_])`, "u");
   if (!pattern.test(text)) return undefined;
   let placed = false;
   const result = rewriteProse(
