@@ -1,4 +1,5 @@
 /// <reference path="./sucrase-parser.d.ts" />
+import { compileFunction } from "node:vm";
 import type { PageAbility } from "@rakazo/contracts";
 import { PAGE_ABILITIES, PAGE_SOURCE_MAX_BYTES, pageSourceBytes } from "@rakazo/contracts";
 // Sucrase's own parser, pinned with it, so the check reads the same tokens the compiler does.
@@ -241,6 +242,8 @@ export function checkPageSource(source: string): PageSourceCheck {
     return { ok: false, errors: [syntaxErrorText(error)] };
   }
   const code = pageViewerCode(source, compiled);
+  const unparsable = viewerSyntaxError(code);
+  if (unparsable) return { ok: false, errors: [unparsable] };
   const abilities = abilitiesIn(tokens, source);
   return warnings.length
     ? { ok: true, code, abilities, warnings: warnings.slice(0, MAX_REPORTED_ERRORS) }
@@ -248,6 +251,21 @@ export function checkPageSource(source: string): PageSourceCheck {
 }
 
 type Tokens = ReturnType<typeof parse>["tokens"];
+
+/**
+ * Sucrase accepts some code V8 rejects, such as `const x` or a top-level `await`. The viewer wraps
+ * the code in a function, so compile it as a function body, without running it.
+ */
+function viewerSyntaxError(code: string): string | undefined {
+  try {
+    compileFunction(code, [], { filename: "page.jsx" });
+    return undefined;
+  } catch (error) {
+    const line = /^page\.jsx:(\d+)/.exec((error as Error).stack ?? "")?.[1];
+    const message = (error as Error).message;
+    return line ? `line ${line}: ${message}` : message;
+  }
+}
 
 /** An identifier as JavaScript reads it: `ask\u0042ot` names askBot. */
 function identifierName(text: string): string {

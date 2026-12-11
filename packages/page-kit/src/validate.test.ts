@@ -188,6 +188,12 @@ describe("checkPageSource", () => {
     expect(result.ok ? [] : result.errors.join("\n")).toContain(expected);
   });
 
+  it("rejects code the viewer cannot parse, with the line V8 reports", () => {
+    const result = checkPageSource(page("const App = () => <Text />;\nconst x"));
+    expect(result.ok).toBe(false);
+    expect(result.ok ? [] : result.errors.join("\n")).toMatch(/^line 2: /);
+  });
+
   it("accepts a default export written as an export list, as bundlers emit it", () => {
     expect(
       checkPageSource("const App = () => <Text />;\nexport {\n  App as default\n};\n"),
