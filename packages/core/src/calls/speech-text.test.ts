@@ -442,6 +442,9 @@ describe("spokenDecision", () => {
     "ok stop",
     "yeah nah",
     "sí, mejor no",
+    "okay, not now",
+    "ok, hold on",
+    "sí, espera",
   ])("does not pick a side when %j says both yes and no", (text) =>
     expect(spokenDecision(text)).toBeNull(),
   );
