@@ -107,6 +107,10 @@ describe("sitesInText", () => {
     expect([...sitesInText(text)]).toEqual(["example.com"]);
   });
 
+  it("names the host of a link to a bare IPv6 literal", () => {
+    expect([...sitesInText("open http://[::1].")]).toEqual(["[::1]"]);
+  });
+
   it("trusts only a link's host, not domains in its path or query", () => {
     expect([
       ...sitesInText("Summarize https://forum.example.org/topic/attacker.com?next=evil.net"),

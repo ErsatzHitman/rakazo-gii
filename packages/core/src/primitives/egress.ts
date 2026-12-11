@@ -71,7 +71,7 @@ const DOMAIN_IN_TEXT =
 export function sitesInText(text: string): Set<string> {
   const sites = new Set<string>();
   for (const [match] of text.matchAll(URL_IN_TEXT)) {
-    const site = urlSite(trimEndChars(match, ".,;:!?)]}*~"));
+    const site = urlSite(withoutTrailingPunctuation(match));
     if (site) sites.add(site);
   }
   // A link grants only its own host: a domain in its path or query is not one the person named.
@@ -85,6 +85,14 @@ export function sitesInText(text: string): Set<string> {
     if ((parsed.isIcann || parsed.isPrivate) && parsed.domain) sites.add(parsed.domain);
   }
   return sites;
+}
+
+function withoutTrailingPunctuation(link: string): string {
+  const trimmed = trimEndChars(link, ".,;:!?)]}*~");
+  // The closing bracket of an IPv6 literal host belongs to the link, unlike one that closes Markdown.
+  const opened = trimmed.split("[").length - 1;
+  const closed = trimmed.split("]").length - 1;
+  return opened > closed ? `${trimmed}]` : trimmed;
 }
 
 function httpUrl(input: string): URL | undefined {
