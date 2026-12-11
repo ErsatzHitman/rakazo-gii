@@ -186,6 +186,7 @@ describe("parseVaultCsv", () => {
     "localhost.",
     "intranet.",
     "com.",
+    ".",
   ])("reads %j as no site: a number or a one-word host is not an address", (cell) => {
     expect(vaultImportOrigin(cell)).toBeUndefined();
   });
@@ -196,6 +197,7 @@ describe("parseVaultCsv", () => {
     ["192.168.1.1", "https://192.168.1.1"],
     ["192.168.1.1:8443/admin", "https://192.168.1.1:8443"],
     ["example.com.", "https://example.com"],
+    ["example.com..", "https://example.com"],
     ["www.example.com/login", "https://www.example.com"],
   ])("still reads %j as a site", (cell, origin) => {
     expect(vaultImportOrigin(cell)).toBe(origin);
