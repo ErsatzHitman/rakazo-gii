@@ -358,10 +358,15 @@ const YES_WORDS =
   "yes|yeah|yep|yup|ok|okay|sure|do it|go ahead|approve|confirmed|affirmative|sí|vale|okey|de acuerdo|adelante|hazlo|confirmo|aprobado";
 const NO_WORDS =
   "no|nope|nah|cancel|stop|don't|do not|reject|deny|negative|cancela|cancelar|cancélalo|rechaza|rechazado|mejor no|detente";
+// Words that take back a yes without being a no of their own ("okay, not now").
+const NEGATION_WORDS = "not|never|won't|can't|cannot|wait|hold on|later|nunca|espera";
 const WORD_END = "(?![\\p{L}\\p{N}])";
 const YES = new RegExp(`^¡?(${YES_WORDS})${WORD_END}`, "iu");
 const NO = new RegExp(`^¡?(${NO_WORDS})${WORD_END}`, "iu");
-const NO_ANYWHERE = new RegExp(`(?<![\\p{L}\\p{N}])(${NO_WORDS})${WORD_END}`, "iu");
+const NO_ANYWHERE = new RegExp(
+  `(?<![\\p{L}\\p{N}])(${NO_WORDS}|${NEGATION_WORDS})${WORD_END}`,
+  "iu",
+);
 
 /** Consent must never be inferred from a sentence that merely contained "sure". */
 export function spokenDecision(transcript: string): "yes" | "no" | null {
