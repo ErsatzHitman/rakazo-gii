@@ -510,10 +510,19 @@ function LayoutContent() {
                     </Stack>
                     <ScrollView
                       keyboardShouldPersistTaps="handled"
-                      style={{ flexGrow: 0, flexShrink: 1, maxHeight: "50%" }}
+                      // The dock sits outside the screens, over the bare window: paint it as a page.
+                      style={{
+                        flexGrow: 0,
+                        flexShrink: 1,
+                        maxHeight: "50%",
+                        backgroundColor: String(native.page),
+                      }}
                     >
                       <CallCard />
-                      <VoicePlayerBar style={{ marginTop: 8, marginBottom: insets.bottom + 8 }} />
+                      {/* On a call, the call card holds Stop for the reply being said. */}
+                      {call ? null : (
+                        <VoicePlayerBar style={{ marginTop: 8, marginBottom: insets.bottom + 8 }} />
+                      )}
                     </ScrollView>
                   </KeyboardAvoidingView>
                 </DrawerHost>

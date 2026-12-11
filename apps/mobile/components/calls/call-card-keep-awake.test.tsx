@@ -7,7 +7,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rpc } from "../../lib/api/api";
 import type { CallDeps } from "../../lib/calls/call-session";
-import { endCall, startCall, toggleTranscript, useCallActive } from "../../lib/calls/call-session";
+import { endCall, startCall, toggleMute, useCallActive } from "../../lib/calls/call-session";
 import { hapticImpact } from "../../lib/native/haptics";
 import { CallCard } from "./CallCard";
 
@@ -209,7 +209,7 @@ describe("CallCard background lifetime", () => {
     });
     expect(render).toHaveBeenLastCalledWith(true);
     render.mockClear();
-    act(() => toggleTranscript());
+    act(() => toggleMute());
     expect(render).not.toHaveBeenCalled();
     act(() => endCall());
     expect(render).toHaveBeenCalledExactlyOnceWith(false);

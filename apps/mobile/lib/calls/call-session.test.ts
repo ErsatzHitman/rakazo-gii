@@ -56,6 +56,7 @@ import {
   setCallProviderTranscribe,
   startCall,
   stopLiveWork,
+  stopReply,
   subscribe,
   toggleMute,
 } from "./call-session";
@@ -929,6 +930,19 @@ describe("mobile call session", () => {
     fake.speeches[0]?.resolve();
     await waitForListening();
     expect(fake.recordings).toHaveLength(2);
+  });
+
+  it("lets the caller cut the reply off with Stop, then listens", async () => {
+    const fake = fakes();
+    startCall({ botId: "bot-1", botName: "Ada" }, fake.deps);
+    await flush();
+    fake.say("status please");
+    await flush();
+    fake.replyWith("message-1", "It is green.");
+    expect(getSnapshot()?.phase).toBe("speaking");
+    stopReply();
+    expect(fake.stopSpeaking).toHaveBeenCalledOnce();
+    await waitForListening();
   });
 
   it("plays the opening cue, speaks the greeting, then listens", async () => {

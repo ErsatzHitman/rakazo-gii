@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { deferred } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
 import { act, createElement, useEffect } from "react";
 import type { Root } from "react-dom/client";
@@ -269,5 +270,22 @@ describe("CallCard live conversation", () => {
     expect(container.querySelector("[data-orb]")).toBeNull();
     expect(label("Stop")).toBeNull();
     expect(label("Settings")).not.toBeNull();
+  });
+
+  it("shows Stop in the Settings slot while a turn-based call speaks, and it cuts the reply", async () => {
+    const speech = deferred<undefined>();
+    const stopSpeaking = vi.fn(() => speech.resolve(undefined));
+    act(() => root.render(<CallCard />));
+    await act(async () => {
+      startCall(
+        { botId: "bot-1", botName: "Ada", greeting: "Hello, Ada here." },
+        { ...deps, speak: () => speech.promise, stopSpeaking },
+      );
+    });
+    expect(label("Settings")).toBeNull();
+    await act(async () => (label("Stop") as HTMLButtonElement).click());
+    expect(stopSpeaking).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(label("Settings")).not.toBeNull());
+    expect(label("Stop")).toBeNull();
   });
 });

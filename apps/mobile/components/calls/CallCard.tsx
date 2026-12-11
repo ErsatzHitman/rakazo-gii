@@ -18,13 +18,12 @@ import type { CallPhase } from "../../lib/calls/call-session";
 import {
   hangUp,
   stopLiveWork,
+  stopReply,
   toggleMute,
-  toggleTranscript,
   useCallSession,
 } from "../../lib/calls/call-session";
 import { useMobileTokens } from "../../lib/native/native";
 import { accountRpcQuery, queryClient } from "../../lib/query/query";
-import { getVoicePlaybackState, subscribeVoicePlayback } from "../../lib/voice/voice";
 import { BotAvatar } from "../bots/bot-avatar";
 import { GlassIconButton } from "../native/glass-icon-button";
 import { GlassSurface } from "../native/glass-surface";
@@ -34,7 +33,6 @@ import type { NativeSymbol } from "../native/native-symbol";
 const LiveOrb = lazy(() => import("./orb/LiveOrb").then((module) => ({ default: module.LiveOrb })));
 
 const BARS = [9, 15, 21, 15, 9];
-const TRANSCRIPT_LINES = 4;
 const START_RETRY_MS = 3000;
 const START_ATTEMPTS = 20;
 
@@ -46,7 +44,6 @@ function KeepCallAwake() {
 
 export function CallCard() {
   const call = useCallSession();
-  const playback = useSyncExternalStore(subscribeVoicePlayback, getVoicePlaybackState);
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const insets = useSafeAreaInsets();
@@ -116,8 +113,10 @@ export function CallCard() {
   }, [call?.botId, call?.botName, call?.phase]);
 
   if (!call) return null;
-  const recentExchanges = call.exchanges.slice(-TRANSCRIPT_LINES);
   const { live } = call;
+  // Stop takes the Settings slot while there is something to stop: the bot's work on a live
+  // call, or the reply being said on a turn-based one, so the caller can talk.
+  const stoppable = live ? live.stoppable : call.phase === "speaking";
   // What is being said right now: the bot's tail while it speaks, otherwise what the caller said.
   const liveLine = live
     ? call.phase === "speaking"
@@ -127,7 +126,7 @@ export function CallCard() {
   return (
     <GlassSurface
       shape="roundedRectangle"
-      style={[styles.card, { marginBottom: playback.status === "idle" ? insets.bottom + 8 : 0 }]}
+      style={[styles.card, { marginBottom: insets.bottom + 8 }]}
       fallbackStyle={[
         styles.cardFallback,
         {
@@ -173,14 +172,14 @@ export function CallCard() {
         </View>
       </View>
       <View style={styles.actions}>
-        {live?.stoppable ? (
+        {stoppable ? (
           <RoundButton
             label={t`Stop`}
             ios="stop.fill"
             android="stop-outline"
             color={tokens.foreground}
             border={tokens.border}
-            onPress={stopLiveWork}
+            onPress={live ? stopLiveWork : stopReply}
           />
         ) : (
           <RoundButton
@@ -192,15 +191,6 @@ export function CallCard() {
             onPress={() => router.push("/voice")}
           />
         )}
-        <RoundButton
-          label={t`Transcript`}
-          ios="captions.bubble"
-          android="chatbox-outline"
-          selected={call.transcriptOpen}
-          color={tokens.foreground}
-          border={tokens.border}
-          onPress={toggleTranscript}
-        />
         <RoundButton
           label={call.muted ? t`Unmute` : t`Mute`}
           ios={call.muted ? "mic.slash" : "mic"}
@@ -220,28 +210,7 @@ export function CallCard() {
           onPress={hangUp}
         />
       </View>
-      {call.transcriptOpen ? (
-        <View style={[styles.transcript, { borderTopColor: tokens.border }]}>
-          {Array.from({ length: TRANSCRIPT_LINES }, (_, index) => {
-            const exchange = recentExchanges[index];
-            return (
-              <Text
-                key={`transcript-${index + 1}`}
-                numberOfLines={1}
-                style={[
-                  styles.line,
-                  { color: exchange?.role === "bot" ? tokens.foreground : tokens.mutedForeground },
-                ]}
-              >
-                {exchange?.text || " "}
-              </Text>
-            );
-          })}
-          <Text numberOfLines={1} style={[styles.line, { color: tokens.mutedForeground }]}>
-            {call.caption || call.heard || " "}
-          </Text>
-        </View>
-      ) : liveLine?.text ? (
+      {liveLine?.text ? (
         <Text
           numberOfLines={2}
           style={[
@@ -378,6 +347,5 @@ const styles = StyleSheet.create({
   initialText: { fontSize: 13, fontWeight: "600" },
   actions: { flexDirection: "row", justifyContent: "center", gap: 12, marginTop: 12 },
   buttonFallback: { borderWidth: StyleSheet.hairlineWidth },
-  transcript: { marginTop: 12, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, gap: 5 },
   line: { ...typeScale.secondary, writingDirection: "auto" },
 });

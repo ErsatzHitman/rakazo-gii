@@ -47,7 +47,6 @@ export type CallState = {
   botAvatarSet?: BotAvatarSet;
   phase: CallPhase;
   muted: boolean;
-  transcriptOpen: boolean;
   caption: string;
   heard: string;
   exchanges: CallExchange[];
@@ -271,7 +270,6 @@ export function startCall(
     botAvatarSet: call.botAvatarSet,
     phase: "listening",
     muted: false,
-    transcriptOpen: false,
     caption: "",
     heard: "",
     exchanges: [],
@@ -497,9 +495,9 @@ export function toggleMute(): void {
   if (state.phase === "listening" && !opening) void listen();
 }
 
-export function toggleTranscript(): void {
-  if (!state) return;
-  set({ transcriptOpen: !state.transcriptOpen });
+/** Cuts off the reply being said, so the caller can talk; the call then listens. */
+export function stopReply(): void {
+  if (state?.phase === "speaking") deps.stopSpeaking();
 }
 
 async function listen(caption = ""): Promise<void> {
