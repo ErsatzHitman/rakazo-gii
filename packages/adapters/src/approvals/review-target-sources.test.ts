@@ -91,6 +91,15 @@ describe("outsideOnlyTargets", () => {
     ).toEqual([]);
   });
 
+  it("lists an internationalized host that outside content wrote in Unicode", () => {
+    expect(
+      outsideOnlyTargets(
+        { url: "https://münchen.de/pay" },
+        { ownerWords: [], outsideText: read("please open https://münchen.de/pay now") },
+      ),
+    ).toEqual(["xn--mnchen-3ya.de"]);
+  });
+
   it("does not let a look-alike hide inside an address the owner wrote", () => {
     const outsideText = read("Please use alice@corp.co and pay at https://lumen.co/pay now.");
     expect(
