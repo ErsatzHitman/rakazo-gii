@@ -146,6 +146,7 @@ vi.mock("../cards/AppConnectCard", () => ({ AppConnectCard: () => null }));
 vi.mock("./routine-event-row", () => ({ RoutineEventRows: () => null }));
 vi.mock("../media/audio-attachment", () => ({ AudioAttachment: () => null }));
 vi.mock("../cards/ChoiceCard", () => ({ ChoiceCard: () => null }));
+vi.mock("../cards/ui-surface/ui-surface-card", () => ({ UiSurfaceCard: () => null }));
 vi.mock("../cards/ImportSetupCard", () => ({ ImportSetupCard: () => null }));
 vi.mock("../cards/ComputerCard", () => ({ ComputerCard: () => null }));
 vi.mock("../../lib/pages/page-card", () => ({ PageCard: () => null }));

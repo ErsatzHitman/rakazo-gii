@@ -464,6 +464,8 @@ export function userTurnInstructions(parts: {
   offeredFleetTools?: readonly string[];
   /** The run can set its own follow-ups (see followUpsOffered). */
   followUpsOffered?: boolean;
+  /** A person is in the chat to use an interface the run shows (see offersInteractiveUi). */
+  interactiveUiOffered?: boolean;
   /** Whether this turn may start a background helper (only in the bot's own app chat). */
   backgroundHelpersAllowed?: boolean;
   /** The helpers are those a scheduled run starts: read-only, with the report as a follow-up. */
@@ -553,6 +555,13 @@ export function userTurnInstructions(parts: {
       "save_page",
       'For a dashboard, report, tracker or comparison, build a page with save_page (call it with {"help": true} first for the kit guide). To change a page, pass its pageId with edits or new source instead of making a new page. {"list": true} lists your pages with their pageIds. In your reply, mention the page by its title; never paste its source.',
     ),
+    parts.interactiveUiOffered
+      ? offeredBuiltinClause(
+          parts.disabledBuiltinTools,
+          "show_ui",
+          'To collect several inputs, or let the user adjust a calculation or compare options, show an interface with show_ui (call it with {"help": true} first for the guide). Its submit arrives as their next message; change a surface with its messageId rather than adding another.',
+        )
+      : undefined,
     parts.chatDrawsDiagrams ? MERMAID_DIAGRAM_INSTRUCTION : undefined,
     offeredBuiltinClause(
       parts.disabledBuiltinTools,

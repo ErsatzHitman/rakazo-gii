@@ -166,6 +166,25 @@ export function offersAgentConnectionTools(options: {
   );
 }
 
+/**
+ * Whether someone is in the app chat to tap an interface the bot shows: a turn the owner started
+ * in the app. A routine, webhook, bot, helper or hand-off run, a chat-app channel and a live
+ * voice call have nobody to use one.
+ */
+export function offersInteractiveUi(options: {
+  trigger: string;
+  followUpFromUser?: boolean;
+  messagingChannelRun: boolean;
+  voiceCall?: boolean;
+}): boolean {
+  return (
+    !options.messagingChannelRun &&
+    !options.voiceCall &&
+    (options.trigger === "user" ||
+      (options.trigger === "follow_up" && Boolean(options.followUpFromUser)))
+  );
+}
+
 export function selectBuiltinToolsForRun(options: {
   ticketBoardEnabled?: boolean;
   phoneCallsEnabled?: boolean;
@@ -275,6 +294,7 @@ export function selectBuiltinToolsForRun(options: {
         (tool.name !== "board_tickets" && !tool.name.startsWith("ticket_"))) &&
       (!isBackgroundRunTrigger(options.trigger) || !BACKGROUND_DROPPED_TOOL_NAMES.has(tool.name)) &&
       (options.voiceCall || tool.name !== "end_call") &&
+      (tool.name !== "show_ui" || offersInteractiveUi(options)) &&
       (emailMailbox || !EMAIL_INBOX_TOOL_NAMES.has(tool.name)) &&
       ((emailMailbox && options.emailSend) || tool.name !== "send_email") &&
       (emailClaimOffered || tool.name !== "claim_email_address") &&

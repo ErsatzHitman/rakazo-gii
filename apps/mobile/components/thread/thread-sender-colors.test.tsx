@@ -62,6 +62,7 @@ vi.mock("./routine-event-row", () => ({ RoutineEventRows: () => null }));
 vi.mock("../media/audio-attachment", () => ({ AudioAttachment: () => null }));
 vi.mock("../bots/bot-avatar", () => ({ BotAvatar: () => null }));
 vi.mock("../cards/ChoiceCard", () => ({ ChoiceCard: () => null }));
+vi.mock("../cards/ui-surface/ui-surface-card", () => ({ UiSurfaceCard: () => null }));
 vi.mock("../cards/ImportSetupCard", () => ({ ImportSetupCard: () => null }));
 vi.mock("../media/inline-image-attachment", () => ({ InlineImageAttachment: () => null }));
 vi.mock("../cards/change-undo", () => ({

@@ -62,7 +62,10 @@ function replyContext(source: ReplyMessage, threadId: string): string | undefine
 }
 
 export function messageToAgentHistoryText(message: ReplyMessage): string {
-  return [replyContext(message, message.threadId), blocksToAgentHistoryText(messageBlocks(message))]
+  return [
+    replyContext(message, message.threadId),
+    blocksToAgentHistoryText(messageBlocks(message), message.id),
+  ]
     .filter(Boolean)
     .join("\n\n");
 }
@@ -73,6 +76,7 @@ export function messageToAgentHistorySegments(
 ): AgentHistorySegment[] | undefined {
   const segments = blocksToAgentHistorySegments(
     withToolHistory(messageBlocks(message), parsedToolHistory(message.toolHistory)),
+    message.id,
   );
   if (!segments.some((segment) => "steps" in segment)) return undefined;
   const context = replyContext(message, message.threadId);

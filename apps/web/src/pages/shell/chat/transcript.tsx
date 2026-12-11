@@ -748,7 +748,8 @@ export const Transcript = memo(function Transcript({
                                 (block) =>
                                   block.kind === "ask" ||
                                   block.kind === "mcp_approval" ||
-                                  block.kind === "tool_question",
+                                  block.kind === "tool_question" ||
+                                  block.kind === "ui",
                               )
                             ? "relative w-full min-w-0 max-w-[min(calc(100%_-_8rem),36rem)] [@media(hover:none)]:max-w-xl"
                             : `relative ${

@@ -122,6 +122,24 @@ describe("reply context", () => {
     ).toBe("❤️");
   });
 
+  it("names the message an interface was shown in, so a later turn can update it", () => {
+    const text = messageToAgentHistoryText({
+      id: "message-ui",
+      threadId: "thread-1",
+      role: "bot",
+      blocks: [
+        {
+          kind: "ui",
+          surface: {
+            root: "t",
+            components: [{ id: "t", type: "Text", text: "Hi" }],
+          },
+        },
+      ],
+    });
+    expect(text).toBe("[interactive UI] (messageId message-ui)");
+  });
+
   it("supplies the current reaction once with its target, without a bare emoji task", async () => {
     const { prisma, findFirst } = harness(target);
     findFirst.mockResolvedValueOnce({

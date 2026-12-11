@@ -59,6 +59,7 @@ import { OutgoingDraftCard } from "../cards/OutgoingDraftCard";
 import { RoutineApprovalDetail } from "../cards/routine-approval-detail";
 import { StaleAskLine } from "../cards/stale-ask-line";
 import { ToolQuestionCard } from "../cards/ToolQuestionCard";
+import { UiSurfaceCard } from "../cards/ui-surface/ui-surface-card";
 import { AttachmentFile } from "../media/attachment-file";
 import { AudioAttachment } from "../media/audio-attachment";
 import { ImageAttachmentDeck } from "../media/image-attachment-deck";
@@ -162,7 +163,8 @@ function isOwnCardBlock(block: MessageBlock): boolean {
     block.kind === "chart" ||
     block.kind === "app" ||
     block.kind === "feedback_receipt" ||
-    block.kind === "tool_question"
+    block.kind === "tool_question" ||
+    block.kind === "ui"
   );
 }
 
@@ -216,6 +218,15 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
           messageId={message.id}
           target={props.groupId ? { groupId: props.groupId } : { botId: props.botId }}
           canAnswer={props.canAnswer}
+        />
+      );
+    if (first.kind === "ui")
+      return (
+        <UiSurfaceCard
+          key={`ui-${index}`}
+          block={first}
+          messageId={message.id}
+          target={props.groupId ? { groupId: props.groupId } : { botId: props.botId }}
         />
       );
     if (first.kind === "app")

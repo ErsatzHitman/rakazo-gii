@@ -148,6 +148,40 @@ describe("selectBuiltinToolsForRun", () => {
     expect(shellFor(false, true)).toContain("call browser_snapshot,");
     expect(shellFor(false, false)).not.toContain("open a display");
   });
+
+  describe("show_ui", () => {
+    const offered = (options: {
+      trigger: string;
+      messagingChannelRun?: boolean;
+      voiceCall?: boolean;
+      followUpFromUser?: boolean;
+    }) =>
+      selectBuiltinToolsForRun({
+        graphicalToolsAllowed: false,
+        groupId: null,
+        semanticMemoryEnabled: false,
+        messagingChannelRun: false,
+        ...options,
+      }).some((tool) => tool.name === "show_ui");
+
+    it("is offered where the owner is in the app chat", () => {
+      expect(offered({ trigger: "user" })).toBe(true);
+      expect(offered({ trigger: "follow_up", followUpFromUser: true })).toBe(true);
+    });
+
+    it.each([
+      ["a routine", { trigger: "routine" }],
+      ["a webhook", { trigger: "webhook" }],
+      ["a background helper", { trigger: "helper" }],
+      ["another bot's message", { trigger: "bot_message" }],
+      ["a messaging channel", { trigger: "messaging" }],
+      ["a message from a chat app member", { trigger: "user", messagingChannelRun: true }],
+      ["a live voice call", { trigger: "user", voiceCall: true }],
+      ["a follow-up a bot queued", { trigger: "follow_up", followUpFromUser: false }],
+    ])("is not offered to %s", (_case, options) => {
+      expect(offered(options)).toBe(false);
+    });
+  });
 });
 
 describe("the conversation log tools", () => {

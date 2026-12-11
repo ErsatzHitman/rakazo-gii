@@ -26,6 +26,8 @@ import {
   isUniqueViolation,
   loadMessageAuthor,
   lockSpaceGroup,
+  reopenUiAction,
+  submitUiAction,
   THREAD_LOCK_TRANSACTION_OPTIONS,
   touchGroupUpdatedAt,
   withTransactionRetry,
@@ -492,6 +494,45 @@ export function threadsRoutes(ctx: RouterContext) {
         // The call waiting on this card hears it through the thread's events, wherever it runs.
         // The answer is saved: a missed signal only delays it to the waiting call's re-read.
         if (committed) await deps.events.notify(committed.threadId, committed.seq);
+        return { ok: true as const };
+      }),
+      uiAction: authed.threads.uiAction.handler(async ({ context, input }) => {
+        const target = await resolveThreadTarget(deps.prisma, context.actor, input);
+        const { seq, text, submittedAt } = await submitUiAction(deps.prisma, {
+          spaceId: context.actor.spaceId,
+          threadId: target.threadId,
+          messageId: input.messageId,
+          userId: context.actor.userId,
+          submission: input.submission,
+        });
+        if (seq !== null) await deps.events.notify(target.threadId, seq);
+        // The values go to the bot as the person's own reply to the interface.
+        try {
+          await send(
+            context.actor,
+            {
+              botId: input.botId,
+              groupId: input.groupId,
+              text,
+              replyToMessageId: input.messageId,
+              clientNonce: input.clientNonce,
+            },
+            undefined,
+            context.nativeSessionId,
+          );
+        } catch (error) {
+          // Nothing reached the bot, so the surface opens again for the person to send later.
+          if (submittedAt) {
+            const reopened = await reopenUiAction(deps.prisma, {
+              spaceId: context.actor.spaceId,
+              threadId: target.threadId,
+              messageId: input.messageId,
+              at: submittedAt,
+            });
+            if (reopened !== null) await deps.events.notify(target.threadId, reopened);
+          }
+          throw error;
+        }
         return { ok: true as const };
       }),
       markRead: authed.threads.markRead.handler(async ({ context, input }) => {

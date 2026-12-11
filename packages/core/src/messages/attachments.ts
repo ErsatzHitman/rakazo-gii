@@ -6,6 +6,7 @@ import {
   attachmentSizeLabel,
   isAllowedAttachmentMimeType,
   isAttachmentImageMimeType,
+  uiSurfaceHistoryText,
 } from "@rakazo/contracts";
 import { askOptionLetter, isQuestionAskBlock } from "../asks/ask-kind.js";
 import { sliceWellFormed } from "../primitives/utf8.js";
@@ -222,8 +223,15 @@ export function toolStepOutcomeText(step: { count: number; outcomes?: unknown })
   return counts.map(({ outcome, count }) => `${count} ${outcome}`).join(", ");
 }
 
-export function blocksToAgentHistoryText(blocks: MessageBlock[]): string {
-  return blocks.map(blockHistoryText).filter(Boolean).join("\n");
+/**
+ * `messageId` is the message these blocks belong to, when the reader can name it: it lets a later
+ * turn change an interface the bot showed by that id.
+ */
+export function blocksToAgentHistoryText(blocks: MessageBlock[], messageId?: string): string {
+  return blocks
+    .map((block) => blockHistoryText(block, messageId))
+    .filter(Boolean)
+    .join("\n");
 }
 
 /** A reply in order, with its tool steps apart from the text around them. */
@@ -233,7 +241,10 @@ export type AgentHistorySegment = { text: string } | { steps: HistoryToolStep[] 
  * The same reply as blocksToAgentHistoryText, split at its tool steps so a runtime can replay
  * them as tool calls. Text between steps is joined as blocksToAgentHistoryText joins it.
  */
-export function blocksToAgentHistorySegments(blocks: MessageBlock[]): AgentHistorySegment[] {
+export function blocksToAgentHistorySegments(
+  blocks: MessageBlock[],
+  messageId?: string,
+): AgentHistorySegment[] {
   const segments: AgentHistorySegment[] = [];
   let text: string[] = [];
   const flush = () => {
@@ -251,14 +262,14 @@ export function blocksToAgentHistorySegments(blocks: MessageBlock[]): AgentHisto
       segments.push({ steps });
       continue;
     }
-    const rendered = blockHistoryText(block);
+    const rendered = blockHistoryText(block, messageId);
     if (rendered) text.push(rendered);
   }
   flush();
   return segments;
 }
 
-function blockHistoryText(block: MessageBlock): string {
+function blockHistoryText(block: MessageBlock, messageId?: string): string {
   if (block.kind === "text") return block.text;
   if (block.kind === "feedback_receipt") return JSON.stringify({ ...block, status: "submitted" });
   // The tools a reply used, and what the bot wrote before each, are kept out of its text;
@@ -270,6 +281,10 @@ function blockHistoryText(block: MessageBlock): string {
   // The id lets a later turn, or another chat, update this page instead of making a new one.
   if (block.kind === "page") {
     return `[page: ${block.title} (pageId ${block.pageId}, version ${block.version})]`;
+  }
+  if (block.kind === "ui") {
+    const shown = uiSurfaceHistoryText(block.surface, block.submitted);
+    return messageId ? `${shown} (messageId ${messageId})` : shown;
   }
   if (block.kind === "file") {
     return `[file: ${block.name} (${block.mimeType}, ${block.size} bytes)]`;

@@ -87,3 +87,14 @@ export type NativeSegmentedControlProps<T extends string> = {
   options: readonly SegmentedOption<T>[];
   disabled?: boolean;
 };
+
+export type NativeSliderProps = {
+  value: number;
+  min: number;
+  max: number;
+  /** The distance between positions; the slider snaps to it. */
+  step: number;
+  onValueChange: (value: number) => void;
+  disabled?: boolean;
+  accessibilityLabel: string;
+};

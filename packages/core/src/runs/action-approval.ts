@@ -338,6 +338,8 @@ const OWN_STATE_RESULT_TOOLS = new Set([
   "request_secret",
   "save_memory",
   "save_page",
+  // Only confirms the surface the bot itself showed.
+  "show_ui",
   "delete_shared_memory",
   "schedule_cancel",
   "schedule_create",

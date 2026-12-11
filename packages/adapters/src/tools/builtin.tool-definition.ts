@@ -11,6 +11,7 @@ import { officeTools } from "./builtin-office.tool-definition.js";
 import { optchatTools } from "./builtin-optchat.tool-definition.js";
 import { serviceTools } from "./builtin-services.tool-definition.js";
 import { SPECIALIST_TOOL_NAMES, specialistTools } from "./builtin-specialists.tool-definition.js";
+import { uiTools } from "./builtin-ui.tool-definition.js";
 import { wakeTools } from "./builtin-wake.tool-definition.js";
 import { workTools } from "./builtin-work.tool-definition.js";
 
@@ -27,6 +28,7 @@ export const DELEGATION_TOOL_NAMES = new Set<string>([
 export const builtinAgentTools: ConnectorTool[] = [
   ...computerTools,
   ...conversationTools,
+  ...uiTools,
   meetingTranscriptTool,
   ...serviceTools,
   ...memoryTools,
