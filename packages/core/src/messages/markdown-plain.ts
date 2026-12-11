@@ -31,11 +31,14 @@ export function plainTextFromMarkdown(
     text.replace(payloadPattern, (_match, index: string) => restore(payloads[Number(index)] ?? ""));
   // A payload's text must never carry a raw mark: one could sit next to
   // digits and impersonate a token on restore (a payload could even refer to
-  // itself and recurse forever). Marks are rewritten as payload-0 tokens.
+  // itself and recurse forever). Payloads sliced from the source are already
+  // rewritten; text that went through `restore` must be escaped again.
   const stash = (payload: string): string => {
-    payloads.push(payload.replaceAll(PAYLOAD_MARK, markToken));
+    payloads.push(payload);
     return `${PAYLOAD_MARK}${payloads.length - 1}${PAYLOAD_MARK}`;
   };
+  const stashRestored = (text: string): string =>
+    stash(restore(text).replaceAll(PAYLOAD_MARK, markToken));
 
   const source = boundedPreviewSource(markdown, maxSource);
   let text = source.text.replaceAll(PAYLOAD_MARK, markToken);
@@ -53,9 +56,9 @@ export function plainTextFromMarkdown(
   // Autolinks may contain stashed escapes; flatten only those literal payloads.
   text = takeLinks(text)
     .replace(/<([A-Za-z][A-Za-z0-9+.-]{1,31}:[^<>\s]*)>/g, (_match, url: string) =>
-      stash(restore(url)),
+      stashRestored(url),
     )
-    .replace(/<([^<>\s]+@[^<>\s]+\.[^<>\s]+)>/g, (_match, email: string) => stash(restore(email)));
+    .replace(/<([^<>\s]+@[^<>\s]+\.[^<>\s]+)>/g, (_match, email: string) => stashRestored(email));
   text = stripUnderscoreEmphasis(stripHtmlTags(text));
   // Table rows keep only their cells; a separator row is pure syntax.
   // flattenTableRows also strips heading/list/quote/break markers per line so
