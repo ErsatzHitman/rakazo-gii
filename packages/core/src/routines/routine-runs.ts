@@ -13,7 +13,8 @@ export function formatCompactDuration(durationMs: number | null | undefined): st
     const seconds = Math.round(durationMs / 100) / 10;
     return `${Number.isInteger(seconds) ? seconds : seconds.toFixed(1)}s`;
   }
-  if (durationMs < 60_000) return `${Math.round(durationMs / 1000)}s`;
+  // Below 59.5s the rounded seconds stay under 60; from there the minutes form takes over.
+  if (durationMs < 59_500) return `${Math.round(durationMs / 1000)}s`;
   const totalSeconds = Math.round(durationMs / 1000);
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
