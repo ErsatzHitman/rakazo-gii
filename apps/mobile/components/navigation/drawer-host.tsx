@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import type { LayoutChangeEvent } from "react-native";
 import {
   BackHandler,
   I18nManager,
@@ -28,6 +29,7 @@ import Animated, {
 import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { PaneLayoutContext } from "../../lib/layout/pane-layout";
+import type { ShellSize } from "../../lib/layout/use-shell-layout";
 import { useShellLayout } from "../../lib/layout/use-shell-layout";
 import { useMobileTokens } from "../../lib/native/native";
 import {
@@ -55,9 +57,17 @@ export function DrawerHost({ active, children }: { active: boolean; children: Re
   const home = useSyncExternalStore(subscribeDrawer, drawerHome);
   const engaged = useSyncExternalStore(subscribeDrawer, drawerEngaged);
   const open = useSyncExternalStore(subscribeDrawer, drawerOpen);
-  const { width: windowWidth } = useWindowDimensions();
+  const reported = useWindowDimensions();
+  const [measured, setMeasured] = useState<ShellSize | null>(null);
+  const onLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setMeasured((before) =>
+      before?.width === width && before.height === height ? before : { width, height },
+    );
+  }, []);
   const rtl = I18nManager.isRTL;
-  const layout = useShellLayout(home !== null);
+  const layout = useShellLayout(home !== null, measured);
+  const windowWidth = measured?.width ?? reported.width;
   const { persistent, width, startInset } = layout.sidebar;
   const { pane, sheet } = layout;
   const available = active && home !== null && !persistent;
@@ -202,7 +212,7 @@ export function DrawerHost({ active, children }: { active: boolean; children: Re
 
   return (
     <GestureDetector gesture={pan}>
-      <View style={[styles.host, { backgroundColor: tokens.background }]}>
+      <View onLayout={onLayout} style={[styles.host, { backgroundColor: tokens.background }]}>
         <View
           accessibilityElementsHidden={shown}
           importantForAccessibility={shown ? "no-hide-descendants" : "auto"}

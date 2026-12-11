@@ -17,6 +17,9 @@ import {
 const phoneInsets = { top: 24, right: 0, bottom: 0, left: 0 };
 const mocks = vi.hoisted(() => ({
   window: { width: 411, height: 891 },
+  layout: undefined as
+    | ((event: { nativeEvent: { layout: { width: number; height: number } } }) => void)
+    | undefined,
   insets: { top: 24, right: 0, bottom: 0, left: 0 },
   regions: [] as { x: number; y: number; width: number; height: number }[],
   i18n: { isRTL: false },
@@ -39,16 +42,20 @@ vi.mock("react-native", async () => {
     children,
     style,
     pointerEvents,
+    onLayout,
   }: {
     children?: unknown;
     style?: Style;
     pointerEvents?: string;
-  }) =>
-    h(
+    onLayout?: typeof mocks.layout;
+  }) => {
+    if (onLayout) mocks.layout = onLayout;
+    return h(
       "div",
       { "data-style": JSON.stringify(flatten(style)), "data-pointer-events": pointerEvents },
       children as never,
     );
+  };
   return {
     View: view,
     Pressable: view,
@@ -147,6 +154,7 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   mocks.window.width = 411;
   mocks.window.height = 891;
+  mocks.layout = undefined;
   mocks.insets = { ...phoneInsets };
   mocks.regions = [];
   mocks.i18n.isRTL = false;
@@ -267,6 +275,15 @@ it("shows a sidebar beside the conversation on a wide window, on every route", (
   render(false);
   expect(style(sidebar()).width).toBe(300);
   expect(style(host().children[0] as Element).marginStart).toBe(300);
+});
+
+it("follows the shell's own size when the reported window lags a rotation", () => {
+  render(true);
+  act(() => mocks.layout?.({ nativeEvent: { layout: { width: 900, height: 700 } } }));
+  render(true);
+
+  expect(style(sidebar()).width).toBe(300);
+  expect(style(host().children[0] as Element)).toEqual({ flex: 1, marginStart: 300, marginEnd: 0 });
 });
 
 it("shows the sidebar fully with reduced motion", () => {
