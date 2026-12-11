@@ -60,6 +60,7 @@ const EXPECTED: Record<KnownSandboxKind, Row> = {
   fake: [true, true, false, false, DEFAULT_SCREEN, "never", false, false],
 };
 const OFFERS_HOST_COMPUTER: string[] = ["docker", "local-vm"];
+const OFFERS_SIZES: string[] = ["boat", "instabox"];
 const UNDECLARED: Row = [false, true, false, false, DEFAULT_SCREEN, "never", false, false];
 
 function capabilities([
@@ -101,6 +102,7 @@ describe("sandbox kind capabilities", () => {
     expect(sandboxKindCapabilities(kind)).toEqual({
       ...capabilities(EXPECTED[kind]),
       ...(OFFERS_HOST_COMPUTER.includes(kind) ? { offersHostComputer: true } : {}),
+      ...(OFFERS_SIZES.includes(kind) ? { sizes: ["standard", "large", "xlarge"] } : {}),
     });
   });
 

@@ -827,15 +827,9 @@ describe("personalCliAccessCheck", () => {
   afterAll(() => {
     vi.unstubAllEnvs();
   });
-  function prisma(people: number, modelCreditsEnabled = false) {
+  function prisma(people: number) {
     const count = vi.fn(async () => people);
-    return {
-      count,
-      client: {
-        user: { count },
-        deploymentSettings: { findUnique: async () => ({ modelCreditsEnabled }) },
-      } as unknown as PrismaClient,
-    };
+    return { count, client: { user: { count } } as unknown as PrismaClient };
   }
 
   it("allows a single-account server and counts only people with accounts", async () => {
@@ -875,9 +869,6 @@ describe("personalCliAccessCheck", () => {
   });
 
   it("refuses a server that sells model usage", async () => {
-    expect(await personalCliAccessCheck({ prisma: prisma(1, true).client })()).toBe(
-      PERSONAL_CLI_BILLING_REFUSAL,
-    );
     expect(await personalCliAccessCheck({ prisma: prisma(1).client, billingEnabled: true })()).toBe(
       PERSONAL_CLI_BILLING_REFUSAL,
     );
