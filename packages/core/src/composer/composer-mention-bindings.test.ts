@@ -248,6 +248,15 @@ describe("completed mention occurrence bindings", () => {
   });
 });
 
+describe("binding a picked mention", () => {
+  it("keeps a CJK-ending name apart from the CJK text after it", () => {
+    const mention: ComposerMention = { kind: "bot", id: "bot-wang", name: "王五" };
+    const query = composerMentionQuery("请@王你好", 3, 3, [mention]);
+    const picked = bindComposerMention("请@王你好", query!, mention, []);
+    expect(validateComposerMentionBindings(picked.text, picked.bindings)).toEqual(picked.bindings);
+  });
+});
+
 describe("two-step mention delete", () => {
   const caret = (at: number) => ({ start: at, end: at });
 
