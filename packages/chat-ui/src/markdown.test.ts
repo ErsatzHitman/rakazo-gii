@@ -395,6 +395,12 @@ describe("withMentions", () => {
     expect(withMentions(["- first step"], [planner])).toEqual([`${added}\n\n- first step`]);
   });
 
+  it("does not link a name right after an exclamation mark, where it would form an image", () => {
+    expect(withMentions(["Great!Planner is ready."], [planner])).toEqual([
+      `${added} Great!Planner is ready.`,
+    ]);
+  });
+
   it("leaves code, links, and longer words alone", () => {
     const text =
       "`Planner` [Planner](https://example.test) Planners\n\n```\nPlanner\n```\n\n    Planner\n\nPlanner is ready.";
