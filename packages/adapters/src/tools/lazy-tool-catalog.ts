@@ -414,9 +414,10 @@ export function coerceToolArgs(
   const types = schemaTypes(schema);
   if (typeof value === "number" || typeof value === "boolean") {
     const exact = typeof value === "boolean" || printsExactly(value);
-    return exact && types.includes("string") && !types.includes(typeof value)
-      ? String(value)
-      : value;
+    const satisfied =
+      types.includes(typeof value) ||
+      (typeof value === "number" && Number.isInteger(value) && types.includes("integer"));
+    return exact && types.includes("string") && !satisfied ? String(value) : value;
   }
   if (typeof value === "string") {
     if (types.includes("string")) return value;
