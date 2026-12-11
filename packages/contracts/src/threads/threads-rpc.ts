@@ -2,6 +2,7 @@ import { eventIterator, oc } from "@orpc/contract";
 import * as z from "zod";
 import { IncomingBotCallSchema } from "../bots/bot.js";
 import { LOGIN_FIELD_LIMIT, LoginFieldInput } from "../bots/bot-secrets.js";
+import { UiSubmissionSchema } from "../generative-ui/ui-surface-schema.js";
 import { Id } from "../ids.js";
 import {
   TOOL_QUESTION_FIELDS_MAX,
@@ -216,6 +217,19 @@ export const threadsRpc = {
             .record(z.string().max(64), ToolQuestionValueSchema)
             .refine((values) => Object.keys(values).length <= TOOL_QUESTION_FIELDS_MAX)
             .optional(),
+        }),
+      )
+      .output(z.object({ ok: z.literal(true) })),
+    /**
+     * Runs a `submit` action on a bot's interface in this chat: the server checks the values
+     * against the stored surface, then sends them as the person's next message.
+     */
+    uiAction: oc
+      .input(
+        threadTarget.safeExtend({
+          messageId: Id,
+          submission: UiSubmissionSchema,
+          clientNonce: z.string().min(1).max(200),
         }),
       )
       .output(z.object({ ok: z.literal(true) })),

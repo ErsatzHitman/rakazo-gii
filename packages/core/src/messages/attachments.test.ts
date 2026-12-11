@@ -32,6 +32,24 @@ describe("attachment helpers", () => {
     expect(blocksToAgentHistorySegments([receipt])).toEqual([{ text }]);
   });
 
+  it("describes a shown interface, with the message id a later turn updates it by", () => {
+    const block: MessageBlock = {
+      kind: "ui",
+      surface: {
+        title: "Trip planner",
+        root: "go",
+        components: [{ id: "go", type: "Button", label: "Book", action: "book" }],
+        actions: { book: { type: "submit" } },
+      },
+    };
+    expect(blocksToAgentHistoryText([block])).toBe(
+      '[interactive UI "Trip planner"; actions: Book]',
+    );
+    expect(blocksToAgentHistoryText([block], "m-1")).toBe(
+      '[interactive UI "Trip planner"; actions: Book] (messageId m-1)',
+    );
+  });
+
   it.each([
     ["xls", "application/vnd.ms-excel"],
     ["xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"],

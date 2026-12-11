@@ -190,6 +190,8 @@ function replyBlockText(block: MessageBlock): string {
     case "cloud_agent":
     case "page":
       return block.title;
+    case "ui":
+      return block.surface.title ?? "";
     case "call_request":
       return block.reason;
     case "subagent":

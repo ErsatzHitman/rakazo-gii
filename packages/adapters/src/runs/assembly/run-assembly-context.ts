@@ -142,7 +142,14 @@ export async function createRunContext(
   } = parts.tools;
   const { hostEnvironment } = parts.computerInstructions;
   const reply = await createReplyState(deps, run, runSecrets);
-  const script = scripted ? inferScript(task.prompt, takeoverResume?.checkpoint) : undefined;
+  // The scripted runtime reads which message a reply answers from its note, as a model would.
+  const script = scripted
+    ? inferScript(
+        task.prompt,
+        takeoverResume?.checkpoint,
+        (await loadReplyContext(deps.prisma, thread.id, run.sourceMessageId)) ?? "",
+      )
+    : undefined;
   const state: RunState = {
     lease,
     computerUse,

@@ -17,6 +17,7 @@ import {
 } from "@rakazo/core";
 
 import { BACKGROUND_HELPER_TASK_CUE } from "../tasks/background-helpers.prompt.js";
+import { bookedUiUpdate, TRIP_PLANNER_SURFACE } from "./scripted-ui-demo.js";
 
 const running = new Map<string, AbortController>();
 
@@ -83,7 +84,11 @@ export class ScriptedAgentRuntime implements AgentRuntime {
       }
       const script =
         steeredPrompt !== undefined
-          ? inferScript(steeredPrompt, request.resumeFromCheckpoint)
+          ? inferScript(
+              steeredPrompt,
+              request.resumeFromCheckpoint,
+              steering.map((item) => item.text).join("\n"),
+            )
           : (request.script ?? inferScript(request.prompt, request.resumeFromCheckpoint));
       // Per-run call index so repeated tools (e.g. message_agent) get distinct
       // executionIds — delivery keys and effect replays key off this value.
@@ -157,6 +162,8 @@ function jsonObject(text: string): Record<string, unknown> | undefined {
 export function inferScript(
   prompt: string,
   resumeFromCheckpoint?: string,
+  /** What a steered run's messages say with their reply notes, which `prompt` leaves out. */
+  replyNotes = "",
 ): NonNullable<AgentRunRequest["script"]> {
   // A helper's brief and the result it sends back are generated prompts that quote other words,
   // so they are recognized before any phrase inside them can pick another action.
@@ -208,6 +215,26 @@ export function inferScript(
       {
         assistant: page[2],
         toolCalls: [{ name: "save_page", args: pageArgs }],
+        complete: true,
+      },
+    ];
+  }
+  // The person sent the demo interface back: answer, and confirm it on the surface itself.
+  const surfaceId = /<reply_target>\n\{"messageId":"([^"]+)"/.exec(`${prompt}\n${replyNotes}`)?.[1];
+  if (surfaceId && /^book\b/i.test(words.trim())) {
+    return [
+      {
+        assistant: "Booked. I added the confirmation to the planner.",
+        toolCalls: [{ name: "show_ui", args: bookedUiUpdate(surfaceId) }],
+        complete: true,
+      },
+    ];
+  }
+  if (lower.includes("ui demo")) {
+    return [
+      {
+        assistant: "Here is a trip planner you can adjust.",
+        toolCalls: [{ name: "show_ui", args: TRIP_PLANNER_SURFACE }],
         complete: true,
       },
     ];

@@ -6,6 +6,7 @@ import {
   OneTimeCodeTarget,
 } from "../bots/bot-secrets.js";
 import { FEEDBACK_KINDS } from "../bots/builtin-tools.js";
+import { UiSubmittedSchema, UiSurfaceSchema } from "../generative-ui/ui-surface-schema.js";
 import { Id, IsoDate, ThinkingLevelSchema } from "../ids.js";
 import { AgentImportSetupItemSchema } from "../integrations/agent-import-setup.js";
 import { McpTransportSchema } from "../integrations/mcp.js";
@@ -430,6 +431,15 @@ export const MessageBlock = z.discriminatedUnion("kind", [
     publicKey: z.string().max(64),
     /** The person's values sealed to `publicKey`, held only until the waiting call takes them. */
     sealedValues: z.string().max(100_000).optional(),
+  }),
+  z.object({
+    /**
+     * An interface the bot composed for this message: components from a fixed catalog, a data
+     * model and actions. `submitted` is set once a person sends a `once` action.
+     */
+    kind: z.literal("ui"),
+    surface: UiSurfaceSchema,
+    submitted: UiSubmittedSchema.optional(),
   }),
   z.object({
     /** A page the bot saved. Title and version are as sent; read the page for its latest. */

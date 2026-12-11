@@ -17,6 +17,7 @@ const RESPONSE_BLOCK_KINDS = new Set<string>([
   "image",
   "file",
   "page",
+  "ui",
   "handoff",
   "skill_draft",
   "mcp_approval",

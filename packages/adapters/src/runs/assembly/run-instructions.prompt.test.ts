@@ -41,7 +41,11 @@ describe("taughtSkillsInstruction", () => {
 });
 
 describe("the diagram clause", () => {
-  const instructions = (drawsDiagrams: boolean, disabledBuiltinTools?: ReadonlySet<string>) =>
+  const instructions = (
+    drawsDiagrams: boolean,
+    disabledBuiltinTools?: ReadonlySet<string>,
+    interactiveUiOffered?: boolean,
+  ) =>
     userTurnInstructions({
       botInstructions: "",
       groupContext: undefined,
@@ -60,6 +64,7 @@ describe("the diagram clause", () => {
       replyGuidance: "",
       chatDrawsDiagrams: drawsDiagrams,
       disabledBuiltinTools,
+      interactiveUiOffered,
     }).join("\n");
 
   it("tells the model mermaid fences are drawn only where the app chat draws them", () => {
@@ -79,6 +84,12 @@ describe("the diagram clause", () => {
 
   it("drops the render_plot wording when the tool is disabled", () => {
     expect(instructions(true, new Set(["render_plot"]))).not.toContain("render_plot");
+  });
+
+  it("mentions show_ui only to a run that was offered it and has it turned on", () => {
+    expect(instructions(true, undefined, true)).toContain("show_ui");
+    expect(instructions(true)).not.toContain("show_ui");
+    expect(instructions(true, new Set(["show_ui"]), true)).not.toContain("show_ui");
   });
 
   it("is withheld from messaging and team chat runs and from non-owner chats", () => {

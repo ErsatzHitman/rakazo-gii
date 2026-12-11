@@ -36,6 +36,7 @@ import {
   ToolSteps,
 } from "../../../components/messages/ToolActivityDisclosure";
 import { ToolQuestionCard } from "../../../components/messages/ToolQuestionCard";
+import { UiSurfaceCard } from "../../../components/messages/ui-surface/UiSurfaceCard";
 import { PageBlockCard } from "../../../components/pages/PageBlockCard";
 import { SkillDraftCard } from "../../../components/teach/SkillDraftCard";
 import {
@@ -529,6 +530,13 @@ export const MessageView = memo(function MessageView({
                   target={artifactTarget}
                   canAnswer={canAnswer}
                 />
+              </div>
+            );
+          }
+          if (block.kind === "ui") {
+            return (
+              <div key={i} className="flex justify-start">
+                <UiSurfaceCard block={block} messageId={message.id} target={artifactTarget} />
               </div>
             );
           }

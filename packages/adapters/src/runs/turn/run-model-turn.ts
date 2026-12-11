@@ -263,6 +263,7 @@ function modelTurnRequest(
           : disabledBuiltinTools,
       offeredFleetTools: offeredFleetTools(strategicBuiltins),
       followUpsOffered: followUpsOffered(strategicBuiltins, ownerStartedRun, run.trigger),
+      interactiveUiOffered: strategicBuiltins.some((tool) => tool.name === "show_ui"),
       // A scheduled run is told of delegation only when it was offered the tool. A chat turn keeps
       // the wording it always had, so its cached prefix does not change.
       backgroundHelpersAllowed: scheduled ? delegates : backgroundHelpersAllowed(run),

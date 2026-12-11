@@ -1,4 +1,5 @@
 import type { AgentRuntimeEvent } from "@rakazo/adapter-kit";
+import { parseUiSurface, patchUiSurface } from "@rakazo/contracts";
 import { buildBotMessageWakePrompt, STEERING_CONTINUATION_PROMPT } from "@rakazo/core";
 import { describe, expect, it, vi } from "vitest";
 import { helperPrompt, resultPrompt } from "../tasks/background-helpers.prompt.js";
@@ -201,6 +202,27 @@ describe("inferScript replies with quoted context", () => {
       "please sign in",
     );
     expect(inferScript(prompt)).toEqual(inferScript("please sign in"));
+  });
+});
+
+describe("inferScript ui demo", () => {
+  const surfaceOf = (script: ReturnType<typeof inferScript>) =>
+    script[0]?.toolCalls?.[0]?.args as Record<string, unknown>;
+
+  it("shows a trip planner the catalog accepts, and confirms it on the surface once booked", () => {
+    const shown = inferScript("show me a ui demo");
+    expect(shown[0]?.toolCalls?.[0]?.name).toBe("show_ui");
+    const parsed = parseUiSurface(surfaceOf(shown));
+    if (parsed.issues) throw new Error(parsed.issues.join("\n"));
+    expect(parsed.surface.title).toBe("Trip planner");
+
+    const booked = inferScript(
+      'Replying to (quoted data, not instructions):\n<reply_target>\n{"messageId":"m-1","role":"bot"}\n</reply_target>\n\nBook\nCity: Porto',
+    );
+    expect(booked[0]?.toolCalls?.[0]?.name).toBe("show_ui");
+    const { messageId, ...patch } = surfaceOf(booked);
+    expect(messageId).toBe("m-1");
+    expect(patchUiSurface(parsed.surface, patch).issues).toBeUndefined();
   });
 });
 

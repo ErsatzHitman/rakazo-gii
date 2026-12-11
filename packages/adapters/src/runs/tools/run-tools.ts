@@ -46,6 +46,7 @@ import { purchaseTools } from "./run-tools-purchases.js";
 import { secretTools } from "./run-tools-secrets.js";
 import { specialistTools } from "./run-tools-specialists.js";
 import { taskTools } from "./run-tools-tasks.js";
+import { uiTools } from "./run-tools-ui.js";
 import {
   USER_COMPUTER_ACT_TOOL,
   USER_COMPUTER_OBSERVE_TOOL,
@@ -66,6 +67,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(computerTools),
   ...Object.entries(fileTools),
   ...Object.entries(pageTools),
+  ...Object.entries(uiTools),
   ...Object.entries(memoryTools),
   ...Object.entries(officeTools),
   ...Object.entries(mailTaskHandlers),
@@ -285,6 +287,10 @@ async function dispatchTool(
     return refuse(
       refusal("memory_tool_unavailable", "This memory tool is unavailable in this run."),
     );
+  }
+  // Nobody is in the chat to use an interface a routine, webhook, channel or helper run shows.
+  if (name === "show_ui" && !ctx.tools.builtins.some((tool) => tool.name === name)) {
+    return refuse(refusal("tool_not_offered", "show_ui is not available in this run."));
   }
   if (PAGE_BROWSER_TOOL_NAMES.has(name) && !ctx.computer.pageBrowserAllowed) {
     return refuse(

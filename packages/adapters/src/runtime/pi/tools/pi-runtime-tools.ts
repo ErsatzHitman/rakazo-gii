@@ -233,6 +233,10 @@ export function describeToolActivity(
     if (record.help === true) return "Reading the page kit reference";
     return record.list === true ? "Checking your pages" : "Writing the page code";
   }
+  if (toolName === "show_ui") {
+    if (record.help === true) return "Reading the interface guide";
+    return record.messageId ? "Updating the interface" : "Building an interface";
+  }
   if (toolName === "add_mcp_server") return `Connecting MCP server: ${detail(record.name)}`;
   if (toolName === "remove_mcp_server") return `Removing MCP server: ${detail(record.name)}`;
   if (toolName === "computer_observe") return "Looking at the screen";

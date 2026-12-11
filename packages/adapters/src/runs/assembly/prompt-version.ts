@@ -156,6 +156,7 @@ export function promptVersionParts() {
             disabledBuiltinTools,
             offeredFleetTools: FLEET_WRITE_TOOL_NAMES,
             followUpsOffered: true,
+            interactiveUiOffered: true,
             backgroundHelpersAllowed: true,
             userComputer,
             chatDrawsDiagrams: true,
