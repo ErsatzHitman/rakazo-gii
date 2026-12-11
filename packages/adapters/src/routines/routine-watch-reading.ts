@@ -56,10 +56,10 @@ function diffEntries(before: Record<string, string>, after: Record<string, strin
   const edited: string[] = [];
   const removed: string[] = [];
   for (const [key, signature] of Object.entries(after)) {
-    if (!(key in before)) added.push(key);
+    if (!Object.hasOwn(before, key)) added.push(key);
     else if (itemFields(before[key]) !== itemFields(signature)) edited.push(key);
   }
-  for (const key of Object.keys(before)) if (!(key in after)) removed.push(key);
+  for (const key of Object.keys(before)) if (!Object.hasOwn(after, key)) removed.push(key);
   return { added, edited, removed };
 }
 
