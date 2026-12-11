@@ -112,8 +112,8 @@ export function resolveMcpOAuthFileTemplate(
 ): string {
   let json = false;
   try {
-    JSON.parse(template.replace(OAUTH_ENV_REFERENCE, "0"));
-    json = true;
+    // A bare reference becomes the number 0, which would wrongly mark a plain token file as JSON.
+    json = typeof JSON.parse(template.replace(OAUTH_ENV_REFERENCE, "0")) !== "number";
   } catch {
     // Not JSON (e.g. an INI or plain token file): values go in as they are.
   }
