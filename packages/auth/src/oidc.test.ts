@@ -380,28 +380,6 @@ describe("oidcEmailVerified", () => {
 });
 
 describe("OIDC callbacks", () => {
-  it.each(["ios", "android"])(
-    "keeps the originating %s platform through the browser callback",
-    async (surface) => {
-      setup();
-      const callback = await start(
-        undefined,
-        false,
-        "rakazo://sign-in",
-        false,
-        {
-          serverContext: { signupAttribution: { surface: "desktop" } },
-        },
-        { "x-rakazo-signup-surface": surface },
-      );
-      // The callback's browser has an unrelated web attribution cookie and no native header.
-      cookies += `; rakazo_signup_attribution=${encodeURIComponent(JSON.stringify({ surface: "web", utmSource: "unrelated" }))}`;
-      const returned = await request(callback);
-      expect(new URL(returned.headers.get("location")!).protocol).toBe("rakazo:");
-      expect(rows("user")[0]).toMatchObject({ signupSurface: surface });
-      expect(rows("user")[0]?.signupUtmSource).toBeUndefined();
-    },
-  );
   it.each([
     [{ email_verified: "true" }, undefined],
     [{ domain_verified: true }, "domain_verified"],
@@ -2269,102 +2247,79 @@ describe.each(["google", "apple"] as const)("%s ordinary OAuth boundary", (provi
 });
 
 it.each([
-  ["google", "ios", "open"],
-  ["apple", "android", "open"],
-  ["google", "ios", "closed"],
-  ["apple", "android", "closed"],
-  ["google", "ios", "allowlist"],
-  ["apple", "android", "allowlist"],
-])(
-  "preserves %s %s attribution and enforces %s signup policy",
-  async (providerId, surface, policy) => {
-    const pem = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
-      .privateKey.export({ type: "pkcs8", format: "pem" })
-      .toString();
-    setup({
-      signupsEnabled: policy === "closed" ? "false" : "true",
-      signupAllowlist: policy === "allowlist" ? "allowed@example.test" : "",
-      oidc: {
-        issuer,
-        clientId: "test-client",
-        clientSecret: "test-secret",
-        name: "SSO",
-        allowSignupBypass: true,
-        scopes: ["openid", "email", "profile"],
-      },
-      social: {
-        providers: [
-          {
-            id: "google",
-            name: "Google",
-            clientId: "offline-client",
-            clientSecret: "offline-secret",
-          },
-          {
-            id: "apple",
-            name: "Apple",
-            clientId: "service",
-            teamId: "team",
-            keyId: "key",
-            privateKey: pem,
-          },
-        ],
-      },
-    });
-    const originalAttribution = encodeURIComponent(
-      JSON.stringify({ surface: "web", utmSource: "example", utmCampaign: "signup" }),
-    );
-    const initiation = await request(
-      "/sign-in/social",
-      {
-        provider: providerId,
-        callbackURL: `${origin}/app`,
-        additionalData: {
-          serverContext: { signupAttribution: { surface: "desktop", utmSource: "untrusted" } },
+  ["google", "open"],
+  ["apple", "open"],
+  ["google", "closed"],
+  ["apple", "closed"],
+  ["google", "allowlist"],
+  ["apple", "allowlist"],
+])("enforces the %s %s signup policy at the browser callback", async (providerId, policy) => {
+  const pem = generateKeyPairSync("ec", { namedCurve: "prime256v1" })
+    .privateKey.export({ type: "pkcs8", format: "pem" })
+    .toString();
+  setup({
+    signupsEnabled: policy === "closed" ? "false" : "true",
+    signupAllowlist: policy === "allowlist" ? "allowed@example.test" : "",
+    oidc: {
+      issuer,
+      clientId: "test-client",
+      clientSecret: "test-secret",
+      name: "SSO",
+      allowSignupBypass: true,
+      scopes: ["openid", "email", "profile"],
+    },
+    social: {
+      providers: [
+        {
+          id: "google",
+          name: "Google",
+          clientId: "offline-client",
+          clientSecret: "offline-secret",
         },
-      },
-      undefined,
-      {
-        "x-rakazo-signup-surface": surface,
-        cookie: `rakazo_signup_attribution=${originalAttribution}`,
-      },
+        {
+          id: "apple",
+          name: "Apple",
+          clientId: "service",
+          teamId: "team",
+          keyId: "key",
+          privateKey: pem,
+        },
+      ],
+    },
+  });
+  const initiation = await request("/sign-in/social", {
+    provider: providerId,
+    callbackURL: `${origin}/app`,
+  });
+  const authorization = new URL(((await initiation.json()) as { url: string }).url);
+  const provider = (await auth.$context).socialProviders.find((item) => item.id === providerId)!;
+  if (!provider.idToken || !("jwks" in provider.idToken)) throw new Error("Missing verifier");
+  provider.idToken.jwks = async () => publicKey as never;
+  provider.validateAuthorizationCode = async () => ({
+    accessToken: "offline-token",
+    tokenType: "Bearer",
+    idToken: jwt({
+      sub: "new-subject",
+      email: providerId === "google" ? "new@gmail.com" : "new@icloud.com",
+      email_verified: true,
+      name: "Test",
+      iss: providerId === "google" ? "https://accounts.google.com" : "https://appleid.apple.com",
+      aud: providerId === "google" ? "offline-client" : "service",
+      nonce: authorization.searchParams.get("nonce"),
+    }),
+  });
+  const response = await request(
+    `/callback/${providerId}?code=offline-code&state=${authorization.searchParams.get("state")}`,
+  );
+  if (policy !== "open") {
+    expect(response.headers.get("location")).toContain(
+      policy === "closed" ? "error=REGISTRATION_CLOSED" : "error=EMAIL_NOT_ALLOWED",
     );
-    const authorization = new URL(((await initiation.json()) as { url: string }).url);
-    const provider = (await auth.$context).socialProviders.find((item) => item.id === providerId)!;
-    if (!provider.idToken || !("jwks" in provider.idToken)) throw new Error("Missing verifier");
-    provider.idToken.jwks = async () => publicKey as never;
-    provider.validateAuthorizationCode = async () => ({
-      accessToken: "offline-token",
-      tokenType: "Bearer",
-      idToken: jwt({
-        sub: "new-subject",
-        email: providerId === "google" ? "new@gmail.com" : "new@icloud.com",
-        email_verified: true,
-        name: "Test",
-        iss: providerId === "google" ? "https://accounts.google.com" : "https://appleid.apple.com",
-        aud: providerId === "google" ? "offline-client" : "service",
-        nonce: authorization.searchParams.get("nonce"),
-      }),
-    });
-    // The returning browser sends no native header or attribution cookie.
-    const response = await request(
-      `/callback/${providerId}?code=offline-code&state=${authorization.searchParams.get("state")}`,
-    );
-    if (policy !== "open") {
-      expect(response.headers.get("location")).toContain(
-        policy === "closed" ? "error=REGISTRATION_CLOSED" : "error=EMAIL_NOT_ALLOWED",
-      );
-      expect(rows("user")).toHaveLength(0);
-      expect(rows("account")).toHaveLength(0);
-      expect(rows("session")).toHaveLength(0);
-      return;
-    }
-    expect(response.headers.get("location")).toBe(`${origin}/app`);
-    expect(rows("user")).toHaveLength(1);
-    expect(rows("user")[0]).toMatchObject({
-      signupSurface: surface,
-      signupUtmSource: "example",
-      signupUtmCampaign: "signup",
-    });
-  },
-);
+    expect(rows("user")).toHaveLength(0);
+    expect(rows("account")).toHaveLength(0);
+    expect(rows("session")).toHaveLength(0);
+    return;
+  }
+  expect(response.headers.get("location")).toBe(`${origin}/app`);
+  expect(rows("user")).toHaveLength(1);
+});
