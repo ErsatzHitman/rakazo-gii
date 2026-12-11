@@ -30,8 +30,10 @@ export function activityFiltersActive(filters: ActivityListFilters): boolean {
 }
 
 function normalizeActivitySearch(text: string): string {
-  // Lowercasing can create new composable sequences, so normalize again afterward.
-  return text.normalize("NFC").toLowerCase().normalize("NFC");
+  // Upper-casing first folds letters with no single-letter capital (ß becomes SS). Capital sigma
+  // lowercases to final sigma at the end of a string but not mid-word, so fold the two together.
+  // Case changes can create new composable sequences, so normalize again afterward.
+  return text.normalize("NFC").toUpperCase().toLowerCase().replaceAll("ς", "σ").normalize("NFC");
 }
 
 export function activitySearchHaystack(run: RunActivityRow): string {

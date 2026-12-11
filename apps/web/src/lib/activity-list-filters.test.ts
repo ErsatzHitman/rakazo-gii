@@ -146,6 +146,23 @@ describe("filterActivityRuns", () => {
     );
   });
 
+  it("matches an uppercase Greek prefix that ends at a sigma inside a word", () => {
+    const run = row({ botName: "\u039F\u0394\u03A5\u03A3\u03A3\u0395\u0391\u03A3" });
+    expect(
+      runMatchesActivityFilters(run, {
+        ...emptyActivityFilters(),
+        query: "\u039F\u0394\u03A5\u03A3",
+      }),
+    ).toBe(true);
+  });
+
+  it("matches a prefix typed with a letter that has no single-letter capital", () => {
+    const run = row({ botName: "Stra\u00DFe" });
+    expect(runMatchesActivityFilters(run, { ...emptyActivityFilters(), query: "STRASS" })).toBe(
+      true,
+    );
+  });
+
   it("filters by status and date range", () => {
     const runs = [
       row({ status: "failed", updatedAt: "2026-09-01T10:00:00.000Z" }),
