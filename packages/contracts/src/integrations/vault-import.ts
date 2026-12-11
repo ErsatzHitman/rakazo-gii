@@ -276,7 +276,9 @@ export function vaultImportOrigin(cell: string): string | undefined {
     const url = bare ? `https://${site}` : site;
     if (!URL.canParse(url)) continue;
     const parsed = new URL(url);
-    parsed.hostname = parsed.hostname.replace(/\.$/, "");
+    parsed.hostname = parsed.hostname.replace(/\.+$/, "");
+    // The setter ignores a host it cannot take, such as the empty one left by a host of only dots.
+    if (parsed.hostname.endsWith(".")) continue;
     // URL parsing reads "3.14" as the address 3.0.0.14, so a number needs all four parts as written.
     let written: string;
     try {
