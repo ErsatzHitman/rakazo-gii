@@ -636,6 +636,10 @@ describe("lazy tool catalog", () => {
     });
   });
 
+  it("keeps an integer that already satisfies a type list naming integer and string", () => {
+    expect(coerceToolArgs({ type: ["string", "integer"] }, 0)).toBe(0);
+  });
+
   it("leaves numbers that would lose precision for validation to reject", () => {
     const schema = {
       type: "object",
