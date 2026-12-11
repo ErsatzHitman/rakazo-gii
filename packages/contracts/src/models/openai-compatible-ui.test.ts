@@ -87,6 +87,12 @@ describe("normalizeOpenAiCompatibleBaseUrl", () => {
     );
   });
 
+  it("is stable when a pasted endpoint follows a doubled slash", () => {
+    const once = normalizeOpenAiCompatibleBaseUrl("https://gateway.example.test/v1//completions");
+    expect(once).toBe("https://gateway.example.test/v1");
+    expect(normalizeOpenAiCompatibleBaseUrl(once)).toBe(once);
+  });
+
   it("matches a preset when its endpoint was pasted", () => {
     expect(matchCompatibleEndpointPreset(presets, `${PRESET_BASE_URL}/chat/completions`)).toBe(
       presets[0],
