@@ -91,6 +91,12 @@ describe("MCP OAuth env references", () => {
     ).toBe(`secret=${secret}`);
   });
 
+  it("writes a bare token file without JSON escaping", () => {
+    expect(
+      resolveMcpOAuthFileTemplate("{{oauth.access_token}}", { access_token: 'a"b\\c' }, "F"),
+    ).toBe('a"b\\c');
+  });
+
   it("parses extra authorization parameters and refuses to override the flow's own", () => {
     expect(parseMcpOAuthAuthorizationParams("access_type=offline&prompt=consent")).toEqual({
       access_type: "offline",
