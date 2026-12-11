@@ -2048,6 +2048,23 @@ describe("readItems", () => {
     );
   });
 
+  it("tells a new item named like an Object property from one already tracked", () => {
+    const track = ["id", "v"];
+    const before = readItems([], track);
+    const after = readItems([{ id: "constructor", title: "T", v: 1 }], track);
+    const previous = {
+      checkedAt: "x",
+      outcome: "unchanged" as const,
+      fingerprint: before.fingerprint,
+      entries: before.entries,
+      detail: null,
+    };
+    expect(compareReading(previous, after, NOW)).toMatchObject({
+      changed: true,
+      state: { detail: "New: T" },
+    });
+  });
+
   it("finds items nested anywhere in the result", () => {
     const reading = readItems({ data: { files: [{ id: "f1", name: "Rates.pdf" }] } }, ["id"]);
     expect(Object.keys(reading.entries ?? {})).toEqual(["f1"]);
