@@ -1,11 +1,10 @@
+import { touchTarget } from "@rakazo/ui-tokens/layout";
 import type { ComponentProps } from "react";
 import { View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { PressableScale } from "../ui/pressable-scale";
-
-const TOUCH_TARGET = 44;
 
 function circleStyle(size: number) {
   return {
@@ -45,7 +44,6 @@ export function ComposerCircleButton({
 }) {
   const tokens = useMobileTokens();
   const circle = circleStyle(size);
-  const slop = (TOUCH_TARGET - size) / 2;
   const glyph = (
     <NativeSymbol
       ios={ios}
@@ -61,9 +59,8 @@ export function ComposerCircleButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       haptic={haptic}
-      hitSlop={{ top: slop, bottom: slop, left: slop, right: slop }}
       onPress={onPress}
-      style={{ ...circle, opacity: disabled ? 0.45 : 1 }}
+      style={{ ...circleStyle(touchTarget), opacity: disabled ? 0.45 : 1 }}
     >
       {tone === "ink" ? (
         <GlassSurface

@@ -6,14 +6,15 @@ import { HEADER_CONTROL_SIZE } from "../../../lib/native/native-controls";
 export function createThreadHeaderStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
+    titleControl: { maxWidth: "100%", flexShrink: 1 },
     titleCapsule: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
-      maxWidth: 220,
+      gap: 7,
+      maxWidth: 224,
       minHeight: HEADER_CONTROL_SIZE,
-      paddingStart: 14,
-      paddingEnd: 10,
+      paddingStart: 6,
+      paddingEnd: 16,
       borderRadius: 999,
     },
     titleCapsuleFill: {
@@ -24,17 +25,6 @@ export function createThreadHeaderStyles() {
       flexShrink: 1,
       ...typeScale.cardTitle,
       color: tokens.foreground,
-    },
-    headerActions: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 20,
-    },
-    circleButton: {
-      flex: 1,
-      borderRadius: 999,
-      alignItems: "center",
-      justifyContent: "center",
     },
     composerFill: {
       borderWidth: StyleSheet.hairlineWidth,

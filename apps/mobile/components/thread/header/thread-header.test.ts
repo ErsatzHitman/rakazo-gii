@@ -21,15 +21,15 @@ it("sizes the chat title like the header buttons beside it", () => {
   expect(titleCapsule).not.toHaveProperty("paddingVertical");
 });
 
-it("pads the chat title 14 at its start and 10 at its end, mirrored for right-to-left", () => {
+it("insets the chat avatar evenly and mirrors the title for right-to-left", () => {
   const { titleCapsule } = createThreadHeaderStyles();
-  expect(titleCapsule).toMatchObject({ paddingStart: 14, paddingEnd: 10 });
+  expect(titleCapsule).toMatchObject({ paddingStart: 6, paddingEnd: 16 });
   for (const side of ["paddingHorizontal", "paddingLeft", "paddingRight"]) {
     expect(titleCapsule).not.toHaveProperty(side);
   }
 });
 
-it("uses a borderless fallback title fill and leaves the header buttons clear", () => {
+it("uses a borderless fallback title fill", () => {
   const styles = createThreadHeaderStyles();
   expect(styles.titleCapsuleFill).not.toHaveProperty("borderWidth");
 });

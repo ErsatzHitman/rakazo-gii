@@ -79,7 +79,7 @@ it("reads a nonselectable date heading", () => {
   expect(container.textContent).toContain("2:20 PM");
   expect(container.firstElementChild?.getAttribute("role")).toBe("header");
   expect(container.firstElementChild?.getAttribute("data-selectable")).toBe("false");
-  expect(container.firstElementChild?.getAttribute("data-color")).toBe(lightTokens.foreground);
+  expect(container.firstElementChild?.getAttribute("data-color")).toBe(lightTokens.mutedForeground);
 });
 it("navigates to the authoritative reply target and hides subsequent lines", () => {
   const onJump = vi.fn();
@@ -98,7 +98,7 @@ it("navigates to the authoritative reply target and hides subsequent lines", () 
   const symbol = container.querySelector("i")!;
   expect(symbol.getAttribute("data-symbol")).toBe("arrowshape.turn.up.left");
   expect(symbol.getAttribute("data-color")).toBe(lightTokens.mutedForeground);
-  expect(symbol.getAttribute("data-size")).toBe("12");
+  expect(symbol.getAttribute("data-size")).toBe("16");
   expect(container.firstElementChild?.getAttribute("role")).toBe("button");
   act(() => (container.firstElementChild as HTMLElement).click());
   expect(onJump).toHaveBeenCalledWith("parent");

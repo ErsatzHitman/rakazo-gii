@@ -31,7 +31,7 @@ export function DictationBar({
   const { t } = useLingui();
   const transcribing = status === "transcribing";
   return (
-    <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 4 }}>
+    <View style={{ flex: 1, flexDirection: "row", alignItems: "center" }}>
       <ComposerCircleButton
         label={t`Cancel dictation`}
         ios="xmark"
@@ -46,7 +46,7 @@ export function DictationBar({
           accessibilityRole="progressbar"
           accessibilityLabel={t`Transcribing…`}
           accessibilityLiveRegion="polite"
-          style={{ ...shape.circleCompact, alignItems: "center", justifyContent: "center" }}
+          style={{ ...shape.circle, alignItems: "center", justifyContent: "center" }}
         >
           <ActivityIndicator size="small" color={tokens.mutedForeground} />
         </View>

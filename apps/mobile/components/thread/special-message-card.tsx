@@ -17,8 +17,6 @@ import type { MobileBot, MobileSnapshot } from "../../lib/api/mobile-types";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { dimOnPress } from "../../lib/appearance/press";
 import { shape } from "../../lib/appearance/shape";
-import type { UserBubble } from "../../lib/messages/user-bubble";
-import { withUserBubble } from "../../lib/messages/user-bubble";
 import { useResolvedAppearance } from "../../lib/native/native";
 import { useSave } from "../../lib/query/query";
 import { BotMention } from "../messages/bot-mention";
@@ -47,7 +45,6 @@ type SpecialMessageCardProps = {
   members?: MobileSnapshot["members"];
   onOpenBot: (botId: string, name: string) => void;
   onHelperToggle?: MessageRowActions["helperToggle"];
-  userBubble?: UserBubble;
   /** A background helper's card: the bot chat and card message that Stop names. */
   stopHelper?: { botId: string; messageId: string };
 };
@@ -56,13 +53,12 @@ function HelperMessageCard({
   special,
   actionProps,
   onHelperToggle,
-  userBubble,
   stopHelper,
-}: Pick<SpecialMessageCardProps, "actionProps" | "onHelperToggle" | "userBubble" | "stopHelper"> & {
+}: Pick<SpecialMessageCardProps, "actionProps" | "onHelperToggle" | "stopHelper"> & {
   special: Extract<MessageBlock, { kind: "subagent" }>;
 }) {
   const colorScheme = useResolvedAppearance();
-  const tokens = withUserBubble(mobileTokens(), userBubble);
+  const tokens = mobileTokens();
   const { t } = useLingui();
   const router = useRouter();
   const helperHeader = useRef<ViewInstance>(null);
@@ -150,6 +146,7 @@ function HelperMessageCard({
             </Text>
             <Text
               style={{
+                flexShrink: 1,
                 color: failed
                   ? tokens.destructive
                   : running
@@ -192,7 +189,8 @@ function HelperMessageCard({
       {stopHelper ? (
         <View
           style={{
-            flexDirection: "row",
+            flexDirection: running ? "row" : "column",
+            flexWrap: "wrap",
             gap: 8,
             marginHorizontal: 16,
             marginBottom: 14,
@@ -201,8 +199,8 @@ function HelperMessageCard({
           <NativeActionButton
             label={t`Open`}
             prominence="secondary"
-            size="compact"
-            fill={false}
+            size="bar"
+            fill={!running}
             onPress={() =>
               router.push({
                 pathname: "/specialist",
@@ -214,7 +212,7 @@ function HelperMessageCard({
             <NativeActionButton
               label={t`Stop`}
               prominence="secondary"
-              size="compact"
+              size="bar"
               fill={false}
               busy={stop.pending}
               onPress={() => stop.run(stopHelper)}
@@ -234,8 +232,8 @@ function HelperMessageCard({
 }
 
 export function SpecialMessageCard(props: SpecialMessageCardProps) {
-  const { special, actionProps, bots, members, onOpenBot, userBubble } = props;
-  const tokens = withUserBubble(mobileTokens(), userBubble);
+  const { special, actionProps, bots, members, onOpenBot } = props;
+  const tokens = mobileTokens();
   const { t } = useLingui();
   const openLink = useNativeLinkConfirm();
   if (special.kind === "subagent") return <HelperMessageCard {...props} special={special} />;

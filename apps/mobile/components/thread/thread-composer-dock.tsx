@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import { replyAttachment } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
-import { useContext, useEffect, useRef } from "react";
+import { useContext, useLayoutEffect, useState } from "react";
 import { Image, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
 import Animated, {
@@ -40,6 +40,7 @@ const WELL_RADIUS = shape.composer.borderRadius - 8;
  */
 export function ThreadComposerDock({
   hidden,
+  headerHeight,
   keyboardProgress,
   columnPadding,
   notice,
@@ -56,6 +57,7 @@ export function ThreadComposerDock({
   children,
 }: {
   hidden?: boolean;
+  headerHeight: number;
   /** Frame by frame, including a swipe that drags the keyboard down. */
   keyboardProgress: SharedValue<number>;
   columnPadding: ThreadColumnPadding;
@@ -103,20 +105,20 @@ export function ThreadComposerDock({
     paddingBottom: interpolate(keyboardProgress.value, [0, 1], [composerRestingPadding, 12]),
   }));
 
-  // Ends about halfway up a one-line composer card, following it as the keyboard moves.
+  // The fade meets the tools even when a reply, large type or a wrapped draft grows the card.
+  const [controlsHeight, setControlsHeight] = useState(0);
   const fadeHeight = useAnimatedStyle(() => ({
-    height: interpolate(keyboardProgress.value, [0, 1], [composerRestingPadding, 12]) + 46,
+    height:
+      interpolate(keyboardProgress.value, [0, 1], [composerRestingPadding, 12]) +
+      controlsHeight / 2,
   }));
 
   // A read-only chat has no composer, but its messages can still be chosen and copied.
   const controlsShown = !hidden || Boolean(selectionBar);
-  const noticeHeight = useRef(0);
-  const controlsHeight = useRef(0);
-  const report = () =>
-    onHeight(
-      noticeHeight.current + (controlsShown ? controlsHeight.current + composerRestingPadding : 0),
-    );
-  useEffect(report, [composerRestingPadding, controlsShown, onHeight]);
+  const [noticeHeight, setNoticeHeight] = useState(0);
+  useLayoutEffect(() => {
+    onHeight(noticeHeight + (controlsShown ? controlsHeight + composerRestingPadding : 0));
+  }, [composerRestingPadding, controlsHeight, controlsShown, noticeHeight, onHeight]);
 
   const accessory =
     replyTarget || attachmentNotice || attachments.length ? (
@@ -131,9 +133,9 @@ export function ThreadComposerDock({
               borderRadius: WELL_RADIUS,
               borderCurve: "continuous",
               paddingStart: 12,
-              paddingEnd: 10,
+              paddingEnd: 4,
               paddingVertical: 4,
-              backgroundColor: tokens.secondary,
+              backgroundColor: tokens.muted,
             }}
           >
             <ComposerReplyPreview
@@ -147,15 +149,13 @@ export function ThreadComposerDock({
           </View>
         ) : null}
         {attachmentNotice ? (
-          <ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, maxHeight: 56 }}>
-            <Text
-              accessibilityRole="alert"
-              accessibilityLiveRegion="polite"
-              style={{ ...typeScale.caption, color: tokens.warning, paddingHorizontal: 8 }}
-            >
-              {attachmentNotice}
-            </Text>
-          </ScrollView>
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            style={{ ...typeScale.caption, color: tokens.warning, paddingHorizontal: 8 }}
+          >
+            {attachmentNotice}
+          </Text>
         ) : null}
         {attachments.length ? (
           // Keep the text box and Send reachable when a deployment allows many files at once.
@@ -177,7 +177,7 @@ export function ThreadComposerDock({
                   alignItems: "center",
                   gap: 8,
                   paddingStart: attachment.previewUri ? 6 : 12,
-                  backgroundColor: tokens.secondary,
+                  backgroundColor: tokens.muted,
                 }}
               >
                 {attachment.previewUri ? (
@@ -196,7 +196,8 @@ export function ThreadComposerDock({
                   />
                 )}
                 <Text
-                  style={{ ...typeScale.secondary, color: tokens.foreground, maxWidth: 140 }}
+                  ellipsizeMode="middle"
+                  style={{ ...typeScale.label, color: tokens.foreground, maxWidth: 140 }}
                   numberOfLines={1}
                 >
                   {attachment.name}
@@ -230,39 +231,49 @@ export function ThreadComposerDock({
     <View
       pointerEvents="box-none"
       style={[
-        { position: "absolute", left: 0, right: 0, bottom: 0, maxHeight: "100%" },
+        {
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: headerHeight,
+          bottom: 0,
+          justifyContent: "flex-end",
+        },
         columnPadding,
       ]}
     >
       {controlsShown ? <ThreadEdgeFade edge="bottom" style={fadeHeight} /> : null}
-      <View
-        pointerEvents="box-none"
+      <ScrollView
+        style={{ flexGrow: 0, flexShrink: 1, maxHeight: "25%" }}
+        keyboardShouldPersistTaps="handled"
         onLayout={(event) => {
-          noticeHeight.current = event.nativeEvent.layout.height;
-          report();
+          setNoticeHeight(event.nativeEvent.layout.height);
         }}
       >
         {notice}
-      </View>
+      </ScrollView>
       <Animated.View
         pointerEvents="box-none"
         style={[
-          { display: controlsShown ? "flex" : "none", flexShrink: 1 },
+          { display: controlsShown ? "flex" : "none", flexShrink: 1, justifyContent: "flex-end" },
           composerKeyboardPadding,
         ]}
       >
         <View
           pointerEvents="box-none"
-          style={{ flexShrink: 1 }}
+          style={{ flexShrink: 1, justifyContent: "flex-end" }}
           onLayout={(event) => {
-            controlsHeight.current = event.nativeEvent.layout.height;
-            report();
+            setControlsHeight(event.nativeEvent.layout.height);
           }}
         >
           {selectionBar}
           <View
             pointerEvents="box-none"
-            style={{ display: selectionBar || hidden ? "none" : "flex", flexShrink: 1 }}
+            style={{
+              display: selectionBar || hidden ? "none" : "flex",
+              flexShrink: 1,
+              justifyContent: "flex-end",
+            }}
           >
             <ComposerAccessory value={accessory}>{children}</ComposerAccessory>
           </View>

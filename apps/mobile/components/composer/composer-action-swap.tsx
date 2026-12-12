@@ -20,7 +20,7 @@ export function ComposerActionSwap({ kind, children }: { kind: string; children:
         swapped && !reducedMotion
           ? ZoomIn.duration(motion.duration.quick)
               .easing(motion.easing.out)
-              .withInitialValues({ transform: [{ scale: 0.6 }] })
+              .withInitialValues({ transform: [{ scale: 0.84 }] })
           : undefined
       }
     >

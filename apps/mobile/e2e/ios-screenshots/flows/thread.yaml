@@ -28,6 +28,14 @@ name: Thread
     timeout: 3000
 - takeScreenshot: 02b-composer-typed
 - eraseText: 40
+- inputText: "/sett"
+- extendedWaitUntil:
+    visible: "Chat Settings"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02c-composer-shortcuts
+- eraseText: 5
 - hideKeyboard
 - openLink: "rakazo:///"
 - extendedWaitUntil:

@@ -132,7 +132,12 @@ vi.mock("react-native", () => {
     useWindowDimensions: () => dimensions,
     View: Surface,
     ActivityIndicator: () => null,
-    ScrollView: Surface,
+    ScrollView: (props: ComponentProps<typeof Surface>) =>
+      createElement(
+        "section",
+        { "data-style": JSON.stringify(props.style), "data-testid": props.testID },
+        props.children,
+      ),
     Text: Surface,
     Pressable: ({
       children,
@@ -1623,6 +1628,39 @@ describe("thread composer isolation", () => {
       expect(container.querySelector("input")!.value).toBe("");
     },
   );
+
+  it("keeps editing and Send outside the shrinking accessory scroll view", () => {
+    act(() =>
+      root.render(
+        <ComposerAccessory value={<div data-testid="reply-and-files" />}>
+          <ThreadComposer
+            ref={composer}
+            {...props}
+            attachmentIds={["file"]}
+            replyTargetId="reply"
+          />
+        </ComposerAccessory>,
+      ),
+    );
+    type("One line\nAnother line");
+    const tray = container.querySelector('[data-testid="reply-and-files"]')!.closest("section")!;
+    const card = tray.closest<HTMLElement>('[data-glass="roundedRectangle"]')!;
+    expect(JSON.parse(card.dataset.style!)).toMatchObject({
+      flexShrink: 1,
+      justifyContent: "flex-end",
+    });
+    expect(JSON.parse(tray.dataset.style!)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
+    expect(JSON.parse(field().dataset.style!).flexShrink).toBe(1);
+    expect(tray.contains(field())).toBe(false);
+    expect(tray.contains(sendButton())).toBe(false);
+  });
+
+  it("reserves full touch targets for adjacent dictation and call actions", () => {
+    for (const label of ["Dictate", "Call"]) {
+      const button = container.querySelector<HTMLElement>(labelled(label))!;
+      expect(JSON.parse(button.dataset.style!)).toMatchObject({ width: 44, height: 44 });
+    }
+  });
 
   it("insets the call and send circles equally from the card's bottom and trailing edges", () => {
     const style = (element: Element) => JSON.parse((element as HTMLElement).dataset.style!);
