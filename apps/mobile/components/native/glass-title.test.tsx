@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { HEADER_CONTROL_SIZE, HEADER_TITLE_MAX_FONT_SCALE } from "../../lib/native/native-controls";
+import { AndroidTitle } from "./glass-title";
 import { GlassTitle } from "./glass-title.ios";
 
 const window = vi.hoisted(() => ({ fontScale: 1 }));
@@ -83,6 +84,16 @@ it.each([
 ])("sizes the capsule for the text the bar draws at font scale %s", (fontScale, fontSize) => {
   window.fontScale = fontScale;
   const markup = renderToStaticMarkup(<GlassTitle title="Chat settings" />);
+  expect(markup).toContain('data-font-scaling="false"');
+  expect(markup).toContain(`data-font-size="${fontSize}"`);
+});
+
+it.each([
+  [1.2, 17 * 1.2],
+  [1.5, 17 * HEADER_TITLE_MAX_FONT_SCALE],
+])("scales the Android title and its ellipsis together at font scale %s", (fontScale, fontSize) => {
+  window.fontScale = fontScale;
+  const markup = renderToStaticMarkup(<AndroidTitle>Chat settings</AndroidTitle>);
   expect(markup).toContain('data-font-scaling="false"');
   expect(markup).toContain(`data-font-size="${fontSize}"`);
 });

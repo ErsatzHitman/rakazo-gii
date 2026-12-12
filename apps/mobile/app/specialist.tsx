@@ -88,9 +88,7 @@ export default function SpecialistScreen() {
             </ChatMarkdown>
           ) : null}
           {specialist.transcript?.length ? (
-            <View style={styles.transcript}>
-              <SpecialistTranscript messages={specialist.transcript} />
-            </View>
+            <SpecialistTranscript messages={specialist.transcript} result={specialist.result} />
           ) : null}
         </>
       ) : notFound ? (
@@ -113,22 +111,17 @@ export default function SpecialistScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 20 },
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 24 },
     // What it was asked and how far it got, on one card above its report.
     summary: {
       ...shape.card,
       padding: 16,
-      gap: 10,
+      gap: 12,
       backgroundColor: native.groupedCell,
     },
-    meta: { flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", gap: 8 },
-    profile: { flexShrink: 1, color: native.label, ...typeScale.secondary },
+    meta: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 },
+    profile: { flexShrink: 1, color: native.label, ...typeScale.cardTitle },
     task: { color: native.label, ...typeScale.body },
-    progress: { color: native.label, ...typeScale.secondary },
-    transcript: {
-      borderTopWidth: StyleSheet.hairlineWidth * 2,
-      borderTopColor: native.separator,
-      paddingTop: 20,
-    },
+    progress: { color: native.secondaryLabel, ...typeScale.secondary },
   });
 }

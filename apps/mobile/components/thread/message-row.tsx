@@ -17,6 +17,7 @@ import {
   selectableMessageText,
   speechFromBlocks,
 } from "@rakazo/core";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -44,7 +45,6 @@ import {
 import { messageRowLayout } from "../../lib/messages/message-row-layout";
 import { canSelectMessage } from "../../lib/messages/message-selection";
 import { selectableTextFromMarkdown } from "../../lib/messages/selectable-text";
-import type { UserBubble } from "../../lib/messages/user-bubble";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { previewMessageText } from "../../lib/thread/thread-message-text";
 import { ThreadReadOnlyContext } from "../../lib/thread/thread-read-only";
@@ -100,8 +100,6 @@ type MessageRowProps = {
   groupId?: string;
   botName?: string;
   hideSenderLabel?: boolean;
-  /** The row above is from the same side, so this one reads as part of the same turn. */
-  followsSameRole?: boolean;
   /** Draws the quiet copy and like row under this finished reply. */
   showReplyActions?: boolean;
   showBotSenderName: boolean;
@@ -130,7 +128,6 @@ type MessageRowProps = {
   activityColor?: string;
   activityAvatarSet?: BotAvatarSet;
   activityStatus?: MobileBot["status"];
-  userBubble?: UserBubble;
   inGroup?: boolean;
   columnWidth: number;
   enableJump: boolean;
@@ -150,7 +147,6 @@ export const MessageRow = memo(function MessageRow({
   groupId,
   botName,
   hideSenderLabel,
-  followsSameRole = false,
   showReplyActions = false,
   showBotSenderName,
   bots,
@@ -176,7 +172,6 @@ export const MessageRow = memo(function MessageRow({
   activityColor,
   activityAvatarSet,
   activityStatus,
-  userBubble,
   inGroup = false,
   columnWidth,
   enableJump,
@@ -220,12 +215,12 @@ export const MessageRow = memo(function MessageRow({
   }, [hasLike]);
   const displayedReactions = new Map(messageReactions);
   if (optimisticLike && !hasLike) displayedReactions.set("👍", 1);
-  const { actionProps, menu, onMenuAction, likeMessage, copyMessage } = useMemo<{
+  const { actionProps, menu, onMenuAction, likeMessage, copyText } = useMemo<{
     actionProps: MessageActionProps;
     menu: ReturnType<typeof buildMessageContextMenu>;
     onMenuAction: (id: string) => void;
     likeMessage?: () => void;
-    copyMessage?: () => void;
+    copyText: string;
   }>(() => {
     const messageText = selectableMessageText(message);
     const includeQuote =
@@ -250,16 +245,16 @@ export const MessageRow = memo(function MessageRow({
           : selectableTextFromMarkdown(messageText),
       );
     const selectMessages = () => actions.startSelection(message);
+    const copyText = copyableMessageText(message);
     const copy = () => {
-      const text = copyableMessageText(message);
-      if (text) void Clipboard.setStringAsync(text).catch(() => undefined);
+      if (copyText) void bestEffort("copy message", Clipboard.setStringAsync(copyText));
     };
     const react = (reaction: MessageReaction) => actions.react(message, reaction);
     const markUnread = () => actions.markUnread(message);
     // VoiceOver reads the bubble as one element and can't reach a code block's copy button.
     const codeBlocks = message.role === "user" ? [] : markdownCodeBlocks(blockText(message));
     const copyCode = () => {
-      if (codeBlocks[0]) void Clipboard.setStringAsync(codeBlocks[0]).catch(() => undefined);
+      if (codeBlocks[0]) void bestEffort("copy code", Clipboard.setStringAsync(codeBlocks[0]));
     };
     const menuActions = [
       ...(!readOnly ? [{ name: "reply", text: t`Reply`, onPress: reply }] : []),
@@ -391,7 +386,7 @@ export const MessageRow = memo(function MessageRow({
       });
     return {
       menu,
-      copyMessage: copyableMessageText(message) ? copy : undefined,
+      copyText,
       likeMessage: canDoubleTapReact(includeReact, message.blocks, waitingForUser)
         ? () => {
             if (hasLike || optimisticLike || likeInFlight.current) return;
@@ -444,14 +439,15 @@ export const MessageRow = memo(function MessageRow({
     hasLike,
     optimisticLike,
   ]);
-  const layout = messageRowColumn(
-    messageRowLayout(message.blocks, { activityBotId, inGroup, columnWidth }),
-    message.role,
-    Boolean(activityBotId),
-    columnWidth,
-  );
   const choosable = selecting && canSelectMessage(message);
   const selectionInset = choosable ? 30 : 0;
+  const availableWidth = columnWidth - selectionInset;
+  const layout = messageRowColumn(
+    messageRowLayout(message.blocks, { activityBotId, inGroup, columnWidth: availableWidth }),
+    message.role,
+    Boolean(activityBotId),
+    availableWidth,
+  );
   const RowContent = entrance ? Animated.View : View;
   return (
     <View
@@ -460,7 +456,7 @@ export const MessageRow = memo(function MessageRow({
       style={{
         backgroundColor: highlighted || selected ? tokens.muted : undefined,
         ...(highlighted || selected ? shape.option : null),
-        marginTop: headerAdjacent ? 0 : followsSameRole ? 12 : 24,
+        marginTop: headerAdjacent || separator || unreadDivider ? 0 : hideSenderLabel ? 8 : 22,
         width: "100%",
       }}
     >
@@ -479,7 +475,7 @@ export const MessageRow = memo(function MessageRow({
         }}
       >
         {activityBotId ? (
-          <View style={{ paddingTop: 22 }}>
+          <View style={{ paddingTop: 2 }}>
             <BotAvatar
               color={activityColor ?? tokens.mutedForeground}
               avatarSet={activityAvatarSet}
@@ -545,18 +541,17 @@ export const MessageRow = memo(function MessageRow({
                 onChoiceDismissed={onChoiceDismissed}
                 onPreviewFile={actions.previewFile}
                 onPreviewImage={actions.previewImage}
-                imageStackMaxWidth={layout.menuMaxWidth - selectionInset}
+                imageStackMaxWidth={layout.menuMaxWidth}
                 peerExchange={peerExchange}
                 actionProps={actionProps}
                 doubleTapSurface={Boolean(likeMessage)}
                 onHelperToggle={actions.helperToggle}
-                userBubble={userBubble}
               />
             </ThreadReadOnlyContext.Provider>
           </MessageContextMenu>
           {showReplyActions ? (
             <ReplyActions
-              onCopy={copyMessage}
+              copyText={copyText}
               onLike={likeMessage}
               liked={hasLike || optimisticLike}
             />

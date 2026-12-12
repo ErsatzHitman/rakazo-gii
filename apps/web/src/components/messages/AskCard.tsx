@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
   Textarea,
 } from "@rakazo/ui-web";
-import { Check, MoreHorizontal } from "lucide-react";
+import { Check, MoreHorizontal, ShieldCheck } from "lucide-react";
 import { useState } from "react";
 import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
@@ -432,6 +432,7 @@ function PromptAskCard({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => void submitAnswer(always.id)}>
+                  <ShieldCheck />
                   {routineApprovalActionLabel(always.id)}
                 </DropdownMenuItem>
               </DropdownMenuContent>

@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { rpc } from "../api/api";
 import { computerBootErrorDetail, errorText } from "../api/user-error";
 import type { ComputerStatus } from "./computer";
@@ -33,15 +33,8 @@ export function useComputerBoot(botId: string | undefined) {
           }),
         onStatus: (status) => {
           setComputer(status);
-          // Another client may have started it since this one failed.
-          if (status.state === "running") setBootFailed(false);
           const recovery = errorRecovery.current;
-          if (
-            recovery?.read === readIdentity &&
-            (recovery.kind === "read" || status.state === "running")
-          ) {
-            setError(null);
-          }
+          if (recovery?.read === readIdentity && recovery.kind === "read") setError(null);
         },
         onScreen: setScreenUrl,
         onReady: () => setReadyBotId(botId ?? null),
@@ -52,6 +45,14 @@ export function useComputerBoot(botId: string | undefined) {
       }),
     [botId, readIdentity, setError],
   );
+
+  // A fresh status can confirm recovery with an unchanged URL. Running alone can precede a screen.
+  useEffect(() => {
+    if (computer?.state !== "running" || !screenUrl) return;
+    setBootFailed(false);
+    const recovery = errorRecovery.current;
+    if (recovery?.read === readIdentity && recovery.kind === "start") setError(null);
+  }, [computer, screenUrl, readIdentity, setError]);
 
   async function bootComputer({
     takeControl,

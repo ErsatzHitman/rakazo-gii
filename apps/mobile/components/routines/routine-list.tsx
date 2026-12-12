@@ -1,7 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet } from "react-native";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { hapticImpact } from "../../lib/native/haptics";
 import { native, useThemedStyles } from "../../lib/native/native";
@@ -60,13 +60,17 @@ export function RoutineList({
                 ? onDelete(routine)
                 : onToggle(routine, !routine.active)
             }
+            prominent
             title={routine.name}
             detail={routineRowDetail(routine, timeZone)}
             leading={
-              // A paused routine quiets only its mark; the name and switch stay at full strength.
-              <View style={routine.active ? undefined : styles.pausedMark}>
-                <RowTile symbol={{ ios: "clock.arrow.circlepath", android: "time-outline" }} />
-              </View>
+              <RowTile
+                symbol={
+                  routine.active
+                    ? { ios: "clock.arrow.circlepath", android: "time-outline" }
+                    : { ios: "pause", android: "pause-outline" }
+                }
+              />
             }
             onPress={() => onOpen(routine)}
             onLongPress={
@@ -96,6 +100,5 @@ function createStyles() {
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 10 },
     compactContent: { paddingHorizontal: 8 },
-    pausedMark: { opacity: 0.5 },
   });
 }

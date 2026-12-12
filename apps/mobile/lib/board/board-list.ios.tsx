@@ -7,7 +7,6 @@ import {
   font,
   foregroundStyle,
   frame,
-  lineLimit,
   listRowBackground,
   listRowSeparator,
   listRowSpacing,
@@ -74,14 +73,21 @@ export function BoardList({
         <Section
           key={section.status}
           header={
-            <HStack spacing={6}>
+            <HStack spacing={8}>
               <Image
                 systemName={TICKET_STATUS_SYMBOLS[section.status].ios}
                 color={tokens.mutedForeground}
                 size={16}
                 modifiers={[accessibilityHidden()]}
               />
-              <Text>{ticketStatusLabel(section.status)}</Text>
+              <Text
+                modifiers={[
+                  font({ textStyle: "subheadline", weight: "semibold" }),
+                  foregroundStyle(tokens.foreground),
+                ]}
+              >
+                {ticketStatusLabel(section.status)}
+              </Text>
               <Text modifiers={[monospacedDigit(), foregroundStyle(tokens.mutedForeground)]}>
                 {String(section.tickets.length)}
               </Text>
@@ -118,7 +124,6 @@ export function BoardList({
                       modifiers={[
                         font({ textStyle: "body", weight: "semibold" }),
                         multilineTextAlignment("leading"),
-                        lineLimit(2),
                         foregroundStyle(
                           ticket.status === "done" || ticket.status === "closed"
                             ? tokens.mutedForeground
@@ -132,7 +137,6 @@ export function BoardList({
                       modifiers={[
                         font({ textStyle: "footnote" }),
                         monospacedDigit(),
-                        lineLimit(1),
                         foregroundStyle(tokens.mutedForeground),
                       ]}
                     >

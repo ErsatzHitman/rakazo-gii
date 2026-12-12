@@ -1,5 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
@@ -22,7 +23,6 @@ import { imageArtifactUri, shareLocalFile } from "../../lib/artifacts/artifact-o
 import { imageDismissBackdropOpacity, shouldDismissImage } from "../../lib/messages/image-dismiss";
 import type { ImageSize } from "../../lib/messages/inline-image";
 import { fitImageSize } from "../../lib/messages/inline-image";
-import { iosAtLeast } from "../../lib/native/native-controls";
 import { GlassIconButton } from "../native/glass-icon-button";
 
 import { useImagePreview } from "./use-image-preview";
@@ -307,8 +307,6 @@ export function ImageArtifactViewer({
         style={[
           styles.header,
           {
-            borderBottomColor: tokens.border,
-            borderBottomWidth: iosAtLeast(26) ? 0 : StyleSheet.hairlineWidth,
             paddingLeft: 12 + insets.left,
             paddingRight: 12 + insets.right,
           },
@@ -321,13 +319,20 @@ export function ImageArtifactViewer({
           iconSize={18}
           onPress={close}
         />
-        {pictures.length > 1 ? (
-          <View style={styles.headerTitle}>
+        <View style={styles.headerTitle}>
+          <Text
+            numberOfLines={1}
+            ellipsizeMode="middle"
+            style={[styles.title, { color: tokens.foreground }]}
+          >
+            {current.name}
+          </Text>
+          {pictures.length > 1 ? (
             <Text style={[styles.counter, { color: tokens.mutedForeground }]}>
               {`${at + 1} / ${pictures.length}`}
             </Text>
-          </View>
-        ) : null}
+          ) : null}
+        </View>
         <View style={styles.headerActions}>
           <GlassIconButton
             accessibilityLabel={t`Download ${ph({ name: current.name })}`}
@@ -403,7 +408,9 @@ export function ImageArtifactViewer({
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   header: {
-    height: HEADER_HEIGHT,
+    minHeight: HEADER_HEIGHT,
+    gap: 8,
+    paddingVertical: 4,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
@@ -411,14 +418,19 @@ const styles = StyleSheet.create({
   },
   headerActions: { flexDirection: "row", gap: 8 },
   headerTitle: {
-    position: "absolute",
-    left: 0,
-    right: 0,
+    flex: 1,
+    minWidth: 0,
     alignItems: "center",
     pointerEvents: "none",
   },
-  counter: { fontSize: 13 },
+  title: { ...typeScale.label },
+  counter: { ...typeScale.caption, fontVariant: ["tabular-nums"] },
   pager: { position: "absolute", top: 0, bottom: 0, justifyContent: "center", zIndex: 10 },
   stage: { flex: 1, alignItems: "center", justifyContent: "center", overflow: "hidden" },
-  message: { fontSize: 15, textAlign: "center", padding: 24 },
+  message: {
+    ...typeScale.secondary,
+    textAlign: "center",
+    paddingHorizontal: 64,
+    paddingVertical: 12,
+  },
 });

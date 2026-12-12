@@ -25,7 +25,7 @@ import {
   Spinner,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { Unplug, X } from "lucide-react";
+import { Monitor, Unplug, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -405,6 +405,7 @@ export function ModelSettingsOverlay({
             primaryMenuItems={
               showComputer ? null : (
                 <DropdownMenuItem onClick={() => setComputerOpened(true)}>
+                  <Monitor />
                   <Trans>Computer-use model…</Trans>
                 </DropdownMenuItem>
               )

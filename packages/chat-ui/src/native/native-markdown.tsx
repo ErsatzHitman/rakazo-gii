@@ -176,6 +176,7 @@ function nativeMarkdownStyle(
     },
     taskList: {
       checkedColor: palette.primary,
+      checkedTextColor: palette.mutedForeground,
       checkmarkColor: palette.primaryForeground,
       borderColor: palette.mutedForeground,
       checkboxSize: 16,

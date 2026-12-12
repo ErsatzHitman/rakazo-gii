@@ -28,13 +28,29 @@ import {
   SectionHeading,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, ChevronDown, Ellipsis } from "lucide-react";
+import {
+  CalendarCheck,
+  CalendarDays,
+  CalendarMinus,
+  CalendarX,
+  ChevronDown,
+  Ellipsis,
+  Repeat,
+  Unplug,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "../../../components/ErrorNotice";
 import { connectMeetingCalendar } from "../../../lib/integrations/meeting-calendar-connect";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
 import { errorDetails } from "../../../lib/query/user-error";
 import { useEventListener } from "../../../lib/use-event-listener";
+
+const calendarActionIcon = {
+  once: CalendarCheck,
+  series: Repeat,
+  skip: CalendarX,
+  removeSeries: CalendarMinus,
+};
 
 type Selection = { eventId: string; action: MeetingCalendarAction };
 type Action =
@@ -148,8 +164,12 @@ export function MeetingCalendar({
                   >
                     <Ellipsis className="size-4" />
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-max">
-                    <DropdownMenuItem onClick={() => setConfirmDisconnect(true)}>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      variant="destructive"
+                      onClick={() => setConfirmDisconnect(true)}
+                    >
+                      <Unplug />
                       <Trans>Disconnect calendar</Trans>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
@@ -182,21 +202,25 @@ export function MeetingCalendar({
                             {status}
                             <ChevronDown className="size-3" />
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-max">
+                          <DropdownMenuContent align="end">
                             <DropdownMenuGroup>
                               {sharingNotice ? (
                                 <DropdownMenuLabel className="max-w-52 whitespace-normal">
                                   {sharingNotice}
                                 </DropdownMenuLabel>
                               ) : null}
-                              {actions.map((action) => (
-                                <DropdownMenuItem
-                                  key={action}
-                                  onClick={() => save.run({ action, eventId: event.id })}
-                                >
-                                  {meetingCalendarActionLabel(action)}
-                                </DropdownMenuItem>
-                              ))}
+                              {actions.map((action) => {
+                                const ActionIcon = calendarActionIcon[action];
+                                return (
+                                  <DropdownMenuItem
+                                    key={action}
+                                    onClick={() => save.run({ action, eventId: event.id })}
+                                  >
+                                    <ActionIcon />
+                                    {meetingCalendarActionLabel(action)}
+                                  </DropdownMenuItem>
+                                );
+                              })}
                             </DropdownMenuGroup>
                           </DropdownMenuContent>
                         </DropdownMenu>

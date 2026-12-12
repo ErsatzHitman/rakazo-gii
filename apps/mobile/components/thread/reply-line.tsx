@@ -1,10 +1,11 @@
 import { t } from "@lingui/core/macro";
 import type { ReplyPreview } from "@rakazo/contracts";
 import { isPageOriginReply, replyLineLabel } from "@rakazo/core";
-import { typeScale } from "@rakazo/ui-tokens";
+import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { Pressable, Text } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { ReplyThumbnail } from "../composer/reply-thumbnail";
 import { NativeSymbol } from "../native/native-symbol";
@@ -43,13 +44,23 @@ export function ReplyLine({
               if (targetId) onJump?.(targetId);
             }
       }
-      style={dimOnPress({ flexDirection: "row", alignItems: "center", gap: 4, marginBottom: 6 })}
+      style={dimOnPress({
+        ...shape.option,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        marginBottom: 6,
+        paddingVertical: 6,
+        paddingHorizontal: 12,
+        minHeight: shape.circle.height,
+        backgroundColor: tokens.card,
+      })}
     >
       {unavailable ? null : (
         <NativeSymbol
           ios="arrowshape.turn.up.left"
           android="arrow-undo"
-          size={12}
+          size={16}
           color={tokens.mutedForeground}
         />
       )}
@@ -57,11 +68,20 @@ export function ReplyLine({
         <ReplyThumbnail attachment={preview?.attachment} threadTarget={threadTarget} />
       )}
       <Text
-        numberOfLines={1}
+        numberOfLines={2}
         selectable={false}
-        style={{ flexShrink: 1, color: tokens.mutedForeground, ...typeScale.footnote }}
+        style={{ flexShrink: 1, color: tokens.mutedForeground, ...typeScale.caption }}
       >
-        {unavailable ? t`Original message unavailable` : `${author}: ${text}`}
+        {unavailable ? (
+          t`Original message unavailable`
+        ) : (
+          <>
+            <Text style={{ fontWeight: fontWeight.semibold, color: tokens.foreground }}>
+              {author}
+            </Text>
+            {`: ${text}`}
+          </>
+        )}
       </Text>
     </Pressable>
   );

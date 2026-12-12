@@ -9,12 +9,25 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   SectionHeading,
   Spinner,
 } from "@rakazo/ui-web";
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Globe, MoreHorizontal, Search, Users } from "lucide-react";
+import {
+  ChevronRight,
+  FileText,
+  Globe,
+  MoreHorizontal,
+  Pencil,
+  Pin,
+  PinOff,
+  Search,
+  Share,
+  Trash2,
+  Users,
+} from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { pageMutationOptions } from "../../lib/pages/page-actions";
@@ -209,14 +222,17 @@ function OwnerPages({
         >
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => openPage(page.id)}>
+            <FileText />
             <Trans>Open</Trans>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setRenaming({ id: page.id, draft: page.title })}>
+            <Pencil />
             <Trans>Rename</Trans>
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => openPage(page.id, { share: true })}>
+            <Share />
             <Trans>Share</Trans>
           </DropdownMenuItem>
           <DropdownMenuItem
@@ -226,9 +242,12 @@ function OwnerPages({
               pin.mutate({ pageId: page.id, pinned: !page.pinned });
             }}
           >
+            {page.pinned ? <PinOff /> : <Pin />}
             {page.pinned ? <Trans>Unpin</Trans> : <Trans>Pin</Trans>}
           </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={() => setDeleting(page)}>
+            <Trash2 />
             <Trans>Delete</Trans>
           </DropdownMenuItem>
         </DropdownMenuContent>

@@ -23,9 +23,6 @@ const input = vi.hoisted(() => ({
   select: (_event: { nativeEvent: { selection: { start: number; end: number } } }) => {},
 }));
 const mentionApi = vi.hoisted(() => ({ rpc: vi.fn(), capture: vi.fn(), generation: 1 }));
-vi.mock("./composer-action-swap", () => ({
-  ComposerActionSwap: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("./composer-tool-row", () => ({
   ComposerToolRow: ({ children, style }: { children: ReactNode; style?: object }) =>
     createElement("div", { "data-style": JSON.stringify(style) }, children),
@@ -132,11 +129,17 @@ vi.mock("react-native", () => {
     useWindowDimensions: () => dimensions,
     View: Surface,
     ActivityIndicator: () => null,
-    ScrollView: Surface,
+    ScrollView: (props: ComponentProps<typeof Surface>) =>
+      createElement(
+        "section",
+        { "data-style": JSON.stringify(props.style), "data-testid": props.testID },
+        props.children,
+      ),
     Text: Surface,
     Pressable: ({
       children,
       onPress,
+      onTouchStart,
       accessibilityLabel,
       accessible,
       disabled,
@@ -144,6 +147,7 @@ vi.mock("react-native", () => {
     }: {
       children?: ReactNode;
       onPress: () => void;
+      onTouchStart?: () => void;
       accessibilityLabel?: string;
       accessible?: boolean;
       disabled?: boolean;
@@ -154,6 +158,7 @@ vi.mock("react-native", () => {
         {
           type: "button",
           onClick: onPress,
+          onTouchStart,
           "aria-label": accessibilityLabel,
           "data-accessible": accessible,
           disabled,
@@ -1487,12 +1492,40 @@ describe("thread composer isolation", () => {
     expect(props.startVoiceCall).toHaveBeenCalledOnce();
   });
 
+  it("keeps the same primary target through sending and reply completion", () => {
+    const target = container.querySelector(labelled("Call"));
+    type("Hello");
+    expect(container.querySelector(labelled("Send"))).toBe(target);
+    render({ stop: { onPress: vi.fn(), pending: false } });
+    act(() => composer.current!.reset());
+    expect(container.querySelector(labelled("Stop"))).toBe(target);
+    render();
+    expect(container.querySelector(labelled("Call"))).toBe(target);
+  });
+
   it("offers Stop in place of Call while the bot replies", () => {
     const onPress = vi.fn();
     render({ stop: { onPress, pending: false } });
     expect(container.querySelector(labelled("Call"))).toBeNull();
     press("Stop");
     expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it("does not start a call when the reply finishes under a held Stop button", () => {
+    render({ stop: { onPress: vi.fn(), pending: false } });
+    const button = container.querySelector<HTMLButtonElement>(labelled("Stop"))!;
+    act(() => {
+      button.dispatchEvent(new Event("touchstart", { bubbles: true }));
+    });
+    render();
+    act(() => {
+      button.dispatchEvent(
+        Object.assign(new MouseEvent("click", { bubbles: true }), { touches: [] }),
+      );
+    });
+    expect(props.startVoiceCall).not.toHaveBeenCalled();
+    press("Call");
+    expect(props.startVoiceCall).toHaveBeenCalledOnce();
   });
 
   it("adds dictated words after the draft, and drops them once the draft is edited", () => {
@@ -1623,6 +1656,39 @@ describe("thread composer isolation", () => {
       expect(container.querySelector("input")!.value).toBe("");
     },
   );
+
+  it("keeps editing and Send outside the shrinking accessory scroll view", () => {
+    act(() =>
+      root.render(
+        <ComposerAccessory value={<div data-testid="reply-and-files" />}>
+          <ThreadComposer
+            ref={composer}
+            {...props}
+            attachmentIds={["file"]}
+            replyTargetId="reply"
+          />
+        </ComposerAccessory>,
+      ),
+    );
+    type("One line\nAnother line");
+    const tray = container.querySelector('[data-testid="reply-and-files"]')!.closest("section")!;
+    const card = tray.closest<HTMLElement>('[data-glass="roundedRectangle"]')!;
+    expect(JSON.parse(card.dataset.style!)).toMatchObject({
+      flexShrink: 1,
+      justifyContent: "flex-end",
+    });
+    expect(JSON.parse(tray.dataset.style!)).toMatchObject({ flexGrow: 0, flexShrink: 1 });
+    expect(JSON.parse(field().dataset.style!).flexShrink).toBe(1);
+    expect(tray.contains(field())).toBe(false);
+    expect(tray.contains(sendButton())).toBe(false);
+  });
+
+  it("reserves full touch targets for adjacent dictation and call actions", () => {
+    for (const label of ["Dictate", "Call"]) {
+      const button = container.querySelector<HTMLElement>(labelled(label))!;
+      expect(JSON.parse(button.dataset.style!)).toMatchObject({ width: 44, height: 44 });
+    }
+  });
 
   it("insets the call and send circles equally from the card's bottom and trailing edges", () => {
     const style = (element: Element) => JSON.parse((element as HTMLElement).dataset.style!);

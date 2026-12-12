@@ -12,7 +12,7 @@ vi.mock("react-native", () => {
       ? Object.assign({}, ...style.map(flatten))
       : ((style ?? {}) as Record<string, unknown>);
   return {
-    StyleSheet: { create: <T,>(styles: T) => styles },
+    StyleSheet: { hairlineWidth: 0.5, create: <T,>(styles: T) => styles },
     View: (props: {
       children?: ReactNode;
       style?: unknown;
@@ -33,7 +33,7 @@ vi.mock("react-native", () => {
   };
 });
 vi.mock("../../lib/native/native", () => ({
-  useMobileTokens: () => ({ primary: "ink", unread: "unread-blue" }),
+  useMobileTokens: () => ({ border: "divider", muted: "soft-fill", unread: "ink" }),
 }));
 
 import { UnreadDivider } from "./unread-divider";
@@ -57,7 +57,7 @@ describe("UnreadDivider", () => {
     expect(JSON.parse(row.dataset.style!).paddingTop).toBe(0);
   });
 
-  it("reads as one element, New messages, with an uppercase New between two unread-blue hairlines", () => {
+  it("reads as one element, New messages, with an uppercase New between two hairlines", () => {
     act(() => root.render(<UnreadDivider />));
     const row = container.firstElementChild as HTMLElement;
     expect(row.getAttribute("aria-label")).toBe("New messages");
@@ -65,7 +65,8 @@ describe("UnreadDivider", () => {
     const [before, label, after] = [...row.children] as HTMLElement[];
     expect(label?.textContent).toBe("New");
     expect(JSON.parse(label!.dataset.style!)).toMatchObject({
-      color: "unread-blue",
+      color: "ink",
+      backgroundColor: "soft-fill",
       textTransform: "uppercase",
       fontWeight: "600",
       fontSize: 12,
@@ -74,10 +75,9 @@ describe("UnreadDivider", () => {
     });
     for (const line of [before, after]) {
       expect(JSON.parse(line!.dataset.style!)).toMatchObject({
-        backgroundColor: "unread-blue",
-        height: 1,
+        backgroundColor: "divider",
+        height: 0.5,
         flex: 1,
-        opacity: 0.5,
       });
     }
   });

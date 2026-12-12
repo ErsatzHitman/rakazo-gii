@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@rakazo/contracts";
-import { displayName as safeDisplayName } from "@rakazo/core";
+import { isRunWorking, displayName as safeDisplayName } from "@rakazo/core";
 import { useRouter } from "expo-router";
 import { useSyncExternalStore } from "react";
 import { Pressable } from "react-native";
@@ -61,14 +61,20 @@ export function ChatHeaderTitle({ routeKey }: { routeKey: string }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={
+        title?.composing
+          ? t`${label}, Writing`
+          : isRunWorking(title?.status)
+            ? t`${label}, Working`
+            : label
+      }
       accessibilityHint={opens ? t`Opens the assistant profile` : undefined}
       testID="chat-profile"
       disabled={!opens}
       onPress={() => {
         if (opens) router.push(opens);
       }}
-      style={dimOnPress()}
+      style={dimOnPress(styles.titleControl)}
     >
       <GlassSurface style={styles.titleCapsule} fallbackStyle={styles.titleCapsuleFill}>
         <ChatTitleAvatar

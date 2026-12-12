@@ -31,7 +31,15 @@ import { MAX_FONT_SCALE, typeScale } from "@rakazo/ui-tokens";
 import type { Ref } from "react";
 import { useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import type { ScrollViewInstance, TextInputInstance, ViewStyle } from "react-native";
-import { AppState, Pressable, Text, TextInput, useWindowDimensions, View } from "react-native";
+import {
+  AppState,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { floatingShadow } from "../../lib/appearance/elevation";
 import { dimOnPress } from "../../lib/appearance/press";
 import { shape } from "../../lib/appearance/shape";
@@ -46,7 +54,6 @@ import { MenuView } from "../menus/menu-view";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { ComposerAccessory } from "./composer-accessory";
-import { ComposerActionSwap } from "./composer-action-swap";
 import { ComposerCircleButton } from "./composer-circle-button";
 import { ComposerKeyboard } from "./composer-keyboard";
 import { ComposerMentionPicker } from "./composer-mention-picker";
@@ -74,10 +81,12 @@ export type ThreadComposerHandle = {
 
 const DRAFT_SAVE_DELAY_MS = 500;
 const MENTION_PICKER_MAX_ROWS = 5;
-/** The composer card's inset around its text and tools. */
-const CARD_INSET = 12;
+/** The controls include their own transparent touch area. Align the input to the card inset. */
+const CARD_INSET = 8;
+const TEXT_INSET = shape.row.paddingHorizontal - CARD_INSET;
 /** One line of text in the box, in points before Dynamic Type scales it. */
-const LINE_HEIGHT = 22;
+const LINE_HEIGHT = typeScale.body.lineHeight;
+const INPUT_PADDING = 8;
 
 function samePickerQuery(first: ComposerMentionQuery | null, second: ComposerMentionQuery | null) {
   return (
@@ -145,6 +154,10 @@ export function ThreadComposer({
   const { fontScale } = useWindowDimensions();
   // The input text stops growing at MAX_FONT_SCALE, so its height limits stop there too.
   const textScale = Math.min(fontScale, MAX_FONT_SCALE);
+  const minEditorHeight = Math.max(
+    shape.circle.height,
+    LINE_HEIGHT * textScale + 2 * INPUT_PADDING,
+  );
   const colorScheme = useResolvedAppearance();
   const { t } = useLingui();
   const inputRef = useRef<TextInputInstance>(null);
@@ -541,86 +554,96 @@ export function ThreadComposer({
         cornerRadius={shape.composer.borderRadius}
         style={{
           ...shape.composer,
+          // The keyboard-adjusted parent supplies the height. Preserve one line and the tools
+          // while long drafts and accessories scroll independently above the keyboard.
+          flexShrink: 1,
+          justifyContent: "flex-end",
+          minHeight: minEditorHeight + shape.circle.height + 2 * CARD_INSET,
           marginTop: 8,
-          paddingTop: accessory ? CARD_INSET : 4,
+          paddingTop: CARD_INSET,
           paddingStart: CARD_INSET,
           paddingEnd: CARD_INSET,
           paddingBottom: CARD_INSET,
         }}
         fallbackStyle={[styles.composerFill, floatingShadow(colorScheme)]}
       >
-        {accessory}
+        {accessory || selectedSkill ? (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            contentContainerStyle={{ gap: 6 }}
+          >
+            {accessory}
+            {selectedSkill ? (
+              <View
+                testID="skill-chip"
+                style={{
+                  ...shape.pill,
+                  alignSelf: "flex-start",
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  backgroundColor: tokens.secondary,
+                  paddingStart: 12,
+                  maxWidth: "100%",
+                }}
+              >
+                <NativeSymbol
+                  ios="cube"
+                  android="cube-outline"
+                  size={13}
+                  color={tokens.mutedForeground}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={{ ...typeScale.label, color: tokens.foreground, flexShrink: 1 }}
+                >
+                  {selectedSkill.name}
+                </Text>
+                <ComposerCircleButton
+                  tone="plain"
+                  label={t`Remove skill ${ph({ name: selectedSkill.name })}`}
+                  ios="xmark"
+                  android="close"
+                  glyphSize={12}
+                  size={28}
+                  onPress={() => {
+                    setSelectedSkill(null);
+                    setSlashQuery(
+                      composerSlashQuery(
+                        draftRef.current,
+                        nativeSelection.current.start,
+                        nativeSelection.current.end,
+                        bindingsRef.current,
+                      ),
+                    );
+                  }}
+                />
+              </View>
+            ) : null}
+          </ScrollView>
+        ) : null}
         <ComposerKeyboard
           enterEnabled={enterToSend || optionCount > 0}
           commandEnterEnabled={!sendBlocked}
           pickerOpen={optionCount > 0}
           onHardwareKey={(event) => onHardwareKey(event.nativeEvent.key)}
           style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            gap: 6,
-            paddingTop: selectedSkill ? 6 : 0,
+            flexShrink: 1,
+            minHeight: minEditorHeight,
+            paddingHorizontal: TEXT_INSET,
           }}
         >
-          {selectedSkill ? (
-            <View
-              testID="skill-chip"
-              style={{
-                ...shape.pill,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 6,
-                backgroundColor: tokens.secondary,
-                minHeight: 32,
-                paddingStart: 10,
-                paddingEnd: 4,
-                maxWidth: "100%",
-              }}
-            >
-              <NativeSymbol
-                ios="cube"
-                android="cube-outline"
-                size={13}
-                color={tokens.mutedForeground}
-              />
-              <Text
-                numberOfLines={1}
-                style={{ ...typeScale.label, color: tokens.foreground, flexShrink: 1 }}
-              >
-                {selectedSkill.name}
-              </Text>
-              <ComposerCircleButton
-                tone="plain"
-                label={t`Remove skill ${ph({ name: selectedSkill.name })}`}
-                ios="xmark"
-                android="close"
-                glyphSize={12}
-                size={28}
-                onPress={() => {
-                  setSelectedSkill(null);
-                  setSlashQuery(
-                    composerSlashQuery(
-                      draftRef.current,
-                      nativeSelection.current.start,
-                      nativeSelection.current.end,
-                      bindingsRef.current,
-                    ),
-                  );
-                }}
-              />
-            </View>
-          ) : null}
           <Pressable
             accessible={false}
             onPress={() => inputRef.current?.focus()}
             style={dimOnPress({
               flexGrow: 1,
               flexShrink: 1,
-              minWidth: 96,
+              justifyContent: "center",
               // Keep the inset outside the scrolling native input: iOS can scroll its
               // padding out of view, leaving a partially visible line at the edge.
-              paddingVertical: 8,
+              paddingVertical: INPUT_PADDING,
             })}
           >
             {!draft && !selectedSkill ? (
@@ -632,11 +655,9 @@ export function ThreadComposer({
                 pointerEvents="none"
                 style={{
                   position: "absolute",
-                  top: 8,
                   start: 0,
                   end: 0,
                   ...typeScale.body,
-                  lineHeight: LINE_HEIGHT,
                   color: tokens.mutedForeground,
                 }}
               >
@@ -710,18 +731,19 @@ export function ThreadComposer({
                 }
               }}
               keyboardAppearance={colorScheme}
+              cursorColor={tokens.foreground}
               multiline
               scrollEnabled
               textAlignVertical="top"
               blurOnSubmit={false}
               style={{
                 color: tokens.foreground,
-                fontSize: 17,
-                lineHeight: LINE_HEIGHT,
+                ...typeScale.body,
                 padding: 0,
                 // Native text and lineHeight scale with Dynamic Type; the viewport must too.
                 minHeight: LINE_HEIGHT * textScale,
                 maxHeight: 5 * LINE_HEIGHT * textScale,
+                flexShrink: 1,
                 writingDirection: "auto",
               }}
             >
@@ -740,7 +762,7 @@ export function ThreadComposer({
             </TextInput>
           </Pressable>
         </ComposerKeyboard>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+        <View style={{ flexDirection: "row", alignItems: "center" }}>
           <MenuView
             align="start"
             separateLast
@@ -752,15 +774,18 @@ export function ThreadComposer({
               accessible
               accessibilityRole="button"
               accessibilityLabel={t`Attach file`}
-              hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
-              style={{
-                ...shape.circleCompact,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: tokens.secondary,
-              }}
+              style={{ ...shape.circle, alignItems: "center", justifyContent: "center" }}
             >
-              <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
+              <View
+                style={{
+                  ...shape.circleCompact,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: tokens.secondary,
+                }}
+              >
+                <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
+              </View>
             </View>
           </MenuView>
           <ComposerToolRow
@@ -770,7 +795,6 @@ export function ThreadComposer({
               minWidth: 0,
               flexDirection: "row",
               alignItems: "center",
-              gap: 4,
             }}
           >
             {dictation.status !== "idle" ? (
@@ -785,7 +809,7 @@ export function ThreadComposer({
             ) : (
               <>
                 {model ? <ModelChip model={model} /> : null}
-                <View style={{ flex: 1 }} />
+                <View style={{ flexGrow: 1 }} />
                 {onCall ? null : (
                   <ComposerCircleButton
                     tone="plain"
@@ -797,31 +821,28 @@ export function ThreadComposer({
                     onPress={toggleDictation}
                   />
                 )}
-                <ComposerActionSwap
-                  kind={!canSend && !onCall ? (stop ? "stop" : botId ? "call" : "send") : "send"}
-                >
-                  {!canSend && stop && !onCall ? (
-                    <ComposerCircleButton
-                      tone="ink"
-                      label={t`Stop`}
-                      ios="stop.fill"
-                      android="stop"
-                      glyphSize={14}
-                      disabled={stop.pending}
-                      onPress={stop.onPress}
-                    />
-                  ) : !canSend && botId && !onCall ? (
-                    <ComposerCircleButton
-                      tone="ink"
-                      label={t`Call`}
-                      ios="waveform"
-                      android="pulse-outline"
-                      onPress={() => void startVoiceCall()}
-                    />
-                  ) : (
-                    sendButton
-                  )}
-                </ComposerActionSwap>
+                {/* Keep the pressable and its native symbol mounted as the action changes. */}
+                {!canSend && stop && !onCall ? (
+                  <ComposerCircleButton
+                    tone="ink"
+                    label={t`Stop`}
+                    ios="stop.fill"
+                    android="stop"
+                    glyphSize={14}
+                    disabled={stop.pending}
+                    onPress={stop.onPress}
+                  />
+                ) : !canSend && botId && !onCall ? (
+                  <ComposerCircleButton
+                    tone="ink"
+                    label={t`Call`}
+                    ios="waveform"
+                    android="pulse-outline"
+                    onPress={() => void startVoiceCall()}
+                  />
+                ) : (
+                  sendButton
+                )}
               </>
             )}
           </ComposerToolRow>

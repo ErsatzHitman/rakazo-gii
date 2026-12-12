@@ -459,6 +459,15 @@ describeWithDatabase("API authorization and resource isolation", () => {
         "threads/answerToolQuestion",
         { botId: "missing-bot", messageId: "missing-message", action: "decline" },
       ],
+      [
+        "threads/uiAction",
+        {
+          botId: "missing-bot",
+          messageId: "missing-message",
+          submission: { action: "submit", values: {} },
+          clientNonce: "nope",
+        },
+      ],
       ["threads/markRead", { botId: "missing-bot" }],
       ["threads/markUnread", { botId: "missing-bot" }],
       ["threads/snooze", { botId: "missing-bot", until: null }],

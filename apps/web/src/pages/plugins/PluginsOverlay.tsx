@@ -28,12 +28,13 @@ import {
   DialogTitle,
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
   Input,
   Spinner,
 } from "@rakazo/ui-web";
-import { ChevronDown, ChevronRight, LayoutTemplate, X } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutTemplate, Tag, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { IntegrationSetup } from "../../components/integrations/IntegrationSetup";
 import type {
@@ -546,18 +547,21 @@ export function PluginsOverlay({
                       )}
                       <ChevronDown />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="start" className="w-auto">
-                      {categories.slice(CHIP_COUNT).map((name) => (
-                        <DropdownMenuItem
-                          key={name}
-                          onClick={() => {
-                            setCategory(name);
-                            setPluginCount(PLUGIN_PAGE_SIZE);
-                          }}
-                        >
-                          {categoryLabel(name)}
-                        </DropdownMenuItem>
-                      ))}
+                    <DropdownMenuContent align="start">
+                      <DropdownMenuRadioGroup
+                        value={category}
+                        onValueChange={(name) => {
+                          setCategory(name);
+                          setPluginCount(PLUGIN_PAGE_SIZE);
+                        }}
+                      >
+                        {categories.slice(CHIP_COUNT).map((name) => (
+                          <DropdownMenuRadioItem key={name} value={name}>
+                            <Tag />
+                            {categoryLabel(name)}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 ) : null}

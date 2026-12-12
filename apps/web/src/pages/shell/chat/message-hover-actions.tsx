@@ -147,14 +147,14 @@ export function MessageHoverActions({
               <MoreHorizontal size={15} strokeWidth={1.7} />
             )}
           </DropdownMenuTrigger>
-          <DropdownMenuContent align={side === "end" ? "start" : "end"} className="w-auto">
+          <DropdownMenuContent align={side === "end" ? "start" : "end"}>
             <DropdownMenuItem
               onClick={() => {
                 setMoreOpen(false);
                 onReply(message);
               }}
             >
-              <Reply size={14} strokeWidth={1.7} />
+              <Reply />
               <Trans>Reply</Trans>
             </DropdownMenuItem>
             {canMarkMessageUnread(message) && !markedUnread ? (
@@ -164,12 +164,12 @@ export function MessageHoverActions({
                   onMarkUnread(message);
                 }}
               >
-                <MessageSquareDot size={14} strokeWidth={1.7} />
+                <MessageSquareDot />
                 <Trans>Mark as unread</Trans>
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem onClick={copyMessage}>
-              <Copy size={14} strokeWidth={1.7} />
+              <Copy />
               <Trans>Copy</Trans>
             </DropdownMenuItem>
             {speech && !speech.speaking ? (
@@ -180,7 +180,7 @@ export function MessageHoverActions({
                   speech.onSpeak();
                 }}
               >
-                <Volume2 size={14} strokeWidth={1.7} />
+                <Volume2 />
                 <Trans>Read aloud</Trans>
               </DropdownMenuItem>
             ) : null}

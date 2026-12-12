@@ -9,7 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Layers, Layers2 } from "lucide-react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
 
@@ -112,6 +112,7 @@ export function AvailabilityControl({
               )
             }
           >
+            <Layers />
             <Trans>All spaces</Trans>
           </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
@@ -121,6 +122,7 @@ export function AvailabilityControl({
               checked={chosen.includes(space.id)}
               onCheckedChange={() => toggle(space.id)}
             >
+              <Layers2 />
               {space.name}
             </DropdownMenuCheckboxItem>
           ))}
