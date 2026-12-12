@@ -33,10 +33,28 @@ name: Auth
       - waitForAnimationToEnd:
           timeout: 3000
 - takeScreenshot: 02-email-sign-in
+- runFlow:
+    when:
+      visible: "Forgot password\\?"
+    commands:
+      - tapOn: "Forgot password\\?"
+      - extendedWaitUntil:
+          visible: "Send reset link"
+          timeout: 10000
+      - waitForAnimationToEnd:
+          timeout: 3000
+      - takeScreenshot: 02-reset-password
+      - tapOn: "Back"
+      - extendedWaitUntil:
+          visible: "Sign in to Rakazo|Welcome back"
+          timeout: 10000
 - tapOn: "Email"
 - inputText: ${RAKAZO_SCREENSHOT_EMAIL}
 - tapOn: "Password"
 - inputText: "wrong-password"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 02-sign-in-keyboard
 - hideKeyboard
 - tapOn: "Sign in"
 - extendedWaitUntil:
@@ -53,8 +71,7 @@ name: Auth
     timeout: 3000
 - takeScreenshot: 04-custom-server
 - tapOn:
-    text: "http.*|https.*"
-    optional: true
+    id: "server-address"
 - eraseText: 80
 - inputText: "::::"
 - tapOn: "Save"
