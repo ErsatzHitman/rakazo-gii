@@ -1,26 +1,20 @@
 import { useLingui } from "@lingui/react/macro";
-import { typeScale } from "@rakazo/ui-tokens";
 import { Stack, useNavigation, useRouter } from "expo-router";
 import { useState } from "react";
-import { AccessibilityInfo, Alert, ScrollView, Text } from "react-native";
-import { NativeActionButton } from "../components/native/native-action-button";
+import { AccessibilityInfo, Alert } from "react-native";
 import { cancelHeaderOptions } from "../components/native/sheet-header";
-import { FormField } from "../components/settings/form-field";
+import { WorkspaceCreationForm } from "../components/navigation/workspace-creation-form";
 import { currentApiBase } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import { currentSessionGeneration } from "../lib/api/session";
 import { errorText } from "../lib/api/user-error";
-import { useSideInsets } from "../lib/layout/side-insets";
 import { hapticSuccess } from "../lib/native/haptics";
-import { useMobileTokens } from "../lib/native/native";
 import { useSave } from "../lib/query/query";
 import { ACCOUNT_SETTINGS } from "../lib/query/settings-target";
 import { refreshOrganizations } from "../lib/spaces/organizations";
 
 export default function NewSpace() {
-  const sideInsets = useSideInsets();
   const { t } = useLingui();
-  const tokens = useMobileTokens();
   const router = useRouter();
   const navigation = useNavigation();
   const [name, setName] = useState("");
@@ -61,44 +55,15 @@ export default function NewSpace() {
   return (
     <>
       <Stack.Screen options={cancelHeaderOptions(t`Cancel`, () => router.back())} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        style={[{ flex: 1, backgroundColor: tokens.background }, sideInsets]}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32 }}
-        keyboardShouldPersistTaps="handled"
-      >
-        <FormField
-          accessibilityLabel={t`Name`}
-          autoFocus
-          editable={!pending}
-          value={name}
-          maxLength={60}
-          onChangeText={setName}
-          onSubmitEditing={create}
-          placeholder={t`Customer support`}
-          returnKeyType="done"
-        />
-        {error ? (
-          <Text
-            accessibilityRole="alert"
-            style={{
-              ...typeScale.secondary,
-              color: tokens.destructive,
-              paddingHorizontal: 16,
-              marginTop: 10,
-            }}
-          >
-            {error}
-          </Text>
-        ) : null}
-        <NativeActionButton
-          busy={pending}
-          disabled={!name.trim() || pending}
-          label={t`Create space`}
-          onPress={create}
-          style={{ marginTop: 24 }}
-        />
-      </ScrollView>
+      <WorkspaceCreationForm
+        action={t`Create space`}
+        placeholder={t`Customer support`}
+        name={name}
+        onChange={setName}
+        onSubmit={create}
+        pending={pending}
+        error={error}
+      />
     </>
   );
 }

@@ -12,6 +12,7 @@ import { HomeNavigation } from "./home-navigation";
 const mocks = vi.hoisted(() => ({
   options: {} as NativeStackNavigationOptions,
   onServerAction: vi.fn(),
+  organizationSwitchActions: vi.fn((): { id: string; title: string }[] => []),
 }));
 
 vi.mock("expo-router", () => {
@@ -31,7 +32,7 @@ vi.mock("expo-router", () => {
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 vi.mock("../../lib/api/api", () => ({
   currentApiBase: () => "https://default.example",
-  selectedSpaceId: () => undefined,
+  selectedSpaceId: () => "space-1",
   subscribeSpaceSelection: () => () => {},
 }));
 vi.mock("../../lib/api/api-server", () => ({ selectSpace: vi.fn() }));
@@ -41,10 +42,12 @@ vi.mock("../../lib/api/use-server-menu-action", () => ({
   useServerMenuAction: () => mocks.onServerAction,
 }));
 vi.mock("../../lib/query/query", () => ({ rpcQuery: vi.fn() }));
-vi.mock("../../lib/query/screen-query", () => ({ useScreenQuery: () => ({}) }));
+vi.mock("../../lib/query/screen-query", () => ({
+  useScreenQuery: () => ({ data: { spaces: [{ id: "space-1", name: "Studio" }] } }),
+}));
 vi.mock("../../lib/spaces/organizations", () => ({
-  activeOrganization: () => undefined,
-  organizationSwitchActions: () => [],
+  activeOrganization: () => ({ name: "Studio" }),
+  organizationSwitchActions: mocks.organizationSwitchActions,
   useOrganizations: () => ({}),
 }));
 vi.mock("../../lib/specialists/use-specialists", () => ({ useSpecialists: () => ({}) }));
@@ -76,6 +79,26 @@ it("opens server recovery from the home header with a session and only the defau
   expect(menu?.actions).toContainEqual(expect.objectContaining({ id: ADD_SERVER }));
   menu?.onAction(ADD_SERVER);
   expect(mocks.onServerAction).toHaveBeenCalledWith(ADD_SERVER);
+});
+
+it("names the only Space without offering a switch to itself", () => {
+  act(() => root.render(<HomeNavigation signedIn chief={{ id: "chief", name: "Chief" }} />));
+  expect(drawerHome()?.menu).toMatchObject({ title: "Studio", actions: [] });
+});
+
+it("shows a shared Space and organization name once without removing any choices", () => {
+  const choices = [
+    { id: "organization:studio", title: "Studio" },
+    { id: "organization:other", title: "Other" },
+  ];
+  mocks.organizationSwitchActions.mockReturnValueOnce(choices);
+  act(() => root.render(<HomeNavigation signedIn chief={{ id: "chief", name: "Chief" }} />));
+
+  expect(drawerHome()?.menu).toMatchObject({
+    title: "Studio",
+    detail: [],
+    actions: [{ id: "organizations", subactions: choices }],
+  });
 });
 
 it("withdraws the menu and its header button when the session ends", () => {
