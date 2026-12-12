@@ -37,7 +37,7 @@ export default function SpecialistsScreen() {
       ListEmptyComponent={
         failure ??
         (specialists.isPending ? (
-          <SkeletonList rows={3} detail />
+          <SkeletonList rows={3} tile detail cardGap={styles.content.gap} />
         ) : (
           <EmptyState
             symbol={{ ios: "person.2", android: "people-outline" }}

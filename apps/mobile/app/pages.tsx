@@ -48,7 +48,7 @@ export default function PagesScreen() {
         style={sideInsets}
         contentContainerStyle={styles.content}
       >
-        <SkeletonList rows={4} leading detail />
+        <SkeletonList rows={4} tile detail />
       </ScrollView>
     );
   }

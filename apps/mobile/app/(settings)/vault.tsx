@@ -473,7 +473,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
             {error}
           </Text>
         ) : null}
-        {!items && !unread ? <SkeletonList rows={4} leading detail /> : null}
+        {!items && !unread ? <SkeletonList rows={4} tile detail /> : null}
         {!unread ? null : items ? (
           // The list read before stays on screen, so this sits above it.
           <LoadFailure message={unread} onRetry={readAgain} />
