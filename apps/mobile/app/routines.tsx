@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, View } from "react-native";
+import { Alert, ScrollView } from "react-native";
 import { RoutineList } from "../components/routines/routine-list";
 import { useStackedSettings } from "../components/settings/settings-group";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
@@ -100,12 +100,13 @@ export default function Routines() {
           onRetry={() => void loadBotRoutines(botId)}
         />
       ) : (
-        // One card per routine, as the loaded rows are.
-        <View style={{ paddingHorizontal: stacked ? 8 : 16, paddingTop: 16, gap: 10 }}>
-          {[0, 1, 2].map((row) => (
-            <SkeletonList key={row} rows={1} detail />
-          ))}
-        </View>
+        <SkeletonList
+          rows={3}
+          cardGap={10}
+          tile
+          detail
+          style={{ paddingHorizontal: stacked ? 8 : 16, paddingTop: 16 }}
+        />
       )}
     </ScrollView>
   );

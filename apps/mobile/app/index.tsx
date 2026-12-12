@@ -9,11 +9,11 @@ import {
 } from "expo-router";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { HomeNavigation } from "../components/navigation/home-navigation";
 import { ChiefErrorState } from "../components/thread/chief-error-state";
 import type { ConversationParams } from "../components/thread/conversation-screen";
 import { ConversationScreen } from "../components/thread/conversation-screen";
+import { LoadingState } from "../components/ui/screen-state";
 import { selectedSpaceId, subscribeSpaceSelection } from "../lib/api/api";
 import { useRosterSignals } from "../lib/api/roster-signals";
 import {
@@ -27,7 +27,6 @@ import { explicitSignInRoute } from "../lib/auth/auth-routing";
 import { offerPasskeyOnce } from "../lib/auth/passkey";
 import { hasSignedInBefore, rememberSignedIn } from "../lib/auth/returning-user";
 import { useChief } from "../lib/chief/use-chief";
-import { native } from "../lib/native/native";
 import { forgetAppBadge, syncInboxAppBadge, unreadChatCount } from "../lib/notifications/app-badge";
 import { registerPushToken } from "../lib/notifications/push";
 import { subscribeAppState } from "../lib/platform/app-foreground";
@@ -171,7 +170,7 @@ function Home() {
 
   let content: ReactNode;
   if (!sessionLoaded) {
-    content = <Centered />;
+    content = <LoadingState inline style={{ flex: 1 }} />;
   } else if (!hasSession) {
     content = <Redirect href={returningUser ? explicitSignInRoute : "/sign-in"} />;
   } else if (chief) {
@@ -195,7 +194,7 @@ function Home() {
       />
     );
   } else {
-    content = <Centered />;
+    content = <LoadingState inline style={{ flex: 1 }} />;
   }
   return (
     <>
@@ -204,15 +203,3 @@ function Home() {
     </>
   );
 }
-
-function Centered() {
-  return (
-    <View style={styles.centered}>
-      <ActivityIndicator color={native.secondaryLabel} />
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
-});

@@ -80,13 +80,6 @@ export function createIntegrationsStyles() {
     connectionStatus: { flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 },
     statusText: { flexShrink: 1 },
     chevron: { marginEnd: -2 },
-    logoPlaceholder: { ...shape.tile, backgroundColor: native.fillPressed },
-    titlePlaceholder: {
-      width: "55%",
-      height: 14,
-      borderRadius: 7,
-      backgroundColor: native.fillPressed,
-    },
     /** The filter over the browse list: one row on its own card. */
     categoryRow: {
       ...shape.card,

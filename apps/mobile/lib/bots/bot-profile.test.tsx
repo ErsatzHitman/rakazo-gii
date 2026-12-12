@@ -183,6 +183,7 @@ vi.mock("react-native", () => {
     FlatList: ({
       ListHeaderComponent,
       ListEmptyComponent,
+      ListFooterComponent,
       data = [],
       keyExtractor,
       renderItem,
@@ -191,6 +192,7 @@ vi.mock("react-native", () => {
     }: {
       ListHeaderComponent?: ReactNode;
       ListEmptyComponent?: ReactNode;
+      ListFooterComponent?: ReactNode;
       data?: unknown[];
       keyExtractor?: (item: unknown) => string;
       renderItem?: (info: { item: unknown }) => ReactNode;
@@ -210,6 +212,7 @@ vi.mock("react-native", () => {
           : data.map((item) =>
               createElement("div", { key: keyExtractor?.(item) }, renderItem?.({ item })),
             ),
+        ListFooterComponent,
         onEndReached
           ? createElement("button", { type: "button", onClick: onEndReached }, "End of list")
           : null,
@@ -1394,6 +1397,20 @@ describe("routine detail", () => {
 });
 
 describe("artifacts opened for one bot", () => {
+  const file = {
+    id: "file-a",
+    name: "report.md",
+    botId: "bot-fixture",
+    groupId: null,
+    runId: null,
+    description: null,
+    mimeType: "text/markdown",
+    size: 6,
+    version: 1,
+    versionCount: 1,
+    createdAt: "2026-11-01T00:00:00.000Z",
+  };
+
   beforeEach(() => {
     rpc.mockResolvedValue([
       { id: "other-bot", name: "Other", color: "c" },
@@ -1403,22 +1420,21 @@ describe("artifacts opened for one bot", () => {
     params.current = { botId: "bot-fixture" };
   });
 
+  it("shows a single progress indicator when searching beyond the first page", async () => {
+    const next = deferred<{ items: (typeof file)[]; nextCursor: null }>();
+    listSpaceArtifacts.mockResolvedValueOnce({ items: [file], nextCursor: "page-2" });
+    listSpaceArtifacts.mockReturnValueOnce(next.promise);
+    await render(createElement(ArtifactsScreen));
+    await act(async () =>
+      screen.search?.onChangeText({ nativeEvent: { text: "nothing-matches" } }),
+    );
+    expect(container.querySelectorAll('progress, [role="progressbar"]')).toHaveLength(1);
+    await act(async () => next.resolve({ items: [], nextCursor: null }));
+  });
+
   it.each(["refresh", "pagination"])(
     "does not restore deleted files from a stale %s response",
     async (mode) => {
-      const file = {
-        id: "file-a",
-        name: "report.md",
-        botId: "bot-fixture",
-        groupId: null,
-        runId: null,
-        description: null,
-        mimeType: "text/markdown",
-        size: 6,
-        version: 1,
-        versionCount: 1,
-        createdAt: "2026-11-01T00:00:00.000Z",
-      };
       const stale = deferred<{ items: (typeof file)[]; nextCursor: string | null }>();
       listSpaceArtifacts.mockResolvedValue({ items: [], nextCursor: "fresh-page" });
       listSpaceArtifacts.mockResolvedValueOnce({ items: [file], nextCursor: "page-2" });
@@ -1695,6 +1711,16 @@ describe("artifacts opened for one bot", () => {
     await act(async () => pull.reject(new Error("Pull failed.")));
     expect(container.textContent).toContain("report.md");
     expect(container.textContent).toContain("Could not load artifacts.");
+  });
+
+  it("retries an initial load failure with the selected artifact filter", async () => {
+    listSpaceArtifacts.mockRejectedValueOnce(new Error("Could not load artifacts."));
+    await render(createElement(ArtifactsScreen));
+    await act(async () => button("Retry").click());
+    expect(listSpaceArtifacts).toHaveBeenLastCalledWith(
+      expect.objectContaining({ botId: "bot-fixture" }),
+    );
+    expect(container.textContent).toContain("No artifacts yet");
   });
 
   it("loads only the profile bot's artifacts initially", async () => {

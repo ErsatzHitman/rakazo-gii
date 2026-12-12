@@ -53,7 +53,7 @@ export default function SpecialistProfilesScreen() {
             inline
           />
         ) : !profiles.data ? (
-          <SkeletonList rows={3} detail />
+          <SkeletonList rows={3} tile detail />
         ) : null}
         {!profiles.error && profiles.data?.length === 0 ? (
           <EmptyState

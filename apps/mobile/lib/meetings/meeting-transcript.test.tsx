@@ -131,6 +131,7 @@ it("retries the same transcript after its first read fails", async () => {
     .mockImplementationOnce(() => first.promise)
     .mockImplementationOnce(() => second.promise);
   await render();
+  expect(container.querySelectorAll('[role="progressbar"]')).toHaveLength(1);
   expect(spinner()?.getAttribute("aria-label")).toBe("Loading transcript…");
   expect(retry()).toBeUndefined();
 

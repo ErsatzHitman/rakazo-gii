@@ -374,7 +374,9 @@ async function typeLabel(value: string) {
 it("keeps Search visible and shows rows on a cold load until the first success", async () => {
   await render();
   expect(state.search).not.toBeNull();
-  expect(container.querySelector('[data-testid="integrations-loading"]')?.children).toHaveLength(8);
+  expect(
+    container.querySelector('[data-testid="integrations-loading"]')?.getAttribute("data-rows"),
+  ).toBe("8");
   await act(async () => catalog.resolve([item]));
   await settle();
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();

@@ -13,21 +13,13 @@ import {
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LayoutChangeEvent, ScrollViewInstance } from "react-native";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, FlatList, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { InkRefreshControl } from "../components/ui/ink-refresh-control";
 import { PressableScale } from "../components/ui/pressable-scale";
 import type { RowSymbol } from "../components/ui/row-accessories";
 import { Chevron, RowTile } from "../components/ui/row-accessories";
-import { EmptyState, ErrorState, LoadingState, Reveal } from "../components/ui/screen-state";
+import { EmptyState, ErrorState, LoadingState, SkeletonList } from "../components/ui/screen-state";
 import type { MobileBot } from "../lib/api/mobile-types";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
@@ -395,9 +387,18 @@ export default function ArtifactsScreen() {
         ListEmptyComponent={
           items === null ? (
             loadError ? (
-              <ErrorState inline message={loadError} />
+              <ErrorState
+                inline
+                message={loadError}
+                onRetry={() => void load(activeBotId, madeByBots, "replace")}
+              />
             ) : (
-              <ArtifactSkeleton />
+              <SkeletonList
+                tile
+                detail
+                cardGap={styles.separator.height}
+                style={{ marginHorizontal: styles.card.marginHorizontal }}
+              />
             )
           ) : queryActive && filtered?.length === 0 && nextCursor && searchPageFailed ? (
             <ErrorState
@@ -420,13 +421,7 @@ export default function ArtifactsScreen() {
             />
           )
         }
-        ListFooterComponent={
-          loadingMore ? (
-            <View style={styles.footer}>
-              <ActivityIndicator color={native.secondaryLabel} />
-            </View>
-          ) : undefined
-        }
+        ListFooterComponent={loadingMore && filtered?.length ? <LoadingState inline /> : undefined}
         renderItem={({ item }) => (
           <ArtifactRow
             item={item}
@@ -453,29 +448,6 @@ export default function ArtifactsScreen() {
 function ArtifactSeparator() {
   const styles = useThemedStyles(createStyles);
   return <View style={styles.separator} />;
-}
-
-function ArtifactSkeleton() {
-  const styles = useThemedStyles(createStyles);
-  const { t } = useLingui();
-  return (
-    <Reveal>
-      <View accessible accessibilityRole="progressbar" accessibilityLabel={t`Loading`}>
-        {[0, 1, 2, 3].map((index) => (
-          <View key={index}>
-            {index > 0 ? <ArtifactSeparator /> : null}
-            <View style={styles.card}>
-              <View style={styles.skeletonTile} />
-              <View style={styles.rowBody}>
-                <View style={[styles.skeletonBar, { width: "55%" }]} />
-                <View style={[styles.skeletonBar, { width: "35%" }]} />
-              </View>
-            </View>
-          </View>
-        ))}
-      </View>
-    </Reveal>
-  );
 }
 
 function Chip({
@@ -649,7 +621,6 @@ function createStyles() {
       paddingHorizontal: 16,
       paddingBottom: 12,
     },
-    footer: { paddingVertical: 20 },
     card: {
       ...shape.card,
       marginHorizontal: 16,
@@ -673,7 +644,5 @@ function createStyles() {
     rowMeta: { ...typeScale.caption, flexShrink: 0, color: tokens.mutedForeground },
     rowTrailing: { flexDirection: "row", alignItems: "center", gap: 8 },
     rowTime: { ...typeScale.footnote, flexShrink: 0, color: tokens.mutedForeground },
-    skeletonTile: { ...shape.tile, backgroundColor: tokens.glassFill },
-    skeletonBar: { height: 12, borderRadius: 6, backgroundColor: tokens.glassFill },
   });
 }

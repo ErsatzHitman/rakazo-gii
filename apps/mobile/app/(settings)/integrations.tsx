@@ -47,7 +47,7 @@ import { useConnectionActions } from "../../components/integrations/use-connecti
 import { useCustomSourceForm } from "../../components/integrations/use-custom-source-form";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeMenuPicker } from "../../components/native/native-menu-picker";
-import { EmptyState, ErrorState } from "../../components/ui/screen-state";
+import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { selectedSpaceId } from "../../lib/api/api";
 import { useLiveStream, useSpaceChanges } from "../../lib/api/roster-signals";
 import { errorText } from "../../lib/api/user-error";
@@ -656,21 +656,7 @@ export default function Integrations() {
             ) : (
               <>
                 {!catalogReady && !catalogError ? (
-                  <View
-                    testID="integrations-loading"
-                    accessibilityElementsHidden
-                    importantForAccessibility="no-hide-descendants"
-                    style={styles.group}
-                  >
-                    {Array.from({ length: 8 }, (_, index) => (
-                      <View key={index} style={styles.row}>
-                        <View style={styles.logoPlaceholder} />
-                        <View style={styles.grow}>
-                          <View style={styles.titlePlaceholder} />
-                        </View>
-                      </View>
-                    ))}
-                  </View>
+                  <SkeletonList testID="integrations-loading" rows={8} tile />
                 ) : null}
 
                 {catalogsReady && catalog.length === 0 && plugins.length === 0 && !filtering ? (

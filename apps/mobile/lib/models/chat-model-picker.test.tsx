@@ -1811,7 +1811,7 @@ describe("shared model picker presentation", () => {
     await act(async () =>
       root.render(<ModelPickerList choices={null} selectedKey="" onSelect={() => undefined} />),
     );
-    expect(container.querySelector("[data-loading]")).not.toBeNull();
+    expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
     await act(async () =>
       root.render(
         <ModelPickerList
