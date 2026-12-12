@@ -130,6 +130,7 @@ function Review({ pageId }: { pageId: string }) {
             }
         : {
             label: showComments ? t`View page` : t`Comments`,
+            icon: showComments ? undefined : { ios: "bubble.left", android: "chatbubble-outline" },
             prominence: "secondary",
             onPress: () => setShowComments(!showComments),
           },

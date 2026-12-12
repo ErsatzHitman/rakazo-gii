@@ -232,7 +232,7 @@ export default function PageScreen() {
           <View style={styles.actions}>
             <GlassIconButton
               accessibilityLabel={t`Review page`}
-              ios="bubble"
+              ios="bubble.left"
               android="chatbubble-outline"
               onPress={() => router.push({ pathname: "/page-review", params: { pageId } })}
             />

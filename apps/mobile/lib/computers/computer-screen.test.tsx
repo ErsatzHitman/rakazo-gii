@@ -19,6 +19,7 @@ const rpc = vi.hoisted(() => vi.fn());
 const textScale = vi.hoisted(() => ({ fontScale: 1 }));
 const appState = vi.hoisted(() => ({ listeners: new Set<(state: string) => void>() }));
 const foreground = vi.hoisted(() => ({ value: true }));
+const platform = vi.hoisted(() => ({ OS: "ios" }));
 const folds = vi.hoisted(() => ({
   regions: [] as Array<{ x: number; y: number; width: number; height: number }>,
 }));
@@ -30,6 +31,8 @@ const screens = vi.hoisted(() => ({
     | undefined,
   source: "",
   onLoadStart: undefined as ((event?: { nativeEvent: { url: string } }) => void) | undefined,
+  onLoad: undefined as (() => void) | undefined,
+  injection: undefined as string | undefined,
 }));
 const picker = vi.hoisted(() => ({
   mounts: 0,
@@ -103,6 +106,7 @@ vi.mock("react-native", () => {
       },
     },
     Modal: MockModal,
+    Platform: platform,
     StyleSheet: { create: <T,>(styles: T) => styles },
     Pressable: MockPressable,
     ScrollView: MockView,
@@ -133,7 +137,12 @@ vi.mock("react-native-webview", () => {
       onError?: () => void;
       source?: { uri: string };
       onLoadStart?: (event?: { nativeEvent: { url: string } }) => void;
+      onLoad?: () => void;
+      injectedJavaScript?: string;
+      containerStyle?: { opacity?: number };
     }) => {
+      screens.onLoad = props.onLoad;
+      screens.injection = props.injectedJavaScript;
       screens.onMessage = props.onMessage;
       screens.error = props.onError;
       screens.source = props.source?.uri ?? "";
@@ -143,6 +152,7 @@ vi.mock("react-native-webview", () => {
       }, []);
       return createElement("iframe", {
         title: "screen",
+        style: props.containerStyle,
         "data-elements-hidden": String(Boolean(props.accessibilityElementsHidden)),
         "data-important": props.importantForAccessibility ?? "auto",
       });
@@ -281,6 +291,7 @@ describe("computer screen", () => {
     picker.props = undefined;
     appState.listeners.clear();
     foreground.value = true;
+    platform.OS = "ios";
     folds.regions = [];
     screens.mounts = 0;
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -324,6 +335,26 @@ describe("computer screen", () => {
       (button) => button.textContent === "Take control",
     );
   }
+
+  it("keeps an Android screen hidden through a synthetic load finish until its page reports success", async () => {
+    platform.OS = "android";
+    respond(botWorking);
+    const view = await render();
+    const frame = () => view.querySelector("iframe");
+    expect(frame()?.style.opacity).toBe("0");
+    act(() => screens.onLoad?.());
+    expect(frame()?.style.opacity).toBe("0");
+    expect(screens.injection).toContain("rakazo-computer-page-loaded");
+    act(() => screens.onMessage?.({ nativeEvent: { data: "rakazo-computer-page-loaded" } }));
+    expect(frame()?.style.opacity).not.toBe("0");
+
+    await act(async () => preview(view).click());
+    await settle();
+    expect(frame()?.style.opacity).toBe("0");
+    act(() => screens.error?.());
+    expect(frame()).toBeNull();
+    expect(view.querySelector("section")?.textContent).toContain("Retry screen");
+  });
 
   it("offers Retry screen when the full-window page fails to load", async () => {
     respond(botWorking);

@@ -26,6 +26,7 @@ import {
   ActivityIndicator,
   AppState,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -852,6 +853,8 @@ function ComputerReleaseActions({
   );
 }
 
+const PAGE_LOADED = "rakazo-computer-page-loaded";
+
 function ScreenWebView({
   url,
   interactive,
@@ -886,66 +889,92 @@ function ScreenWebView({
   useEffect(() => {
     reportStarted.current = false;
   }, [loadedSource, nativeKeyboard]);
-  // Only proxy pages report their state; one that never starts shows as failed.
+  // Android emits a synthetic load finish before an error. Its injected script runs only
+  // on successful page completion, including direct desktops that send no stream reports.
   const pageLoad = useMemo(() => ({}), [loadedSource, nativeKeyboard]);
+  const [visiblePage, setVisiblePage] = useState<typeof pageLoad | null>(null);
+  const hidden = Platform.OS === "android" && visiblePage !== pageLoad;
+  const proxy = isProxiedScreenPage(loadedSource);
+  const keyboardProbe =
+    nativeKeyboard && keyboardSession ? computerKeyboardReadyProbe(keyboardSession) : undefined;
   useTimeout(
     () => {
-      if (!reportStarted.current) reportCallback.current?.("failed");
+      if (!proxy) onError();
+      else if (!reportStarted.current) reportCallback.current?.("failed");
     },
-    isProxiedScreenPage(loadedSource) ? 15_000 : null,
+    proxy || hidden ? 15_000 : null,
     pageLoad,
   );
   return (
-    <WebView
-      ref={webViewRef}
-      // Reload when control enables the native keyboard. The boot script only
-      // runs on load, and a view-only page never attaches the key bridge.
-      key={`${nativeKeyboard ? "keys" : "view"}:${sourceUrl.current}`}
-      source={{ uri: sourceUrl.current }}
-      injectedJavaScriptBeforeContentLoaded={
-        nativeKeyboard ? NATIVE_COMPUTER_KEYBOARD_BOOT : undefined
-      }
-      injectedJavaScript={
-        nativeKeyboard && keyboardSession ? computerKeyboardReadyProbe(keyboardSession) : undefined
-      }
-      onMessage={(event) => {
-        const state = fromScreenPage(
-          event.nativeEvent.url,
-          sourceUrl.current,
-          loadedPageUrl.current,
-        )
-          ? screenPageState(event.nativeEvent.data)
-          : null;
-        if (state) {
-          if (state !== "loading") reportStarted.current = true;
-          onScreenState?.(state);
-        } else if (nativeKeyboard) onKeyboardMessage?.(event.nativeEvent.data);
-      }}
-      onLoadStart={(event) => {
-        loadedPageUrl.current = event?.nativeEvent?.url ?? null;
-        onLoadStart?.();
-      }}
-      style={{ flex: 1, backgroundColor: tokens.background }}
-      pointerEvents={interactive ? "auto" : "none"}
-      // A view-only screen is a picture: keep its page, including the hidden keyboard field,
-      // out of VoiceOver and TalkBack.
-      accessibilityElementsHidden={!interactive}
-      importantForAccessibility={interactive ? "auto" : "no-hide-descendants"}
-      javaScriptEnabled
-      domStorageEnabled
-      keyboardDisplayRequiresUserAction={false}
-      allowsInlineMediaPlayback
-      mediaPlaybackRequiresUserAction={false}
-      originWhitelist={["*"]}
-      mixedContentMode="always"
-      setSupportMultipleWindows={false}
-      scrollEnabled={false}
-      overScrollMode="never"
-      onError={onError}
-      onHttpError={onError}
-      onRenderProcessGone={onRendererLost}
-      onContentProcessDidTerminate={onRendererLost}
-    />
+    <>
+      <WebView
+        ref={webViewRef}
+        // Reload when control enables the native keyboard. The boot script only
+        // runs on load, and a view-only page never attaches the key bridge.
+        key={`${nativeKeyboard ? "keys" : "view"}:${sourceUrl.current}`}
+        source={{ uri: sourceUrl.current }}
+        injectedJavaScriptBeforeContentLoaded={
+          nativeKeyboard ? NATIVE_COMPUTER_KEYBOARD_BOOT : undefined
+        }
+        injectedJavaScript={
+          Platform.OS === "android"
+            ? `window.ReactNativeWebView?.postMessage(${JSON.stringify(PAGE_LOADED)});${keyboardProbe ?? "true;"}`
+            : keyboardProbe
+        }
+        onMessage={(event) => {
+          if (event.nativeEvent.data === PAGE_LOADED) {
+            setVisiblePage(pageLoad);
+            return;
+          }
+          const state = fromScreenPage(
+            event.nativeEvent.url,
+            sourceUrl.current,
+            loadedPageUrl.current,
+          )
+            ? screenPageState(event.nativeEvent.data)
+            : null;
+          if (state) {
+            if (state === "connected") setVisiblePage(pageLoad);
+            if (state !== "loading") reportStarted.current = true;
+            onScreenState?.(state);
+          } else if (nativeKeyboard) onKeyboardMessage?.(event.nativeEvent.data);
+        }}
+        onLoadStart={(event) => {
+          loadedPageUrl.current = event?.nativeEvent?.url ?? null;
+          onLoadStart?.();
+        }}
+        style={{ flex: 1, backgroundColor: tokens.background }}
+        containerStyle={hidden ? { opacity: 0 } : undefined}
+        renderError={() => <View />}
+        pointerEvents={interactive && !hidden ? "auto" : "none"}
+        // A view-only screen is a picture: keep its page, including the hidden keyboard field,
+        // out of VoiceOver and TalkBack.
+        accessibilityElementsHidden={hidden || !interactive}
+        importantForAccessibility={interactive && !hidden ? "auto" : "no-hide-descendants"}
+        javaScriptEnabled
+        domStorageEnabled
+        keyboardDisplayRequiresUserAction={false}
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        originWhitelist={["*"]}
+        mixedContentMode="always"
+        setSupportMultipleWindows={false}
+        scrollEnabled={false}
+        overScrollMode="never"
+        onError={onError}
+        onHttpError={onError}
+        onRenderProcessGone={onRendererLost}
+        onContentProcessDidTerminate={onRendererLost}
+      />
+      {hidden ? (
+        <ActivityIndicator
+          accessibilityLabel={computerPreviewPlaceholder("running", false)}
+          color={tokens.mutedForeground}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      ) : null}
+    </>
   );
 }
 

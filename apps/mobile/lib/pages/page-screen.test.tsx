@@ -432,7 +432,7 @@ it("closes and shares the page with the glass icon buttons", async () => {
     ]),
   ).toEqual([
     ["Close", "xmark close", ""],
-    ["Review page", "bubble chatbubble-outline", ""],
+    ["Review page", "bubble.left chatbubble-outline", ""],
     ["Share", "square.and.arrow.up share-outline", ""],
   ]);
   await act(async () => buttons[0]!.click());
