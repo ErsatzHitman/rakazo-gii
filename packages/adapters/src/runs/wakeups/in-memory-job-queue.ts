@@ -97,15 +97,8 @@ export class InMemoryJobQueue implements JobPublisher, JobQueueOrder, JobWorkerH
       this.enqueueWhileClosing(stored);
       return;
     }
-    if (stored.replaceKey) {
-      await this.cancel(stored.replaceKey);
-      if (this.closed) throw new Error("Background job publisher is closed");
-      if (this.stopped) throw new Error("Background job publisher is stopped");
-      if (this.closing) {
-        this.enqueueWhileClosing(stored);
-        return;
-      }
-    }
+    // Remove and replace in one turn so a concurrent enqueue cannot orphan a timer.
+    if (stored.replaceKey) this.removeKeyedJob(stored.replaceKey);
     this.schedule(stored);
   }
 
@@ -145,6 +138,10 @@ export class InMemoryJobQueue implements JobPublisher, JobQueueOrder, JobWorkerH
   }
 
   async cancel(replaceKey: string): Promise<void> {
+    this.removeKeyedJob(replaceKey);
+  }
+
+  private removeKeyedJob(replaceKey: string): void {
     const closing = this.closingJobs.findIndex((job) => job.replaceKey === replaceKey);
     if (closing >= 0) this.closingJobs.splice(closing, 1);
     const timer = this.keyed.get(replaceKey);

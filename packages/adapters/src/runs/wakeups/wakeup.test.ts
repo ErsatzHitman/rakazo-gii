@@ -336,6 +336,18 @@ describe("InMemoryJobQueue", () => {
     await queue.close();
   });
 
+  it("cancels both concurrent enqueues of the same key", async () => {
+    const queue = new InMemoryJobQueue();
+    const target = handlers();
+    await queue.start(target);
+    const job = messagingSendJob("message-1", new Date(0));
+    await Promise.all([queue.enqueue(job), queue.enqueue(job)]);
+    await queue.cancel(messagingSendJobKey("message-1"));
+    await queue.close();
+
+    expect(target["messaging.send"]).not.toHaveBeenCalled();
+  });
+
   it("keeps a transaction's jobs through a cancel its transaction may roll back", async () => {
     vi.useFakeTimers();
     const queue = new InMemoryJobQueue();
@@ -559,49 +571,14 @@ describe("InMemoryJobQueue", () => {
     await queue.close();
   });
 
-  it("rejects a keyed enqueue that resumes after close", async () => {
+  it("drains a keyed job accepted in the same turn as shutdown", async () => {
     const queue = new InMemoryJobQueue();
-    let releaseCancel: Deferred | undefined;
-    const cancelling = deferred();
-    vi.spyOn(queue, "cancel").mockImplementationOnce(async () => {
-      cancelling.resolve();
-      releaseCancel = deferred();
-      await releaseCancel.promise;
-    });
+    const target = handlers();
+    await queue.start(target);
+    const accepted = queue.enqueue(messagingSendJob("message-1", new Date(0)));
+    await Promise.all([accepted, queue.close()]);
 
-    const enqueue = queue.enqueue({
-      name: "computer.sleep",
-      payload: { computerId: "computer-1" },
-      replaceKey: "computer:computer-1",
-    });
-    await cancelling.promise;
-    await queue.close();
-    releaseCancel?.resolve();
-
-    await expect(enqueue).rejects.toThrow("Background job publisher is closed");
-  });
-
-  it("rejects a keyed enqueue that resumes after stop", async () => {
-    const queue = new InMemoryJobQueue();
-    await queue.start(handlers());
-    let releaseCancel: Deferred | undefined;
-    const cancelling = deferred();
-    vi.spyOn(queue, "cancel").mockImplementationOnce(async () => {
-      cancelling.resolve();
-      releaseCancel = deferred();
-      await releaseCancel.promise;
-    });
-
-    const enqueue = queue.enqueue({
-      name: "computer.sleep",
-      payload: { computerId: "computer-1" },
-      replaceKey: "computer:computer-1",
-    });
-    await cancelling.promise;
-    await queue.stop();
-    releaseCancel?.resolve();
-
-    await expect(enqueue).rejects.toThrow("Background job publisher is stopped");
+    expect(target["messaging.send"]).toHaveBeenCalledOnce();
   });
 
   it("drains an accepted immediate timer during close", async () => {
