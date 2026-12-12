@@ -172,7 +172,7 @@ All radii derive from `--radius` (0.75rem): `rounded-sm` âˆ’4px, `rounded-md` âˆ
 
 | Radius         | Use                                                           |
 | -------------- | ------------------------------------------------------------- |
-| `rounded-md`   | Menu items                                                   |
+| `rounded-md`   | Menu items                                                    |
 | `rounded-lg`   | Controls, segmented tracks and items                          |
 | `rounded-xl`   | Cards, settings groups, default dialogs                       |
 | `rounded-2xl`  | Large dialogs and overlays                                    |
