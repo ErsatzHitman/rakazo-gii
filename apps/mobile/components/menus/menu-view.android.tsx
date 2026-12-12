@@ -1,6 +1,7 @@
 import type { MenuAction } from "@expo/ui/community/menu";
 import {
   Box,
+  Column,
   DropdownMenu,
   DropdownMenuItem,
   DropdownMenuPopup,
@@ -13,6 +14,8 @@ import {
   background,
   clip,
   fillMaxSize,
+  height,
+  onSizeChanged,
   padding,
   Shapes,
   semantics,
@@ -23,7 +26,11 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useFonts } from "expo-font";
 import { Fragment, useImperativeHandle, useState } from "react";
 import { I18nManager, StyleSheet, useWindowDimensions, View } from "react-native";
+import { useKeyboardState } from "react-native-keyboard-controller";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { shape } from "../../lib/appearance/shape";
+import { tabletopLayout } from "../../lib/layout/fold-layout";
+import { useFoldRegions } from "../../lib/layout/fold-regions";
 import { useContentWidth } from "../../lib/layout/pane-layout";
 import { useMobileTokens } from "../../lib/native/native";
 import { actionIcon, MenuIcon, menuFont } from "./menu-icon.android";
@@ -139,11 +146,10 @@ function ActionRow({
         modifiers={[
           clip(Shapes.RoundedCorner(shape.card.borderRadius)),
           background(tokens.popover),
-          verticalScroll(),
           padding(0, 8, 0, 8),
         ]}
       >
-        <ActionList
+        <MenuBody
           actions={submenu}
           menuWidth={menuWidth}
           onSelect={(id) => {
@@ -153,6 +159,34 @@ function ActionRow({
         />
       </DropdownMenuPopup>
     </Box>
+  );
+}
+
+// DropdownMenu applies its modifiers to the anchor. Bound the scrolling column inside
+// the popup instead, leaving the native placement and transition on the trigger.
+function MenuBody(props: ActionListProps) {
+  const window = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardState((state) => state.height);
+  const fold = tabletopLayout(window.width, window.height, useFoldRegions());
+  const visible = window.height - Math.max(insets.bottom, keyboard);
+  const available = fold
+    ? Math.min(fold.top - insets.top, visible - fold.top - fold.gap)
+    : visible - insets.top;
+  // Leave space for the rounded surface's vertical padding and Material's edge margins.
+  const maxHeight = Math.max(48, Math.min(464, available - 112));
+  const [measured, setMeasured] = useState<number>();
+  const scroll = (measured ?? props.actions.length * 48) > maxHeight;
+  return (
+    <Column
+      modifiers={[
+        width(props.menuWidth),
+        ...(scroll ? [height(maxHeight), verticalScroll()] : []),
+        onSizeChanged((size) => setMeasured(size.height)),
+      ]}
+    >
+      <ActionList {...props} />
+    </Column>
   );
 }
 
@@ -250,7 +284,7 @@ export function MenuView({
               modifiers={[fillMaxSize()]}
             >
               <DropdownMenu.Items>
-                <ActionList
+                <MenuBody
                   actions={actions}
                   separateLast={separateLast}
                   menuWidth={menuWidth}
