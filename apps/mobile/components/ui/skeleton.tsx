@@ -13,9 +13,14 @@ import Animated, {
 } from "react-native-reanimated";
 import { motion } from "../../lib/appearance/motion";
 import { shape } from "../../lib/appearance/shape";
-import { stacksAtTextScale } from "../../lib/appearance/text-scale";
 import { native, useThemedStyles } from "../../lib/native/native";
-import { COMPACT_GAP, COMPACT_INSET, LEADING_COLUMN, ROW_GAP } from "../settings/leading-width";
+import {
+  COMPACT_GAP,
+  COMPACT_INSET,
+  LEADING_COLUMN,
+  ROW_GAP,
+  useStackedSettings,
+} from "../settings/leading-width";
 
 const WIDTHS: readonly DimensionValue[] = ["62%", "48%", "70%", "58%", "54%"];
 
@@ -49,7 +54,7 @@ export function SkeletonList({
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
   const { fontScale } = useWindowDimensions();
-  const compact = stacksAtTextScale(fontScale);
+  const compact = useStackedSettings();
   const scale = Math.min(fontScale, MAX_FONT_SCALE);
   const inset = compact ? COMPACT_INSET : shape.row.paddingHorizontal;
   const gap = compact ? COMPACT_GAP : ROW_GAP;
