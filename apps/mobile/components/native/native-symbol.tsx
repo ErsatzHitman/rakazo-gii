@@ -4,6 +4,7 @@ import type { AndroidSymbol, SFSymbol, SymbolWeight } from "expo-symbols";
 import { SymbolView } from "expo-symbols";
 import type { ComponentProps } from "react";
 import type { ColorValue } from "react-native";
+import { useWindowDimensions } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 
 const decorative = {
@@ -74,13 +75,16 @@ export function NativeSymbol({
   color?: ColorValue;
 }) {
   const tokens = useMobileTokens();
+  const { fontScale } = useWindowDimensions();
   const tint = color ?? tokens.foreground;
   return (
     <SymbolView
       {...decorative}
       name={{
         ios: ios as SFSymbol,
-        android: typeof android === "string" ? materialSymbols[android] : undefined,
+        // Expo scales its Android glyph inside a fixed box. The vector fallback keeps its size.
+        android:
+          fontScale === 1 && typeof android === "string" ? materialSymbols[android] : undefined,
       }}
       size={size}
       tintColor={tint}
