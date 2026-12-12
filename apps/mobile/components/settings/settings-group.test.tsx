@@ -6,6 +6,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { Platform } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PaneLayoutContext } from "../../lib/layout/pane-layout";
 
 let fontScale = 1;
 
@@ -391,5 +392,33 @@ describe("settings group", () => {
 
     fontScale = 1.353;
     expect(beforeSwitch(render(row))).toBe("SPAN");
+  });
+
+  it("moves the value below its label inside a narrow pane on a wider display", () => {
+    const view = render(
+      <PaneLayoutContext.Provider
+        value={{ width: 280, start: 280, persistent: true, sheet: { left: 280, right: 0 } }}
+      >
+        <SettingsRow title="Organization" value="Design team" onPress={() => undefined} />
+      </PaneLayoutContext.Provider>,
+    );
+    expect(view.querySelector("button > div")?.textContent).toBe("OrganizationDesign team");
+  });
+
+  it("keeps the selected mark beside the title on a narrow pane with large text", () => {
+    fontScale = 1.5;
+    const view = render(
+      <PaneLayoutContext.Provider
+        value={{ width: 280, start: 280, persistent: true, sheet: { left: 280, right: 0 } }}
+      >
+        <SettingsRow
+          accessibilityState={{ selected: true }}
+          title="English"
+          onPress={() => undefined}
+          trailing={<i />}
+        />
+      </PaneLayoutContext.Provider>,
+    );
+    expect(view.querySelector("button > i")).not.toBeNull();
   });
 });

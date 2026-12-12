@@ -66,6 +66,7 @@ import { analyticsClient } from "../../lib/native/analytics-surface";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { ACCOUNT_SETTINGS, settingsRpc } from "../../lib/query/settings-target";
+import { useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 
 type ModelSelection = {
   modelId?: string;
@@ -77,6 +78,7 @@ type FeedbackAnchor = "model" | "connection";
 export default function ModelConnection() {
   const styles = useThemedStyles(createModelsStyles);
   const router = useRouter();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const { requestId = "" } = useLocalSearchParams<{ requestId?: string }>();
   const [request] = useState(() => modelConnectionRequest(requestId));
@@ -857,7 +859,7 @@ export default function ModelConnection() {
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
+        {...keyboard}
       >
         {selected ? (
           isOpenAiCompatible ? (

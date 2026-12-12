@@ -18,6 +18,7 @@ import { announceToScreenReader } from "../../lib/native/announce";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
+import { settingsPageContent, useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
 
 const NEW_SKILL_TEMPLATE = `---
@@ -41,6 +42,7 @@ function SkillEditor({ id }: { id?: string }) {
   const [forOrganization, setForOrganization] = useState(false);
 
   const router = useRouter();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const { t } = useLingui();
@@ -125,7 +127,7 @@ function SkillEditor({ id }: { id?: string }) {
         style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
+        {...keyboard}
       >
         {!id && (canShare || forOrganization) ? (
           <SettingsGroup>
@@ -194,11 +196,11 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     // Grows to the screen so the first load centres in it.
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 14 },
+    content: { flexGrow: 1, ...settingsPageContent, gap: 16 },
     field: { gap: 8 },
     fileName: {
       ...typeScale.label,
-      color: native.label,
+      color: native.secondaryLabel,
       paddingStart: shape.row.paddingHorizontal,
     },
     editor: {
@@ -206,7 +208,7 @@ function createStyles() {
       minHeight: 320,
       backgroundColor: native.groupedCell,
       color: native.label,
-      padding: 16,
+      padding: shape.row.paddingHorizontal - fieldFocusRing,
       borderWidth: fieldFocusRing,
       borderColor: "transparent",
       ...typeScale.body,

@@ -392,6 +392,7 @@ vi.mock("react-native", () => {
       },
     },
     Keyboard: { dismiss: mocks.dismissKeyboard },
+    useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
     Alert: { alert: mocks.alert, prompt: mocks.prompt },
     Linking: { openURL: mocks.openURL },
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },

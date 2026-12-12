@@ -20,6 +20,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 /** A custom MCP, OpenAPI or GraphQL source: where it points, where it is available, removing it. */
 export default function ToolSourceScreen() {
@@ -113,7 +114,7 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     // Grows to the screen so the first load centres in it.
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { flexGrow: 1, ...settingsPageContent },
     error: { color: mobileTokens().destructive, ...typeScale.secondary },
   });
 }

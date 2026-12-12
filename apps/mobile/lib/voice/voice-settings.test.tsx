@@ -55,6 +55,7 @@ vi.mock("../calls/call-sounds", () => ({
 vi.mock("./voice", () => ({ speakText: vi.fn() }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
+  useMobileTokens: () => ({}),
   native: {},
   useThemedStyles: (factory: () => unknown) => factory(),
 }));

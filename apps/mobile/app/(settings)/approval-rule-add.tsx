@@ -22,6 +22,7 @@ import { useHeaderSearch } from "../../lib/navigation/screen-header";
 import { queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { settingsTarget } from "../../lib/query/settings-target";
+import { settingsPageContent, useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 
 /**
  * Picks the built-in tool a new rule names, searchable from the header, so nobody types a tool's
@@ -33,6 +34,7 @@ export default function AddApprovalRule() {
   const scope = target.scope;
   const { t } = useLingui();
   const router = useRouter();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const rulesRead = targetRpcQuery(target, "approvalRules/list", { scope });
@@ -89,7 +91,7 @@ export default function AddApprovalRule() {
         style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
+        {...keyboard}
       >
         {error && !choices ? (
           <ErrorState
@@ -126,13 +128,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: {
-      width: "100%",
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: 40,
-      gap: 24,
-    },
+    content: { width: "100%", ...settingsPageContent },
     error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 4 },
   });
 }

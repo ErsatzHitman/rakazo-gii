@@ -66,8 +66,10 @@ import { useHeaderSearch, useScreenHeader } from "../../lib/navigation/screen-he
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
 export default function Integrations() {
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -400,27 +402,25 @@ export default function Integrations() {
     const body = (
       <>
         <ConnectorIcon logo={item.logo} name={label} size={LOGO_SIZE} />
-        <View style={styles.grow}>
-          <Text numberOfLines={1} style={styles.title}>
-            {label}
-          </Text>
-          {catalogItemAccounts(connections, item).some((row) => row.organization) ? (
-            <Text style={styles.secondary}>{t`Organization`}</Text>
-          ) : null}
-          {item.chatApp && !connected ? (
-            <Pressable
-              accessibilityRole="link"
-              hitSlop={8}
-              onPress={() => router.push("/messaging")}
-              style={dimOnPress({ alignSelf: "flex-start" })}
-            >
-              <Text numberOfLines={1} style={styles.inlineLink}>
-                {t`Chat from ${ph({ name: label })}`}
-              </Text>
-            </Pressable>
-          ) : null}
+        <View style={styles.columns}>
+          <View style={styles.columnTitle}>
+            <Text style={styles.title}>{label}</Text>
+            {catalogItemAccounts(connections, item).some((row) => row.organization) ? (
+              <Text style={styles.secondary}>{t`Organization`}</Text>
+            ) : null}
+            {item.chatApp && !connected ? (
+              <Pressable
+                accessibilityRole="link"
+                hitSlop={8}
+                onPress={() => router.push("/messaging")}
+                style={dimOnPress({ alignSelf: "flex-start" })}
+              >
+                <Text style={styles.inlineLink}>{t`Chat from ${ph({ name: label })}`}</Text>
+              </Pressable>
+            ) : null}
+          </View>
+          {renderCatalogActions(item, label, inConnectedSection)}
         </View>
-        {renderCatalogActions(item, label, inConnectedSection)}
         {connected ? <RowChevron /> : null}
       </>
     );
@@ -502,22 +502,24 @@ export default function Integrations() {
     .map((preset) => (
       <View key={preset.id} style={styles.row}>
         <ConnectorIcon name={preset.name} size={LOGO_SIZE} />
-        <Text numberOfLines={1} style={[styles.title, styles.grow]}>
-          {preset.name}
-        </Text>
-        {preset.url && addedEndpoints.has(preset.url) ? (
-          <Text style={styles.secondary}>{t`Added`}</Text>
-        ) : (
-          <NativeActionButton
-            label={t`Connect`}
-            accessibilityLabel={t`Connect ${ph({ name: preset.name })}`}
-            onPress={() => startAdding({ id: preset.id, label: preset.name, kind: "mcp", preset })}
-            fill={false}
-            prominence="secondary"
-            size="compact"
-            style={styles.rowAction}
-          />
-        )}
+        <View style={styles.columns}>
+          <Text style={[styles.title, styles.columnTitle]}>{preset.name}</Text>
+          {preset.url && addedEndpoints.has(preset.url) ? (
+            <Text style={styles.secondary}>{t`Added`}</Text>
+          ) : (
+            <NativeActionButton
+              label={t`Connect`}
+              accessibilityLabel={t`Connect ${ph({ name: preset.name })}`}
+              onPress={() =>
+                startAdding({ id: preset.id, label: preset.name, kind: "mcp", preset })
+              }
+              fill={false}
+              prominence="secondary"
+              size="compact"
+              style={styles.rowAction}
+            />
+          )}
+        </View>
       </View>
     ));
   const featuredRows =
@@ -535,9 +537,7 @@ export default function Integrations() {
             <View key={key} style={[styles.row, disabled ? styles.dimmed : null]}>
               <ConnectorIcon logo={item?.logo} name={tile.label} size={LOGO_SIZE} />
               <View style={styles.grow}>
-                <Text numberOfLines={1} style={styles.title}>
-                  {tile.label}
-                </Text>
+                <Text style={styles.title}>{tile.label}</Text>
                 {disabled ? (
                   <Text style={styles.secondary}>{t`Not in the plugin catalog`}</Text>
                 ) : null}
@@ -568,7 +568,7 @@ export default function Integrations() {
         style={sideInsets}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 48 }]}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
+        {...keyboard}
       >
         {adding ? (
           <AddCustomForm

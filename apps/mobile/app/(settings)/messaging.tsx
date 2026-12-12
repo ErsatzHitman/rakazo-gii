@@ -39,6 +39,7 @@ import {
 import type { SaveSend } from "../../lib/query/query";
 import { formRead, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 // One link code is issued at a time per session, across visits to this screen.
 const linkScope = {};
@@ -675,7 +676,7 @@ function MessagingRowMenu({
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: settingsPageContent,
     actions: {
       flexDirection: "row",
       flexWrap: "wrap",

@@ -29,6 +29,10 @@ import { native, useResolvedAppearance, useThemedStyles } from "../../../lib/nat
 import { useScreenHeader } from "../../../lib/navigation/screen-header";
 import { rpcQuery, useSave } from "../../../lib/query/query";
 import { useScreenQuery } from "../../../lib/query/screen-query";
+import {
+  settingsPageContent,
+  useSettingsKeyboard,
+} from "../../../lib/settings/settings-page-layout";
 import { activeOrganization, useOrganizations } from "../../../lib/spaces/organizations";
 
 type Draft = { label: string; modelId: string; apiKey: string; baseUrl: string };
@@ -89,6 +93,7 @@ function Unavailable({
 function OrganizationModels({ spaceId }: { spaceId: string }) {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const read = rpcQuery("models/organizationConnections/available", undefined, spaceId);
   const query = useScreenQuery(read);
@@ -158,7 +163,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
+      {...keyboard}
       style={[styles.screen, sideInsets]}
       contentContainerStyle={styles.content}
     >
@@ -224,8 +229,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
           {fields.map(({ key, label }) => (
             <SettingsInputRow
               key={key}
-              accessibilityLabel={label}
-              placeholder={label}
+              label={label}
               value={draft[key]}
               secureTextEntry={key === "apiKey"}
               autoCapitalize="none"
@@ -297,7 +301,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { width: "100%", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 28 },
+    content: { width: "100%", ...settingsPageContent },
     error: { color: tokens.destructive, ...typeScale.secondary, paddingHorizontal: 16 },
   });
 }

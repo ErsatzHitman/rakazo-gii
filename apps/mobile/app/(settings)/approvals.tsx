@@ -33,6 +33,7 @@ import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
 import { settingsTarget } from "../../lib/query/settings-target";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 type RuleAction = ActionApprovalRule["effect"] | "remove";
 
@@ -129,7 +130,7 @@ export default function ApprovalRules() {
   const pending = change.pending;
   const error = change.error ? errorText(change.error, t`Could not save that preference`) : null;
 
-  const canAdd = rules !== null && !loadError;
+  const showHeaderAdd = rules !== null && rules.length > 0 && !loadError;
   const openAddRule = () =>
     router.push({
       pathname: "/approval-rule-add",
@@ -137,7 +138,7 @@ export default function ApprovalRules() {
     });
   useScreenHeader({
     title: t`Approval rules`,
-    action: canAdd
+    action: showHeaderAdd
       ? {
           label: t`Add rule`,
           prominence: "secondary",
@@ -278,13 +279,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: {
-      width: "100%",
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: 40,
-      gap: 24,
-    },
+    content: { width: "100%", ...settingsPageContent },
     groups: { gap: 24 },
     error: {
       ...typeScale.secondary,

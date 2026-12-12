@@ -7,7 +7,13 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { shape } from "../../lib/appearance/shape";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
-import { LeadingWidthContext, ROW_GAP } from "../settings/leading-width";
+import {
+  COMPACT_GAP,
+  COMPACT_INSET,
+  LeadingWidthContext,
+  ROW_GAP,
+  useStackedSettings,
+} from "../settings/leading-width";
 import { Chevron } from "./row-accessories";
 
 export type MenuPickerChoice = {
@@ -124,7 +130,13 @@ export function MenuPicker({
 }) {
   const styles = useThemedStyles(createStyles);
   const leadingWidth = useContext(LeadingWidthContext);
-  const rowStyle = [styles.row, plain && styles.plainRow, leading ? styles.ledRow : null];
+  const stacked = useStackedSettings() && showLabel;
+  const rowStyle = [
+    styles.row,
+    leading ? styles.ledRow : null,
+    stacked && styles.compactRow,
+    plain && styles.plainRow,
+  ];
   const current =
     choices.find((choice) => choice.key === value)?.label ?? placeholder ?? choices[0]?.label ?? "";
   const row = {
@@ -136,13 +148,23 @@ export function MenuPicker({
   const content = (
     <>
       {leading ? <View style={[styles.leading, { minWidth: leadingWidth }]}>{leading}</View> : null}
-      {showLabel ? <Text style={[styles.label, plain && styles.plainText]}>{label}</Text> : null}
-      <Text
-        numberOfLines={1}
-        style={[styles.value, plain && styles.plainText, !showLabel && styles.leadingValue]}
-      >
-        {current}
-      </Text>
+      <View style={[styles.labels, !stacked && styles.inlineLabels]}>
+        {showLabel ? (
+          <Text style={[styles.label, !stacked && styles.inlineLabel, plain && styles.plainText]}>
+            {label}
+          </Text>
+        ) : null}
+        <Text
+          style={[
+            styles.value,
+            !stacked && styles.inlineValue,
+            plain && styles.plainText,
+            !showLabel && styles.leadingValue,
+          ]}
+        >
+          {current}
+        </Text>
+      </View>
       {onPress ? (
         <Chevron />
       ) : (
@@ -193,21 +215,24 @@ function createStyles() {
     },
     plainRow: { paddingHorizontal: 0, minHeight: 44 },
     ledRow: { gap: ROW_GAP },
+    compactRow: { paddingHorizontal: COMPACT_INSET, gap: COMPACT_GAP },
     leading: { alignItems: "center", justifyContent: "center" },
     divider: {
       borderTopWidth: StyleSheet.hairlineWidth * 2,
       borderTopColor: native.separator,
     },
+    labels: { flex: 1, minWidth: 0, gap: 3, paddingVertical: 10 },
+    inlineLabels: { flexDirection: "row", alignItems: "center", gap: 8 },
+    inlineLabel: { maxWidth: "55%" },
     label: {
       color: native.label,
       ...typeScale.body,
     },
     value: {
-      flex: 1,
       color: native.secondaryLabel,
-      textAlign: "right",
       ...typeScale.secondary,
     },
+    inlineValue: { flex: 1, textAlign: "right" },
     plainText: { color: native.label, ...typeScale.secondary, fontWeight: "500" },
     leadingValue: { textAlign: "left" },
     pressed: {

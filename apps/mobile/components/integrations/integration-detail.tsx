@@ -71,7 +71,7 @@ export function IntegrationDetail({
 
       <View style={styles.hero}>
         <ConnectorIcon logo={item.logo} name={item.name} size={HERO_LOGO_SIZE} onCanvas />
-        <Text accessibilityRole="header" numberOfLines={2} style={styles.heroTitle}>
+        <Text accessibilityRole="header" style={styles.heroTitle}>
           {item.name}
         </Text>
         {item.chatApp ? (
@@ -83,12 +83,10 @@ export function IntegrationDetail({
 
       <CatalogGroup label={t`Accounts`} inset="text">
         {accounts.map((row) => (
-          <View key={row.id} style={styles.row}>
-            <View style={styles.grow}>
+          <View key={row.id} style={[styles.row, styles.serverRow]}>
+            <View style={styles.columnTitle}>
               {row.manageable === false ? (
-                <Text numberOfLines={1} style={styles.title}>
-                  {row.displayName}
-                </Text>
+                <Text style={styles.title}>{row.displayName}</Text>
               ) : (
                 <TextInput
                   value={labelDrafts[row.id] ?? row.displayName}

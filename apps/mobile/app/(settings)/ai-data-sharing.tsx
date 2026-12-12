@@ -27,6 +27,7 @@ import {
   aiPrivacyLinks,
   groupAiRecipients,
 } from "../../lib/settings/ai-data-sharing";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 export default function AiDataSharing() {
   const sideInsets = useSideInsets();
@@ -180,7 +181,7 @@ export default function AiDataSharing() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    container: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    compactContainer: { paddingHorizontal: 8 },
+    container: settingsPageContent,
+    compactContainer: { paddingHorizontal: 12 },
   });
 }

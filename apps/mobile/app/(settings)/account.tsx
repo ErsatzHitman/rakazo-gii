@@ -8,7 +8,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { AccountAvatar } from "../../components/settings/account-avatar";
@@ -37,7 +37,6 @@ import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
 import { dateLocaleForUi, useUiLocale } from "../../lib/i18n/i18n";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
-import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formatUpdateLabel, getAppVersionInfo } from "../../lib/platform/app-version";
 import { openStoreListing, useStoreUpdateAvailable } from "../../lib/platform/store-update";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
@@ -62,8 +61,6 @@ export default function Account() {
   const locale = useUiLocale();
   const router = useRouter();
   const { focus } = useLocalSearchParams<{ focus?: string }>();
-  // The page names itself with a large title; Android's bar would repeat it (iOS hides it already).
-  useScreenHeader({ title: Platform.OS === "android" ? "" : undefined });
   const [me, setMe] = useState<MobileMe | null>(null);
   const account = accountDisplay(me ?? {}, t`Your account`);
   const [signingOut, setSigningOut] = useState(false);
@@ -163,15 +160,13 @@ export default function Account() {
         .join(", ")
     : undefined;
 
-  const usageCard = (
-    <View style={styles.usageCard}>
+  const usageRow = (
+    <View key="usage" style={styles.usageRow}>
       <View accessible style={styles.usageLine}>
-        <View style={styles.usageText}>
-          <Text accessibilityRole="header" style={styles.usageTitle}>
-            {t`Usage`}
-          </Text>
-          {usageDetail ? <Text style={styles.usageDetail}>{usageDetail}</Text> : null}
-        </View>
+        <Text accessibilityRole="header" style={styles.usageTitle}>
+          {t`Usage`}
+        </Text>
+        {usageDetail ? <Text style={styles.usageDetail}>{usageDetail}</Text> : null}
         {cost(usage?.costUsd) ? (
           <Text style={styles.usageAmount}>{cost(usage?.costUsd)}</Text>
         ) : null}
@@ -311,19 +306,22 @@ export default function Account() {
   ];
 
   const identity = (
-    <SettingsGroup>
-      <SettingsRow
-        key="profile"
-        accessibilityRole="button"
-        chevron="right"
-        detail={me?.email && account.label !== me.email ? me.email : undefined}
-        disabled={signingOut}
-        leading={<AccountAvatar label={account.label} />}
-        prominent
-        title={account.label}
-        onPress={() => router.push("/profile")}
-      />
-    </SettingsGroup>
+    <SettingsRow
+      key="profile"
+      accessibilityRole="button"
+      chevron="right"
+      detail={me?.email && account.label !== me.email ? me.email : undefined}
+      disabled={signingOut}
+      leading={
+        <AccountAvatar
+          label={account.label}
+          size={stacked ? shape.tile.width : shape.circle.width}
+        />
+      }
+      prominent
+      title={account.label}
+      onPress={() => router.push("/profile")}
+    />
   );
 
   return (
@@ -341,20 +339,10 @@ export default function Account() {
           {t`Settings`}
         </Text>
 
-        {usageFocused ? (
-          <>
-            <View style={styles.topCluster}>
-              {usageCard}
-              {identity}
-            </View>
-            {usageModels}
-          </>
-        ) : (
-          <View style={styles.topCluster}>
-            {identity}
-            {usageCard}
-          </View>
-        )}
+        <SettingsGroup leadingWidth={stacked ? shape.tile.width : shape.circle.width}>
+          {usageFocused ? [usageRow, identity] : [identity, usageRow]}
+        </SettingsGroup>
+        {usageModels}
 
         <SettingsGroup>{preferences.map(settingsLink)}</SettingsGroup>
 
@@ -533,40 +521,38 @@ function createAccountStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     ...createSettingsPageStyles(),
-    content: {
-      flexGrow: 1,
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      paddingBottom: 32,
-      gap: 24,
-    },
     title: {
       ...typeScale.display,
       color: native.label,
-      paddingHorizontal: 0,
       marginBottom: -4,
     },
-    topCluster: { gap: 12 },
-    usageCard: {
-      ...shape.card,
-      backgroundColor: native.groupedCell,
-      paddingHorizontal: shape.row.paddingHorizontal,
-      paddingVertical: 14,
+    usageRow: {
+      ...shape.row,
+      paddingVertical: 12,
       justifyContent: "center",
       gap: 16,
     },
     usageLine: {
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "baseline",
+      flexWrap: "wrap",
       justifyContent: "space-between",
-      gap: 12,
+      columnGap: 12,
+      rowGap: 4,
     },
-    usageText: { flex: 1, gap: 2 },
-    usageTitle: { ...typeScale.cardTitle, color: native.label },
-    usageDetail: { ...typeScale.secondary, color: native.secondaryLabel },
-    usageAmount: { ...typeScale.cardTitle, color: native.label },
+    usageTitle: { ...typeScale.body, color: native.label },
+    usageDetail: {
+      ...typeScale.secondary,
+      color: native.secondaryLabel,
+      fontVariant: ["tabular-nums"],
+    },
+    usageAmount: { ...typeScale.cardTitle, color: native.label, fontVariant: ["tabular-nums"] },
     usageLabel: { ...typeScale.body, color: native.label, flexShrink: 1 },
-    usageValue: { ...typeScale.secondary, color: native.secondaryLabel, flexShrink: 1 },
+    usageValue: {
+      ...typeScale.secondary,
+      color: native.secondaryLabel,
+      fontVariant: ["tabular-nums"],
+    },
     allowance: { gap: 12 },
     allowanceLabel: { ...typeScale.label, color: native.secondaryLabel },
     meter: { gap: 8 },

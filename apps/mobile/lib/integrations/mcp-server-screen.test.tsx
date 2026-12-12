@@ -9,6 +9,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import McpServerRoute from "../../app/(settings)/mcp-server";
+import type * as SettingsComponents from "../../components/settings/settings-group";
 import { rpc } from "../api/api";
 import { formRead, queryClient, rpcQuery } from "../query/query";
 
@@ -95,27 +96,10 @@ vi.mock("../../components/native/native-segmented-control", () => ({
     </>
   ),
 }));
-vi.mock("../../components/settings/settings-group", () => ({
+vi.mock("../../components/settings/settings-group", async (importOriginal) => ({
+  SettingsInputRow: (await importOriginal<typeof SettingsComponents>()).SettingsInputRow,
   SettingsFooter: ({ children }: { children: string }) => <p>{children}</p>,
   SettingsGroup: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
-  SettingsInputRow: ({
-    accessibilityLabel,
-    placeholder,
-    value,
-    onChangeText,
-  }: {
-    accessibilityLabel?: string;
-    placeholder?: string;
-    value?: string;
-    onChangeText?: (text: string) => void;
-  }) => (
-    <input
-      aria-label={accessibilityLabel}
-      placeholder={placeholder}
-      value={value ?? ""}
-      onChange={(event) => onChangeText?.(event.target.value)}
-    />
-  ),
   SettingsSwitch: ({
     label,
     value,
@@ -158,6 +142,25 @@ vi.mock("react-native", () => {
     Pressable: View,
     ScrollView: View,
     Text: View,
+    useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
+    TextInput: ({
+      accessibilityLabel,
+      placeholder,
+      value,
+      onChangeText,
+    }: {
+      accessibilityLabel: string;
+      placeholder?: string;
+      value?: string;
+      onChangeText?: (text: string) => void;
+    }) => (
+      <input
+        aria-label={accessibilityLabel}
+        placeholder={placeholder}
+        value={value ?? ""}
+        onChange={(event) => onChangeText?.(event.target.value)}
+      />
+    ),
     ActivityIndicator: () => <span role="status" />,
     Alert: { alert },
     StyleSheet: { create: (styles: unknown) => styles },

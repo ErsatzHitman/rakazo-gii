@@ -84,6 +84,13 @@ name: Organizations
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 08-organization-models
+- tapOn: "Add model"
+- extendedWaitUntil:
+    visible: "Model ID"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 08-organization-add-model
 - openLink: "rakazo:///organization"
 - extendedWaitUntil:
     visible: "Delete organization"

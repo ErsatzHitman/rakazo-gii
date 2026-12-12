@@ -1,6 +1,7 @@
 import { StyleSheet } from "react-native";
 import { mobileTokens } from "../appearance/appearance";
 import { native } from "../native/native";
+import { settingsPageContent } from "./settings-page-layout";
 
 /** The grouped page the settings hub and its General and Account pages share. */
 export function createSettingsPageStyles() {
@@ -11,17 +12,14 @@ export function createSettingsPageStyles() {
       backgroundColor: native.groupedPage,
     },
     content: {
+      ...settingsPageContent,
       flexGrow: 1,
-      paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 48,
-      gap: 28,
     },
     compactContent: {
-      paddingHorizontal: 8,
+      paddingHorizontal: 12,
     },
     section: {
-      gap: 7,
+      gap: 8,
     },
     error: {
       color: tokens.destructive,

@@ -65,6 +65,7 @@ import type { ScreenHeaderMenuProps } from "../../lib/navigation/screen-header";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import { settingsRpc, settingsTarget } from "../../lib/query/settings-target";
+import { settingsPageContent, useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 import type { VaultBots, VaultItem, VaultSave } from "../../lib/vault/vault";
 import {
   billingChoices,
@@ -105,6 +106,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
   const scope = target.scope;
   const { t } = useLingui();
   const colorScheme = useResolvedAppearance();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   // Sent where `rpc` sends its calls: a Space's vault to that Space, else the selected one.
@@ -466,7 +468,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
         style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
+        {...keyboard}
       >
         {items && error ? (
           <Text accessibilityRole="alert" style={styles.error}>
@@ -625,10 +627,8 @@ function createStyles() {
     screen: { flex: 1, backgroundColor: native.groupedPage },
     content: {
       width: "100%",
+      ...settingsPageContent,
       paddingHorizontal: VAULT_GUTTER,
-      paddingTop: 8,
-      paddingBottom: 40,
-      gap: 24,
     },
     // Search, the kind filter and the items they narrow read as one group.
     list: { gap: 16 },

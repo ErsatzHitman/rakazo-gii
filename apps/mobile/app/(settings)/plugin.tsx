@@ -56,6 +56,7 @@ import { openExternalUrl } from "../../lib/platform/open-url";
 import type { SaveSend } from "../../lib/query/query";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 import { activeOrganization, useOrganizations } from "../../lib/spaces/organizations";
 
 const SKILLS_SHOWN = 5;
@@ -400,10 +401,8 @@ function PluginScreen() {
                 <View style={[styles.item, styles.itemRow]}>
                   <ConnectorSymbol />
                   <View style={styles.grow}>
-                    <Text numberOfLines={1} style={styles.title}>
-                      {params.name}
-                    </Text>
-                    <Text numberOfLines={1} style={styles.secondary}>
+                    <Text style={styles.title}>{params.name}</Text>
+                    <Text numberOfLines={2} style={styles.secondary}>
                       {t`Connector`}
                     </Text>
                   </View>
@@ -419,12 +418,12 @@ function PluginScreen() {
                     <View style={styles.itemRow}>
                       <ConnectorSymbol />
                       <View style={styles.grow}>
-                        <Text numberOfLines={1} style={styles.title}>
+                        <Text style={styles.title}>
                           {server.name.startsWith(prefix)
                             ? server.name.slice(prefix.length)
                             : server.name}
                         </Text>
-                        <Text numberOfLines={1} style={styles.secondary}>
+                        <Text numberOfLines={2} style={styles.secondary}>
                           {server.endpoint}
                         </Text>
                       </View>
@@ -469,10 +468,8 @@ function PluginScreen() {
                   >
                     <ConnectorSymbol />
                     <View style={styles.grow}>
-                      <Text numberOfLines={1} style={styles.title}>
-                        {server.name}
-                      </Text>
-                      <Text numberOfLines={1} style={styles.secondary}>
+                      <Text style={styles.title}>{server.name}</Text>
+                      <Text numberOfLines={2} style={styles.secondary}>
                         {server.endpoint}
                       </Text>
                     </View>
@@ -518,9 +515,7 @@ function PluginScreen() {
                 >
                   <SkillSymbol />
                   <View style={styles.grow}>
-                    <Text numberOfLines={1} style={styles.title}>
-                      {skill.name}
-                    </Text>
+                    <Text style={styles.title}>{skill.name}</Text>
                     {skill.description ? (
                       <Text numberOfLines={2} style={styles.secondary}>
                         {skill.description}
@@ -592,7 +587,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 20 },
+    content: settingsPageContent,
     hero: { flexDirection: "row", alignItems: "center", gap: 14 },
     grow: { flex: 1, gap: 3, minWidth: 0 },
     description: { flex: 1, color: native.label, ...typeScale.secondary },

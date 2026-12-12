@@ -41,6 +41,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import type { SaveSend } from "../../lib/query/query";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { ACCOUNT_SETTINGS, settingsTarget } from "../../lib/query/settings-target";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 const noModels: MobileModel[] = [];
 const noCredentials: MobileModelCredential[] = [];
@@ -402,13 +403,7 @@ function createModelsStyles() {
       flex: 1,
       backgroundColor: native.page,
     },
-    content: {
-      width: "100%",
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      paddingBottom: 40,
-      gap: 28,
-    },
+    content: { width: "100%", ...settingsPageContent },
     skeletonGroup: { gap: 7 },
     skeletonLabel: {
       width: 96,
