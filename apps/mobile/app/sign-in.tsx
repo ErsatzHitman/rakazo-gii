@@ -22,8 +22,8 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
-import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { KeyboardAwareScrollView, useKeyboardState } from "react-native-keyboard-controller";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
 import { NativeSymbol } from "../components/native/native-symbol";
@@ -64,6 +64,8 @@ type Step = "loading" | "failed" | "sent" | "code" | "choose" | "providers" | "f
 export default function SignIn() {
   const call = useContext(CallKeyboardContext);
   const { height } = useWindowDimensions();
+  const { top, bottom } = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardState((state) => (state.isVisible ? state.height : 0));
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const router = useRouter();
@@ -330,7 +332,8 @@ export default function SignIn() {
   const anchored = step === "choose" || step === "providers";
   const custom = usesCustomApiBase(apiBase);
   const canReset = mode === "in" && reset?.passwordReset && reset.resetUrl;
-  const compact = height < 520;
+  // The scroll view's keyboard spacer sits inside both safe-area insets.
+  const compact = height - top - bottom - keyboardHeight < 560;
 
   function errorLine(centered: boolean) {
     if (!error) return null;

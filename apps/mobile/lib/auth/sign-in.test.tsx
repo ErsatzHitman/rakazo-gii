@@ -101,9 +101,11 @@ vi.mock("react-native", () => {
 });
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useSafeAreaInsets: () => ({ top: 24, bottom: 24, left: 0, right: 0 }),
 }));
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardAwareScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useKeyboardState: () => 0,
 }));
 vi.mock("../../components/settings/settings-group", () => ({
   SettingsGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
