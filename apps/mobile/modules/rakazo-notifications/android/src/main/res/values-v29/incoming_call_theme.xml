@@ -1,3 +1,5 @@
 <resources>
-  <style name="RakazoIncomingCallTheme" parent="android:style/Theme.DeviceDefault.DayNight" />
+  <style name="RakazoIncomingCallTheme" parent="android:style/Theme.DeviceDefault.DayNight">
+    <item name="android:windowNoTitle">true</item>
+  </style>
 </resources>

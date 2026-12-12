@@ -1,8 +1,21 @@
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import { createAudioPlayer } from "expo-audio";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { AppState, Modal, StyleSheet, Text, Vibration, View } from "react-native";
+import {
+  AppState,
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  Vibration,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { errorText } from "../../lib/api/user-error";
+import { shape } from "../../lib/appearance/shape";
+import { stacksAtTextScale } from "../../lib/appearance/text-scale";
 import { useCallSession } from "../../lib/calls/call-session";
 import {
   getIncomingCall,
@@ -10,21 +23,22 @@ import {
   subscribeIncomingCalls,
   usesNativeIncomingCallRingtone,
 } from "../../lib/calls/incoming-calls";
+import { FORM_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { useMobileTokens } from "../../lib/native/native";
 import { activateVoiceAudio } from "../../lib/voice/voice";
 import { BotAvatar } from "../bots/bot-avatar";
 import { NativeActionButton } from "../native/native-action-button";
 
-const SCREEN_PADDING = 32;
-
 export function IncomingCall() {
   const incoming = useSyncExternalStore(subscribeIncomingCalls, getIncomingCall, getIncomingCall);
   const active = useCallSession();
   const tokens = useMobileTokens();
   const sides = useSheetPadding();
+  const { top } = useSafeAreaInsets();
+  const { height, fontScale } = useWindowDimensions();
   const { t } = useLingui();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"answer" | "decline" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const id = incoming?.incomingCall.callId;
   useEffect(() => {
@@ -60,14 +74,14 @@ export function IncomingCall() {
   }, [id, active]);
   if (!incoming || active) return null;
   const respond = async (action: "answer" | "decline") => {
-    setBusy(true);
+    setBusy(action);
     setError(null);
     try {
       await respondToMobileCall(incoming, action);
     } catch (error) {
       setError(errorText(error, t`Something went wrong. Try again.`));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
   return (
@@ -77,55 +91,80 @@ export function IncomingCall() {
       // Back must not reject the call; only Decline does.
       onRequestClose={() => {}}
     >
-      <View
-        style={[
-          styles.screen,
-          {
-            backgroundColor: tokens.background,
-            paddingLeft: SCREEN_PADDING + sides.paddingLeft,
-            paddingRight: SCREEN_PADDING + sides.paddingRight,
-          },
-        ]}
+      <ScrollView
         accessibilityViewIsModal
+        style={{ backgroundColor: tokens.background }}
+        contentContainerStyle={[styles.screen, sides, { paddingTop: top + 12 }]}
       >
-        <BotAvatar
-          identity={incoming.id}
-          color={incoming.color}
-          avatarSet={incoming.avatarSet}
-          size={120}
-        />
-        <Text style={[styles.name, { color: tokens.foreground }]}>{incoming.name}</Text>
-        {error ? (
-          <Text accessibilityRole="alert" style={{ color: tokens.destructive }}>
-            {error}
-          </Text>
-        ) : null}
-        <View style={{ flexDirection: "row", gap: 32 }}>
-          <NativeActionButton
-            label={t`Decline`}
-            fill={false}
-            prominence="destructive"
-            disabled={busy}
-            onPress={() => void respond("decline")}
-          />
-          <NativeActionButton
-            label={t`Answer`}
-            fill={false}
-            disabled={busy}
-            onPress={() => void respond("answer")}
-          />
+        <View style={styles.column}>
+          <View style={styles.caller}>
+            <BotAvatar
+              identity={incoming.id}
+              color={incoming.color}
+              avatarSet={incoming.avatarSet}
+              size={height < 480 ? shape.circleLarge.width : 112}
+              motion="live"
+            />
+            <Text
+              accessibilityRole="header"
+              numberOfLines={3}
+              style={[styles.name, { color: tokens.foreground }]}
+            >
+              {incoming.name}
+            </Text>
+          </View>
+          {error ? (
+            <Text accessibilityRole="alert" style={[styles.error, { color: tokens.destructive }]}>
+              {error}
+            </Text>
+          ) : null}
+          <View style={styles.actions}>
+            <View style={[styles.action, stacksAtTextScale(fontScale) && styles.wide]}>
+              <NativeActionButton
+                label={t`Decline`}
+                icon={{ ios: "phone.down.fill", android: { material: "phone-hangup" } }}
+                prominence="destructive"
+                disabled={busy !== null}
+                busy={busy === "decline"}
+                onPress={() => void respond("decline")}
+              />
+            </View>
+            <View style={[styles.action, stacksAtTextScale(fontScale) && styles.wide]}>
+              <NativeActionButton
+                label={t`Answer`}
+                icon={{ ios: "phone.fill", android: "call" }}
+                disabled={busy !== null}
+                busy={busy === "answer"}
+                onPress={() => void respond("answer")}
+              />
+            </View>
+          </View>
         </View>
-      </View>
+      </ScrollView>
     </Modal>
   );
 }
+
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
+  screen: { flexGrow: 1, alignItems: "center" },
+  column: {
+    width: "100%",
+    maxWidth: FORM_COLUMN_WIDTH,
+    flexGrow: 1,
+    gap: 16,
+    paddingHorizontal: shape.row.paddingHorizontal,
+    paddingBottom: 24,
+  },
+  caller: {
+    flexGrow: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: 32,
-    padding: SCREEN_PADDING,
+    gap: 16,
+    paddingVertical: 16,
   },
-  name: { fontSize: 28, fontWeight: "600" },
+  name: { ...typeScale.display, writingDirection: "auto", textAlign: "center" },
+  error: { ...typeScale.secondary, textAlign: "center" },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  action: { flexBasis: 156, flexGrow: 1, flexShrink: 1 },
+  wide: { flexBasis: "100%" },
 });
