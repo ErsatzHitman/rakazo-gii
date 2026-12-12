@@ -37,6 +37,17 @@ describe("TranscriptBook", () => {
     expect(book.lastUserItemId()).toBe("u2");
   });
 
+  it("keeps the last user item within the 64-item limit during a long reply", () => {
+    const book = new TranscriptBook();
+    book.finish("user", "question");
+    for (let i = 1; i <= 65; i++) book.finish("assistant", String(i));
+
+    expect(book.isFinal("question")).toBe(true);
+    expect(book.has("2")).toBe(false);
+    expect(book.has("3")).toBe(true);
+    expect(book.has("65")).toBe(true);
+  });
+
   it("cuts an item at 32 KiB without splitting a character", () => {
     const book = new TranscriptBook();
     const event = book.append("assistant", "a1", "é".repeat(MAX_TRANSCRIPT_ITEM_BYTES));
