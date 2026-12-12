@@ -189,7 +189,7 @@ function HelperMessageCard({
       {stopHelper ? (
         <View
           style={{
-            flexDirection: running ? "row" : "column",
+            flexDirection: "row",
             flexWrap: "wrap",
             gap: 8,
             marginHorizontal: 16,
@@ -201,6 +201,7 @@ function HelperMessageCard({
             prominence="secondary"
             size="bar"
             fill={!running}
+            style={{ width: running ? undefined : "100%", maxWidth: "100%" }}
             onPress={() =>
               router.push({
                 pathname: "/specialist",
@@ -214,6 +215,7 @@ function HelperMessageCard({
               prominence="secondary"
               size="bar"
               fill={false}
+              style={{ maxWidth: "100%" }}
               busy={stop.pending}
               onPress={() => stop.run(stopHelper)}
             />
