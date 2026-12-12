@@ -21,6 +21,10 @@ import { useSideInsets } from "../../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../../lib/native/native";
 import { useSave } from "../../../lib/query/query";
 import { ACCOUNT_SETTINGS } from "../../../lib/query/settings-target";
+import {
+  settingsPageContent,
+  useSettingsKeyboard,
+} from "../../../lib/settings/settings-page-layout";
 import type { Organization } from "../../../lib/spaces/organizations";
 import {
   activeOrganization,
@@ -32,6 +36,7 @@ import {
 export default function OrganizationSettings() {
   const { t } = useLingui();
   const router = useRouter();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const query = useOrganizations();
@@ -109,7 +114,7 @@ export default function OrganizationSettings() {
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
         style={sideInsets}
-        keyboardShouldPersistTaps="handled"
+        {...keyboard}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
       >
@@ -188,7 +193,7 @@ export default function OrganizationSettings() {
         ) : null}
         {canDelete && confirming ? (
           // Its own card, so the field's text starts at the card's edge like its hairline.
-          <SettingsGroup>
+          <SettingsGroup label={t`Type ${ph({ name: current.name })} to confirm`}>
             <SettingsInputRow
               key="confirmation"
               accessibilityLabel={t`Type ${ph({ name: current.name })} to confirm`}
@@ -196,7 +201,6 @@ export default function OrganizationSettings() {
               autoCorrect={false}
               autoFocus
               editable={!pending}
-              placeholder={t`Type ${ph({ name: current.name })} to confirm`}
               value={confirmation}
               onChangeText={setConfirmation}
             />
@@ -207,6 +211,7 @@ export default function OrganizationSettings() {
               disabled={pending || confirmation.trim() !== current.name.trim()}
               dimmed={pending || confirmation.trim() !== current.name.trim()}
               title={t`Delete`}
+              fixedTrailing
               trailing={
                 pending ? <ActivityIndicator color={mobileTokens().destructive} /> : undefined
               }
@@ -228,7 +233,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { width: "100%", ...settingsPageContent },
     error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 16 },
   });
 }

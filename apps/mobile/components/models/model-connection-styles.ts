@@ -1,8 +1,9 @@
 import { typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
-import { fieldFocusRing, shape } from "../../lib/appearance/shape";
+import { shape } from "../../lib/appearance/shape";
 import { native } from "../../lib/native/native";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 /** Styles shared by the model connection screen and its parts. */
 export function createModelsStyles() {
@@ -17,10 +18,8 @@ export function createModelsStyles() {
       justifyContent: "center",
     },
     content: {
+      ...settingsPageContent,
       width: "100%",
-      paddingHorizontal: 16,
-      paddingTop: 8,
-      paddingBottom: 40,
       gap: 12,
     },
     secondary: {
@@ -32,7 +31,7 @@ export function createModelsStyles() {
     sectionTitle: {
       color: native.secondaryLabel,
       ...typeScale.label,
-      paddingStart: 16,
+      paddingStart: shape.row.paddingHorizontal,
       marginTop: 8,
     },
     card: {
@@ -105,23 +104,9 @@ export function createModelsStyles() {
       textAlign: "center",
       paddingVertical: 4,
     },
-    nestedInput: {
-      // The OAuth card is already a fill; the page color keeps the field visible on it.
-      backgroundColor: native.page,
-    },
     keySection: {
       marginTop: 4,
       gap: 8,
-    },
-    keyInput: {
-      ...shape.field,
-      backgroundColor: native.groupedCell,
-      borderWidth: fieldFocusRing,
-      borderColor: "transparent",
-      color: native.label,
-      paddingHorizontal: 16,
-      paddingVertical: 12,
-      fontSize: 17,
     },
     error: {
       color: tokens.destructive,

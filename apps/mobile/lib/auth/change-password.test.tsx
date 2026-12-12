@@ -29,6 +29,7 @@ vi.mock("../calls/call-session", () => ({
 vi.mock("./api-auth", () => ({ changePassword: session.changePassword }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({ destructive: "red" }) }));
 vi.mock("../native/native", () => ({
+  useMobileTokens: () => ({}),
   native: { page: "white", fill: "gray", tertiaryLabel: "gray", label: "black" },
   useThemedStyles: (create: () => unknown) => create(),
 }));

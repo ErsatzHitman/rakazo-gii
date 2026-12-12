@@ -101,9 +101,7 @@ export function IntegrationCatalogSearch({
         {servers.map((server) => (
           <View key={server.source} style={styles.row}>
             <ConnectorIcon name={server.name} size={LOGO_SIZE} />
-            <Text numberOfLines={1} style={[styles.title, styles.grow]}>
-              {server.name}
-            </Text>
+            <Text style={[styles.title, styles.grow]}>{server.name}</Text>
             {addedEndpoints?.has(server.source) ? (
               <Text style={styles.secondary}>{t`Added`}</Text>
             ) : (

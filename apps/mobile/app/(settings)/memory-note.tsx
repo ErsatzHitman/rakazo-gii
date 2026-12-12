@@ -12,11 +12,13 @@ import { NativeActionButton } from "../../components/native/native-action-button
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { settingsPageContent, useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 
 function errorCode(error: unknown): unknown {
   return (error as { code?: unknown } | null)?.code;
@@ -26,6 +28,7 @@ function errorCode(error: unknown): unknown {
 export default function MemoryNoteScreen() {
   const params = useLocalSearchParams<{ id: string; botId?: string }>();
   const router = useRouter();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const { t } = useLingui();
@@ -194,8 +197,7 @@ export default function MemoryNoteScreen() {
         style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
+        {...keyboard}
       >
         {state === "loading" ? <LoadingState /> : null}
         {note ? (
@@ -246,18 +248,17 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     // Grows to the screen so the first load centres in it.
-    content: { flexGrow: 1, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 16 },
+    content: { flexGrow: 1, ...settingsPageContent, gap: 16 },
     editor: {
+      ...shape.card,
       flexGrow: 1,
       minHeight: 320,
       // Its own fill, or Android draws the field's underline.
-      backgroundColor: native.page,
+      backgroundColor: native.groupedCell,
       color: native.label,
       ...typeScale.body,
       lineHeight: 25,
-      paddingHorizontal: 0,
-      paddingTop: 0,
-      paddingBottom: 0,
+      padding: shape.row.paddingHorizontal,
     },
     secondary: { ...typeScale.secondary, color: native.secondaryLabel },
     error: { ...typeScale.secondary, color: mobileTokens().destructive },

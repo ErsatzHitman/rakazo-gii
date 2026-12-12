@@ -9,6 +9,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import McpServerRoute from "../../app/(settings)/mcp-server";
+import type * as SettingsComponents from "../../components/settings/settings-group";
 import { rpc } from "../api/api";
 import { formRead, queryClient, rpcQuery } from "../query/query";
 
@@ -95,26 +96,14 @@ vi.mock("../../components/native/native-segmented-control", () => ({
     </>
   ),
 }));
-vi.mock("../../components/settings/settings-group", () => ({
+vi.mock("../../components/settings/settings-group", async (importOriginal) => ({
+  SettingsInputRow: (await importOriginal<typeof SettingsComponents>()).SettingsInputRow,
   SettingsFooter: ({ children }: { children: string }) => <p>{children}</p>,
-  SettingsGroup: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
-  SettingsInputRow: ({
-    accessibilityLabel,
-    placeholder,
-    value,
-    onChangeText,
-  }: {
-    accessibilityLabel?: string;
-    placeholder?: string;
-    value?: string;
-    onChangeText?: (text: string) => void;
-  }) => (
-    <input
-      aria-label={accessibilityLabel}
-      placeholder={placeholder}
-      value={value ?? ""}
-      onChange={(event) => onChangeText?.(event.target.value)}
-    />
+  SettingsGroup: ({ children, footer }: { children?: ReactNode; footer?: string }) => (
+    <section>
+      {children}
+      {footer ? <p>{footer}</p> : null}
+    </section>
   ),
   SettingsSwitch: ({
     label,
@@ -158,6 +147,25 @@ vi.mock("react-native", () => {
     Pressable: View,
     ScrollView: View,
     Text: View,
+    useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
+    TextInput: ({
+      accessibilityLabel,
+      placeholder,
+      value,
+      onChangeText,
+    }: {
+      accessibilityLabel: string;
+      placeholder?: string;
+      value?: string;
+      onChangeText?: (text: string) => void;
+    }) => (
+      <input
+        aria-label={accessibilityLabel}
+        placeholder={placeholder}
+        value={value ?? ""}
+        onChange={(event) => onChangeText?.(event.target.value)}
+      />
+    ),
     ActivityIndicator: () => <span role="status" />,
     Alert: { alert },
     StyleSheet: { create: (styles: unknown) => styles },
@@ -281,6 +289,17 @@ it("keeps a server field label visible when the input has a saved value", async 
   const endpoint = container.querySelector<HTMLInputElement>('input[aria-label="Server URL"]');
   expect(endpoint?.value).toBe("https://tracker.example.test/mcp");
   expect(endpoint?.parentElement?.textContent).toContain("Server URL");
+});
+
+it("keeps a failed connection's full reason below its controls", async () => {
+  const message =
+    "Could not reach tracker.example.test. The server closed the connection before returning a response.";
+  server = { ...remote, health: { ...remote.health, status: "error", message } };
+  await render();
+  const test = [...container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Test connection",
+  );
+  expect(test?.closest("section")?.querySelector("p")?.textContent).toBe(message);
 });
 
 it("saves a new name and token while keeping the stored header", async () => {

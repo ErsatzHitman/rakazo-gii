@@ -17,11 +17,16 @@ import { RowIcon } from "../../../components/ui/row-accessories";
 import { ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { useLiveStream } from "../../../lib/api/roster-signals";
 import { errorText } from "../../../lib/api/user-error";
+import { shape } from "../../../lib/appearance/shape";
 import { useSideInsets } from "../../../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../../../lib/native/native";
 import { targetRpcQuery, useSave } from "../../../lib/query/query";
 import { useScreenQuery } from "../../../lib/query/screen-query";
 import { ACCOUNT_SETTINGS } from "../../../lib/query/settings-target";
+import {
+  settingsPageContent,
+  useSettingsKeyboard,
+} from "../../../lib/settings/settings-page-layout";
 import { refreshOrganizations } from "../../../lib/spaces/organizations";
 
 type Change =
@@ -35,6 +40,7 @@ export default function OrganizationMembersScreen() {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
   const appearance = useResolvedAppearance();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const { organizationId } = useLocalSearchParams<{ organizationId: string }>();
   const read = targetRpcQuery(ACCOUNT_SETTINGS, "organizations/members/list", { organizationId });
@@ -118,7 +124,7 @@ export default function OrganizationMembersScreen() {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
+      {...keyboard}
       style={[styles.screen, sideInsets]}
       contentContainerStyle={styles.content}
     >
@@ -130,11 +136,10 @@ export default function OrganizationMembersScreen() {
       ) : null}
       {!members && !loadError ? <SkeletonList rows={3} /> : null}
       {canManage ? (
-        <SettingsGroup>
+        <SettingsGroup label={t`Email`}>
           <SettingsInputRow
             key="email"
             accessibilityLabel={t`Email`}
-            placeholder={t`Email`}
             autoCapitalize="none"
             autoComplete="email"
             autoCorrect={false}
@@ -158,7 +163,7 @@ export default function OrganizationMembersScreen() {
         </SettingsGroup>
       ) : null}
       {members ? (
-        <SettingsGroup accessibilityLabel={t`Members`}>
+        <SettingsGroup accessibilityLabel={t`Members`} leadingWidth={shape.tile.width}>
           {members.members.map((member) => {
             const display = accountDisplay(member, member.email);
             const shown = {
@@ -251,6 +256,6 @@ export default function OrganizationMembersScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { width: "100%", paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { width: "100%", ...settingsPageContent },
   });
 }

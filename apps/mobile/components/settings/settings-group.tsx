@@ -3,19 +3,10 @@ import { touchTarget } from "@rakazo/ui-tokens/layout";
 import type { ReactElement, ReactNode } from "react";
 import { Children, Fragment, isValidElement, useContext } from "react";
 import type { PressableProps, TextInputProps } from "react-native";
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { androidRipple } from "../../lib/appearance/ripple";
 import { shape } from "../../lib/appearance/shape";
-import { stacksAtTextScale } from "../../lib/appearance/text-scale";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeSwitch } from "../native/native-switch";
 import { PressableScale } from "../ui/pressable-scale";
@@ -26,11 +17,10 @@ import {
   LEADING_COLUMN,
   LeadingWidthContext,
   ROW_GAP,
+  useStackedSettings,
 } from "./leading-width";
 
-export function useStackedSettings(): boolean {
-  return stacksAtTextScale(useWindowDimensions().fontScale);
-}
+export { useStackedSettings };
 
 export function SettingsLabel({ children, leading }: { children: string; leading?: ReactNode }) {
   const styles = useThemedStyles(createSettingsStyles);
@@ -60,8 +50,10 @@ export function SettingsFooter({ children }: { children: string }) {
 
 /** Whether a row starts with an icon or mark, so the separator under it starts at its text. */
 function startsWithMark(row: ReactElement): boolean {
-  const props = row.props as { leading?: unknown; marked?: unknown };
-  return Boolean(props.leading || props.marked);
+  const props = row.props as { leading?: unknown; marked?: unknown; children?: ReactNode };
+  if (props.leading || props.marked) return true;
+  // A menu may wrap the row to provide native actions.
+  return isValidElement(props.children) && startsWithMark(props.children);
 }
 
 /**
@@ -121,15 +113,32 @@ export function SettingsGroup({
 }
 
 /** A native text field using the same insets and growing row height as settings actions. */
-export function SettingsInputRow(props: Omit<TextInputProps, "style">) {
+export function SettingsInputRow({
+  label,
+  ...props
+}: Omit<TextInputProps, "style"> & { label?: string }) {
   const styles = useThemedStyles(createSettingsStyles);
   const stacked = useStackedSettings();
-  return (
+  const input = (
     <TextInput
+      accessibilityLabel={label}
       placeholderTextColor={native.tertiaryLabel}
       {...props}
       style={[styles.row, styles.input, stacked && styles.compactRow]}
     />
+  );
+  if (!label) return input;
+  return (
+    <View>
+      <Text
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+        style={[styles.groupLabel, styles.inputLabel, stacked && styles.compactLabel]}
+      >
+        {label}
+      </Text>
+      {input}
+    </View>
   );
 }
 
@@ -148,6 +157,8 @@ type SettingsRowProps = Omit<PressableProps, "children" | "style"> & {
    */
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** A fixed-size trailing icon stays at the row edge when text and controls stack. */
+  fixedTrailing?: boolean;
   /** The value reads in the primary label colour at a heavier weight, for what the row is about. */
   valueEmphasis?: boolean;
   /** The value reads in the success colour, for a state that is working. */
@@ -163,6 +174,7 @@ function RowLeading({ leading }: { leading?: ReactNode }) {
 
 /** The inside of a row: leading mark, title and detail, value, trailing control and chevron. */
 function RowContent({
+  accessibilityState,
   title,
   detail,
   value,
@@ -172,36 +184,32 @@ function RowContent({
   tinted,
   leading,
   trailing,
+  fixedTrailing,
   valueEmphasis,
   valueTone,
 }: SettingsRowProps) {
   const styles = useThemedStyles(createSettingsStyles);
   const stacked = useStackedSettings();
-  const end = (
-    <>
-      {value ? (
-        <Text
-          numberOfLines={stacked ? undefined : 1}
-          style={[
-            styles.value,
-            !stacked && styles.inlineValue,
-            valueEmphasis && styles.valueEmphasis,
-            valueTone === "success" && styles.valueSuccess,
-          ]}
-        >
-          {value}
-        </Text>
-      ) : null}
-      {trailing}
-    </>
-  );
+  const selection =
+    accessibilityState?.selected !== undefined || accessibilityState?.checked !== undefined;
+  const stackTrailing = stacked && !selection && !fixedTrailing;
+  const valueText = value ? (
+    <Text
+      style={[
+        styles.value,
+        !stacked && styles.inlineValue,
+        valueEmphasis && styles.valueEmphasis,
+        valueTone === "success" && styles.valueSuccess,
+      ]}
+    >
+      {value}
+    </Text>
+  ) : null;
   return (
     <>
       <RowLeading leading={leading} />
       <View style={styles.titleColumn}>
         <Text
-          ellipsizeMode="middle"
-          numberOfLines={stacked ? undefined : 1}
           style={[
             styles.title,
             prominent && styles.prominent,
@@ -212,13 +220,15 @@ function RowContent({
           {title}
         </Text>
         {detail ? (
-          <Text numberOfLines={stacked ? undefined : 2} style={styles.detail}>
+          <Text numberOfLines={stacked ? undefined : 3} style={styles.detail}>
             {detail}
           </Text>
         ) : null}
-        {stacked ? end : null}
+        {stacked ? valueText : null}
+        {stackTrailing ? trailing : null}
       </View>
-      {stacked ? null : end}
+      {stacked ? null : valueText}
+      {stackTrailing ? null : trailing}
       {chevron ? (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Chevron expanded={chevron === "down"} />
@@ -258,6 +268,7 @@ export function SettingsRow({
   dimmed,
   leading,
   trailing,
+  fixedTrailing,
   valueEmphasis,
   valueTone,
   ...props
@@ -266,6 +277,7 @@ export function SettingsRow({
   const stacked = useStackedSettings();
   const content = (
     <RowContent
+      accessibilityState={props.accessibilityState}
       chevron={chevron}
       destructive={destructive}
       detail={detail}
@@ -274,6 +286,7 @@ export function SettingsRow({
       tinted={tinted}
       title={title}
       trailing={trailing}
+      fixedTrailing={fixedTrailing}
       value={value}
       valueEmphasis={valueEmphasis}
       valueTone={valueTone}
@@ -321,6 +334,7 @@ export function CardRow({
   dimmed,
   leading,
   trailing,
+  fixedTrailing,
   valueEmphasis,
   valueTone,
   ...props
@@ -335,6 +349,7 @@ export function CardRow({
   ];
   const content = (
     <RowContent
+      accessibilityState={props.accessibilityState}
       chevron={chevron}
       destructive={destructive}
       detail={detail}
@@ -343,6 +358,7 @@ export function CardRow({
       tinted={tinted}
       title={title}
       trailing={trailing}
+      fixedTrailing={fixedTrailing}
       value={value}
       valueEmphasis={valueEmphasis}
       valueTone={valueTone}
@@ -412,12 +428,13 @@ function createSettingsStyles() {
   const tokens = mobileTokens();
   const inset = shape.row.paddingHorizontal;
   return StyleSheet.create({
-    group: { gap: 7 },
+    group: { gap: 8 },
     groupLabel: {
       color: native.secondaryLabel,
       ...typeScale.label,
-      paddingStart: inset,
+      paddingHorizontal: inset,
     },
+    inputLabel: { paddingTop: 12 },
     footer: {
       color: native.secondaryLabel,
       ...typeScale.caption,
@@ -449,11 +466,11 @@ function createSettingsStyles() {
     leading: { minWidth: LEADING_COLUMN, alignItems: "center", justifyContent: "center" },
     compactLabel: { paddingStart: COMPACT_INSET },
     labelRow: { flexDirection: "row", alignItems: "center", gap: 6, paddingStart: inset },
-    labelBeside: { color: native.secondaryLabel, ...typeScale.label },
+    labelBeside: { color: native.secondaryLabel, ...typeScale.label, flexShrink: 1 },
     compactSeparator: { marginStart: COMPACT_INSET },
     compactRow: { paddingHorizontal: COMPACT_INSET, gap: COMPACT_GAP },
-    titleColumn: { flex: 1, flexShrink: 1, gap: 2 },
     switchRow: { paddingVertical: (shape.row.minHeight - touchTarget) / 2 },
+    titleColumn: { flex: 1, minWidth: 0, gap: 3 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
     title: { color: native.label, ...typeScale.body },
     // No line height: Android draws a single-line field's text off centre with one.
@@ -462,11 +479,15 @@ function createSettingsStyles() {
     detail: { color: native.secondaryLabel, ...typeScale.secondary },
     destructive: { color: tokens.destructive },
     tinted: { color: tokens.link, fontWeight: fontWeight.semibold },
-    value: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.secondary },
+    value: {
+      flexShrink: 1,
+      color: native.secondaryLabel,
+      ...typeScale.secondary,
+      fontVariant: ["tabular-nums"],
+    },
     valueEmphasis: { color: native.label, fontWeight: fontWeight.semibold },
     valueSuccess: { color: tokens.success },
-    // A long value truncates instead of pushing the title out of the row.
-    inlineValue: { maxWidth: "60%" },
+    inlineValue: { maxWidth: "45%", textAlign: "right" },
     pressed: { backgroundColor: native.fillPressed },
     dimmed: { opacity: 0.6 },
   });

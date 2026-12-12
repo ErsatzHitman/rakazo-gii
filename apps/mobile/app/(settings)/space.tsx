@@ -25,6 +25,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { settingsTarget } from "../../lib/query/settings-target";
 import { useApprovalSettings } from "../../lib/settings/approval-settings";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 /**
  * A Space follows the account's models, voice, approvals and vault until one is customized for it.
@@ -196,13 +197,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: {
-      width: "100%",
-      paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 28,
-    },
+    content: { width: "100%", ...settingsPageContent },
     error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 16 },
   });
 }

@@ -24,6 +24,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { accountQuery, queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 type CloudComputer = CloudComputers["computers"][number];
 
@@ -198,7 +199,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+    content: settingsPageContent,
     contentFill: { flexGrow: 1 },
     // Centres in the scroll area that is left, a little above the middle.
     emptyState: { flex: 1, minHeight: 0, paddingBottom: 72 },

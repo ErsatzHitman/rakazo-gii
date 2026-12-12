@@ -40,6 +40,7 @@ import { formRead, queryClient, targetRpcQuery, useSave } from "../../lib/query/
 import { useScreenQuery } from "../../lib/query/screen-query";
 import type { SettingsTarget } from "../../lib/query/settings-target";
 import { settingsTarget } from "../../lib/query/settings-target";
+import { useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 
 type ModelRoute = { credentialId: string; modelId: string; spaceId?: string };
 
@@ -101,6 +102,7 @@ function ModelSettingsForm(route: ModelRoute) {
   const { credentialId, modelId, spaceId } = route;
   const styles = useThemedStyles(createModelsStyles);
   const router = useRouter();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const { t } = useLingui();
   const target = useMemo(() => settingsTarget(spaceId), [spaceId]);
@@ -155,8 +157,7 @@ function ModelSettingsForm(route: ModelRoute) {
   const pending = change.pending;
 
   const entry = loaded?.entry;
-  const title = entry?.label ?? modelId;
-  useScreenHeader({ title: title || undefined });
+  useScreenHeader({ title: entry?.label || t`Model` });
 
   if (!loaded) {
     return (
@@ -235,7 +236,7 @@ function ModelSettingsForm(route: ModelRoute) {
         contentContainerStyle={[styles.content, page.content]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"
-        keyboardShouldPersistTaps="handled"
+        {...keyboard}
       >
         {capabilities ? (
           <SettingsGroup>

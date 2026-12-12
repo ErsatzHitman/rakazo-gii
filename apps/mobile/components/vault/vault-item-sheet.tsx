@@ -203,6 +203,7 @@ export function VaultItemSheet({
                     title={row.label}
                     value={row.value}
                     onPress={row.hidden ? onShow : () => copy(row.value)}
+                    fixedTrailing
                     trailing={
                       <NativeSymbol
                         ios={row.hidden ? "eye" : "doc.on.doc"}

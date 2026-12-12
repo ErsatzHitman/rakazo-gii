@@ -23,6 +23,7 @@ vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
 vi.mock("../native/native-controls", () => ({ iosAtLeast: () => false }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
+  useMobileTokens: () => ({}),
   native: {},
   useResolvedAppearance: () => "light",
   useThemedStyles: (create: () => unknown) => create(),

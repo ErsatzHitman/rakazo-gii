@@ -7,7 +7,6 @@ import { mcpServerStatusLabel } from "@rakazo/i18n/plugin-catalog";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import type { TextInputProps } from "react-native";
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BotAvatar } from "../../components/bots/bot-avatar";
 import { ToolPermissions } from "../../components/integrations/tool-permissions";
@@ -23,7 +22,6 @@ import {
 import { EmptyState, ErrorState, SkeletonList } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
-import { shape } from "../../lib/appearance/shape";
 import type { RemoteMcpServerEdit } from "../../lib/integrations/mcp-server-edit";
 import {
   mcpAdvancedInUse,
@@ -37,6 +35,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formRead, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { settingsPageContent, useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 
 type Draft = RemoteMcpServerEdit & { access: McpServerAccess };
 
@@ -49,6 +48,7 @@ export default function McpServerRoute() {
 
 function McpServerScreen({ id }: { id: string }) {
   const router = useRouter();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const { t } = useLingui();
@@ -202,18 +202,19 @@ function McpServerScreen({ id }: { id: string }) {
       style={[styles.screen, sideInsets]}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
+      {...keyboard}
       keyboardDismissMode="on-drag"
     >
       {!server && servers.isFetching ? <SkeletonList rows={3} /> : null}
       {server && state ? (
         <>
-          <SettingsGroup>
+          <SettingsGroup
+            footer={state === "not_working" ? (server.health.message ?? undefined) : undefined}
+          >
             <SettingsRow
               key="status"
               title={t`Status`}
               value={test.pending ? t`Checking…` : mcpServerStatusLabel(state)}
-              detail={state === "not_working" ? (server.health.message ?? undefined) : undefined}
             />
             {toolCount ? (
               <SettingsRow
@@ -265,7 +266,7 @@ function McpServerScreen({ id }: { id: string }) {
             </SettingsGroup>
           ) : remote ? (
             <SettingsGroup label={t`Server`}>
-              <ServerField
+              <SettingsInputRow
                 key="name"
                 label={t`Name`}
                 editable={!busy}
@@ -273,7 +274,7 @@ function McpServerScreen({ id }: { id: string }) {
                 value={draft.name}
                 onChangeText={(name) => edit({ name })}
               />
-              <ServerField
+              <SettingsInputRow
                 key="endpoint"
                 label={t`Server URL`}
                 placeholder="https://example.com/mcp"
@@ -284,7 +285,7 @@ function McpServerScreen({ id }: { id: string }) {
                 value={draft.endpoint}
                 onChangeText={(endpoint) => edit({ endpoint })}
               />
-              <ServerField
+              <SettingsInputRow
                 key="token"
                 label={t`Bearer token`}
                 placeholder={server.hasSecret ? t`New bearer token` : t`Optional`}
@@ -330,7 +331,7 @@ function McpServerScreen({ id }: { id: string }) {
                 </View>
               </SettingsGroup>
               <SettingsGroup label={t`Header`}>
-                <ServerField
+                <SettingsInputRow
                   key="header-name"
                   label={t`Header name`}
                   editable={!busy}
@@ -339,7 +340,7 @@ function McpServerScreen({ id }: { id: string }) {
                   value={draft.headerName}
                   onChangeText={(headerName) => edit({ headerName })}
                 />
-                <ServerField
+                <SettingsInputRow
                   key="header-value"
                   label={t`Header value`}
                   placeholder={server.headerKeys.length ? t`New header value` : undefined}
@@ -352,7 +353,7 @@ function McpServerScreen({ id }: { id: string }) {
                 />
               </SettingsGroup>
               <SettingsGroup label={t`OAuth client`}>
-                <ServerField
+                <SettingsInputRow
                   key="client-id"
                   label={t`OAuth client ID (optional)`}
                   editable={!busy}
@@ -362,7 +363,7 @@ function McpServerScreen({ id }: { id: string }) {
                   onChangeText={(oauthClientId) => edit({ oauthClientId })}
                 />
                 {draft.oauthClientId.trim() ? (
-                  <ServerField
+                  <SettingsInputRow
                     key="client-secret"
                     label={t`OAuth client secret (optional)`}
                     editable={!busy}
@@ -374,7 +375,7 @@ function McpServerScreen({ id }: { id: string }) {
                   />
                 ) : null}
                 {draft.oauthClientId.trim() ? (
-                  <ServerField
+                  <SettingsInputRow
                     key="scope"
                     label={t`Scopes (optional)`}
                     editable={!busy}
@@ -385,7 +386,7 @@ function McpServerScreen({ id }: { id: string }) {
                   />
                 ) : null}
                 {draft.oauthClientId.trim() ? (
-                  <ServerField
+                  <SettingsInputRow
                     key="params"
                     label={t`Authorization parameters (optional)`}
                     editable={!busy}
@@ -482,29 +483,11 @@ function McpServerScreen({ id }: { id: string }) {
   );
 }
 
-function ServerField({ label, ...input }: Omit<TextInputProps, "style"> & { label: string }) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <View>
-      <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.fieldLabel}>
-        {label}
-      </Text>
-      <SettingsInputRow {...input} accessibilityLabel={label} />
-    </View>
-  );
-}
-
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: settingsPageContent,
     segment: { paddingHorizontal: 16, paddingVertical: 10 },
-    fieldLabel: {
-      ...typeScale.label,
-      color: native.label,
-      paddingStart: shape.row.paddingHorizontal,
-      paddingTop: 8,
-    },
     error: { color: mobileTokens().destructive, ...typeScale.secondary },
   });
 }

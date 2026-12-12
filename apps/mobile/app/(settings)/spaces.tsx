@@ -16,6 +16,7 @@ import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { openFromSettings } from "../../lib/settings/back-to-settings";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 import { openFromSettingsSheet } from "../../lib/settings/settings-sheet";
 
 /**
@@ -142,13 +143,7 @@ export default function SpacesSettings() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: {
-      width: "100%",
-      paddingHorizontal: 16,
-      paddingTop: 16,
-      paddingBottom: 32,
-      gap: 28,
-    },
+    content: { width: "100%", ...settingsPageContent },
     list: { gap: 12 },
   });
 }
