@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { deferred } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -89,7 +90,7 @@ it("copies the exact code, shows a check named Copied, then turns back", async (
   expect(view.symbol()?.getAttribute("data-ios")).toBe("checkmark");
 
   await act(async () => {
-    vi.advanceTimersByTime(1999);
+    vi.advanceTimersByTime(1499);
   });
   expect(view.button()?.getAttribute("aria-label")).toBe("Copied");
   await act(async () => {
@@ -118,6 +119,18 @@ it("keeps the reply action named Copy when the clipboard reports false", async (
     (view.button() as HTMLElement).click();
   });
   expect(view.button()?.getAttribute("aria-label")).toBe("Copy");
+  await view.unmount();
+});
+
+it("keeps the latest reply confirmation when an earlier clipboard write fails late", async () => {
+  const pending = deferred<boolean>();
+  clipboard.setStringAsync.mockReturnValueOnce(pending.promise);
+  const view = await renderButton("Reply", true);
+  const button = view.button() as HTMLElement;
+  await act(async () => button.click());
+  await act(async () => button.click());
+  await act(async () => pending.resolve(false));
+  expect(button.getAttribute("aria-label")).toBe("Copied");
   await view.unmount();
 });
 
