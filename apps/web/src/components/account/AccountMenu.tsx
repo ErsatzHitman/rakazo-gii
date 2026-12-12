@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rakazo/ui-web";
-import { CircleUserRound } from "lucide-react";
+import { Building2, CircleUserRound, LogOut, Trash2, UserRoundX } from "lucide-react";
 import { useState } from "react";
 import { authClient } from "../../lib/auth/auth";
 import { useQueryUserId } from "../../lib/query/query";
@@ -67,7 +67,7 @@ export function AccountMenu({
         >
           <CircleUserRound />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto min-w-48">
+        <DropdownMenuContent align="end">
           {email ? (
             <>
               <DropdownMenuGroup>
@@ -88,22 +88,27 @@ export function AccountMenu({
               >
                 {organizations.map((organization) => (
                   <DropdownMenuRadioItem key={organization.id} value={organization.id}>
-                    <span className="min-w-0 truncate">{organization.name}</span>
+                    <Building2 />
+                    {organization.name}
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
             </>
           ) : null}
+          <DropdownMenuItem onClick={onLogOut}>
+            <LogOut />
+            <Trans>Log out</Trans>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           {deletableOrganization ? (
-            <DropdownMenuItem onClick={() => setDeletingOrganization(true)}>
+            <DropdownMenuItem variant="destructive" onClick={() => setDeletingOrganization(true)}>
+              <Trash2 />
               <Trans>Delete organization</Trans>
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem onClick={onLogOut}>
-            <Trans>Log out</Trans>
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setDeleting(true)}>
+          <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>
+            <UserRoundX />
             <Trans>Delete account</Trans>
           </DropdownMenuItem>
         </DropdownMenuContent>

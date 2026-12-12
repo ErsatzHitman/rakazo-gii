@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@lingui/react/macro", () => ({ useLingui: () => ({ t: String.raw }) }));
 vi.mock("@expo/ui/community/menu", () => ({
-  MenuView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  MenuView: ({ children }: { children: ReactNode }) => <div data-testid="menu">{children}</div>,
 }));
 vi.mock("@tanstack/react-query", () => ({ useQuery: () => ({ data: undefined }) }));
 vi.mock("expo-router", () => ({
@@ -26,6 +26,7 @@ vi.mock("react-native", () => {
   );
   return {
     AccessibilityInfo: { sendAccessibilityEvent: vi.fn() },
+    I18nManager: { isRTL: false },
     Platform: { OS: "android" },
     ScrollView: div,
     StyleSheet: { create: (styles: unknown) => styles },
@@ -37,10 +38,6 @@ vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
 }));
 vi.mock("../../lib/appearance/appearance", () => ({ mobileTokens: () => ({}) }));
-vi.mock("../../lib/appearance/shape", () => ({
-  iconSize: {},
-  shape: { circle: { height: 44 }, field: {}, pill: {} },
-}));
 vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({}),
   useResolvedAppearance: () => "light",
@@ -54,7 +51,9 @@ vi.mock("../../lib/query/query", () => ({
 vi.mock("../native/glass-icon-button", () => ({
   GlassIconButton: ({ testID }: { testID: string }) => <i data-testid={testID} />,
 }));
-vi.mock("../native/glass-surface-style", () => ({ glassFallbackStyle: () => ({}) }));
+vi.mock("../native/glass-surface", () => ({
+  GlassSurface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../ui/pressable-scale", () => ({
   PressableScale: ({
@@ -140,12 +139,28 @@ it("returns to the conversation before opening another row beside it", () => {
   expect(mocks.router.push).toHaveBeenCalledOnce();
 });
 
-it("sizes the switcher inside the system column", () => {
+it("offers the switcher only after the sidebar returns to chat", () => {
+  mocks.pathname = "/routine-runs";
+  render({ persistent: true });
+
+  expect(byId("menu")).toBeNull();
+  act(() => byId("drawer-switch-from-chat")?.click());
+  expect(mocks.router.dismissTo).toHaveBeenCalledWith("/");
+  expect(home.menu.onAction).not.toHaveBeenCalled();
+
+  mocks.pathname = "/";
+  render({ persistent: true });
+  expect(byId("drawer-switch-from-chat")).toBeNull();
+  expect(byId("menu")).not.toBeNull();
+});
+
+it("leaves the system column and close button clear of the switcher", () => {
   render({ persistent: false, width: 400, startInset: 84 });
 
   const styles = [...container.querySelectorAll("[data-style]")].map((element) =>
     element.getAttribute("data-style"),
   );
-  expect(styles.some((style) => style?.endsWith(',{"width":292}]'))).toBe(true);
+  // 400 minus the 84-point inset, two 12-point margins, an 8-point gap and the 44-point close.
+  expect(styles.some((style) => style?.endsWith(',{"width":240}]'))).toBe(true);
   expect(styles).toContain('{"paddingStart":84}');
 });

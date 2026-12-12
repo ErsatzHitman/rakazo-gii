@@ -5,12 +5,13 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   Field,
   FieldLabel,
   Input,
 } from "@rakazo/ui-web";
-import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { ChevronRight, History, MoreHorizontal, Trash2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { AuditLog } from "../../components/audit/AuditLog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -73,14 +74,19 @@ export function OrganizationOptionsMenu({ onActivityLog }: { onActivityLog: () =
         >
           <MoreHorizontal />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="min-w-[200px]">
+        <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={onActivityLog}>
+            <History />
             <Trans>Activity log</Trans>
           </DropdownMenuItem>
           {canDeleteOrganization(organizations, organization) ? (
-            <DropdownMenuItem variant="destructive" onClick={() => setConfirmingDelete(true)}>
-              <Trans>Delete organization</Trans>
-            </DropdownMenuItem>
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem variant="destructive" onClick={() => setConfirmingDelete(true)}>
+                <Trash2 />
+                <Trans>Delete organization</Trans>
+              </DropdownMenuItem>
+            </>
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>

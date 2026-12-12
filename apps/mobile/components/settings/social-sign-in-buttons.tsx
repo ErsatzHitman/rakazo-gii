@@ -4,7 +4,7 @@ import type { SignInProvider } from "@rakazo/contracts";
 import { signInProviderGroups } from "@rakazo/contracts";
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
-import { Pressable, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { dimOnPress } from "../../lib/appearance/press";
 import { iconSize, shape } from "../../lib/appearance/shape";
@@ -34,52 +34,44 @@ export function SocialSignInButtons({
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const scheme = useResolvedAppearance();
-  const { width } = useWindowDimensions();
   if (providers.length === 0 && !onEmail && !onPasskey) return null;
   const { primary, secondary } = signInProviderGroups(providers);
-  const row = primary.length > 1 && width >= 720;
   const dark = scheme === "dark";
   const neutral = providerColors("outline", tokens);
   return (
     <View style={{ gap: 12 }}>
-      {primary.length > 0 ? (
-        <View style={{ flexDirection: row ? "row" : "column", gap: 12 }}>
-          {primary.map((provider) => {
-            const colors = providerColors(provider.presentation?.variant, tokens);
-            return (
-              <NativeProviderButton
-                key={provider.id}
-                provider={provider}
-                disabled={disabled}
-                dark={dark}
-                onPress={() => onPress(provider.id)}
-                fill={!row}
-              >
-                <Choice
-                  label={t`Continue with ${ph({ name: provider.name })}`}
-                  disabled={disabled}
-                  onPress={() => onPress(provider.id)}
-                  fill={!row}
-                  colors={colors}
-                  mark={
-                    provider.presentation?.mark ? (
-                      <Svg
-                        width={iconSize.circle}
-                        height={iconSize.circle}
-                        viewBox={provider.presentation.mark.viewBox}
-                      >
-                        {provider.presentation.mark.paths.map((path) => (
-                          <Path key={path.d} d={path.d} fill={path.fill ?? colors.label} />
-                        ))}
-                      </Svg>
-                    ) : null
-                  }
-                />
-              </NativeProviderButton>
-            );
-          })}
-        </View>
-      ) : null}
+      {primary.map((provider) => {
+        const colors = providerColors(provider.presentation?.variant, tokens);
+        return (
+          <NativeProviderButton
+            key={provider.id}
+            provider={provider}
+            disabled={disabled}
+            dark={dark}
+            onPress={() => onPress(provider.id)}
+          >
+            <Choice
+              label={t`Continue with ${ph({ name: provider.name })}`}
+              disabled={disabled}
+              onPress={() => onPress(provider.id)}
+              colors={colors}
+              mark={
+                provider.presentation?.mark ? (
+                  <Svg
+                    width={iconSize.circle}
+                    height={iconSize.circle}
+                    viewBox={provider.presentation.mark.viewBox}
+                  >
+                    {provider.presentation.mark.paths.map((path) => (
+                      <Path key={path.d} d={path.d} fill={path.fill ?? colors.label} />
+                    ))}
+                  </Svg>
+                ) : null
+              }
+            />
+          </NativeProviderButton>
+        );
+      })}
       {onEmail ? (
         <Choice
           label={t`Continue with email`}
@@ -93,7 +85,6 @@ export function SocialSignInButtons({
           }
           disabled={disabled}
           onPress={onEmail}
-          fill
           colors={neutral}
         />
       ) : null}
@@ -110,7 +101,6 @@ export function SocialSignInButtons({
           }
           disabled={disabled}
           onPress={onPasskey}
-          fill
           colors={neutral}
         />
       ) : null}
@@ -130,9 +120,9 @@ export function SocialSignInButtons({
           })}
         >
           <Text
-            numberOfLines={1}
             style={{
               ...typeScale.secondary,
+              textAlign: "center",
               flexShrink: 1,
               fontWeight: fontWeight.medium,
               color: tokens.mutedForeground,
@@ -163,14 +153,12 @@ function Choice({
   disabled,
   onPress,
   mark,
-  fill,
   colors,
 }: {
   label: string;
   disabled?: boolean;
   onPress: () => void;
   mark: ReactNode;
-  fill?: boolean;
   colors: ChoiceColors;
 }) {
   return (
@@ -181,21 +169,20 @@ function Choice({
       onPress={onPress}
       style={{
         ...shape.button,
-        flex: fill ? undefined : 1,
-        alignSelf: fill ? "stretch" : undefined,
+        alignSelf: "stretch",
         backgroundColor: colors.background,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "center",
         gap: 10,
-        paddingHorizontal: 22,
+        paddingHorizontal: shape.row.paddingHorizontal,
+        paddingVertical: 10,
         opacity: disabled ? 0.45 : 1,
       }}
     >
       {mark}
       <Text
-        numberOfLines={1}
-        style={{ ...typeScale.cardTitle, flexShrink: 1, color: colors.label }}
+        style={{ ...typeScale.cardTitle, flexShrink: 1, textAlign: "center", color: colors.label }}
       >
         {label}
       </Text>

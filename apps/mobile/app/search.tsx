@@ -22,7 +22,8 @@ import { NativeSymbol } from "../components/native/native-symbol";
 import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
-import { shape } from "../lib/appearance/shape";
+import { dimOnPress } from "../lib/appearance/press";
+import { iconSize, shape } from "../lib/appearance/shape";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useUiLocale } from "../lib/i18n/i18n";
 import { readableGutters } from "../lib/layout/adaptive-layout";
@@ -146,7 +147,7 @@ export default function SearchSheet() {
           <NativeSymbol
             ios="magnifyingglass"
             android="search"
-            size={18}
+            size={iconSize.circle}
             color={tokens.mutedForeground}
           />
           <TextInput
@@ -171,17 +172,16 @@ export default function SearchSheet() {
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={t`Clear`}
-              hitSlop={8}
               onPress={() => {
                 setQuery("");
                 field.current?.focus();
               }}
-              style={({ pressed }) => [styles.clear, pressed && styles.dimmed]}
+              style={dimOnPress(styles.clear)}
             >
               <NativeSymbol
                 ios="xmark.circle.fill"
                 android="close-circle"
-                size={20}
+                size={iconSize.circle}
                 color={tokens.mutedForeground}
               />
             </Pressable>
@@ -199,6 +199,7 @@ export default function SearchSheet() {
           paddingRight: 8 + gutters.right,
           paddingBottom: contentBottomInset + 16,
         }}
+        ItemSeparatorComponent={ResultSeparator}
         ListEmptyComponent={
           error || !query.trim() ? undefined : loading ? (
             <LoadingState inline />
@@ -222,16 +223,16 @@ export default function SearchSheet() {
           >
             <RowTile symbol={kindIcons[item.kind]} />
             <View style={styles.body}>
-              <HighlightedText
-                numberOfLines={1}
-                text={item.title}
-                query={query}
-                style={styles.name}
-                highlightStyle={styles.nameMatch}
-              />
-              <Text numberOfLines={1} style={styles.kind}>
-                {item.label}
-              </Text>
+              <View style={styles.titleLine}>
+                <HighlightedText
+                  numberOfLines={2}
+                  text={item.title}
+                  query={query}
+                  style={styles.name}
+                  highlightStyle={styles.nameMatch}
+                />
+                <Text style={styles.kind}>{item.label}</Text>
+              </View>
               {item.preview ? (
                 <HighlightedText
                   numberOfLines={2}
@@ -249,6 +250,14 @@ export default function SearchSheet() {
   );
 }
 
+const RESULT_GAP = 12;
+const ROW_INSET = 8;
+
+function ResultSeparator() {
+  const styles = useThemedStyles(createStyles);
+  return <View style={styles.separator} />;
+}
+
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
@@ -261,8 +270,8 @@ function createStyles() {
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      paddingStart: 16,
-      paddingEnd: 8,
+      paddingStart: shape.row.paddingHorizontal,
+      paddingEnd: Platform.OS === "ios" ? 8 : 4,
       backgroundColor: tokens.card,
     },
     field: {
@@ -274,28 +283,37 @@ function createStyles() {
       fontSize: typeScale.body.fontSize,
       writingDirection: "auto",
     },
-    clear: { minWidth: 32, minHeight: 44, alignItems: "center", justifyContent: "center" },
-    dimmed: { opacity: 0.6 },
+    clear: { ...shape.circle, alignItems: "center", justifyContent: "center" },
     // Rows sit on the canvas; the press lights a rounded well behind the whole row.
     row: {
-      ...shape.card,
+      ...shape.option,
       minHeight: shape.row.minHeight,
       flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      paddingHorizontal: 8,
-      paddingVertical: 10,
+      alignItems: "flex-start",
+      gap: RESULT_GAP,
+      paddingHorizontal: ROW_INSET,
+      paddingVertical: 14,
     },
     rowPressed: { backgroundColor: tokens.card },
-    body: { flex: 1, minWidth: 0, gap: 2 },
+    separator: {
+      marginStart: ROW_INSET + shape.tile.width + RESULT_GAP,
+      marginEnd: ROW_INSET,
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: tokens.border,
+    },
+    body: { flex: 1, minWidth: 0, gap: 4, alignSelf: "center" },
+    titleLine: { flexDirection: "row", flexWrap: "wrap", columnGap: 8, alignItems: "baseline" },
     name: {
-      flex: 1,
+      flexBasis: 150,
+      flexGrow: 1,
+      flexShrink: 1,
       ...typeScale.body,
+      fontWeight: fontWeight.medium,
       color: tokens.foreground,
       writingDirection: "auto",
     },
-    nameMatch: { fontWeight: fontWeight.semibold },
-    kind: { ...typeScale.footnote, color: tokens.mutedForeground },
+    nameMatch: { fontWeight: fontWeight.bold },
+    kind: { ...typeScale.caption, flexShrink: 1, color: tokens.mutedForeground },
     preview: {
       ...typeScale.secondary,
       color: tokens.mutedForeground,

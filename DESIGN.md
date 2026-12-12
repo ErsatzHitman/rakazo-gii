@@ -175,7 +175,8 @@ Web and Electron radii derive from `--radius` (0.75rem): `rounded-sm` −4px, `r
 
 | Radius         | Use                                                           |
 | -------------- | ------------------------------------------------------------- |
-| `rounded-lg`   | Controls, segmented tracks and items, menu items              |
+| `rounded-md`   | Menu items                                                    |
+| `rounded-lg`   | Controls, segmented tracks and items                          |
 | `rounded-xl`   | Cards, settings groups, default dialogs                       |
 | `rounded-2xl`  | Large dialogs and overlays                                    |
 | `rounded-full` | Avatars, floating buttons, filter chips. Never action buttons |
@@ -265,6 +266,20 @@ as an alarm. On ordinary pages:
   and a red hover and press tint.
 - Red at rest is for the confirmation step: the `destructive` button in an `AlertDialog`, or a
   danger container that holds the final form (deleting an account).
+
+### Action menus
+
+Use `DropdownMenu` for actions attached to a trigger. A `rounded-xl` popover with a quiet ring
+and shadow wraps its contents between 12 and 22 rem, limited by the available space. Long
+labels wrap. The panel fades and scales from 95% at its trigger over 150 ms and closes in
+100 ms. Reduced motion skips both transitions.
+
+- Give each action a 16 px Lucide icon or identity mark on the leading edge and a short
+  `text-body` label. Reserve the trailing edge for selection checks and submenu arrows.
+- Use the shared row spacing, with extra height for touch. Keyboard and pointer highlights
+  use `accent`. Checked options also use medium weight.
+- Separate groups with an inset rule. Keep destructive actions last, with a `destructive`
+  icon and label and a light tint only on highlight.
 
 ### Choosing between similar controls
 

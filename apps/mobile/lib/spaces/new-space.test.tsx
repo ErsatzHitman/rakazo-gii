@@ -40,6 +40,7 @@ vi.mock("../api/api-server", () => ({
 vi.mock("../native/haptics", () => ({ hapticSuccess: state.hapticSuccess }));
 vi.mock("./organizations", () => ({ refreshOrganizations: state.refreshOrganizations }));
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
+vi.mock("../layout/content-bottom-inset", () => ({ useContentBottomInset: () => 0 }));
 vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
 vi.mock("../../components/native/sheet-header", () => ({ cancelHeaderOptions: () => ({}) }));
 vi.mock("expo-router", () => ({
