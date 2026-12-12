@@ -68,7 +68,7 @@ export function RunErrorSheet({
   const { copiedKey, copy } = useCopyFeedback();
   const [technical, setTechnical] = useState(false);
   useEffect(() => setTechnical(false), [details]);
-  if (!error) return null;
+  if (!error || !details) return null;
   const diagnostic = runErrorDiagnostic(error, dateLocale);
   const whatHappened = runErrorWhatHappened(error);
   return (
@@ -159,8 +159,8 @@ export function RunErrorSheet({
                 )}
               </View>
               <RunErrorTextAction
-                label={copiedKey ? t`Copied` : t`Copy`}
-                onPress={() => void copy("diagnostic", details ?? "")}
+                label={copiedKey === details ? t`Copied` : t`Copy`}
+                onPress={() => void copy(details, details)}
               />
             </>
           ) : null}
