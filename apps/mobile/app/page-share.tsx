@@ -132,6 +132,11 @@ export default function PageShareScreen() {
       style={sideInsets}
       contentContainerStyle={styles.content}
     >
+      {page.data.title ? (
+        <Text accessibilityRole="header" style={[styles.pageTitle, { color: tokens.foreground }]}>
+          {page.data.title}
+        </Text>
+      ) : null}
       <SettingsGroup label={t`Who can view`}>
         {options.map(({ value, title, ios, android, detail }) => (
           <SettingsRow
@@ -287,5 +292,6 @@ export default function PageShareScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+  pageTitle: { ...typeScale.headline, paddingHorizontal: 16 },
   error: { paddingHorizontal: 16 },
 });

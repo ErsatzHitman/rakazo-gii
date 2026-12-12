@@ -1241,17 +1241,53 @@ describe("computer screen", () => {
       new Error("Network request failed"),
       Object.assign(new Error("Service failed"), { status: 500 }),
     ])("explains retry after a running computer's reconnect fails: %s", async (error) => {
-      status = idle;
-      const view = await render();
-      expect(calls("computer/boot")).toHaveLength(1);
-      await act(async () => boots[0]?.reject(error));
-      await settle();
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        status = idle;
+        const view = await render();
+        expect(calls("computer/boot")).toHaveLength(1);
+        await act(async () => boots[0]?.reject(error));
+        await settle();
 
-      expect(view.textContent).not.toContain("Couldn't start the computer");
-      expect(view.textContent).toContain(
-        "Something went wrong while it was starting. Try again in a moment.",
-      );
-      expect(tryAgain(view)?.disabled).toBe(false);
+        expect(view.textContent).not.toContain("Couldn't start the computer");
+        expect(view.textContent).toContain(
+          "Something went wrong while it was starting. Try again in a moment.",
+        );
+        expect(tryAgain(view)?.disabled).toBe(false);
+
+        status = { ...idle };
+        await act(async () => vi.advanceTimersByTime(2000));
+        await settle();
+        expect(view.querySelector("iframe")).not.toBeNull();
+        expect(tryAgain(view)).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("replaces the connecting placeholder when a running computer fails to start without a screen", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      try {
+        status = idle;
+        const base = rpc.getMockImplementation()!;
+        rpc.mockImplementation((method: string, ...rest: unknown[]) =>
+          method === "computer/screenUrl" ? Promise.resolve({ url: null }) : base(method, ...rest),
+        );
+        const view = await render();
+        await act(async () => boots[0]?.reject(new Error("Computer is busy")));
+        await settle();
+        expect(view.textContent).not.toContain("Connecting to the screen…");
+
+        status = { ...idle };
+        await act(async () => vi.advanceTimersByTime(2000));
+        await settle();
+        expect(view.textContent).not.toContain("Connecting to the screen…");
+        expect(view.textContent?.match(/Computer is busy/g)).toHaveLength(1);
+        expect(tryAgain(view)?.disabled).toBe(false);
+        expect(takeControlButtons(view)[0]?.disabled).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("shows the exhausted allowance without a recovery button", async () => {

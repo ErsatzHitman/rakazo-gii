@@ -88,9 +88,7 @@ export default function SpecialistScreen() {
             </ChatMarkdown>
           ) : null}
           {specialist.transcript?.length ? (
-            <View style={styles.transcript}>
-              <SpecialistTranscript messages={specialist.transcript} />
-            </View>
+            <SpecialistTranscript messages={specialist.transcript} result={specialist.result} />
           ) : null}
         </>
       ) : notFound ? (
@@ -125,10 +123,5 @@ function createStyles() {
     profile: { flexShrink: 1, color: native.label, ...typeScale.cardTitle },
     task: { color: native.label, ...typeScale.body },
     progress: { color: native.secondaryLabel, ...typeScale.secondary },
-    transcript: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: native.separator,
-      paddingTop: 24,
-    },
   });
 }

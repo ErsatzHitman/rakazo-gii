@@ -17,6 +17,7 @@ import {
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
 import { translateRunError } from "@rakazo/i18n/run-error";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { RefObject } from "react";
@@ -457,11 +458,11 @@ function ComputerScreen({ botId }: { botId: string }) {
       }}
     />
   ) : null;
-  const placeholder =
+  const screenProblem =
     (computer?.state === "running" || !screenOriginError ? screenError : null) ??
     (unreachableScreen
       ? t`Could not load the desktop. This device cannot reach the screen URL.`
-      : computerPreviewPlaceholder(computer?.state, booting, "takeControl"));
+      : null);
   // Booting shows in the preview; the header and Back stay, and leaving lets the boot finish.
   const bootPending = booting || computer?.state === "booting";
   // Retrying cannot help while the computer allowance is exhausted.
@@ -469,6 +470,49 @@ function ComputerScreen({ botId }: { botId: string }) {
   const canRetry = !allowanceUsed && !bootPending && (bootFailed || computer?.state === "error");
   const errorMessage =
     allowanceUsed && error ? normalizeRunError(error, translateRunError).summary : error;
+  const failureMessage =
+    errorMessage ??
+    (canRetry ? t`Something went wrong while it was starting. Try again in a moment.` : null);
+  const failureTitle =
+    canRetry && computer?.state !== "running"
+      ? computer?.state === "error"
+        ? computerPreviewPlaceholder(computer.state, false)
+        : t`Couldn't start the computer`
+      : null;
+  const failure = failureMessage ? (
+    <View accessibilityRole="alert" style={{ gap: 8 }}>
+      {failureTitle ? (
+        <Text style={{ ...typeScale.cardTitle, color: tokens.destructive }}>{failureTitle}</Text>
+      ) : null}
+      {failureMessage !== failureTitle ? (
+        <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }}>
+          {failureMessage}
+        </Text>
+      ) : null}
+    </View>
+  ) : null;
+  // A running status can outlive the screen. Keep a live preview, otherwise replace its placeholder.
+  const failedPreview =
+    failure &&
+    !bootPending &&
+    !screenProblem &&
+    !(computer?.state === "running" && embeddedScreenUrl);
+  const placeholder =
+    screenProblem ?? computerPreviewPlaceholder(computer?.state, booting, "takeControl");
+  const retryBootAction = canRetry ? (
+    <NativeActionButton
+      label={t`Try again`}
+      prominence="primary"
+      size="default"
+      style={failedPreview ? { marginTop: 16 } : { marginBottom: 16 }}
+      onPress={() =>
+        void bestEffort(
+          "Retry computer startup",
+          bootComputer({ takeControl: false, showProgress: true, force: true }),
+        )
+      }
+    />
+  ) : null;
   const screenRetry =
     unreachableScreen ||
     (computer?.state === "running" && screenOriginError && Boolean(screenError));
@@ -495,41 +539,15 @@ function ComputerScreen({ botId }: { botId: string }) {
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="always"
     >
-      {canRetry && computer?.state !== "running" ? (
-        <View style={{ gap: 8, marginBottom: 16 }}>
-          <Text style={{ ...typeScale.cardTitle, color: tokens.destructive }}>
-            {t`Couldn't start the computer`}
-          </Text>
-          <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }}>
-            {t`Something went wrong while it was starting. Try again in a moment.`}
-          </Text>
-          {error ? (
-            <Text style={{ ...typeScale.caption, color: tokens.mutedForeground }}>{error}</Text>
-          ) : null}
-        </View>
-      ) : error || canRetry ? (
-        <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground, marginBottom: 12 }}>
-          {errorMessage ?? t`Something went wrong while it was starting. Try again in a moment.`}
-        </Text>
-      ) : null}
+      {failure && !failedPreview ? <View style={{ marginBottom: 16 }}>{failure}</View> : null}
       {retryScreenAction}
-      {canRetry ? (
-        <NativeActionButton
-          label={t`Try again`}
-          prominence="primary"
-          size="default"
-          style={{ marginBottom: 16 }}
-          onPress={() =>
-            void bootComputer({ takeControl: false, showProgress: true, force: true }).catch(
-              () => undefined,
-            )
-          }
-        />
-      ) : null}
+      {failedPreview ? null : retryBootAction}
       <View
         style={{
           ...shape.card,
-          height: computerPreviewHeight(windowSize.height),
+          ...(failedPreview
+            ? { padding: 16 }
+            : { height: computerPreviewHeight(windowSize.height) }),
           overflow: "hidden",
           backgroundColor: tokens.card,
         }}
@@ -540,6 +558,8 @@ function ComputerScreen({ botId }: { botId: string }) {
               {t`Open in full window`}
             </Text>
           </View>
+        ) : failedPreview ? (
+          failure
         ) : foreground && computer?.state === "running" && embeddedScreenUrl && !screenError ? (
           <ScreenWebView
             key={screenReload}
@@ -583,6 +603,7 @@ function ComputerScreen({ botId }: { botId: string }) {
           style={dimOnPress({ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 })}
         />
       </View>
+      {failedPreview ? retryBootAction : null}
       <View
         style={{
           marginTop: 16,
@@ -762,15 +783,20 @@ function ComputerScreen({ botId }: { botId: string }) {
                 <View
                   style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}
                 >
-                  <Text
-                    style={{
-                      ...typeScale.secondary,
-                      color: tokens.mutedForeground,
-                      textAlign: "center",
-                    }}
-                  >
-                    {placeholder}
-                  </Text>
+                  {failedPreview ? (
+                    failure
+                  ) : (
+                    <Text
+                      style={{
+                        ...typeScale.secondary,
+                        color: tokens.mutedForeground,
+                        textAlign: "center",
+                      }}
+                    >
+                      {placeholder}
+                    </Text>
+                  )}
+                  {failedPreview ? retryBootAction : null}
                   {retryScreenAction}
                 </View>
               )}
