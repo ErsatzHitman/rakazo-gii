@@ -42,15 +42,11 @@ vi.mock("react-native", () => {
   const Container = ({ children }: { children: ReactNode }) => <div>{children}</div>;
   return {
     Platform: { OS: "ios" },
-    Keyboard: { dismiss: vi.fn() },
     AccessibilityInfo: { announceForAccessibility: vi.fn() },
-    KeyboardAvoidingView: Container,
-    TouchableWithoutFeedback: Container,
     ActivityIndicator: ({ accessibilityLabel }: { accessibilityLabel?: string }) => (
       <div role="progressbar" aria-label={accessibilityLabel} />
     ),
     View: Container,
-    ScrollView: Container,
     Text: ({
       children,
       accessibilityRole,
@@ -105,6 +101,14 @@ vi.mock("react-native", () => {
 });
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useSafeAreaInsets: () => ({ top: 24, bottom: 24, left: 0, right: 0 }),
+}));
+vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardAwareScrollView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useKeyboardState: () => 0,
+}));
+vi.mock("../../components/settings/settings-group", () => ({
+  SettingsGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("../../components/native/native-action-button", () => ({
   NativeActionButton: ({

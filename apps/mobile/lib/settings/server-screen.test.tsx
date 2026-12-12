@@ -44,9 +44,7 @@ vi.mock("react-native", () => {
   const View = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Alert: { alert: vi.fn() },
-    KeyboardAvoidingView: View,
     Platform: { OS: "ios" },
-    ScrollView: View,
     StyleSheet: { create: <T,>(styles: T) => styles },
     Text: View,
     TextInput: ({
@@ -72,6 +70,9 @@ vi.mock("react-native", () => {
 });
 vi.mock("react-native-safe-area-context", () => ({
   SafeAreaView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+}));
+vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardAwareScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("../../components/integrations/header-rows-editor", () => ({
   HeaderRowsEditor: () => null,

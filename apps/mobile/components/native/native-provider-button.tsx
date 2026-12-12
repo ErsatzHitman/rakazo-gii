@@ -11,14 +11,12 @@ export function NativeProviderButton({
   disabled,
   dark,
   onPress,
-  fill,
   children,
 }: {
   provider: SignInProvider;
   disabled?: boolean;
   dark: boolean;
   onPress: () => void;
-  fill: boolean;
   children: ReactNode;
 }) {
   const [native, setNative] = useState<typeof AppleAuthentication | null>(null);
@@ -43,7 +41,7 @@ export function NativeProviderButton({
     <View
       pointerEvents={disabled ? "none" : "auto"}
       accessibilityState={{ disabled }}
-      style={{ flex: fill ? undefined : 1, opacity: disabled ? 0.45 : 1 }}
+      style={{ alignSelf: "stretch", opacity: disabled ? 0.45 : 1 }}
     >
       <native.AppleAuthenticationButton
         buttonType={native.AppleAuthenticationButtonType.CONTINUE}
