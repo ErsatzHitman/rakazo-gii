@@ -94,6 +94,7 @@ const { push, back, replace, params, rpcCalls, saved, pinnedTo, focus } = vi.hoi
   },
 }));
 const settingsRouter = { push, back, replace };
+const setOptions = vi.fn();
 
 vi.mock("../platform/app-version", () => ({ analyticsAppVersion: () => undefined }));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
@@ -238,7 +239,7 @@ vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("expo-router", () => ({
   useIsFocused: () => focus.on,
   useRouter: () => settingsRouter,
-  useNavigation: () => ({ setOptions: vi.fn() }),
+  useNavigation: () => ({ setOptions }),
   useLocalSearchParams: () => params,
   useFocusEffect: (effect: () => (() => void) | undefined) =>
     useEffect(() => (focus.on ? effect() : undefined), [effect, focus.on]),
@@ -965,6 +966,17 @@ describe("a model's own settings", () => {
     await saveConnection();
     expect(saves()).toHaveLength(2);
     expect(container.textContent).toContain("Saved.");
+  });
+
+  it("keeps the generic header while reading a model with no catalog label", async () => {
+    expect(setOptions).toHaveBeenLastCalledWith({ title: "Fixture" });
+    saved.enabledModelIds = ["model-fixture", "model-other"];
+    const release = hold();
+    params.modelId = "model-other";
+    await show();
+    expect(setOptions).toHaveBeenLastCalledWith({ title: "Model" });
+    await release();
+    expect(setOptions).toHaveBeenLastCalledWith({ title: "Model" });
   });
 
   it("starts another model from what is read for it, not from the last model's edits", async () => {
