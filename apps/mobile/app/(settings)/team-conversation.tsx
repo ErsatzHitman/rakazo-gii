@@ -107,6 +107,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
     listen: t`Every message`,
     mentions: t`Mentions only`,
   };
+  const replyLabel = replyLabels[listening ? "listen" : "mentions"];
   const senderModeLabels: Record<AutomatedSenderPolicyMode, string> = {
     ignore: t`Ignore`,
     rollup: t`Group updates`,
@@ -153,7 +154,8 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
               accessibilityRole="button"
               accessible
               title={t`Replies to`}
-              value={replyLabels[listening ? "listen" : "mentions"]}
+              value={replyLabel}
+              accessibilityValue={{ text: replyLabel }}
               fixedTrailing
               trailing={
                 <NativeSymbol
@@ -218,6 +220,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
                     accessible
                     title={sender.name}
                     value={senderModeLabels[policy.mode]}
+                    accessibilityValue={{ text: senderModeLabels[policy.mode] }}
                     fixedTrailing
                     trailing={
                       <NativeSymbol

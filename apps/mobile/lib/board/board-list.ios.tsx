@@ -153,6 +153,7 @@ export function BoardList({
                   <Button
                     key={status}
                     label={ticketStatusLabel(status)}
+                    systemImage={TICKET_STATUS_SYMBOLS[status].ios}
                     onPress={() => onMove(ticket, status)}
                   />
                 ))}

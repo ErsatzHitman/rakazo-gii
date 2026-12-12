@@ -1,7 +1,8 @@
-import { Host, Picker, Text } from "@expo/ui/swift-ui";
+import { Host, Label, Picker } from "@expo/ui/swift-ui";
 import { labelsHidden, pickerStyle, tag, tint } from "@expo/ui/swift-ui/modifiers";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { selectionChangeHandler } from "../../lib/native/native-control-actions";
+import { menuChoice } from "../menus/menu-choice";
 import type { NativeMenuPickerProps } from "./native-menu-picker";
 
 /** SwiftUI menu picker: the current choice with the system chevrons, opening a native menu. */
@@ -21,9 +22,12 @@ export function NativeMenuPicker({ label, choices, value, onChange }: NativeMenu
         selection={value}
       >
         {choices.map((choice) => (
-          <Text key={choice.key} modifiers={[tag(choice.key)]}>
-            {choice.label}
-          </Text>
+          <Label
+            key={choice.key}
+            title={choice.label}
+            systemImage={menuChoice(choice.key === value).image}
+            modifiers={[tag(choice.key)]}
+          />
         ))}
       </Picker>
     </Host>

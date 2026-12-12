@@ -61,7 +61,6 @@ import { iconSize, shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { presentMessageActionSheet } from "../../lib/messages/message-action-sheet";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
-import type { ScreenHeaderMenuProps } from "../../lib/navigation/screen-header";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { queryClient, rpcQuery } from "../../lib/query/query";
 import { settingsRpc, settingsTarget } from "../../lib/query/settings-target";
@@ -292,24 +291,27 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
   const importCsv = useRef(reviewImport);
   importCsv.current = reviewImport;
 
-  // Import waits for a good read of the list it plans against.
-  const NewMenu = useMemo(
-    () => (props: ScreenHeaderMenuProps) => (
-      <VaultNewMenu {...props} importId={IMPORT} importDisabled={!listed} />
-    ),
-    [listed],
-  );
   useScreenHeader({
     action: {
       kind: "menu",
       label: t`New item`,
       symbol: "plus",
       items: [
-        ...VAULT_KINDS.map((kind) => ({ id: kind, label: vaultKindLabel(kind) })),
-        { id: IMPORT, label: t`Import CSV` },
+        ...VAULT_KINDS.map((kind) => ({
+          id: kind,
+          label: vaultKindLabel(kind),
+          symbol: vaultKindSymbol(kind).ios,
+        })),
+        {
+          id: IMPORT,
+          label: t`Import CSV`,
+          symbol: "square.and.arrow.down",
+          secondary: true,
+          disabled: !listed,
+        },
       ],
       onSelect: (id) => (id === IMPORT ? importCsv.current() : startAdding(id as VaultKind)),
-      Fallback: NewMenu,
+      Fallback: VaultNewMenu,
     },
   });
 
@@ -397,6 +399,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
           presentMessageActionSheet({
             title,
             actions: fields.map((field) => ({
+              icon: "copy-outline",
               text: t`Copy ${ph({ label: field.label })}`,
               onPress: () => copy(field.value),
             })),
@@ -513,17 +516,25 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
                   const readable = readableItem(item);
                   const symbol = readable
                     ? vaultKindSymbol(vaultKind(readable.auth.type))
-                    : { ios: "exclamationmark.triangle", android: "warning-outline" };
+                    : { ios: "exclamationmark.triangle", android: "warning-outline" as const };
                   return (
                     // A long press opens the row's actions; a tap opens the item.
                     <LongPressMenu
                       key={item.name}
                       actions={[
                         ...(readable
-                          ? [{ id: "edit", title: t`Edit`, attributes: { disabled: pending } }]
+                          ? [
+                              {
+                                id: "edit",
+                                image: "pencil" as const,
+                                title: t`Edit`,
+                                attributes: { disabled: pending },
+                              },
+                            ]
                           : []),
                         {
                           id: "remove",
+                          image: "trash",
                           title: t`Remove`,
                           attributes: { destructive: true, disabled: pending },
                         },
@@ -554,7 +565,7 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
                             >
                               <NativeSymbol
                                 ios={symbol.ios}
-                                android={symbol.android as never}
+                                android={symbol.android}
                                 size={iconSize.row}
                                 color={styles.tileGlyph.color}
                               />

@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import { hasLab } from "@rakazo/contracts";
 import { accountDisplay } from "@rakazo/core";
@@ -19,6 +18,7 @@ import type { DrawerHome } from "../../lib/navigation/drawer";
 import { closeDrawer } from "../../lib/navigation/drawer";
 import { openFromSidebar } from "../../lib/navigation/sidebar-navigation";
 import { accountRpcQuery, queryClient, rpcQuery } from "../../lib/query/query";
+import { MenuView } from "../menus/menu-view";
 import { GlassIconButton } from "../native/glass-icon-button";
 import { glassFallbackStyle } from "../native/glass-surface-style";
 import { NativeSymbol } from "../native/native-symbol";
@@ -245,6 +245,7 @@ function Switcher({ menu, width }: { menu: ConversationMenu; width: number }) {
   const tokens = useMobileTokens();
   return (
     <MenuView
+      align="start"
       style={styles.switcherHost}
       actions={[...menu.actions]}
       colorScheme={appearance}

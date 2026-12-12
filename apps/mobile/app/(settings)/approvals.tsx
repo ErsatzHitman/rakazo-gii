@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { ActionApprovalRule } from "@rakazo/contracts";
 import {
@@ -15,6 +14,7 @@ import type { ComponentProps } from "react";
 import { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { MenuView } from "../../components/menus/menu-view";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { RowTile } from "../../components/ui/row-accessories";
@@ -206,11 +206,23 @@ export default function ApprovalRules() {
                             .filter((group) => effects.includes(group.effect))
                             .map((group) => ({
                               id: group.effect,
+                              image: (
+                                {
+                                  always_allow: "checkmark.shield",
+                                  require_approval: "lock",
+                                  deny: "xmark.circle",
+                                } as const
+                              )[group.effect],
                               title: group.title,
                               state:
                                 rule.effect === group.effect ? ("on" as const) : ("off" as const),
                             })),
-                          { id: "remove", title: t`Remove`, attributes: { destructive: true } },
+                          {
+                            id: "remove",
+                            image: "minus.circle",
+                            title: t`Remove`,
+                            attributes: { destructive: true },
+                          },
                         ]}
                         colorScheme={colorScheme}
                         onPressAction={(event) => {

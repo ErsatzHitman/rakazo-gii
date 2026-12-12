@@ -241,6 +241,7 @@ function RowContent({
 function readOnlyProps(props: Omit<PressableProps, "children" | "style">) {
   return {
     accessible: props.accessible,
+    importantForAccessibility: props.importantForAccessibility,
     accessibilityActions: props.accessibilityActions,
     accessibilityHint: props.accessibilityHint,
     accessibilityLabel: props.accessibilityLabel,

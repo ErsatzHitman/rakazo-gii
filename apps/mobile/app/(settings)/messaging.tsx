@@ -1,5 +1,4 @@
 import type { MenuAction, MenuComponentRef } from "@expo/ui/community/menu";
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
@@ -19,6 +18,7 @@ import { useFocusEffect, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { MenuView } from "../../components/menus/menu-view";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
@@ -302,6 +302,7 @@ export default function MessagingSettings() {
         actions={bots.map((bot) => ({
           id: bot.id,
           title: bot.name,
+          image: "sparkles" as const,
           attributes: { disabled: linkedBots.has(bot.id) },
         }))}
         disabled={disabled}
@@ -351,7 +352,14 @@ export default function MessagingSettings() {
             id: "remove-section",
             title: "",
             displayInline: true,
-            subactions: [{ id: "remove", title: remove.title, attributes: { destructive: true } }],
+            subactions: [
+              {
+                id: "remove",
+                image: "power",
+                title: remove.title,
+                attributes: { destructive: true },
+              },
+            ],
           },
         ]}
         onAction={(id) => {
@@ -380,10 +388,12 @@ export default function MessagingSettings() {
           ? [
               {
                 id: "change",
+                image: "person",
                 title: t`Change bot`,
                 subactions: bots.map((bot) => ({
                   id: `bot:${bot.id}`,
                   title: bot.name,
+                  image: "sparkles" as const,
                   attributes: { disabled: linkedBots.has(bot.id) },
                   state: bot.id === identity.botId ? ("on" as const) : undefined,
                 })),
@@ -493,7 +503,7 @@ export default function MessagingSettings() {
             trailing={rowMenu(
               installation.provider,
               status?.providers.includes(installation.provider)
-                ? [{ id: "link-dms", title: t`Link DMs` }]
+                ? [{ id: "link-dms", image: "link" as const, title: t`Link DMs` }]
                 : [],
               () =>
                 startLink(`install:${installation.id}`, installation.provider, installation.botId),

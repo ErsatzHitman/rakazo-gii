@@ -1,11 +1,11 @@
 import type { MenuComponentRef } from "@expo/ui/community/menu";
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { Ticket, TicketStatus } from "@rakazo/contracts";
 import { TICKET_STATUSES } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { MenuView } from "../../components/menus/menu-view";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { useStackedSettings } from "../../components/settings/settings-group";
 import { InkRefreshControl } from "../../components/ui/ink-refresh-control";
@@ -201,6 +201,7 @@ function TicketMoveCard({
       actions={TICKET_STATUSES.filter((status) => status !== ticket.status).map((status) => ({
         id: status,
         title: ticketStatusLabel(status),
+        image: TICKET_STATUS_SYMBOLS[status].ios,
       }))}
       colorScheme={colorScheme}
       onPressAction={(event) => onMove(ticket, event.nativeEvent.event as TicketStatus)}

@@ -50,6 +50,7 @@ export function useComputerHomeVersionRows(botId: string | undefined): ReactElem
     );
   }
 
+  const title = restore.pending ? t`Restoring…` : t`Restore earlier version`;
   return [
     <MenuPickerMenu
       key="restore-version"
@@ -65,7 +66,8 @@ export function useComputerHomeVersionRows(botId: string | undefined): ReactElem
           accessibilityRole="button"
           accessibilityState={{ disabled: restore.pending }}
           dimmed={restore.pending}
-          title={restore.pending ? t`Restoring…` : t`Restore earlier version`}
+          title={title}
+          accessibilityLabel={title}
           fixedTrailing
           trailing={
             <NativeSymbol

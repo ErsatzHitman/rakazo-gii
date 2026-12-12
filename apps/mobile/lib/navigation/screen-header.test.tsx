@@ -240,7 +240,7 @@ it("dispatches an existing native menu item to the latest selection handler", ()
     kind: "menu",
     label: "Add custom",
     symbol: "plus",
-    items: [{ id: "source", label: "Source" }],
+    items: [{ id: "source", label: "Source", symbol: "server.rack" }],
     Fallback: () => null,
   } as const;
   render({ action: { ...menu, onSelect: first } });

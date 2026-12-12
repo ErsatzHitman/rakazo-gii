@@ -1,5 +1,14 @@
+import type { IoniconsIconName } from "@react-native-vector-icons/ionicons";
+
+export type MessageAction = {
+  text: string;
+  onPress: () => void;
+  icon?: IoniconsIconName;
+  destructive?: boolean;
+};
+
 export type MessageActionSheet = {
-  actions: { text: string; onPress: () => void }[];
+  actions: MessageAction[];
   title?: string;
   selected?: number;
   colorScheme: "light" | "dark";

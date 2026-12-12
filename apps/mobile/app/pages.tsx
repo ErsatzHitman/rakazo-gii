@@ -131,13 +131,20 @@ export default function PagesScreen() {
         marked
         colorScheme={colorScheme}
         title={page.title}
+        separateLast
         actions={[
-          { id: "open", title: t`Open` },
-          { id: "rename", title: t`Rename` },
-          { id: "share", title: t`Share` },
-          ...(page.visibility === "link" ? [{ id: "copy", title: t`Copy link` }] : []),
-          { id: "pin", title: page.pinned ? t`Unpin` : t`Pin` },
-          { id: "delete", title: t`Delete`, attributes: { destructive: true } },
+          { id: "open", image: "arrow.up.right.square", title: t`Open` },
+          { id: "rename", image: "pencil", title: t`Rename` },
+          { id: "share", image: "square.and.arrow.up", title: t`Share` },
+          ...(page.visibility === "link"
+            ? [{ id: "copy", image: "link" as const, title: t`Copy link` }]
+            : []),
+          {
+            id: "pin",
+            image: page.pinned ? "pin.slash" : "pin",
+            title: page.pinned ? t`Unpin` : t`Pin`,
+          },
+          { id: "delete", image: "trash", title: t`Delete`, attributes: { destructive: true } },
         ]}
         onPressAction={(event) => act(page, event.nativeEvent.event)}
       >

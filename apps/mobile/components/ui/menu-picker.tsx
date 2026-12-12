@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { typeScale } from "@rakazo/ui-tokens";
 import type { ReactElement, ReactNode } from "react";
 import { cloneElement, useContext, useState } from "react";
@@ -6,6 +5,8 @@ import type { ViewProps } from "react-native";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { shape } from "../../lib/appearance/shape";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
+import { menuChoice } from "../menus/menu-choice";
+import { MenuView } from "../menus/menu-view";
 import { NativeSymbol } from "../native/native-symbol";
 import {
   COMPACT_GAP,
@@ -60,7 +61,7 @@ export function MenuPickerMenu({
               // MenuView reports an empty id as the title, so prefix keys to keep "" distinct.
               id: `choice:${choice.key}`,
               title: choice.label,
-              state: choice.key === value ? ("on" as const) : ("off" as const),
+              ...menuChoice(choice.key === value),
               attributes: { disabled: disabled || choice.disabled },
             })),
           // Destructive choices are actions, not values: their own section, without a checkmark.
@@ -73,7 +74,13 @@ export function MenuPickerMenu({
         }}
         title={label}
       >
-        {cloneElement(children, { style: [children.props.style, menuStyles.fullWidth, { width }] })}
+        {cloneElement(children, {
+          style: [children.props.style, menuStyles.fullWidth, { width }],
+          accessibilityState: {
+            ...children.props.accessibilityState,
+            disabled: disabled || children.props.accessibilityState?.disabled,
+          },
+        })}
       </MenuView>
     </View>
   );
@@ -85,7 +92,8 @@ function destructive(choices: readonly MenuPickerChoice[], disabled: boolean) {
     .map((choice) => ({
       id: `choice:${choice.key}`,
       title: choice.label,
-      attributes: { disabled, destructive: true },
+      image: "minus.circle" as const,
+      attributes: { disabled: disabled || choice.disabled, destructive: true },
     }));
   return actions.length
     ? [{ id: "destructive", title: "", displayInline: true, subactions: actions }]

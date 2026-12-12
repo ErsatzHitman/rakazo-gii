@@ -11,8 +11,9 @@ import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { Alert, Platform } from "react-native";
 import { shape } from "../../lib/appearance/shape";
 import { useConfirmModelDisconnect } from "../../lib/models/model-disconnect";
+import { useResolvedAppearance } from "../../lib/native/native";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
-import { RowMenu } from "./model-role-settings";
+import { LongPressMenu } from "../ui/long-press-menu";
 import { AddRowMark, ModelTile } from "./model-row-marks";
 
 /** Every connection the account has, with the actions that act on one of them. */
@@ -32,6 +33,7 @@ export function ModelProviders({
   onDisconnect: (credential: ModelCredential) => void;
 }) {
   const { t } = useLingui();
+  const colorScheme = useResolvedAppearance();
   const confirmModelDisconnect = useConfirmModelDisconnect();
   const catalogEntry = (credential: ModelCredential) =>
     catalog.find(
@@ -89,39 +91,50 @@ export function ModelProviders({
     >
       {rows.map(({ credential, name, detail }) => {
         const actions: MenuAction[] = [
-          ...(Platform.OS === "ios" ? [{ id: "rename", title: t`Rename` }] : []),
+          ...(Platform.OS === "ios"
+            ? [{ id: "rename", image: "pencil" as const, title: t`Rename` }]
+            : []),
           ...(credential.authKind !== "oauth"
-            ? [{ id: "manage", title: t`Replace API key` }]
+            ? [{ id: "manage", image: "key" as const, title: t`Replace API key` }]
             : credential.reconnectRequired
-              ? [{ id: "manage", title: t`Sign in again` }]
+              ? [{ id: "manage", image: "lock" as const, title: t`Sign in again` }]
               : []),
-          { id: "disconnect", title: t`Disconnect`, attributes: { destructive: true } },
+          {
+            id: "disconnect",
+            image: "power",
+            title: t`Disconnect`,
+            attributes: { destructive: true },
+          },
         ];
         const leading = <ModelTile mark={modelMark({ provider: credential.provider })} />;
         return (
-          <RowMenu
+          <LongPressMenu
             key={credential.id}
-            leading={leading}
+            marked
+            colorScheme={colorScheme}
             title={name}
             actions={actions}
-            onAction={(id) => act(credential, name, id)}
+            onPressAction={({ nativeEvent }) => act(credential, name, nativeEvent.event)}
           >
-            <SettingsRow
-              accessibilityRole="button"
-              title={name}
-              detail={detail}
-              leading={leading}
-              chevron="right"
-              onPress={() => onManage(credential)}
-              accessibilityActions={actions.map((action) => ({
-                name: action.id ?? action.title,
-                label: action.title,
-              }))}
-              onAccessibilityAction={({ nativeEvent }) =>
-                act(credential, name, nativeEvent.actionName)
-              }
-            />
-          </RowMenu>
+            {(onLongPress) => (
+              <SettingsRow
+                onLongPress={onLongPress}
+                accessibilityRole="button"
+                title={name}
+                detail={detail}
+                leading={leading}
+                chevron="right"
+                onPress={() => onManage(credential)}
+                accessibilityActions={actions.map((action) => ({
+                  name: action.id ?? action.title,
+                  label: action.title,
+                }))}
+                onAccessibilityAction={({ nativeEvent }) =>
+                  act(credential, name, nativeEvent.actionName)
+                }
+              />
+            )}
+          </LongPressMenu>
         );
       })}
       <SettingsRow key="add" title={t`Add provider`} leading={<AddRowMark />} onPress={onAdd} />

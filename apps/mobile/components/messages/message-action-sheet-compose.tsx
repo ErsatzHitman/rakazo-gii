@@ -11,7 +11,8 @@ import {
   selectable,
   size,
 } from "@expo/ui/jetpack-compose/modifiers";
-import { tokensForAppearance } from "@rakazo/ui-tokens";
+import { tokensForAppearance, typeScale } from "@rakazo/ui-tokens";
+import { useFonts } from "expo-font";
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { I18nManager, useWindowDimensions } from "react-native";
 import { shape } from "../../lib/appearance/shape";
@@ -25,7 +26,10 @@ import {
   subscribeMessageActionSheet,
 } from "../../lib/messages/message-action-sheet-store";
 
+import { MenuIcon, menuFont } from "../menus/menu-icon.android";
+
 export default function AndroidMessageActionSheetHost() {
+  useFonts(menuFont);
   const sheet = useSyncExternalStore(
     subscribeMessageActionSheet,
     getMessageActionSheet,
@@ -74,6 +78,7 @@ export default function AndroidMessageActionSheetHost() {
             </Text>
           ) : null}
           {sheet.actions.map((action, index) => {
+            const color = action.destructive ? tokens.destructive : tokens.foreground;
             const onPress = () => {
               void selectMessageActionSheet(sheet, index, async () => {
                 await ref.current?.hide();
@@ -84,7 +89,7 @@ export default function AndroidMessageActionSheetHost() {
                 key={`${index}-${action.text}`}
                 colors={{
                   containerColor: sheet.selected === index ? tokens.card : tokens.dialog,
-                  contentColor: tokens.foreground,
+                  contentColor: color,
                 }}
                 modifiers={[
                   fillMaxWidth(),
@@ -94,8 +99,16 @@ export default function AndroidMessageActionSheetHost() {
                     : selectable(sheet.selected === index, onPress),
                 ]}
               >
+                {action.icon ? (
+                  <ListItem.LeadingContent>
+                    <MenuIcon
+                      name={action.icon}
+                      color={action.destructive ? color : tokens.secondaryForeground}
+                    />
+                  </ListItem.LeadingContent>
+                ) : null}
                 <ListItem.HeadlineContent>
-                  <Text color={tokens.foreground} style={{ typography: "bodyLarge" }}>
+                  <Text color={color} style={{ typography: "bodyLarge", ...typeScale.body }}>
                     {action.text}
                   </Text>
                 </ListItem.HeadlineContent>

@@ -46,6 +46,7 @@ export function serverMenuActions(
       subactions: entries.map((entry) => ({
         id: `${SERVER_ACTION_PREFIX}${entry.apiBase}`,
         title: displaySavedServer(entry.apiBase),
+        image: "server.rack",
         state: entry.apiBase === current ? "on" : "off",
       })),
     },

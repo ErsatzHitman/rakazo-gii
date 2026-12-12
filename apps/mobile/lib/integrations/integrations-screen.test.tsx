@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MenuAction } from "@expo/ui/community/menu";
 import { i18n } from "@lingui/core";
 import { MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
 import type { Deferred } from "@rakazo/core/test-async";
@@ -86,20 +87,22 @@ vi.mock("@expo/ui/community/menu", () => ({
     onPressAction,
   }: {
     children: ReactNode;
-    actions?: { id: string; title: string }[];
+    actions?: MenuAction[];
     onPressAction?: (event: { nativeEvent: { event: string } }) => void;
   }) => (
     <div>
       {children}
-      {actions?.map(({ id, title }) => (
-        <button
-          key={id}
-          type="button"
-          onClick={() => onPressAction?.({ nativeEvent: { event: id } })}
-        >
-          {title}
-        </button>
-      ))}
+      {actions
+        ?.flatMap((action) => action.subactions ?? [action])
+        .map(({ id, title }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => onPressAction?.({ nativeEvent: { event: id ?? title } })}
+          >
+            {title}
+          </button>
+        ))}
     </div>
   ),
 }));
