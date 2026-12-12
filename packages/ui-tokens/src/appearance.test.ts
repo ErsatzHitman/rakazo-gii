@@ -159,6 +159,15 @@ function contrastRatio(a: string, b: string): number {
 }
 
 it.each([mobileLightTokens, mobileDarkTokens])(
+  "separates mobile progress tracks from the panels holding them",
+  (palette) => {
+    expect(contrastRatio(palette.muted, palette.glassFill)).toBeGreaterThanOrEqual(
+      contrastRatio(palette.card, palette.background),
+    );
+  },
+);
+
+it.each([mobileLightTokens, mobileDarkTokens])(
   "keeps small mobile captions legible on raised surfaces",
   (palette) => {
     for (const surface of [

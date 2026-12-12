@@ -1,6 +1,7 @@
 import { Host, Switch } from "@expo/ui/jetpack-compose";
 import { alpha } from "@expo/ui/jetpack-compose/modifiers";
 import { tokensForAppearance } from "@rakazo/ui-tokens";
+import { touchTarget } from "@rakazo/ui-tokens/layout";
 import { Pressable, View } from "react-native";
 import { systemGreen, useResolvedAppearance } from "../../lib/native/native";
 import type { NativeSwitchProps } from "../../lib/native/native-controls";
@@ -22,7 +23,7 @@ export default function ComposeSwitch({
   const checkedThumb = thumbColor ?? tokens.faviconPlate;
   const uncheckedTrack = trackColor?.false ?? tokens.secondary;
   const uncheckedBorder = scheme === "light" ? tokens.ring : "transparent";
-  const uncheckedThumb = thumbColor ?? (scheme === "dark" ? tokens.mutedForeground : tokens.muted);
+  const uncheckedThumb = thumbColor ?? tokens.mutedForeground;
 
   return (
     // Expo UI's description modifier exposes a separate node from Material's toggle state.
@@ -35,7 +36,7 @@ export default function ComposeSwitch({
       accessibilityState={{ checked: value, disabled: !!disabled }}
       disabled={disabled}
       onPress={disabled ? undefined : () => onValueChange(!value)}
-      style={{ flexShrink: 0 }}
+      style={{ flexShrink: 0, minHeight: touchTarget, justifyContent: "center" }}
     >
       <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
         {/* Leave room for track rounding without increasing the row's height. */}

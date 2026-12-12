@@ -1,4 +1,4 @@
-import { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
+import { Easing, FadeInDown } from "react-native-reanimated";
 
 /**
  * One set of timings and curves for custom motion, so a control leaving, a row arriving and a state
@@ -7,13 +7,13 @@ import { Easing, FadeIn, FadeInDown } from "react-native-reanimated";
 export const motion = {
   duration: {
     /** A control getting out of the way: fast enough to never be waited on. */
-    press: 120,
+    press: 100,
     /** A small state change: a chip, a toggle, a control swapping its icon. */
-    quick: 160,
+    quick: 150,
     /** Content arriving on a screen: an empty state, a loaded list, a new message. */
-    enter: 240,
+    enter: 200,
     /** One pass of a loading pulse. */
-    pulse: 900,
+    pulse: 1100,
   },
   // Built when first used, so a module that only reads a duration never needs the curve.
   easing: {
@@ -34,30 +34,15 @@ export const motion = {
     gentle: { damping: 26, stiffness: 180, mass: 1 },
   },
   /** How far a card, pill or circle shrinks under the finger. */
-  pressScale: 0.97,
+  pressScale: 0.985,
   /** How far content rises as it fades in. */
-  enterOffset: 6,
-  /** The delay between items entering together, and how many items take a step. */
-  stagger: { step: 30, items: 6 },
+  enterOffset: 4,
 } as const;
 
-/**
- * When the item at `index` starts entering in a list arriving together: the first items step in
- * one after another and the rest arrive with the last of them, so a long list never waits.
- */
-export function enterDelay(index: number): number {
-  return Math.min(Math.max(index, 0), motion.stagger.items - 1) * motion.stagger.step;
-}
-
-/**
- * The `entering` animation for content arriving on a screen: a fade and a short rise, or a plain
- * fade with Reduce Motion on. Pass the item's index to stagger a list.
- */
-export function riseIn(reducedMotion: boolean, index = 0) {
-  const delay = enterDelay(index);
-  if (reducedMotion) return FadeIn.duration(motion.duration.quick).delay(delay);
+/** Let content arrive together. Reduced Motion skips both the rise and the fade. */
+export function riseIn(reducedMotion: boolean) {
+  if (reducedMotion) return undefined;
   return FadeInDown.duration(motion.duration.enter)
-    .delay(delay)
     .easing(motion.easing.out)
     .withInitialValues({ transform: [{ translateY: motion.enterOffset }] });
 }

@@ -112,7 +112,7 @@ describe("guarded Android Compose switch", () => {
       "light",
       "#34C759",
       mobileLightTokens.secondary,
-      mobileLightTokens.card,
+      mobileLightTokens.mutedForeground,
       mobileLightTokens.ring,
     ],
     [

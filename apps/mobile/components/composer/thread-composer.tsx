@@ -137,9 +137,9 @@ export function ThreadComposer({
   model,
 }: ThreadComposerProps) {
   const tokens = useMobileTokens();
-  // A mention is plain text in the link blue; it turns bold while a backspace has it selected.
   const mentionStyle = (selected: boolean) => ({
     color: tokens.link,
+    textDecorationLine: "underline" as const,
     fontWeight: selected ? ("bold" as const) : undefined,
   });
   const { fontScale } = useWindowDimensions();
