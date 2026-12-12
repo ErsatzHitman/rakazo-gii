@@ -1205,7 +1205,9 @@ test("a page's failures, a deleted page's card, and the Library's Share, search 
   await page.getByRole("menuitem", { name: "Delete" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Delete Beta?" });
   await confirm.getByRole("button", { name: "Delete" }).click();
-  await expect(confirm.locator("p.text-destructive")).not.toBeEmpty();
+  const failure = confirm.getByRole("alert");
+  await expect(failure).toBeVisible();
+  await expect(failure).not.toBeEmpty();
   await captureScreenshot(page, testInfo, "page-delete-error");
   await page.unroute("**/rpc/pages/remove");
   await confirm.getByRole("button", { name: "Delete" }).click();
