@@ -156,6 +156,8 @@ type SettingsRowProps = Omit<PressableProps, "children" | "style"> & {
    */
   leading?: ReactNode;
   trailing?: ReactNode;
+  /** A fixed-size trailing icon stays at the row edge when text and controls stack. */
+  fixedTrailing?: boolean;
   /** The value reads in the primary label colour at a heavier weight, for what the row is about. */
   valueEmphasis?: boolean;
   /** The value reads in the success colour, for a state that is working. */
@@ -181,29 +183,27 @@ function RowContent({
   tinted,
   leading,
   trailing,
+  fixedTrailing,
   valueEmphasis,
   valueTone,
 }: SettingsRowProps) {
   const styles = useThemedStyles(createSettingsStyles);
-  // Selection marks stay at the edge of the row even when the title wraps.
-  const stacked = useStackedSettings() && (accessibilityState?.selected === undefined || !!value);
-  const end = (
-    <>
-      {value ? (
-        <Text
-          style={[
-            styles.value,
-            !stacked && styles.inlineValue,
-            valueEmphasis && styles.valueEmphasis,
-            valueTone === "success" && styles.valueSuccess,
-          ]}
-        >
-          {value}
-        </Text>
-      ) : null}
-      {trailing}
-    </>
-  );
+  const stacked = useStackedSettings();
+  const selection =
+    accessibilityState?.selected !== undefined || accessibilityState?.checked !== undefined;
+  const stackTrailing = stacked && !selection && !fixedTrailing;
+  const valueText = value ? (
+    <Text
+      style={[
+        styles.value,
+        !stacked && styles.inlineValue,
+        valueEmphasis && styles.valueEmphasis,
+        valueTone === "success" && styles.valueSuccess,
+      ]}
+    >
+      {value}
+    </Text>
+  ) : null;
   return (
     <>
       <RowLeading leading={leading} />
@@ -223,9 +223,11 @@ function RowContent({
             {detail}
           </Text>
         ) : null}
-        {stacked ? end : null}
+        {stacked ? valueText : null}
+        {stackTrailing ? trailing : null}
       </View>
-      {stacked ? null : end}
+      {stacked ? null : valueText}
+      {stackTrailing ? null : trailing}
       {chevron ? (
         <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Chevron expanded={chevron === "down"} />
@@ -265,6 +267,7 @@ export function SettingsRow({
   dimmed,
   leading,
   trailing,
+  fixedTrailing,
   valueEmphasis,
   valueTone,
   ...props
@@ -282,6 +285,7 @@ export function SettingsRow({
       tinted={tinted}
       title={title}
       trailing={trailing}
+      fixedTrailing={fixedTrailing}
       value={value}
       valueEmphasis={valueEmphasis}
       valueTone={valueTone}
@@ -329,6 +333,7 @@ export function CardRow({
   dimmed,
   leading,
   trailing,
+  fixedTrailing,
   valueEmphasis,
   valueTone,
   ...props
@@ -352,6 +357,7 @@ export function CardRow({
       tinted={tinted}
       title={title}
       trailing={trailing}
+      fixedTrailing={fixedTrailing}
       value={value}
       valueEmphasis={valueEmphasis}
       valueTone={valueTone}

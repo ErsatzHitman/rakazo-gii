@@ -421,4 +421,42 @@ describe("settings group", () => {
     );
     expect(view.querySelector("button > i")).not.toBeNull();
   });
+
+  it("keeps a checked radio mark at the edge of the row", () => {
+    fontScale = 1.5;
+    const view = render(
+      <SettingsRow
+        accessibilityRole="radio"
+        accessibilityState={{ checked: true }}
+        title="Only you"
+        onPress={() => undefined}
+        trailing={<i />}
+      />,
+    );
+    expect(view.querySelector('[role="radio"] > i')).not.toBeNull();
+  });
+
+  it("moves a page's sharing value under its title while keeping the actions icon beside it", () => {
+    fontScale = 1.5;
+    const view = render(
+      <SettingsRow
+        title="Dashboard"
+        value="Shared"
+        fixedTrailing
+        trailing={<i />}
+        onPress={() => undefined}
+      />,
+    );
+    expect(view.querySelector("button > i")?.previousElementSibling?.textContent).toBe(
+      "DashboardShared",
+    );
+  });
+
+  it("keeps a longer action below the title at large text sizes", () => {
+    fontScale = 1.5;
+    const view = render(
+      <SettingsRow title="Meeting" trailing={<button type="button">Leave meeting</button>} />,
+    );
+    expect(view.querySelector("span + button")?.textContent).toBe("Leave meeting");
+  });
 });

@@ -142,6 +142,7 @@ export default function SpendingLimitSettings() {
           dimmed={pending}
           leading={leading}
           title={label}
+          fixedTrailing
           trailing={
             <NativeSymbol
               android="chevron-expand"

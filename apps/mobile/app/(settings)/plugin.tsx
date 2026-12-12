@@ -548,6 +548,7 @@ function PluginScreen() {
               accessibilityRole="link"
               onPress={() => void openExternalUrl(source)}
               title={t`View source`}
+              fixedTrailing
               trailing={
                 <NativeSymbol
                   android="open-outline"

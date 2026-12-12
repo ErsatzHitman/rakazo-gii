@@ -211,6 +211,7 @@ export default function OrganizationSettings() {
               disabled={pending || confirmation.trim() !== current.name.trim()}
               dimmed={pending || confirmation.trim() !== current.name.trim()}
               title={t`Delete`}
+              fixedTrailing
               trailing={
                 pending ? <ActivityIndicator color={mobileTokens().destructive} /> : undefined
               }

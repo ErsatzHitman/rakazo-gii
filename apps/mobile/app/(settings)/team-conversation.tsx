@@ -154,6 +154,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
               accessible
               title={t`Replies to`}
               value={replyLabels[listening ? "listen" : "mentions"]}
+              fixedTrailing
               trailing={
                 <NativeSymbol
                   android="chevron-expand"
@@ -217,6 +218,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
                     accessible
                     title={sender.name}
                     value={senderModeLabels[policy.mode]}
+                    fixedTrailing
                     trailing={
                       <NativeSymbol
                         android="chevron-expand"

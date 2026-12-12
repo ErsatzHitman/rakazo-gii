@@ -143,6 +143,7 @@ export default function AiDataSharing() {
                 title={name}
                 accessibilityRole="link"
                 leading={<RowIcon ios="doc.text" android="document-text-outline" />}
+                fixedTrailing
                 trailing={opensOutside}
                 onPress={() => void openExternalUrl(url)}
               />
@@ -151,6 +152,7 @@ export default function AiDataSharing() {
               title={t`Rakazo`}
               accessibilityRole="link"
               leading={<RowIcon ios="doc.text" android="document-text-outline" />}
+              fixedTrailing
               trailing={opensOutside}
               onPress={() => void openExternalUrl(status.privacyUrl ?? AI_PRIVACY_URL)}
             />

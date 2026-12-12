@@ -150,6 +150,7 @@ export default function PagesScreen() {
             detail={updated}
             value={sharing}
             leading={<RowTile symbol={{ ios: "doc.text", android: "document-text-outline" }} />}
+            fixedTrailing
             trailing={
               onLongPress ? (
                 <Pressable

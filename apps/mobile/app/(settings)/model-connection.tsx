@@ -600,6 +600,7 @@ export default function ModelConnection() {
               accessibilityRole="link"
               title={`1. ${signInSetup.label}`}
               detail={signInSetup.note}
+              fixedTrailing
               trailing={
                 <NativeSymbol
                   ios="arrow.up.right"

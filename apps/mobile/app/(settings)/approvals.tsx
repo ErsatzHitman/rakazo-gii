@@ -230,6 +230,7 @@ export default function ApprovalRules() {
                           dimmed={!approvalRuleApplies(mode, effect)}
                           leading={<RowTile symbol={symbol ?? RULE_SYMBOLS.tool} />}
                           title={title}
+                          fixedTrailing
                           trailing={
                             <NativeSymbol
                               android="ellipsis-horizontal"

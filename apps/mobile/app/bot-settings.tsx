@@ -407,6 +407,7 @@ function BotSettings() {
       onPress={voiceError ? () => void retryDeviceVoices() : undefined}
       title={t`Device voice`}
       value={voiceError ? undefined : currentVoiceLabel}
+      fixedTrailing={hasVoiceMenu}
       trailing={
         voiceError ? (
           <Text style={[styles.voiceError, { color: tokens.destructive }]}>{voiceError}</Text>
@@ -683,6 +684,7 @@ function BotSettings() {
               <SettingsRow
                 accessibilityRole="button"
                 title={t`Export`}
+                fixedTrailing
                 trailing={
                   <NativeSymbol
                     ios="square.and.arrow.down"

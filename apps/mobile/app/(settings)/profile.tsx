@@ -360,6 +360,7 @@ export default function Profile() {
             leading={<RowIcon destructive ios="trash" android="trash-outline" />}
             onPress={() => void deletion.request()}
             title={t`Delete account`}
+            fixedTrailing
             trailing={
               pending ? <ActivityIndicator color={mobileTokens().destructive} /> : undefined
             }
