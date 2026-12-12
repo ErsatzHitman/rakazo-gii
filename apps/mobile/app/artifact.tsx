@@ -6,6 +6,7 @@ import { artifactPreviewKind } from "@rakazo/contracts";
 import { errorCode, errorStatus } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { typeScale } from "@rakazo/ui-tokens";
+import { touchTarget } from "@rakazo/ui-tokens/layout";
 import type { File } from "expo-file-system";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
@@ -319,7 +320,7 @@ function ArtifactDetail({
   const scrolling = content?.preview.kind === "markdown" || content?.preview.kind === "text";
   const versionPicker =
     content && versions && versions.length > 1 ? (
-      <View style={styles.pillRow}>
+      <View style={scrolling ? undefined : styles.pillRow}>
         <PressableScale accessibilityRole="button" onPress={pickVersion} style={styles.pill}>
           <Text style={styles.pillText}>{`v${content.artifact.version}`}</Text>
           <Text style={[styles.pillText, { color: native.secondaryLabel }]}>
@@ -469,19 +470,19 @@ function createStyles() {
       flexDirection: "row",
       alignItems: "center",
       gap: 6,
-      minHeight: 32,
+      minHeight: touchTarget,
+      paddingVertical: 6,
       paddingHorizontal: 14,
       backgroundColor: tokens.card,
     },
-    pillText: { ...typeScale.label, color: tokens.foreground },
-    body: { ...shape.card, flex: 1, margin: 16, marginTop: 8, overflow: "hidden" },
+    pillText: { ...typeScale.label, flexShrink: 1, color: tokens.foreground },
+    body: { flex: 1, margin: shape.row.paddingHorizontal, marginTop: 8 },
     previewCard: { ...shape.card, flex: 1, overflow: "hidden", backgroundColor: tokens.card },
-    markdownScroll: { paddingHorizontal: 4, paddingTop: 8, paddingBottom: 32, gap: 12 },
+    markdownScroll: { paddingTop: 8, paddingBottom: 32, gap: 16 },
     plainText: {
       color: tokens.foreground,
       fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
-      fontSize: 13,
-      lineHeight: 19,
+      ...typeScale.secondary,
     },
     imageWrap: {
       ...shape.card,

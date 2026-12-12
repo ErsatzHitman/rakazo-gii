@@ -238,10 +238,16 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     textAlign: "center",
   },
-  toolbar: { flexDirection: "row", paddingHorizontal: 16, paddingVertical: 8 },
+  toolbar: {
+    flexDirection: "row",
+    paddingHorizontal: shape.row.paddingHorizontal,
+    paddingVertical: 8,
+  },
   revision: {
-    ...shape.pill,
+    ...shape.option,
     ...typeScale.label,
+    flexShrink: 1,
+    fontVariant: ["tabular-nums"],
     overflow: "hidden",
     paddingHorizontal: 12,
     paddingVertical: 6,

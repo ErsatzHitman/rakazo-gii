@@ -19,6 +19,7 @@ import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
+import { shape } from "../lib/appearance/shape";
 import { useDateLocale } from "../lib/i18n/i18n";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { showIOSActionSheet } from "../lib/native/ios-action-sheet";
@@ -162,6 +163,7 @@ export default function MeetingCalendarScreen() {
         </SettingsGroup>
       ) : !data.connected ? (
         <SettingsGroup
+          leadingWidth={shape.tile.width}
           footer={t`Connecting shares calendar access with the meeting service. You choose which meetings your bot joins.`}
         >
           {data.calendars.map((calendar) => (

@@ -75,9 +75,10 @@ export default function SharedPagesScreen() {
             {items.map(({ id, title }) => (
               <SettingsRow
                 key={id}
+                prominent
                 title={title}
                 chevron="right"
-                leading={<RowTile symbol={{ ios: "doc.text", android: "document-text-outline" }} />}
+                leading={<RowTile symbol={{ ios: "person.2", android: "people-outline" }} />}
                 onPress={() => router.push({ pathname: "/page-review", params: { pageId: id } })}
               />
             ))}

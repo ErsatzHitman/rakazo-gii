@@ -52,6 +52,6 @@ export default function SpecialistsScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 12 },
+    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 10 },
   });
 }

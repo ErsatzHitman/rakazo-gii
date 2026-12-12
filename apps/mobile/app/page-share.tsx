@@ -5,7 +5,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import * as Clipboard from "expo-clipboard";
 import { useLocalSearchParams } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Alert, Platform, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { NativeSymbol } from "../components/native/native-symbol";
 import {
@@ -16,6 +16,7 @@ import {
 import { RowIcon } from "../components/ui/row-accessories";
 import { SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
@@ -34,6 +35,7 @@ export default function PageShareScreen() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const sideInsets = useSideInsets();
+  const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const centerPadding = {
     paddingLeft: 24 + sideInsets.paddingLeft,
     paddingRight: 24 + sideInsets.paddingRight,
@@ -125,6 +127,8 @@ export default function PageShareScreen() {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
+      keyboardShouldPersistTaps="handled"
       style={sideInsets}
       contentContainerStyle={styles.content}
     >
@@ -136,6 +140,7 @@ export default function PageShareScreen() {
             detail={detail}
             accessibilityRole="radio"
             accessibilityState={{ checked: shown === value }}
+            prominent={shown === value}
             disabled={save.pending}
             leading={<RowIcon ios={ios} android={android} />}
             trailing={
@@ -180,6 +185,7 @@ export default function PageShareScreen() {
           />
           <SettingsRow
             key="add"
+            prominent
             title={t`Add`}
             leading={<RowIcon ios="plus" android="add" />}
             disabled={!email.trim() || save.pending}

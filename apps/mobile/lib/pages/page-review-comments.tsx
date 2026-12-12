@@ -4,7 +4,8 @@ import type { PageComment, PageReview, PageSectionAnchor } from "@rakazo/contrac
 import type { PageCommentSubmission } from "@rakazo/core";
 import { pageCommentActions, pageCommentSubmission, pageSectionChoices } from "@rakazo/core";
 import { pageCommentStatusLabel } from "@rakazo/i18n/page-review";
-import { useRef, useState } from "react";
+import { typeScale } from "@rakazo/ui-tokens";
+import { useContext, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import {
   SettingsGroup,
@@ -13,6 +14,7 @@ import {
 } from "../../components/settings/settings-group";
 import { MenuPicker } from "../../components/ui/menu-picker";
 import { errorText } from "../api/user-error";
+import { CallKeyboardContext } from "../calls/call-keyboard-context";
 import { useSideInsets } from "../layout/side-insets";
 import { useMobileTokens } from "../native/native";
 import { targetRpcQuery, useSave } from "../query/query";
@@ -40,6 +42,7 @@ export function PageReviewComments({
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const sideInsets = useSideInsets();
+  const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const [cursor, setCursor] = useState<string>();
   const [section, setSection] = useState("");
   const [sectionName, setSectionName] = useState("");
@@ -100,6 +103,8 @@ export function PageReviewComments({
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
+      automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
+      keyboardShouldPersistTaps="handled"
       style={sideInsets}
       contentContainerStyle={styles.content}
     >
@@ -173,14 +178,18 @@ export function PageReviewComments({
         return (
           <SettingsGroup key={comment.id}>
             <View key="body" style={styles.comment}>
-              <Text style={{ color: tokens.foreground, fontWeight: "600" }}>{comment.section}</Text>
-              <Text style={{ color: tokens.mutedForeground }}>
-                {comment.author || t`Deleted account`}
+              <Text style={[typeScale.cardTitle, { color: tokens.foreground }]}>
+                {comment.section}
               </Text>
-              <Text style={{ color: tokens.mutedForeground }}>
-                {new Date(comment.createdAt).toLocaleDateString()}
-              </Text>
-              <Text selectable style={{ color: tokens.foreground }}>
+              <View style={styles.byline}>
+                <Text style={[styles.metadata, { color: tokens.mutedForeground }]}>
+                  {comment.author || t`Deleted account`}
+                </Text>
+                <Text style={[styles.metadata, { color: tokens.mutedForeground }]}>
+                  {new Date(comment.createdAt).toLocaleDateString()}
+                </Text>
+              </View>
+              <Text selectable style={[typeScale.body, { color: tokens.foreground }]}>
                 {comment.body}
               </Text>
               <CommentStatus comment={comment} latest={page.currentVersion} />
@@ -248,11 +257,21 @@ export function PageReviewComments({
 function CommentStatus({ comment, latest }: { comment: PageComment; latest: number }) {
   const tokens = useMobileTokens();
   const label = pageCommentStatusLabel(comment, latest);
-  return label ? <Text style={{ color: tokens.mutedForeground }}>{label}</Text> : null;
+  return label ? (
+    <Text style={[typeScale.label, { color: tokens.mutedForeground }]}>{label}</Text>
+  ) : null;
 }
 
 const styles = StyleSheet.create({
-  content: { paddingVertical: 16, gap: 12 },
+  content: { padding: 16, paddingBottom: 40, gap: 16 },
   comment: { padding: 16, gap: 6 },
-  notice: { paddingHorizontal: 20 },
+  byline: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "baseline",
+    columnGap: 10,
+    rowGap: 2,
+  },
+  metadata: { ...typeScale.caption, flexShrink: 1 },
+  notice: { ...typeScale.secondary, paddingHorizontal: 16 },
 });

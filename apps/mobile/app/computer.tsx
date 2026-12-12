@@ -71,6 +71,7 @@ import {
 import { useComputerBoot } from "../lib/computers/use-computer-boot";
 import { computerPreviewHeight, tabletopLayout } from "../lib/layout/fold-layout";
 import { useFoldRegions } from "../lib/layout/fold-regions";
+import { useContentWidth } from "../lib/layout/pane-layout";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
@@ -95,7 +96,8 @@ function ComputerScreen({ botId }: { botId: string }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const windowSize = useWindowDimensions();
-  const stacked = stacksAtTextScale(windowSize.fontScale);
+  const contentWidth = useContentWidth() ?? windowSize.width;
+  const stacked = contentWidth < 360 || stacksAtTextScale(windowSize.fontScale);
   const folds = useFoldRegions();
   const { name: nameParam } = useLocalSearchParams<{ name?: string }>();
   const name = displayName(nameParam, t`Bot`);
@@ -188,6 +190,8 @@ function ComputerScreen({ botId }: { botId: string }) {
   }
 
   const label = computerLabel(computer?.mode, name);
+  const status = controlLabel(computer, name);
+  const stackActions = stacked || status === label;
 
   useScreenHeader({ title: label });
 
@@ -582,21 +586,23 @@ function ComputerScreen({ botId }: { botId: string }) {
       <View
         style={{
           marginTop: 16,
-          flexDirection: stacked ? "column" : "row",
+          flexDirection: stackActions ? "column" : "row",
           alignItems: stacked ? "flex-start" : "center",
           justifyContent: "space-between",
           gap: 12,
         }}
       >
-        <Text
-          style={{
-            ...typeScale.secondary,
-            color: tokens.mutedForeground,
-            ...(stacked ? { alignSelf: "stretch" } : { flex: 1 }),
-          }}
-        >
-          {controlLabel(computer, name)}
-        </Text>
+        {status !== label ? (
+          <Text
+            style={{
+              ...typeScale.secondary,
+              color: tokens.mutedForeground,
+              ...(stacked ? { alignSelf: "stretch" } : { flex: 1 }),
+            }}
+          >
+            {status}
+          </Text>
+        ) : null}
         {hasControl ? (
           <ComputerReleaseActions
             takeoverRequested={computer?.takeoverRequested ?? false}
@@ -606,8 +612,8 @@ function ComputerScreen({ botId }: { botId: string }) {
           <NativeActionButton
             label={t`Take control`}
             prominence="secondary"
+            fill={stackActions}
             disabled={bootPending}
-            style={{ alignSelf: "center" }}
             onPress={() => void openComputer({ takeControl: true })}
           />
         )}
@@ -715,8 +721,7 @@ function ComputerScreen({ botId }: { botId: string }) {
                   onPress={() => setComputerOpen(false)}
                   ios="xmark"
                   android="close"
-                  size={36}
-                  iconSize={16}
+                  iconSize={18}
                 />
               </View>
             </SafeAreaView>

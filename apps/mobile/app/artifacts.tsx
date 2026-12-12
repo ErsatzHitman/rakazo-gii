@@ -565,38 +565,27 @@ function ArtifactRow({
     >
       <RowTile symbol={artifactSymbol(item.mimeType)} />
       <View style={styles.rowBody}>
-        <Text style={styles.rowName} numberOfLines={1}>
-          {item.name}
-        </Text>
+        <Text style={styles.rowName}>{item.name}</Text>
         {item.description ? (
-          <Text style={styles.rowDescription} numberOfLines={1}>
+          <Text style={styles.rowDescription} numberOfLines={2}>
             {item.description}
           </Text>
         ) : null}
         <View style={styles.rowFooter}>
           {bot ? (
-            <>
+            <View style={styles.rowAuthor}>
               <BotAvatar color={bot.color} avatarSet={bot.avatarSet} identity={bot.id} size={16} />
-              <Text style={styles.rowBotName} numberOfLines={1}>
+              <Text style={styles.rowMeta} numberOfLines={1}>
                 {bot.name}
               </Text>
-            </>
+            </View>
           ) : null}
-          {[artifactTypeLabel(item.mimeType), item.versionCount > 1 ? `v${item.version}` : null]
-            .filter(Boolean)
-            .map((meta) => (
-              <Text key={meta} style={styles.rowMeta} numberOfLines={1}>
-                {meta}
-              </Text>
-            ))}
+          <Text style={styles.rowMeta}>{artifactTypeLabel(item.mimeType)}</Text>
+          {item.versionCount > 1 ? <Text style={styles.rowMeta}>{`v${item.version}`}</Text> : null}
+          <Text style={styles.rowMeta}>{formatActivityRelativeTime(item.createdAt)}</Text>
         </View>
       </View>
-      <View style={styles.rowTrailing}>
-        <Text style={styles.rowTime} numberOfLines={1}>
-          {formatActivityRelativeTime(item.createdAt)}
-        </Text>
-        <Chevron />
-      </View>
+      <Chevron />
     </PressableScale>
   );
 }
@@ -641,7 +630,7 @@ function createStyles() {
     chipLabelActive: { color: tokens.primaryForeground },
     listView: { flex: 1 },
     list: { paddingBottom: 32 },
-    separator: { height: 12 },
+    separator: { height: 10 },
     refreshError: {
       ...typeScale.secondary,
       color: tokens.destructive,
@@ -652,12 +641,12 @@ function createStyles() {
     footer: { paddingVertical: 20 },
     card: {
       ...shape.card,
-      marginHorizontal: 16,
+      marginHorizontal: shape.row.paddingHorizontal,
       minHeight: 72,
       flexDirection: "row",
       alignItems: "center",
-      gap: 14,
-      paddingHorizontal: 16,
+      gap: 12,
+      paddingHorizontal: shape.row.paddingHorizontal,
       paddingVertical: 14,
       backgroundColor: tokens.card,
     },
@@ -666,13 +655,14 @@ function createStyles() {
     rowDescription: { ...typeScale.secondary, color: tokens.mutedForeground },
     rowFooter: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
-      gap: 8,
+      columnGap: 10,
+      rowGap: 4,
+      marginTop: 3,
     },
-    rowBotName: { ...typeScale.caption, flexShrink: 1, color: tokens.mutedForeground },
-    rowMeta: { ...typeScale.caption, flexShrink: 0, color: tokens.mutedForeground },
-    rowTrailing: { flexDirection: "row", alignItems: "center", gap: 8 },
-    rowTime: { ...typeScale.footnote, flexShrink: 0, color: tokens.mutedForeground },
+    rowAuthor: { flexDirection: "row", alignItems: "center", gap: 5, maxWidth: "100%" },
+    rowMeta: { ...typeScale.caption, flexShrink: 1, color: tokens.mutedForeground },
     skeletonTile: { ...shape.tile, backgroundColor: tokens.glassFill },
     skeletonBar: { height: 12, borderRadius: 6, backgroundColor: tokens.glassFill },
   });

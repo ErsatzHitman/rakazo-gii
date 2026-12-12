@@ -4,7 +4,7 @@ import { showCalendarStatusRetry } from "@rakazo/core";
 import { meetingPlatformLabel, meetingStatusLabel, meetingTime } from "@rakazo/i18n/meeting";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeActionButton } from "../components/native/native-action-button";
 import {
@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-st
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useDateLocale } from "../lib/i18n/i18n";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useThemedStyles } from "../lib/native/native";
@@ -31,6 +32,7 @@ export default function MeetingsScreen() {
   const { botId = "" } = useLocalSearchParams<{ botId?: string }>();
   const [url, setUrl] = useState("");
   const sideInsets = useSideInsets();
+  const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const styles = useThemedStyles(createStyles);
   const read = rpcQuery("meetings/list", { botId });
   const list = useScreenQuery(read, { enabled: Boolean(botId) });
@@ -60,13 +62,12 @@ export default function MeetingsScreen() {
   useScreenHeader({ title: t`Meetings` });
 
   const joinCard = list.data?.enabled ? (
-    <SettingsGroup
-      label={t`Meeting link`}
-      footer={t`Get permission to record and share the transcript with this Space.`}
-    >
+    <SettingsGroup footer={t`Get permission to record and share the transcript with this Space.`}>
       <SettingsInputRow
         key="link"
         accessibilityLabel={t`Meeting link`}
+        placeholder={t`Meeting link`}
+        placeholderTextColor={native.secondaryLabel}
         keyboardType="url"
         autoCorrect={false}
         autoCapitalize="none"
@@ -94,7 +95,7 @@ export default function MeetingsScreen() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
-      automaticallyAdjustKeyboardInsets
+      automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
     >
       {!list.data && list.isFetching ? (
         <View accessible accessibilityLabel={t`Loading meetings…`} accessibilityRole="progressbar">
@@ -125,6 +126,9 @@ export default function MeetingsScreen() {
             const canLeave = canLeaveMeeting(meeting.status);
             const time =
               canRead || !canLeave ? meetingTime(meeting.createdAt, dateLocale) : undefined;
+            const status = canRead
+              ? undefined
+              : (meeting.error ?? meetingStatusLabel(meeting.status));
             return (
               <SettingsRow
                 key={meeting.id}
@@ -138,8 +142,8 @@ export default function MeetingsScreen() {
                   />
                 }
                 title={meetingPlatformLabel(meeting.platform)}
-                detail={canRead ? time : (meeting.error ?? meetingStatusLabel(meeting.status))}
-                value={canRead ? undefined : time}
+                detail={time ?? status}
+                value={time ? status : undefined}
                 chevron={canRead ? "right" : undefined}
                 accessibilityRole={canRead ? "button" : undefined}
                 accessibilityHint={canRead ? t`View transcript` : undefined}
@@ -194,7 +198,7 @@ export default function MeetingsScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 24 },
     // The link field and the button that joins it read as one step, inside one card.
     joinAction: { paddingHorizontal: 12, paddingVertical: 12 },
     error: { color: mobileTokens().destructive, ...typeScale.secondary, paddingHorizontal: 16 },

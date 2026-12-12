@@ -42,7 +42,7 @@ export function specialistToneColor(tone: SpecialistTone): string {
   const tokens = mobileTokens();
   switch (tone) {
     case "working":
-      return tokens.warning;
+      return tokens.statusWorking;
     case "attention":
       return tokens.foreground;
     case "done":

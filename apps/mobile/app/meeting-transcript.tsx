@@ -135,13 +135,19 @@ export default function MeetingTranscriptScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 20, paddingTop: 16, paddingBottom: 40, gap: 22 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 24 },
     // A turn reads as prose on the canvas: who spoke and when as a caption, then what they said.
-    turn: { gap: 4 },
+    turn: { gap: 6 },
     actions: { gap: 10 },
-    byline: { flexDirection: "row", alignItems: "baseline", flexWrap: "wrap", gap: 8 },
-    speaker: { color: native.secondaryLabel, ...typeScale.label },
-    time: { color: native.secondaryLabel, ...typeScale.footnote, fontVariant: ["tabular-nums"] },
+    byline: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      flexWrap: "wrap",
+      columnGap: 10,
+      rowGap: 2,
+    },
+    speaker: { flexShrink: 1, color: native.label, ...typeScale.secondary, fontWeight: "600" },
+    time: { color: native.secondaryLabel, ...typeScale.caption, fontVariant: ["tabular-nums"] },
     body: { color: native.label, ...typeScale.body },
     footer: { gap: 10, paddingTop: 8 },
     error: { color: mobileTokens().destructive, ...typeScale.secondary, paddingHorizontal: 16 },
