@@ -127,11 +127,14 @@ vi.mock("../platform/monitoring", () => ({
   recordMobileShareAction: state.breadcrumb,
   reportMobileError: state.report,
 }));
-vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ top: 0 }) }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   View: ({ children }: { children: ReactNode }) => createElement("div", null, children),
   Text: ({ children }: { children: ReactNode }) => createElement("span", null, children),
+  ScrollView: ({ children }: { children: ReactNode }) => createElement("div", null, children),
   Image: () => null,
   ActivityIndicator: () => null,
 }));

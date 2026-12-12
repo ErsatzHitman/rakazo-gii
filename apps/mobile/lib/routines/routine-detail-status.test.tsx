@@ -146,6 +146,7 @@ vi.mock("expo-router", () => ({
 vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   Alert: { alert: state.alert },
+  Platform: { OS: "android" },
   BackHandler: {
     addEventListener: (_: string, handler: () => boolean) => {
       state.hardwareBack = handler;

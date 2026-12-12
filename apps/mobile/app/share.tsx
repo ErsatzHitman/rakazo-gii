@@ -6,7 +6,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useNavigation, usePreventRemove } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Image, Text, View } from "react-native";
+import { ActivityIndicator, Image, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { RowTile } from "../components/ui/row-accessories";
@@ -19,6 +19,7 @@ import {
   subscribeIncomingShare,
 } from "../lib/composer/incoming-share";
 import { sharePreview } from "../lib/composer/share-preview";
+import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
 import { recordMobileShareAction, reportMobileError } from "../lib/platform/monitoring";
 
@@ -38,6 +39,7 @@ export default function ShareRoute() {
   const [attempt, setAttempt] = useState<LeaveAttempt | null>(null);
   const tokens = useMobileTokens();
   const insets = useSafeAreaInsets();
+  const sides = useSideInsets();
   const { t } = useLingui();
   const allowRemoval = usePreventRemove(!attempt, ({ data, repeat }) => {
     const payload = data.action.payload;
@@ -136,8 +138,7 @@ export default function ShareRoute() {
         flex: 1,
         backgroundColor: tokens.background,
         paddingTop: insets.top + 8,
-        paddingLeft: insets.left,
-        paddingRight: insets.right,
+        ...sides,
       }}
     >
       <View
@@ -145,7 +146,7 @@ export default function ShareRoute() {
           flexDirection: "row",
           alignItems: "center",
           gap: 12,
-          marginHorizontal: 16,
+          marginHorizontal: shape.row.paddingHorizontal,
           marginBottom: 16,
         }}
       >
@@ -158,56 +159,65 @@ export default function ShareRoute() {
         />
         <Text
           accessibilityRole="header"
-          style={{ ...typeScale.headline, color: tokens.foreground }}
+          style={{ ...typeScale.headline, color: tokens.foreground, flexShrink: 1 }}
         >
           {t`Share to`}
         </Text>
       </View>
-      {preview ? (
-        <View
-          style={{
-            ...shape.card,
-            marginHorizontal: 16,
-            padding: 16,
-            gap: 12,
-            backgroundColor: tokens.card,
-          }}
-        >
-          {preview.text ? (
-            <Text numberOfLines={3} style={{ ...typeScale.secondary, color: tokens.foreground }}>
-              {preview.text}
-            </Text>
-          ) : null}
-          {preview.images.length ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              {preview.images.map((file, index) => (
-                <Image
-                  key={`${file.uri}:${index}`}
-                  source={{ uri: file.uri }}
-                  style={{ ...shape.tile, width: 56, height: 56, backgroundColor: tokens.muted }}
-                />
-              ))}
-              {preview.extraImages ? (
-                <Text style={{ ...typeScale.label, color: tokens.mutedForeground }}>
-                  +{preview.extraImages}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-          {preview.fileCount ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-              <RowTile symbol={{ ios: "doc", android: "document-outline" }} />
-              <Text
-                numberOfLines={1}
-                style={{ ...typeScale.body, flex: 1, color: tokens.foreground }}
-              >
-                {preview.fileName ?? t`${ph({ count: preview.fileCount })} files`}
+      <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 16 }}>
+        {preview ? (
+          <View
+            style={{
+              ...shape.card,
+              marginHorizontal: shape.row.paddingHorizontal,
+              padding: 16,
+              gap: 12,
+              backgroundColor: tokens.card,
+            }}
+          >
+            {preview.text ? (
+              <Text numberOfLines={3} style={{ ...typeScale.body, color: tokens.foreground }}>
+                {preview.text}
               </Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-      <ActivityIndicator color={tokens.mutedForeground} style={{ marginTop: 24 }} />
+            ) : null}
+            {preview.images.length ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                {preview.images.map((file, index) => (
+                  <Image
+                    key={`${file.uri}:${index}`}
+                    source={{ uri: file.uri }}
+                    style={{
+                      ...shape.option,
+                      width: 64,
+                      aspectRatio: 1,
+                      flexShrink: 1,
+                      backgroundColor: tokens.muted,
+                    }}
+                  />
+                ))}
+                {preview.extraImages ? (
+                  <Text style={{ ...typeScale.label, color: tokens.mutedForeground }}>
+                    +{preview.extraImages}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {preview.fileCount ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                <RowTile symbol={{ ios: "doc", android: "document-outline" }} />
+                <Text
+                  numberOfLines={1}
+                  ellipsizeMode="middle"
+                  style={{ ...typeScale.body, flex: 1, color: tokens.foreground }}
+                >
+                  {preview.fileName ?? t`${ph({ count: preview.fileCount })} files`}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+        <ActivityIndicator color={tokens.mutedForeground} style={{ marginTop: 24 }} />
+      </ScrollView>
     </View>
   );
 }

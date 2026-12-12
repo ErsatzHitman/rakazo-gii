@@ -1,10 +1,12 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import Animated, { FadeOut, useReducedMotion, ZoomIn } from "react-native-reanimated";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { motion } from "../../lib/appearance/motion";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import type { ActivityMarkBot } from "../bots/activity-mark";
 import { ActivityMark } from "../bots/activity-mark";
 import { ScrollToBottomButton } from "./scroll-to-bottom-button";
@@ -41,21 +43,25 @@ export function LoadEarlierButton({ loading, onPress }: { loading: boolean; onPr
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: loading, busy: loading }}
       disabled={loading}
       onPress={onPress}
       style={dimOnPress({
+        ...shape.pill,
+        minHeight: shape.circle.height,
+        backgroundColor: tokens.muted,
         alignSelf: "center",
         alignItems: "center",
         flexDirection: "row",
         gap: 8,
-        paddingHorizontal: 12,
+        paddingHorizontal: 16,
         paddingVertical: 10,
       })}
     >
       {loading ? (
         <ActivityIndicator color={tokens.mutedForeground} accessibilityLabel={t`Loading…`} />
       ) : null}
-      <Text style={{ color: tokens.mutedForeground, fontSize: 13 }}>
+      <Text style={{ ...typeScale.label, flexShrink: 1, color: tokens.foreground }}>
         {t`Load earlier messages`}
       </Text>
     </Pressable>

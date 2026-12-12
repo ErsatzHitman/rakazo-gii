@@ -333,6 +333,19 @@ describe("specialist detail", () => {
     expect(mocks.header.current?.action).toBeNull();
   });
 
+  it("shows a report only once when it is the specialist's entire conversation", async () => {
+    const result = "**Vendor B** wins";
+    detail = {
+      ...specialist({ status: "completed", progress: null, result }),
+      transcript: [message("m1", "bot", result)],
+    };
+    mocks.params.current = { runId: "run-1" };
+    await render(() => createElement(SpecialistScreen));
+    expect(
+      [...container.querySelectorAll("[data-markdown]")].map((node) => node.textContent),
+    ).toEqual([result]);
+  });
+
   it("shows its own conversation when the server sends it, and no conversation when it sends none", async () => {
     detail = {
       ...specialist({ status: "completed", progress: null, result: null }),

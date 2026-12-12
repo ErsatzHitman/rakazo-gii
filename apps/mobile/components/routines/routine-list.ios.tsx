@@ -20,12 +20,10 @@ import {
   frame,
   labelStyle,
   labelsHidden,
-  lineLimit,
   listRowBackground,
   listRowInsets,
   listRowSeparator,
   listRowSpacing,
-  opacity,
   padding,
   scrollContentBackground,
   shapes,
@@ -35,6 +33,7 @@ import {
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { PlatformColor } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 import { native, useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { routineRowDetail, routineRowLabel } from "../../lib/routines/routine";
 import { NativeInsetList, useInsetListEdges } from "../native/native-inset-list";
@@ -79,18 +78,22 @@ export function RoutineList({
               >
                 <HStack
                   spacing={12}
-                  modifiers={[padding({ horizontal: 16, vertical: 12 }), frame({ minHeight: 56 })]}
+                  modifiers={[
+                    padding({ horizontal: shape.row.paddingHorizontal, vertical: 14 }),
+                    frame({ minHeight: shape.row.minHeight }),
+                  ]}
                 >
                   <ZStack
                     modifiers={[
-                      frame({ width: 40, height: 40 }),
-                      background(tokens.glassFill, shapes.roundedRectangle({ cornerRadius: 12 })),
-                      // A paused routine quiets only its mark; the name and switch stay full.
-                      opacity(routine.active ? 1 : 0.5),
+                      frame({ width: shape.tile.width, height: shape.tile.height }),
+                      background(
+                        tokens.glassFill,
+                        shapes.roundedRectangle({ cornerRadius: shape.tile.borderRadius }),
+                      ),
                     ]}
                   >
                     <Image
-                      systemName="clock.arrow.circlepath"
+                      systemName={routine.active ? "clock.arrow.circlepath" : "pause"}
                       modifiers={[font({ size: 20 }), foregroundStyle(tokens.foreground)]}
                     />
                   </ZStack>
@@ -100,19 +103,23 @@ export function RoutineList({
                   >
                     <VStack
                       alignment="leading"
-                      spacing={2}
+                      spacing={3}
                       modifiers={[
                         frame({ maxWidth: Number.POSITIVE_INFINITY, alignment: "leading" }),
                         contentShape(shapes.rectangle()),
                       ]}
                     >
-                      <Text modifiers={[lineLimit(2), foregroundStyle(tokens.foreground)]}>
+                      <Text
+                        modifiers={[
+                          font({ textStyle: "body", weight: "semibold" }),
+                          foregroundStyle(tokens.foreground),
+                        ]}
+                      >
                         {routine.name}
                       </Text>
                       {detail ? (
                         <Text
                           modifiers={[
-                            lineLimit(2),
                             font({ textStyle: "subheadline" }),
                             foregroundStyle({ type: "hierarchical", style: "secondary" }),
                           ]}

@@ -1,3 +1,4 @@
+export { DirectionProvider } from "@base-ui/react/direction-provider";
 export { AppMarkStack } from "./app-mark-stack.js";
 export {
   BOT_COLORS,

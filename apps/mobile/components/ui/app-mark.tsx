@@ -1,25 +1,36 @@
 import { Image, StyleSheet } from "react-native";
 import appMark from "../../assets/app-mark.png";
+import monochromeMark from "../../assets/monochrome-icon.png";
 import { native, useThemedStyles } from "../../lib/native/native";
 
 const DEFAULT_SIZE = 60;
 
-/** The app icon as the home screen shows it: the about footer, and the sign-in hero larger. */
-export function AppMark({ size = DEFAULT_SIZE }: { size?: number }) {
+/** The home screen icon in About and its ink silhouette at sign-in. */
+export function AppMark({
+  size = DEFAULT_SIZE,
+  monochrome,
+}: {
+  size?: number;
+  monochrome?: boolean;
+}) {
   const styles = useThemedStyles(createAppMarkStyles);
   return (
     <Image
       accessible={false}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      source={appMark}
-      style={[styles.icon, { width: size, height: size, borderRadius: size * 0.225 }]}
+      source={monochrome ? monochromeMark : appMark}
+      style={[
+        monochrome ? styles.silhouette : styles.icon,
+        { width: size, height: size, borderRadius: size * 0.225 },
+      ]}
     />
   );
 }
 
 function createAppMarkStyles() {
   return StyleSheet.create({
+    silhouette: { tintColor: native.label, alignSelf: "center" },
     icon: {
       // The iOS icon mask: about 22% corners on the continuous curve.
       borderCurve: "continuous",

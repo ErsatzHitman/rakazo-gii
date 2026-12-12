@@ -19,7 +19,7 @@ import {
   SectionHeading,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronLeft, MoreHorizontal, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, Download, MailPlus, MoreHorizontal, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { BotEmailAddressField } from "../../../components/BotEmailAddressField";
@@ -499,9 +499,10 @@ export function BotSettings({
             >
               <MoreHorizontal className="size-4.5" strokeWidth={1.75} />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
+            <DropdownMenuContent align="end">
               {email && !email.address && !claimingEmail ? (
                 <DropdownMenuItem onClick={() => setClaimingEmail(true)}>
+                  <MailPlus />
                   <Trans>Get an email address</Trans>
                 </DropdownMenuItem>
               ) : null}
@@ -511,6 +512,7 @@ export function BotSettings({
                   onExport().catch((err: unknown) => setError(errorText(err)));
                 }}
               >
+                <Download />
                 <Trans>Export</Trans>
               </DropdownMenuItem>
             </DropdownMenuContent>

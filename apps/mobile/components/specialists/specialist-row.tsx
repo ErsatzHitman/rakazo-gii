@@ -4,6 +4,7 @@ import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { shape } from "../../lib/appearance/shape";
 import { stacksAtTextScale } from "../../lib/appearance/text-scale";
+import { useContentWidth } from "../../lib/layout/pane-layout";
 import { native, useThemedStyles } from "../../lib/native/native";
 import {
   specialistRowLines,
@@ -23,7 +24,8 @@ export function SpecialistRow({
   onPress: (specialist: Specialist) => void;
 }) {
   const styles = useThemedStyles(createStyles);
-  const stacked = stacksAtTextScale(useWindowDimensions().fontScale);
+  const { width, fontScale } = useWindowDimensions();
+  const stacked = (useContentWidth() ?? width) < 400 || stacksAtTextScale(fontScale);
   const word = specialistStatusWord(specialist.status);
   const { task, progress } = specialistRowLines(specialist);
   return (
@@ -36,18 +38,16 @@ export function SpecialistRow({
       <RowTile symbol={{ ios: "person.2", android: "people-outline" }} />
       <View style={styles.body}>
         <View style={[styles.top, stacked && styles.stacked]}>
-          <Text numberOfLines={2} style={styles.name}>
-            {specialist.name}
-          </Text>
-          <SpecialistState onCard status={specialist.status} />
+          <Text style={styles.name}>{specialist.name}</Text>
+          <SpecialistState status={specialist.status} />
         </View>
         {task ? (
-          <Text numberOfLines={2} style={styles.task}>
+          <Text numberOfLines={stacked ? 3 : 2} style={styles.task}>
             {task}
           </Text>
         ) : null}
         {progress ? (
-          <Text numberOfLines={1} style={styles.progress}>
+          <Text numberOfLines={2} style={styles.progress}>
             {progress}
           </Text>
         ) : null}
@@ -57,19 +57,12 @@ export function SpecialistRow({
 }
 
 /** A small status pill: a dot for work in motion or finished, and the word. */
-export function SpecialistState({
-  status,
-  onCard,
-}: {
-  status: SpecialistStatus;
-  /** The pill sits on a card, so it takes the page colour to stand out from it. */
-  onCard?: boolean;
-}) {
+export function SpecialistState({ status }: { status: SpecialistStatus }) {
   const styles = useThemedStyles(createStyles);
   const tone = specialistTone(status);
   const showsDot = tone === "working" || tone === "done" || tone === "failed";
   return (
-    <View style={[styles.state, onCard && styles.stateOnCard]}>
+    <View style={styles.state}>
       {showsDot ? (
         <View style={[styles.dot, { backgroundColor: specialistToneColor(tone) }]} />
       ) : null}
@@ -94,23 +87,22 @@ function createStyles() {
       gap: 12,
       overflow: "hidden",
     },
-    body: { flex: 1, gap: 4 },
-    top: { flexDirection: "row", alignItems: "center", gap: 12 },
-    stacked: { flexDirection: "column", alignItems: "flex-start", gap: 4 },
-    name: { flexGrow: 1, flexShrink: 1, color: native.label, ...typeScale.cardTitle },
+    body: { flex: 1, minWidth: 0, gap: 6 },
+    top: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", columnGap: 12, rowGap: 6 },
+    stacked: { flexDirection: "column", alignItems: "flex-start", gap: 6 },
+    name: { flexGrow: 1, maxWidth: "100%", color: native.label, ...typeScale.cardTitle },
     task: { color: native.secondaryLabel, ...typeScale.secondary },
-    progress: { color: native.tertiaryLabel, ...typeScale.label },
+    progress: { color: native.label, ...typeScale.label },
     state: {
       ...shape.pill,
       flexDirection: "row",
       alignItems: "center",
-      flexShrink: 1,
+      maxWidth: "100%",
       gap: 6,
       paddingHorizontal: 10,
       paddingVertical: 4,
-      backgroundColor: mobileTokens().muted,
+      backgroundColor: mobileTokens().glassFill,
     },
-    stateOnCard: { backgroundColor: mobileTokens().background },
     dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
     word: { ...typeScale.label, flexShrink: 1, color: native.secondaryLabel },
     wordAttention: { color: native.label },

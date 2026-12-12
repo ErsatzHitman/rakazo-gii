@@ -161,7 +161,7 @@ export default function PageScreen() {
       {loaded.status === "ready" ? (
         // The page starts below the round buttons; its own top padding keeps the title clear.
         <View
-          style={[styles.screen, { paddingTop: insets.top + HEADER_CONTROL_SIZE }]}
+          style={[styles.screen, { paddingTop: insets.top + HEADER_CONTROL_SIZE + 12 }]}
           onTouchStart={({ nativeEvent }) => {
             // A second finger makes it a pinch.
             const { pageX, pageY, touches } = nativeEvent;
@@ -215,7 +215,11 @@ export default function PageScreen() {
         pointerEvents="box-none"
         style={[
           styles.controls,
-          { top: insets.top + 6, left: 16 + insets.left, right: 16 + insets.right },
+          {
+            top: insets.top + 6,
+            left: shape.row.paddingHorizontal + insets.left,
+            right: shape.row.paddingHorizontal + insets.right,
+          },
         ]}
       >
         <GlassIconButton
@@ -228,7 +232,7 @@ export default function PageScreen() {
           <View style={styles.actions}>
             <GlassIconButton
               accessibilityLabel={t`Review page`}
-              ios="bubble"
+              ios="bubble.left"
               android="chatbubble-outline"
               onPress={() => router.push({ pathname: "/page-review", params: { pageId } })}
             />
@@ -258,10 +262,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
   },
-  actions: { flexDirection: "row", gap: 10 },
+  actions: { flexDirection: "row", gap: 8 },
   saveFailed: {
-    ...shape.pill,
-    ...typeScale.label,
+    ...shape.option,
+    ...typeScale.secondary,
+    maxWidth: "90%",
     position: "absolute",
     alignSelf: "center",
     paddingHorizontal: 14,

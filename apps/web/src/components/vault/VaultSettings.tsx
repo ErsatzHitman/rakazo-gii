@@ -370,7 +370,7 @@ export function VaultSettings({
             <Plus data-icon="inline-start" />
             <Trans>New</Trans>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuContent align="end">
             {VAULT_KINDS.map((kind) => (
               <Fragment key={kind}>
                 {kind === "api_key" ? <DropdownMenuSeparator /> : null}
@@ -378,7 +378,7 @@ export function VaultSettings({
                   data-testid={`vault-new-${kind}`}
                   onClick={() => setEditing(newItem(kind))}
                 >
-                  <VaultTile kind={kind} title="" className="size-5 rounded-none bg-transparent" />
+                  <VaultTile kind={kind} title="" className="size-4 rounded-none bg-transparent" />
                   {one[kind]}
                 </DropdownMenuItem>
               </Fragment>
@@ -390,7 +390,7 @@ export function VaultSettings({
               disabled={!listQuery.isSuccess}
               onClick={() => fileInput.current?.click()}
             >
-              <FileUp className="text-muted-foreground" />
+              <FileUp />
               <Trans>Import CSV</Trans>
             </DropdownMenuItem>
           </DropdownMenuContent>

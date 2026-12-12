@@ -385,6 +385,16 @@ it("holds Leave until the space is left, and releases it when leaving fails", as
   expect(router.replace).not.toHaveBeenCalled();
 });
 
+it("returns to the invite options when the email draft is cancelled", async () => {
+  await render(true);
+  await act(async () => buttonNamed("Invite by email")?.click());
+  expect(buttonNamed("Share invite link")).toBeUndefined();
+  await act(async () => buttonNamed("Cancel")?.click());
+  expect(host.querySelector('input[aria-label="Email"]')).toBeNull();
+  expect(buttonNamed("Share invite link")).toBeDefined();
+  expect(rpc.mock.calls.some(([procedure]) => procedure === "spaces/invites/create")).toBe(false);
+});
+
 it("tags guests, and says before inviting someone by email that they are outside the organization", async () => {
   await render(true);
   const colleague = {

@@ -19,7 +19,7 @@ import {
   SectionHeading,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { MoreHorizontal, Plus } from "lucide-react";
+import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
@@ -92,6 +92,7 @@ export function OrganizationModelsSettings({ onBack }: { onBack: () => void }) {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem variant="destructive" onClick={() => setRemoving(entry)}>
+                    <Trash2 />
                     {t`Remove`}
                   </DropdownMenuItem>
                 </DropdownMenuContent>

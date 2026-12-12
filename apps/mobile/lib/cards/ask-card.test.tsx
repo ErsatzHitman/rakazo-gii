@@ -628,9 +628,9 @@ it("uses the full column for wide asks and reserves only the visible avatar gutt
   }
   for (const kind of ["appConnect", "mcpApproval", "options", "page"] as const) {
     const card = measure(kind, false, false);
-    expect(card.width).toBe("90%");
-    expect(card.maxWidth).toBe("90%");
-    expect(card.menuMaxWidth).toBe((400 - THREAD_COLUMN_GUTTER * 2) * 0.9);
+    expect(card.width).toBe("100%");
+    expect(card.maxWidth).toBe("100%");
+    expect(card.menuMaxWidth).toBe(400 - THREAD_COLUMN_GUTTER * 2);
     expect(card.menuFullWidth).toBe(true);
   }
   const allow = [
@@ -722,7 +722,7 @@ it.each([undefined, "pending", "answered"] as const)(
       ],
       { inGroup: false, columnWidth: 400 },
     );
-    expect(layout.width).toBe(status === "answered" ? undefined : "90%");
+    expect(layout.width).toBe(status === "answered" ? undefined : "100%");
     expect(layout.menuFullWidth).toBe(status !== "answered");
   },
 );

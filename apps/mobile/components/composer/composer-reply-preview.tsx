@@ -36,10 +36,10 @@ export function ComposerReplyPreview({
         accessibilityValue={{ text: preview }}
         style={{ flex: 1, minWidth: 0 }}
       >
-        <Text style={{ ...typeScale.label, color: tokens.mutedForeground }} numberOfLines={1}>
+        <Text style={{ ...typeScale.label, color: tokens.foreground }} numberOfLines={1}>
           {author}
         </Text>
-        <Text style={{ ...typeScale.secondary, color: tokens.foreground }} numberOfLines={1}>
+        <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }} numberOfLines={1}>
           {preview}
         </Text>
       </View>

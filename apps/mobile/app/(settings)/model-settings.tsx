@@ -157,8 +157,7 @@ function ModelSettingsForm(route: ModelRoute) {
   const pending = change.pending;
 
   const entry = loaded?.entry;
-  const title = entry?.label ?? modelId;
-  useScreenHeader({ title: title || undefined });
+  useScreenHeader({ title: entry?.label || t`Model` });
 
   if (!loaded) {
     return (
