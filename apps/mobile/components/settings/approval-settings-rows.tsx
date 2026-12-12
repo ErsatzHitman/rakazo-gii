@@ -78,6 +78,7 @@ export function ApprovalModeRow({
           dimmed={pending}
           leading={leading}
           title={t`Approvals`}
+          fixedTrailing
           trailing={
             <NativeSymbol
               android="chevron-expand"

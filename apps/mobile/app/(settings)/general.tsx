@@ -12,8 +12,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { supportsComposerHardwareEnter } from "../../components/composer/composer-keyboard";
 import { NativeSegmentedControl } from "../../components/native/native-segmented-control";
 import {
-  COMPACT_GAP,
-  COMPACT_INSET,
   LEADING_COLUMN,
   LeadingWidthContext,
   ROW_GAP,
@@ -24,6 +22,7 @@ import {
   SettingsSwitch,
   useStackedSettings,
 } from "../../components/settings/settings-group";
+import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import { RowIcon } from "../../components/ui/row-accessories";
 import { currentApiBase, selectedSpaceId } from "../../lib/api/api";
 import type { MobileMe } from "../../lib/api/mobile-types";
@@ -54,6 +53,7 @@ import {
   subscribeHaptics,
 } from "../../lib/native/haptics";
 import { native, useThemedStyles } from "../../lib/native/native";
+import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
 import type { LiveNotificationSettings } from "../../lib/notifications/live-notifications";
 import {
   canPostPromotedNotifications,
@@ -83,26 +83,55 @@ import { createSettingsPageStyles } from "../../lib/settings/settings-page-style
 
 let hapticsSaveVersion = 0;
 
-/** A title with its segmented control on its own full-width line, so every option keeps its room. */
-function SegmentedRow({
+/** Use a native menu when there is no room for every segment's label. */
+function SegmentedRow<T extends string>({
   title,
   leading,
-  children,
-}: {
+  ...control
+}: Omit<NativeSegmentedControlProps<T>, "accessibilityLabel"> & {
   title: string;
   leading: ReactNode;
-  children: ReactNode;
 }) {
   const styles = useThemedStyles(createSegmentedRowStyles);
   const stacked = useStackedSettings();
   const leadingWidth = useContext(LeadingWidthContext);
+  if (stacked) {
+    const { options, value, disabled, onChange } = control;
+    const current = options.find((option) => option.value === value)?.label;
+    return (
+      <MenuPickerMenu
+        label={title}
+        value={value ?? ""}
+        disabled={disabled}
+        choices={options.map(({ value: key, label }) => ({ key, label }))}
+        onChange={(key) => {
+          const selected = options.find((option) => option.value === key);
+          if (selected && selected.value !== value) onChange(selected.value);
+        }}
+      >
+        <View>
+          <SettingsRow
+            title={title}
+            leading={leading}
+            value={current}
+            chevron="down"
+            accessible
+            accessibilityLabel={title}
+            accessibilityValue={{ text: current }}
+            accessibilityRole="button"
+            accessibilityState={{ disabled }}
+          />
+        </View>
+      </MenuPickerMenu>
+    );
+  }
   return (
-    <View style={[styles.row, stacked && styles.compactRow]}>
-      <View style={[styles.heading, stacked && styles.compactHeading]}>
+    <View style={styles.row}>
+      <View style={styles.heading}>
         <View style={[styles.leading, { minWidth: leadingWidth }]}>{leading}</View>
         <Text style={styles.title}>{title}</Text>
       </View>
-      {children}
+      <NativeSegmentedControl accessibilityLabel={title} {...control} />
     </View>
   );
 }
@@ -110,10 +139,7 @@ function SegmentedRow({
 function createSegmentedRowStyles() {
   return StyleSheet.create({
     row: { ...shape.row, paddingVertical: 12, gap: 10, justifyContent: "center" },
-    // Same leading column, gap and compact insets as SettingsRow, so the title lines up down the page.
-    compactRow: { paddingHorizontal: COMPACT_INSET },
     heading: { flexDirection: "row", alignItems: "center", gap: ROW_GAP },
-    compactHeading: { gap: COMPACT_GAP },
     leading: { minWidth: LEADING_COLUMN, alignItems: "center", justifyContent: "center" },
     title: { color: native.label, flexShrink: 1, ...typeScale.body },
   });
@@ -295,34 +321,26 @@ export default function General() {
           <SegmentedRow
             title={t`Appearance`}
             leading={<RowIcon ios="circle.lefthalf.filled" android="contrast-outline" />}
-          >
-            <NativeSegmentedControl
-              accessibilityLabel={t`Appearance`}
-              onChange={(value) => void setAppearancePreference(value)}
-              options={[
-                { value: "system", label: t`System` },
-                { value: "light", label: t`Light` },
-                { value: "dark", label: t`Dark` },
-              ]}
-              value={appearance}
-            />
-          </SegmentedRow>
+            onChange={(value) => void setAppearancePreference(value)}
+            options={[
+              { value: "system", label: t`System` },
+              { value: "light", label: t`Light` },
+              { value: "dark", label: t`Dark` },
+            ]}
+            value={appearance}
+          />
           {me ? (
             <SegmentedRow
               title={t`Bot style`}
               leading={<RowIcon ios="face.smiling" android="happy-outline" />}
-            >
-              <NativeSegmentedControl
-                accessibilityLabel={t`Bot style`}
-                disabled={botStyle.pending}
-                onChange={updateBotStyle}
-                options={[
-                  { value: "organic", label: t`Original` },
-                  { value: "rakazo", label: t`Rakazo` },
-                ]}
-                value={(botStyle.pending ? botStyle.input : me.botAvatarSet) ?? ""}
-              />
-            </SegmentedRow>
+              disabled={botStyle.pending}
+              onChange={updateBotStyle}
+              options={[
+                { value: "organic", label: t`Original` },
+                { value: "rakazo", label: t`Rakazo` },
+              ]}
+              value={(botStyle.pending ? botStyle.input : me.botAvatarSet) ?? ""}
+            />
           ) : null}
         </SettingsGroup>
 

@@ -233,8 +233,13 @@ tags:
 # Verify saved appearance changes on already-mounted screens and modal routes.
 - openLink: "rakazo:///general"
 - extendedWaitUntil:
-    visible: "Dark"
+    visible: "Language"
     timeout: 10000
+- runFlow:
+    when:
+      notVisible: "Dark"
+    commands:
+      - tapOn: "Appearance"
 - tapOn: "Dark"
 - takeScreenshot: "22-account-dark"
 - scrollUntilVisible:
@@ -253,6 +258,14 @@ tags:
 - takeScreenshot: "26-thread-dark"
 
 - openLink: "rakazo:///general"
+- extendedWaitUntil:
+    visible: "Language"
+    timeout: 10000
+- runFlow:
+    when:
+      notVisible: "Light"
+    commands:
+      - tapOn: "Appearance"
 - tapOn: "Light"
 - openLink: "rakazo:///"
 - assertVisible: "The fixture workspace is ready."

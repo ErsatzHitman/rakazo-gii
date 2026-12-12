@@ -57,11 +57,10 @@ export default function SettingsLayout() {
     >
       <Stack.Screen
         name="account"
-        // The sheet's first page shows only its close button on iOS; "Settings" still names it.
-        // A title function returning null would fall back to showing the title text.
+        // The body has a large heading. Keep the route named before the first render.
         options={{
           ...glassHeaderOptions(t`Settings`),
-          ...(Platform.OS === "ios" ? { headerTitle: "" } : null),
+          headerTitle: "",
           contentStyle: { backgroundColor: native.groupedPage },
         }}
       />

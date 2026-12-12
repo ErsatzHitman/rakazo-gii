@@ -17,6 +17,7 @@ import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-st
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { shape } from "../lib/appearance/shape";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useDateLocale } from "../lib/i18n/i18n";
 import { useSideInsets } from "../lib/layout/side-insets";
@@ -98,9 +99,7 @@ export default function MeetingsScreen() {
       automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
     >
       {!list.data && list.isFetching ? (
-        <View accessible accessibilityLabel={t`Loading meetings…`} accessibilityRole="progressbar">
-          <SkeletonList rows={3} leading detail />
-        </View>
+        <SkeletonList rows={3} tile detail accessibilityLabel={t`Loading meetings…`} />
       ) : list.data?.enabled === false || !botId ? (
         <EmptyState
           symbol={{ ios: "video", android: "videocam-outline" }}
@@ -120,7 +119,7 @@ export default function MeetingsScreen() {
       ) : null}
       {joinCard}
       {list.data?.meetings.length ? (
-        <SettingsGroup accessibilityLabel={t`Recent meetings`}>
+        <SettingsGroup accessibilityLabel={t`Recent meetings`} leadingWidth={shape.tile.width}>
           {list.data.meetings.map((meeting) => {
             const canRead = meeting.transcriptAvailable;
             const canLeave = canLeaveMeeting(meeting.status);

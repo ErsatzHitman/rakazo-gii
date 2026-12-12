@@ -12,20 +12,25 @@ export function EmptyState({
   title,
   detail,
   action,
-  children,
+  alert,
 }: {
   title: string;
   detail?: string;
   action?: Action;
-  children?: ReactNode;
+  alert?: boolean;
 }) {
   return (
     <div data-state="empty">
-      <span>{title}</span>
+      <span role={alert ? "alert" : undefined}>{title}</span>
       {detail ? <span>{detail}</span> : null}
-      {children}
       {action ? (
-        <button type="button" disabled={action.busy} onClick={action.onPress}>
+        <button
+          type="button"
+          aria-label={action.label}
+          data-title={action.label}
+          disabled={action.busy}
+          onClick={action.onPress}
+        >
           {action.label}
         </button>
       ) : null}
@@ -42,12 +47,30 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
   );
 }
 
-export function LoadingState() {
-  return <span data-state="loading" role="progressbar" />;
+export function LoadingState({ accessibilityLabel }: { accessibilityLabel?: string }) {
+  return (
+    <span data-state="loading" role="progressbar" aria-label={accessibilityLabel ?? "Loading"} />
+  );
 }
 
-export function SkeletonList() {
-  return <span data-state="loading" role="progressbar" aria-label="Loading" />;
+export function SkeletonList({
+  rows,
+  testID,
+  accessibilityLabel,
+}: {
+  rows?: number;
+  testID?: string;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <span
+      data-state="loading"
+      data-testid={testID}
+      data-rows={rows}
+      role="progressbar"
+      aria-label={accessibilityLabel ?? "Loading"}
+    />
+  );
 }
 
 export function Reveal({ style, children }: { style?: unknown; children: ReactNode }) {

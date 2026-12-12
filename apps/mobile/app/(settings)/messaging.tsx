@@ -39,6 +39,7 @@ import {
 import type { SaveSend } from "../../lib/query/query";
 import { formRead, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 // One link code is issued at a time per session, across visits to this screen.
 const linkScope = {};
@@ -372,6 +373,7 @@ export default function MessagingSettings() {
       title={messagingProviderName(identity.provider)}
       detail={identity.address}
       value={identity.botName}
+      fixedTrailing
       trailing={rowMenu(
         identity.provider,
         movable && bots.length > 1
@@ -479,7 +481,7 @@ export default function MessagingSettings() {
           ),
         )}
       </SettingsGroup>
-      <SettingsGroup label={t`Apps`}>
+      <SettingsGroup label={t`Apps`} leadingWidth={shape.tile.width}>
         {slackInstallations.map((installation) => [
           <SettingsRow
             key={installation.id}
@@ -487,6 +489,7 @@ export default function MessagingSettings() {
             title={messagingProviderName(installation.provider)}
             detail={installation.workspaceName}
             value={installation.botName ?? botName(installation.botId)}
+            fixedTrailing
             trailing={rowMenu(
               installation.provider,
               status?.providers.includes(installation.provider)
@@ -556,7 +559,7 @@ export default function MessagingSettings() {
         })}
         {otherIdentities.map((identity) => identityRow(identity))}
       </SettingsGroup>
-      <SettingsGroup label={t`Conversations`}>
+      <SettingsGroup label={t`Conversations`} leadingWidth={shape.tile.width}>
         {joinedChannels.map((channel) => (
           <SettingsRow
             key={channel.id}
@@ -675,7 +678,7 @@ function MessagingRowMenu({
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: settingsPageContent,
     actions: {
       flexDirection: "row",
       flexWrap: "wrap",

@@ -39,7 +39,7 @@ export default function SharedPagesScreen() {
         style={sideInsets}
         contentContainerStyle={styles.content}
       >
-        <SkeletonList rows={4} leading />
+        <SkeletonList rows={4} tile />
       </ScrollView>
     );
   }

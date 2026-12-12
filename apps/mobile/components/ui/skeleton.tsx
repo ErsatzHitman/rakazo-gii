@@ -1,7 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
+import { MAX_FONT_SCALE, typeScale } from "@rakazo/ui-tokens";
 import { useEffect } from "react";
 import type { DimensionValue, StyleProp, ViewStyle } from "react-native";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   cancelAnimation,
   useAnimatedStyle,
@@ -13,19 +14,28 @@ import Animated, {
 import { motion } from "../../lib/appearance/motion";
 import { shape } from "../../lib/appearance/shape";
 import { native, useThemedStyles } from "../../lib/native/native";
+import {
+  COMPACT_GAP,
+  COMPACT_INSET,
+  LEADING_COLUMN,
+  ROW_GAP,
+  useStackedSettings,
+} from "../settings/leading-width";
 
-const WIDTHS: readonly DimensionValue[] = ["62%", "44%", "70%", "52%", "58%"];
+const WIDTHS: readonly DimensionValue[] = ["62%", "48%", "70%", "58%", "54%"];
 
 /**
- * Stand-in rows for a list that is loading, in the shape of the grouped card the rows will
- * arrive in, so the screen does not jump when they do. The rows breathe together; with Reduce
- * Motion on they stay still.
+ * Hold the surface still and pulse only the missing content. The whole list is one progress
+ * indicator, including when each item has its own card.
  */
 export function SkeletonList({
   rows = 4,
   leading = false,
   tile = false,
   detail = false,
+  cardGap,
+  accessibilityLabel,
+  testID,
   style,
 }: {
   rows?: number;
@@ -35,17 +45,29 @@ export function SkeletonList({
   tile?: boolean;
   /** Draw a second, shorter line under each title. */
   detail?: boolean;
+  /** Space between separate cards. Omit for a grouped list with inset hairlines. */
+  cardGap?: number;
+  accessibilityLabel?: string;
+  testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
+  const { fontScale } = useWindowDimensions();
+  const compact = useStackedSettings();
+  const scale = Math.min(fontScale, MAX_FONT_SCALE);
+  const inset = compact ? COMPACT_INSET : shape.row.paddingHorizontal;
+  const gap = compact ? COMPACT_GAP : ROW_GAP;
+  const mark = tile ? shape.tile.width : leading ? LEADING_COLUMN : 0;
+  const textInset = inset + (mark ? mark + gap : 0);
+  const textHeight = typeScale.body.lineHeight + (detail ? 2 + typeScale.secondary.lineHeight : 0);
   const reducedMotion = useReducedMotion();
   const pulse = useSharedValue(1);
   useEffect(() => {
     if (reducedMotion) return;
     pulse.set(
       withRepeat(
-        withTiming(0.45, { duration: motion.duration.pulse, easing: motion.easing.inOut }),
+        withTiming(0.55, { duration: motion.duration.pulse, easing: motion.easing.inOut }),
         -1,
         true,
       ),
@@ -54,47 +76,30 @@ export function SkeletonList({
   }, [pulse, reducedMotion]);
   const breathing = useAnimatedStyle(() => ({ opacity: pulse.get() }));
   return (
-    <Animated.View
-      accessibilityLabel={t`Loading`}
+    <View
+      testID={testID}
+      accessibilityLabel={accessibilityLabel ?? t`Loading`}
       accessibilityRole="progressbar"
       accessible
-      style={[styles.card, breathing, style]}
+      style={[cardGap === undefined ? styles.card : { gap: cardGap }, style]}
     >
       {Array.from({ length: rows }, (_, index) => (
-        <View key={index}>
-          {index > 0 ? (
-            <View
-              style={[
-                styles.separator,
-                leading && styles.separatorBesideMark,
-                tile && styles.separatorBesideTile,
-              ]}
-            />
+        <View key={index} style={cardGap === undefined ? undefined : styles.card}>
+          {index > 0 && cardGap === undefined ? (
+            <View style={[styles.separator, { marginStart: textInset }]} />
           ) : null}
-          <View style={styles.row}>
+          <Animated.View style={[styles.row, { paddingHorizontal: inset, gap }, breathing]}>
             {tile ? <View style={styles.tile} /> : leading ? <View style={styles.leading} /> : null}
-            <View style={styles.lines}>
+            <View style={[styles.lines, { minHeight: textHeight * scale }]}>
               <View style={[styles.line, { width: WIDTHS[index % WIDTHS.length] }]} />
-              {detail ? (
-                <View
-                  style={[
-                    styles.line,
-                    styles.detail,
-                    { width: WIDTHS[(index + 2) % WIDTHS.length] },
-                  ]}
-                />
-              ) : null}
+              {detail ? <View style={[styles.line, styles.detail]} /> : null}
             </View>
-          </View>
+          </Animated.View>
         </View>
       ))}
-    </Animated.View>
+    </View>
   );
 }
-
-// The same card, row height, mark and hairline inset as a settings group's rows.
-const MARK = 32;
-const GAP = 12;
 
 function createStyles() {
   return StyleSheet.create({
@@ -105,27 +110,23 @@ function createStyles() {
     },
     row: {
       ...shape.row,
-      paddingVertical: 14,
+      paddingVertical: 12,
       flexDirection: "row",
       alignItems: "center",
-      gap: GAP,
     },
     separator: {
       height: StyleSheet.hairlineWidth * 2,
-      marginStart: shape.row.paddingHorizontal,
       backgroundColor: native.separator,
     },
-    separatorBesideMark: { marginStart: shape.row.paddingHorizontal + MARK + GAP },
-    separatorBesideTile: { marginStart: shape.row.paddingHorizontal + shape.tile.width + GAP },
     tile: { ...shape.tile, backgroundColor: native.fillPressed },
     leading: {
-      width: MARK,
-      height: MARK,
-      borderRadius: MARK / 2,
+      width: LEADING_COLUMN,
+      height: LEADING_COLUMN,
+      borderRadius: LEADING_COLUMN / 2,
       backgroundColor: native.fillPressed,
     },
-    lines: { flex: 1, gap: 8 },
-    line: { height: 12, borderRadius: 6, backgroundColor: native.fillPressed },
-    detail: { height: 10, opacity: 0.6 },
+    lines: { flex: 1, justifyContent: "center", gap: 10 },
+    line: { ...shape.pill, height: 12, backgroundColor: native.fillPressed },
+    detail: { height: 10, width: "38%", opacity: 0.7 },
   });
 }

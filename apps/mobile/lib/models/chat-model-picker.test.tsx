@@ -392,6 +392,7 @@ vi.mock("react-native", () => {
       },
     },
     Keyboard: { dismiss: mocks.dismissKeyboard },
+    useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
     Alert: { alert: mocks.alert, prompt: mocks.prompt },
     Linking: { openURL: mocks.openURL },
     StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 },
@@ -1810,7 +1811,7 @@ describe("shared model picker presentation", () => {
     await act(async () =>
       root.render(<ModelPickerList choices={null} selectedKey="" onSelect={() => undefined} />),
     );
-    expect(container.querySelector("[data-loading]")).not.toBeNull();
+    expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
     await act(async () =>
       root.render(
         <ModelPickerList

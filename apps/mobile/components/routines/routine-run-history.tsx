@@ -4,7 +4,6 @@ import { formatRoutineRunAt } from "@rakazo/core";
 import { routineRunLateLabel, runStatusLabel } from "@rakazo/i18n/activity";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { routineRunDestination, useRoutineRuns } from "../../lib/routines/routine-runs";
 import { RunErrorSheet, useRunError } from "../cards/run-error-sheet";
@@ -21,14 +20,13 @@ export function RoutineRunHistory({ routineId }: { routineId: string }) {
   if (!history.runs) {
     if (!history.failed) return <SkeletonList rows={5} leading detail />;
     return (
-      <View accessibilityRole="alert">
-        <EmptyState
-          inline
-          symbol={{ ios: "exclamationmark.triangle", android: "alert-circle-outline" }}
-          title={t`Could not load run history`}
-          action={{ label: t`Try again`, onPress: history.retry }}
-        />
-      </View>
+      <EmptyState
+        alert
+        inline
+        symbol={{ ios: "exclamationmark.triangle", android: "alert-circle-outline" }}
+        title={t`Could not load run history`}
+        action={{ label: t`Try again`, onPress: history.retry }}
+      />
     );
   }
   if (history.runs.length === 0 && !history.failed) {

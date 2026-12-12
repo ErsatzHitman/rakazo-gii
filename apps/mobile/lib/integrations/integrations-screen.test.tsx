@@ -74,6 +74,7 @@ vi.mock("../appearance/appearance", () => ({
 vi.mock("../native/native", () => ({
   native: {},
   useResolvedAppearance: () => "light",
+  useMobileTokens: () => ({}),
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
 vi.mock("../native/announce", () => ({ announceToScreenReader: vi.fn() }));
@@ -227,17 +228,20 @@ vi.mock("react-native", () => {
       </button>
     ),
     TextInput: ({
+      accessibilityLabel,
       placeholder,
       value,
       onChangeText,
       onEndEditing,
     }: {
+      accessibilityLabel?: string;
       placeholder?: string;
       value?: string;
       onChangeText?: (value: string) => void;
       onEndEditing?: () => void;
     }) => (
       <input
+        aria-label={accessibilityLabel}
         onBlur={onEndEditing}
         placeholder={placeholder}
         value={value}
@@ -370,7 +374,9 @@ async function typeLabel(value: string) {
 it("keeps Search visible and shows rows on a cold load until the first success", async () => {
   await render();
   expect(state.search).not.toBeNull();
-  expect(container.querySelector('[data-testid="integrations-loading"]')?.children).toHaveLength(8);
+  expect(
+    container.querySelector('[data-testid="integrations-loading"]')?.getAttribute("data-rows"),
+  ).toBe("8");
   await act(async () => catalog.resolve([item]));
   await settle();
   expect(container.querySelector('[data-testid="integrations-loading"]')).toBeNull();
@@ -1248,12 +1254,12 @@ it("adds an MCP server for the organization when its admin chooses it", async ()
   await openMcpSource();
   await press("Acme");
   await press("Bearer");
-  const input = (placeholder: string) =>
-    container.querySelector(`input[placeholder="${placeholder}"]`) as HTMLInputElement;
+  const input = (label: string) =>
+    container.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;
   await act(async () => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    setValue?.call(input("https://example.com/mcp"), "https://tracker.example.test/mcp");
-    input("https://example.com/mcp").dispatchEvent(new Event("input", { bubbles: true }));
+    setValue?.call(input("Server URL"), "https://tracker.example.test/mcp");
+    input("Server URL").dispatchEvent(new Event("input", { bubbles: true }));
     setValue?.call(input("Bearer token"), "demo-secret-not-real");
     input("Bearer token").dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -1318,7 +1324,7 @@ it("saves native MCP API key auth as a named encrypted header", async () => {
       .find((button) => button.textContent === "API key")
       ?.click();
   });
-  const credential = container.querySelector('input[placeholder="API key"]');
+  const credential = container.querySelector('input[aria-label="API key"]');
   expect(credential).not.toBeNull();
   await act(async () => {
     if (!(credential instanceof HTMLInputElement)) return;
@@ -1973,7 +1979,7 @@ it("opens the credential form for a catalog server that needs a token", async ()
   await press("Search public MCP directory");
 
   await press("Connect");
-  expect(container.querySelector('input[placeholder="Bearer token"]')).not.toBeNull();
+  expect(container.querySelector('input[aria-label="Bearer token"]')).not.toBeNull();
   expect(container.querySelector('input[value="https://mcp.tracker.example/mcp"]')).not.toBeNull();
   expect(state.rpc).not.toHaveBeenCalledWith(
     "mcp/servers/connect",

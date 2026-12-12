@@ -326,6 +326,7 @@ it("dims every rule but blocks in Never ask, where only blocks apply", async () 
 
 it("edits a Space's own copy when opened with one", async () => {
   state.spaceId = "space-1";
+  state.rules = [rule({ id: "tool" })];
   await render();
   const spaceContext = { signal: expect.any(AbortSignal), ...pinnedTo("space-1") };
   expect(state.rpc.mock.calls).toEqual([
@@ -337,6 +338,15 @@ it("edits a Space's own copy when opened with one", async () => {
     pathname: "/approval-rule-add",
     params: { spaceId: "space-1" },
   });
+});
+
+it("offers Add rule only in the empty state before the first rule", async () => {
+  await render();
+  expect(state.headerItems.some((item) => item.label === "Add rule")).toBe(false);
+  const add = container.querySelector<HTMLButtonElement>('[data-state="empty"] button')!;
+  expect(add.textContent).toBe("Add rule");
+  await press(add);
+  expect(state.router.push).toHaveBeenCalledWith({ pathname: "/approval-rule-add", params: {} });
 });
 
 function retry() {

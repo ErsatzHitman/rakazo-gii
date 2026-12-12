@@ -5,14 +5,16 @@ sources:
   colors-css: packages/ui-tokens/src/tokens.css # generated, do not edit
   tailwind-theme: packages/ui-web/src/styles.css # @theme: type scale, radius, color utilities
   sizes: packages/ui-tokens/src/layout.ts # control and row heights, corner radii (web reads control heights through packages/ui-web/src/lib/control-size.ts)
+  mobile-shapes: apps/mobile/lib/appearance/shape.ts # native styles from mobileLayout and touchTarget
+  mobile-motion: apps/mobile/lib/appearance/motion.ts
   icons: packages/ui-tokens/src/icons.ts # icon roles: the web's Lucide name, mobile's SF Symbol, Exact's symbol
   components: packages/ui-web/src/components/ui
 default-theme: dark
-surfaces: # bottom to top in dark mode; see "Surfaces" for light
+surfaces: # web and Electron, bottom to top in dark mode
   - background # page
   - sidebar # app navigation (same fill as background in dark)
   - dialog # modal panels
-  - card # raised blocks, also muted and popover
+  - card # raised blocks, also muted and popover in dark mode
 fills:
   muted: tracks, wells, quiet containers
   accent: hover and pressed fill (ink at low opacity)
@@ -54,13 +56,13 @@ is the source of truth for values and this file should be fixed.
 
 One TypeScript file, `packages/ui-tokens/src/index.ts`, defines every palette:
 
-| Palette                                       | Used by                                                                      |
-| --------------------------------------------- | ---------------------------------------------------------------------------- |
-| `darkTokens`, `lightTokens`                   | Base palettes                                                                |
-| `mobileDarkOverrides`, `mobileLightOverrides` | Mobile canvas, grouped surfaces, drawer and outgoing bubbles                 |
-| `webDarkOverrides`, `webLightOverrides`       | Merged over the mobile palettes to make `webDarkTokens` and `webLightTokens` |
-| `botColors`, `botEyeColor`                    | Bot identity, every surface                                                  |
-| `pageKitPalette`                              | Bot-built pages and charts in bot replies, never app chrome                  |
+| Palette                                       | Used by                                                                    |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| `darkTokens`, `lightTokens`                   | Base palettes                                                              |
+| `mobileDarkOverrides`, `mobileLightOverrides` | Mobile canvas, grouped surfaces, drawer and outgoing bubbles               |
+| `webDarkOverrides`, `webLightOverrides`       | Merged over the base palettes to make `webDarkTokens` and `webLightTokens` |
+| `botColors`, `botEyeColor`                    | Bot identity, every surface                                                |
+| `pageKitPalette`                              | Bot-built pages and charts in bot replies, never app chrome                |
 
 `pnpm --filter @rakazo/ui-tokens generate` renders `tokens.css`. `packages/ui-web/src/styles.css`
 exposes each token as a Tailwind colour (`bg-card`, `text-muted-foreground`, `border-input`).
@@ -84,7 +86,8 @@ the same on any surface.
 | `muted`                      | Tracks and wells: segmented control track, tab list, quiet containers |
 | `glass-fill`, `glass-stroke` | Floating controls over scrolling content (`.glass`)                   |
 
-**The lightness order flips between themes.** Check both before you pick a fill.
+**On web and Electron the lightness order flips between themes.** Mobile has its own
+[surface order](#mobile). Check both themes before picking a fill.
 
 |       | Darkest → lightest                                                 |
 | ----- | ------------------------------------------------------------------ |
@@ -167,7 +170,7 @@ Text on a page starts on one vertical line, and trailing controls end on one lin
 
 ## Radius
 
-All radii derive from `--radius` (0.75rem): `rounded-sm` −4px, `rounded-md` −2px, `rounded-lg`
+Web and Electron radii derive from `--radius` (0.75rem): `rounded-sm` −4px, `rounded-md` −2px, `rounded-lg`
 = radius, `rounded-xl` +4px, `rounded-2xl` +8px.
 
 | Radius         | Use                                                           |
@@ -179,7 +182,7 @@ All radii derive from `--radius` (0.75rem): `rounded-sm` −4px, `rounded-md` �
 
 ## Elevation
 
-No elevation tokens. Separation comes from surface order and borders first, shadow second.
+Web and Electron separate surfaces with fills and borders first, shadows second.
 
 - `border-border` (ink at low opacity) separates rows and groups.
 - `ring-1 ring-foreground/10` outlines dialogs.
@@ -189,7 +192,7 @@ No elevation tokens. Separation comes from surface order and borders first, shad
 
 ## Motion
 
-No motion tokens. Keep it short and functional.
+Web and Electron use short Tailwind transitions. Mobile uses [native motion](#mobile-motion).
 
 | Duration       | Use                                        |
 | -------------- | ------------------------------------------ |
@@ -356,17 +359,63 @@ Proposed, not yet agreed with maintainers (observed in existing copy, not writte
 
 ## Mobile
 
-Native-first: Expo Router, Expo UI (SwiftUI, Liquid Glass), native sheets, menus, alerts,
-pickers and switches. Custom surfaces (thread, composer, avatars, cards) use `StyleSheet` with
-tokens from `apps/mobile/lib/appearance/appearance.ts`. System chrome uses `PlatformColor` via
-`lib/native/native.ts`.
+Use Expo Router and native sheets, menus, alerts, pickers and switches. Keep SwiftUI controls,
+header items and Liquid Glass on iOS. Draw the thread, composer, cards and avatars with
+`StyleSheet`. Read the palette through `useMobileTokens()` or `mobileTokens()`, and use
+`lib/native/native.ts` for system colours.
 
-A first load, an empty list and a failed load use `components/ui/screen-state.tsx`: `SkeletonList`
-for a list, `LoadingState`, `EmptyState` and `ErrorState`. Pass `inline` when the state sits under
-other content. A screen test replaces that module with `screen-state.test-support`, because
-Vitest cannot load Reanimated. A custom tap target with no row highlight or ripple dims with
-`dimOnPress` from `lib/appearance/press.ts`. Durations and curves come from
-`lib/appearance/motion.ts`, and every animation has a Reduce Motion path.
+### Surfaces and type
+
+Apply `mobileDarkOverrides` and `mobileLightOverrides` directly to the base palettes.
+Web and Electron use separate overrides. The mobile theme follows the system by default.
+
+| Theme | Darkest → lightest                                                 |
+| ----- | ------------------------------------------------------------------ |
+| Dark  | `background` → `sidebar` → `dialog` → `card` → `muted` → `popover` |
+| Light | `muted` → `card` → `sidebar` → `background` = `dialog` = `popover` |
+
+Use a single `card` fill per group. Inside a card, lift a panel or field with `glassFill`.
+Keep nested tracks and wells visibly darker than that fill with `muted` in both themes.
+Reserve native glass for controls over scrolling content. Where it is unavailable, use
+`glassFallbackStyle` and its light theme shadow. In dark mode the fill alone lifts the surface.
+
+Use `typeScale` on the system font. Give each screen one title. Use `body` for reading and
+labels, `cardTitle` for strong row titles, `secondary` for previews and `caption` for metadata.
+Underline inline links and composer mentions. Use semibold text for actions inside a settings
+group. Keep colour for bot identity, status, native controls and the content itself.
+
+### Layout and controls
+
+Use `shape` from `lib/appearance/shape.ts` for native styles. Its sizes come from
+`mobileLayout` and `touchTarget` in `@rakazo/ui-tokens/layout`.
+
+- Measure the pane around the content. Use `useSideInsets` and `useSheetPadding` to respect
+  safe edges and the fold. Keep the readable, form and sheet widths in `lib/layout/adaptive-layout.ts`.
+- Use the row inset as the page gutter. Give groups more space between them than between
+  rows. Align hairlines with the first line of text, including the leading icon column.
+- A row or field has a minimum height. Let text wrap and move a long trailing value below
+  the label when type grows or the pane narrows. Keep the final control reachable above the keyboard.
+- Use smaller corners for tiles, options and fields inside a card. Keep native action capsules
+  and circular icon buttons. Even a compact icon needs the full touch target.
+- Set assistant prose directly on the canvas. Use `chatUser` for outgoing bubbles and keep
+  related cards beside their message. Reserve space for the full measured composer, including
+  attachment previews. Keep the primary action in one place as the draft changes.
+
+### Mobile motion
+
+Keep native navigation and gesture transitions. For custom movement use `motion` from
+`lib/appearance/motion.ts`. Use `press` for immediate feedback, `quick` for control swaps,
+`enter` for new content and `pulse` for skeletons. Bring related content in together with
+`riseIn`. Keep cached content still. With Reduce Motion, skip the entrance and the pulse.
+Use `PressableScale` for floating controls and `dimOnPress` for plain targets without a
+highlight or ripple.
+
+### Feedback
+
+Use `components/ui/screen-state.tsx` for `SkeletonList`, `LoadingState`, `EmptyState` and
+`ErrorState`. Match skeletons to the rows they replace. Pass `inline` under existing content.
+Offer a single next step when the list is empty and keep retry beside the failed item.
+Tests use `screen-state.test-support` because Vitest cannot load Reanimated.
 
 ## Checking a UI change
 
@@ -375,15 +424,7 @@ Vitest cannot load Reanimated. A custom tap target with no row highlight or ripp
 3. `pnpm lint` and `pnpm checks`.
 4. For a PR, embed the CI E2E screenshot (see AGENTS.md).
 
-## Known gaps
-
-These need a decision from maintainers rather than a code change:
-
-- Motion and elevation are platform-specific. Mobile defines them in
-  `apps/mobile/lib/appearance/motion.ts` and `elevation.ts`. The conventions above describe current usage; tokens
-  would only be worth adding once a second value is needed for the same role.
-- Light-theme `card` and `muted` are darker than `background`, the opposite of dark, where they
-  are lighter. Worth a deliberate decision rather than a per-component fix.
+## Web exceptions
 
 Tinted boxes that stay hand-built on purpose, because `Notice` (a message in a box) doesn't fit:
 

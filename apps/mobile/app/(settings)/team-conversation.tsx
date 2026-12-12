@@ -18,7 +18,7 @@ import {
 import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useContext, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
@@ -32,11 +32,11 @@ import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import { ErrorState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { shape } from "../../lib/appearance/shape";
-import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
+import { settingsPageContent, useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 
 /** Reply mode, instructions, and automated-sender handling for one team chat room. */
 export default function TeamConversationSettings() {
@@ -46,9 +46,9 @@ export default function TeamConversationSettings() {
 }
 
 function RoomSettings({ conversationId }: { conversationId: string }) {
-  const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const { t } = useLingui();
   const router = useRouter();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const tokens = useMobileTokens();
   const styles = useThemedStyles(createStyles);
@@ -133,8 +133,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
       style={sideInsets}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.content}
-      automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
-      keyboardShouldPersistTaps="handled"
+      {...keyboard}
       keyboardDismissMode="on-drag"
     >
       <SettingsGroup>
@@ -155,6 +154,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
               accessible
               title={t`Replies to`}
               value={replyLabels[listening ? "listen" : "mentions"]}
+              fixedTrailing
               trailing={
                 <NativeSymbol
                   android="chevron-expand"
@@ -218,6 +218,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
                     accessible
                     title={sender.name}
                     value={senderModeLabels[policy.mode]}
+                    fixedTrailing
                     trailing={
                       <NativeSymbol
                         android="chevron-expand"
@@ -264,23 +265,23 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
 
 function createStyles() {
   return StyleSheet.create({
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    // The label brings its own inset. The row is as tall as Reset, which leaves the label the
-    // same 7 above the field as a group's label has above its card.
+    content: settingsPageContent,
     labelRow: {
       flexDirection: "row",
+      flexWrap: "wrap",
       alignItems: "center",
       justifyContent: "space-between",
-      minHeight: 32,
+      minHeight: 44,
       paddingEnd: 4,
     },
     hint: { ...typeScale.secondary, color: native.secondaryLabel },
-    hours: { flexDirection: "row", alignItems: "center", gap: 8 },
+    hours: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 8 },
     hoursInput: {
-      ...shape.pill,
+      ...shape.option,
       minWidth: 56,
-      minHeight: 36,
-      paddingVertical: 0,
+      minHeight: 44,
+      paddingVertical: 6,
+      fontVariant: ["tabular-nums"],
       paddingHorizontal: 12,
       textAlign: "center",
       // No line height: Android draws a single-line field's text off centre with one.

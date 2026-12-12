@@ -37,12 +37,11 @@ export function ChiefErrorState({
           : t`Could not load chats`;
   return (
     <ScrollView
-      accessibilityRole="alert"
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
     >
       <EmptyState
-        inline
+        alert
         symbol={SYMBOLS[kind]}
         title={title}
         detail={kind === "other" && message !== title ? message : undefined}

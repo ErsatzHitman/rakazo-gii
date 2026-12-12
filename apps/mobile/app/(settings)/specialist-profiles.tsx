@@ -12,6 +12,7 @@ import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 /** The reusable specialists the Chief of Staff keeps in this space, opened one by one to edit. */
 export default function SpecialistProfilesScreen() {
@@ -52,7 +53,7 @@ export default function SpecialistProfilesScreen() {
             inline
           />
         ) : !profiles.data ? (
-          <SkeletonList rows={3} detail />
+          <SkeletonList rows={3} tile detail />
         ) : null}
         {!profiles.error && profiles.data?.length === 0 ? (
           <EmptyState
@@ -74,6 +75,6 @@ export default function SpecialistProfilesScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 32, gap: 28 },
+    content: { flexGrow: 1, ...settingsPageContent },
   });
 }

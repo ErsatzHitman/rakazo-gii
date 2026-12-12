@@ -49,7 +49,7 @@ export default function PagesScreen() {
         style={sideInsets}
         contentContainerStyle={styles.content}
       >
-        <SkeletonList rows={4} leading detail />
+        <SkeletonList rows={4} tile detail />
       </ScrollView>
     );
   }
@@ -152,6 +152,7 @@ export default function PagesScreen() {
             detail={updated}
             value={sharing}
             leading={<RowTile symbol={{ ios: "doc.text", android: "document-text-outline" }} />}
+            fixedTrailing
             trailing={
               onLongPress ? (
                 <Pressable

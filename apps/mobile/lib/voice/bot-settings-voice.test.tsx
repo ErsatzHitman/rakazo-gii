@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BotSettingsScreen from "../../app/bot-settings";
 import { MenuPicker } from "../../components/ui/menu-picker";
+import { PaneLayoutContext } from "../layout/pane-layout";
 import { afterChatNotifyChange } from "../notifications/live-notifications";
 import { queryClient } from "../query/query";
 
@@ -437,25 +438,24 @@ describe("bot settings device voice menu", () => {
   });
 
   it.each(["ios", "android"])(
-    "uses muted section disclosure and nonrepeating labels on %s",
+    "uses a full settings row for disclosure and nonrepeating labels on %s",
     async (os) => {
       mocks.os = os;
       await act(async () => root.render(<BotSettingsScreen />));
       const trigger = container.querySelector<HTMLButtonElement>('[aria-label="Advanced"]')!;
       expect(trigger.getAttribute("role")).toBe("button");
       expect(trigger.getAttribute("aria-expanded")).toBe("false");
-      expect(JSON.parse(trigger.dataset.style!)).toMatchObject({ minHeight: 44 });
-      expect(JSON.parse(trigger.dataset.style!)).not.toHaveProperty("backgroundColor");
-      expect(JSON.parse(trigger.querySelector("span")!.dataset.style!)).toMatchObject({
-        color: "muted",
-        fontSize: 13,
-      });
+      const row = Object.assign({}, ...JSON.parse(trigger.dataset.style!));
+      expect(row.minHeight).toBeGreaterThanOrEqual(44);
+      expect(row).not.toHaveProperty("backgroundColor");
+      const title = Object.assign({}, ...JSON.parse(trigger.querySelector("span")!.dataset.style!));
+      expect(title.fontSize).toBe(17);
       const heading = [...container.querySelectorAll('[role="header"]')].find(
         (node) => node.textContent === "Notifications",
       )!;
       expect(heading).toBeDefined();
       expect(JSON.parse((heading.parentElement as HTMLElement).dataset.style!)).toMatchObject({
-        gap: 7,
+        gap: 8,
       });
       expect(
         container.querySelector('[role="switch"][aria-label="When it finishes or needs input"]'),
@@ -816,7 +816,8 @@ describe("bot settings device voice menu", () => {
     const trigger = container.querySelector<HTMLButtonElement>('[aria-label="Advanced"]')!;
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
     expect(trigger.getAttribute("role")).toBe("button");
-    expect(JSON.parse(trigger.dataset.style!)).toMatchObject({ marginTop: 24, minHeight: 44 });
+    const disclosure = trigger.parentElement!.parentElement!.parentElement!;
+    expect(JSON.parse(disclosure.dataset.style!)).toMatchObject({ marginTop: 24 });
     const headings = [...container.querySelectorAll<HTMLElement>('[role="header"]')];
     expect(headings.map((heading) => heading.textContent)).toEqual(["Notifications"]);
     expect(trigger.querySelector('[data-ios="chevron.right"]')).not.toBeNull();
@@ -825,10 +826,12 @@ describe("bot settings device voice menu", () => {
     expect(container.querySelector('[aria-label="Instructions"]')).not.toBeNull();
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     expect(trigger.querySelector('[data-ios="chevron.down"]')).not.toBeNull();
-    expect(JSON.parse((trigger.nextElementSibling as HTMLElement).dataset.style!)).toMatchObject({
-      gap: 24,
-      marginTop: 24,
-    });
+    expect(JSON.parse((disclosure.nextElementSibling as HTMLElement).dataset.style!)).toMatchObject(
+      {
+        gap: 24,
+        marginTop: 24,
+      },
+    );
     const labels = {
       instructions: "Instructions",
       computer: "Own computer",
@@ -1418,6 +1421,27 @@ describe("bot settings device voice menu", () => {
     await act(async () => actions[0]!.click());
     expect(onChange).toHaveBeenCalledWith("");
     expect(container.querySelector("i")!.dataset.ios).toBe("chevron.up.chevron.down");
+  });
+
+  it("stacks a menu's value under its label in a narrow pane", async () => {
+    await act(async () =>
+      root.render(
+        <PaneLayoutContext.Provider
+          value={{ width: 280, start: 280, persistent: true, sheet: { left: 280, right: 0 } }}
+        >
+          <MenuPicker
+            label="Available to"
+            choices={[{ key: "organization", label: "Research and Development" }]}
+            value="organization"
+            onChange={vi.fn()}
+          />
+        </PaneLayoutContext.Provider>,
+      ),
+    );
+    const label = container.querySelector<HTMLElement>('[aria-label="Available to"] span')!;
+    expect(label.nextElementSibling?.textContent).toBe("Research and Development");
+    const column = Object.assign({}, ...JSON.parse(label.parentElement!.dataset.style!));
+    expect(column.flexDirection).not.toBe("row");
   });
 
   it("shows a placeholder until a choice is explicitly selected", async () => {

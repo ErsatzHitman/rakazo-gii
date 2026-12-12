@@ -18,6 +18,7 @@ import { openExternalUrl } from "../../lib/platform/open-url";
 import { accountRpcQuery, formRead, queryClient, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 /** How often an open sign-in asks whether the provider finished it. */
 export const WALLET_POLL_MS = 3_000;
@@ -138,9 +139,11 @@ export default function WalletSettings() {
             <SettingsGroup>
               <SettingsRow
                 accessibilityRole="button"
-                destructive
+                accessibilityLabel={t`Disconnect ${ph({ name: provider.name })}`}
                 disabled={pending}
-                leading={<RowIcon destructive ios="trash" android="trash-outline" />}
+                leading={
+                  <RowIcon ios="powerplug" android={{ material: "power-plug-off-outline" }} />
+                }
                 onPress={() =>
                   Alert.alert(t`Disconnect ${ph({ name: provider.name })}?`, undefined, [
                     { text: t`Cancel`, style: "cancel" },
@@ -160,7 +163,7 @@ export default function WalletSettings() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    compactContent: { paddingHorizontal: 8 },
+    content: settingsPageContent,
+    compactContent: { paddingHorizontal: 12 },
   });
 }

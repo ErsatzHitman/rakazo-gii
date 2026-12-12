@@ -168,11 +168,9 @@ function PluginRow({
         size={LOGO_SIZE}
       />
       <View style={styles.grow}>
-        <Text numberOfLines={1} style={styles.title}>
-          {entry.displayName}
-        </Text>
+        <Text style={styles.title}>{entry.displayName}</Text>
         {entry.description ? (
-          <Text numberOfLines={1} style={styles.secondary}>
+          <Text numberOfLines={2} style={styles.secondary}>
             {entry.description}
           </Text>
         ) : null}

@@ -213,13 +213,9 @@ export default function Profile() {
               />
             </View>
           </View>
-          <Text numberOfLines={2} style={styles.name}>
-            {account.label}
-          </Text>
+          <Text style={styles.name}>{account.label}</Text>
           {me?.email && account.label !== me.email ? (
-            <Text numberOfLines={1} style={styles.email}>
-              {me.email}
-            </Text>
+            <Text style={styles.email}>{me.email}</Text>
           ) : null}
         </PressableScale>
 
@@ -364,6 +360,7 @@ export default function Profile() {
             leading={<RowIcon destructive ios="trash" android="trash-outline" />}
             onPress={() => void deletion.request()}
             title={t`Delete account`}
+            fixedTrailing
             trailing={
               pending ? <ActivityIndicator color={mobileTokens().destructive} /> : undefined
             }
@@ -399,8 +396,9 @@ function createProfileStyles() {
     ...createSettingsPageStyles(),
     identity: {
       alignItems: "center",
-      gap: 4,
-      paddingTop: 8,
+      gap: 6,
+      paddingVertical: 8,
+      paddingHorizontal: 16,
     },
     editBadge: {
       position: "absolute",

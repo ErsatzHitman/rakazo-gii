@@ -26,6 +26,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { accountRpcQuery, formRead, queryClient, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { ACCOUNT_SETTINGS } from "../../lib/query/settings-target";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 /** The most the user's bots may spend, across every bot and Space. */
 export default function SpendingLimitSettings() {
@@ -141,6 +142,7 @@ export default function SpendingLimitSettings() {
           dimmed={pending}
           leading={leading}
           title={label}
+          fixedTrailing
           trailing={
             <NativeSymbol
               android="chevron-expand"
@@ -259,7 +261,7 @@ export default function SpendingLimitSettings() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
-    compactContent: { paddingHorizontal: 8 },
+    content: settingsPageContent,
+    compactContent: { paddingHorizontal: 12 },
   });
 }

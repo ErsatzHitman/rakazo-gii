@@ -268,6 +268,7 @@ function RoutineView({
           <SettingsRow
             key={trigger}
             title={trigger}
+            fixedTrailing
             trailing={
               // The key is the bot creator's, whoever owns the routine, as in the chat row.
               trigger === webhookLabel ? (
