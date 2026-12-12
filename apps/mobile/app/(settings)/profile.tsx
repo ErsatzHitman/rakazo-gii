@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { AccountSecurity, SignInProvider } from "@rakazo/contracts";
 import { accountDisplay, displayName } from "@rakazo/core";
@@ -15,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { MenuView } from "../../components/menus/menu-view";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import { AccountAvatar } from "../../components/settings/account-avatar";
 import { useAccountDeletion } from "../../components/settings/account-deletion";
@@ -271,13 +271,24 @@ export default function Profile() {
             {passkeys.map((passkey) => {
               const name = passkey.name ?? t`Passkey`;
               const created = passkey.createdAt ? new Date(passkey.createdAt) : null;
+              const date =
+                created && !Number.isNaN(created.getTime())
+                  ? created.toLocaleDateString(dateLocale, { dateStyle: "medium" })
+                  : undefined;
               return (
                 <MenuView
                   key={passkey.id}
                   actions={[
                     // Alert.prompt, which renames, exists only on iOS.
-                    ...(Platform.OS === "ios" ? [{ id: "rename", title: t`Rename` }] : []),
-                    { id: "delete", title: t`Delete`, attributes: { destructive: true } },
+                    ...(Platform.OS === "ios"
+                      ? [{ id: "rename", image: "pencil" as const, title: t`Rename` }]
+                      : []),
+                    {
+                      id: "delete",
+                      image: "trash",
+                      title: t`Delete`,
+                      attributes: { destructive: true },
+                    },
                   ]}
                   colorScheme={colorScheme}
                   onPressAction={(event) =>
@@ -287,14 +298,10 @@ export default function Profile() {
                 >
                   <SettingsRow
                     accessible
+                    accessibilityLabel={name}
                     accessibilityRole="button"
-                    detail={
-                      created && !Number.isNaN(created.getTime())
-                        ? created.toLocaleDateString(dateLocale, {
-                            dateStyle: "medium",
-                          })
-                        : undefined
-                    }
+                    accessibilityValue={date ? { text: date } : undefined}
+                    detail={date}
                     dimmed={passkeyPending}
                     leading={<RowIcon ios="person.badge.key" android="finger-print-outline" />}
                     title={name}
@@ -335,13 +342,21 @@ export default function Profile() {
             {trustedSites.map((site) => (
               <MenuView
                 key={site}
-                actions={[{ id: "remove", title: t`Remove`, attributes: { destructive: true } }]}
+                actions={[
+                  {
+                    id: "remove",
+                    image: "minus.circle",
+                    title: t`Remove`,
+                    attributes: { destructive: true },
+                  },
+                ]}
                 colorScheme={colorScheme}
                 onPressAction={() => removeTrustedSite(site)}
                 title={site}
               >
                 <SettingsRow
                   accessible
+                  accessibilityLabel={site}
                   accessibilityRole="button"
                   leading={<RowIcon ios="globe" android="globe-outline" />}
                   title={site}

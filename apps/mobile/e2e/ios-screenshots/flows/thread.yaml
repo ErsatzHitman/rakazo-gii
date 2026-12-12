@@ -86,3 +86,14 @@ name: Thread
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 05-attachment-preview
+- openLink: "rakazo:///"
+- extendedWaitUntil:
+    visible: "Attach file"
+    timeout: 15000
+- tapOn: "Attach file"
+- extendedWaitUntil:
+    visible: "Photo library"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 06-attachment-menu

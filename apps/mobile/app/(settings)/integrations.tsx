@@ -464,7 +464,19 @@ export default function Integrations() {
       kind: "menu",
       label: t`Add custom`,
       symbol: "plus",
-      items: addOptions.map(({ id, label }) => ({ id, label })),
+      items: addOptions.map(({ id, label, kind, preset }) => ({
+        id,
+        label,
+        secondary: Boolean(preset),
+        symbol: (
+          {
+            github: "arrow.triangle.branch",
+            mcp: "server.rack",
+            api: "chevron.left.forwardslash.chevron.right",
+            graphql: "network",
+          } as const
+        )[kind],
+      })),
       onSelect: (id) => startAdding(addOptions.find((option) => option.id === id)),
       Fallback: AddCustomMenu,
     },

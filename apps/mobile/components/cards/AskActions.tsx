@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import { BOT_INSTRUCTIONS_MAX_LENGTH } from "@rakazo/contracts";
 import { resolveAskChoice } from "@rakazo/core";
@@ -12,6 +11,7 @@ import { shape } from "../../lib/appearance/shape";
 import type { AskAction } from "../../lib/cards/ask-action-label";
 import { askActionLabel } from "../../lib/cards/ask-action-label";
 import { useResolvedAppearance } from "../../lib/native/native";
+import { MenuView } from "../menus/menu-view";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 import { CardOption } from "./card-option";
@@ -212,6 +212,7 @@ function RoutineApprovalMenu({
       actions={[
         {
           id: "always",
+          image: "checkmark.shield",
           title: routineApprovalActionLabel("always") ?? "",
           attributes: { disabled },
         },

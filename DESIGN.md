@@ -416,6 +416,23 @@ Use `shape` from `lib/appearance/shape.ts` for native styles. Its sizes come fro
   related cards beside their message. Reserve space for the full measured composer, including
   attachment previews. Keep the primary action in one place as the draft changes.
 
+### Mobile menus
+
+Use `components/menus/menu-view` for anchored actions. Keep native bar menus and context
+menus on iOS. Supply an SF Symbol for each action and pair it with an outline icon in
+`menu-icon.android`. Use the native checkmark for the current choice.
+
+Anchor to the trailing control by default. Use `align="start"` for a leading trigger such as
+Attach. On Android the Compose menu uses the popover surface, card corners and body type.
+It grows from 224 to 280 dp with text size, capped by the available pane. Let the system
+animate from the trigger, position above the keyboard and dismiss on Back or a tap outside.
+
+Keep related actions together without row borders. Use a single hairline between groups.
+Move destructive actions to the end with the destructive color. Use `separateLast` for a
+distinct final action. In header menus, mark the final group `secondary` to separate
+imports and templates from the primary creation options. Give each tap trigger a single
+accessible button with a label and an activation handler.
+
 ### Mobile motion
 
 Keep native navigation and gesture transitions. For custom movement use `motion` from

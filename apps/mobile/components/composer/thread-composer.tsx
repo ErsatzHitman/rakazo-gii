@@ -1,5 +1,4 @@
 import type { MenuAction } from "@expo/ui/community/menu";
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
@@ -51,6 +50,7 @@ import { useComposerHardwareEnterPreference } from "../../lib/composer/composer-
 import type { ComposerModel } from "../../lib/composer/composer-model";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import type { ComposerSnapshot } from "../../lib/thread/send/thread-feedback";
+import { MenuView } from "../menus/menu-view";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { ComposerAccessory } from "./composer-accessory";
@@ -764,6 +764,8 @@ export function ThreadComposer({
         </ComposerKeyboard>
         <View style={{ flexDirection: "row", alignItems: "center" }}>
           <MenuView
+            align="start"
+            separateLast
             actions={attachActions}
             colorScheme={colorScheme}
             onPressAction={(event) => attachFrom(event.nativeEvent.event)}

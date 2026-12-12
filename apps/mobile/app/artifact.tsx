@@ -255,6 +255,7 @@ function ArtifactDetail({
       more: t`More`,
       colorScheme,
       actions: versions.map((version) => ({
+        icon: "time-outline",
         text: t`Version ${version.version} (${formatActivityRelativeTime(version.createdAt)})`,
         onPress: () => {
           if (versionContext.current === shown) setPickedVersionId(version.id);
@@ -302,10 +303,25 @@ function ArtifactDetail({
       more: t`More`,
       actions: [
         ...(isMediaArtifact(content.artifact)
-          ? [{ text: t`Download`, onPress: () => void exportArtifact(true, isCurrent) }]
+          ? [
+              {
+                text: t`Download`,
+                icon: "download-outline" as const,
+                onPress: () => void exportArtifact(true, isCurrent),
+              },
+            ]
           : []),
-        { text: t`Share`, onPress: () => void exportArtifact(false, isCurrent) },
-        { text: t`Delete`, onPress: () => confirmDelete(isCurrent) },
+        {
+          text: t`Share`,
+          icon: "share-outline",
+          onPress: () => void exportArtifact(false, isCurrent),
+        },
+        {
+          text: t`Delete`,
+          icon: "trash-outline",
+          destructive: true,
+          onPress: () => confirmDelete(isCurrent),
+        },
       ],
     });
   }

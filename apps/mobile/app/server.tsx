@@ -226,7 +226,14 @@ export default function ServerScreen() {
                   key={entry.apiBase}
                   colorScheme={colorScheme}
                   title={displaySavedServer(entry.apiBase)}
-                  actions={[{ id: "remove", title: t`Remove`, attributes: { destructive: true } }]}
+                  actions={[
+                    {
+                      id: "remove",
+                      image: "minus.circle",
+                      title: t`Remove`,
+                      attributes: { destructive: true },
+                    },
+                  ]}
                   onPressAction={() => void forget(entry.apiBase)}
                 >
                   {(onLongPress) => (

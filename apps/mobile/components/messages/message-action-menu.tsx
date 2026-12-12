@@ -29,7 +29,7 @@ export type MessageMenuItem = {
 
 export type MessageMenuSpec = {
   reactions: { emoji: string; onPress: () => void }[];
-  /** Groups of actions, drawn as separate rounded blocks. */
+  /** Group related actions together with a single separator between groups. */
   groups: MessageMenuItem[][];
   /** Where the finger was, so the menu opens next to the message. */
   anchor: { x: number; y: number };
@@ -55,7 +55,7 @@ function subscribe(listener: () => void) {
 }
 
 const getMenu = () => current;
-const MENU_MAX_WIDTH = 340;
+const MENU_MAX_WIDTH = 304;
 
 /** Mounted once at the root; draws the menu over everything while one is open. */
 export function MessageMenuHost() {
@@ -64,7 +64,7 @@ export function MessageMenuHost() {
   const { t } = useLingui();
   const insets = useSafeAreaInsets();
   const pane = usePaneLayout();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   if (!menu) return null;
   const close = () => {
@@ -87,7 +87,7 @@ export function MessageMenuHost() {
       : insets,
     anchor: menu.anchor,
     measuredHeight: size?.height ?? 0,
-    maxWidth: MENU_MAX_WIDTH,
+    maxWidth: Math.min(360, MENU_MAX_WIDTH * Math.max(1, fontScale)),
   });
   return (
     <Modal transparent visible animationType="fade" statusBarTranslucent onRequestClose={close}>
@@ -108,7 +108,7 @@ export function MessageMenuHost() {
           maxHeight,
         }}
       >
-        <ScrollView style={{ maxHeight }} bounces={false} contentContainerStyle={{ gap: 10 }}>
+        <ScrollView style={{ maxHeight }} bounces={false} contentContainerStyle={{ gap: 8 }}>
           {menu.reactions.length > 0 ? (
             <View
               style={{
@@ -116,7 +116,7 @@ export function MessageMenuHost() {
                 flexDirection: "row",
                 flexWrap: "wrap",
                 justifyContent: "space-evenly",
-                gap: 4,
+                gap: 0,
                 padding: 8,
                 backgroundColor: tokens.popover,
               }}
@@ -141,51 +141,65 @@ export function MessageMenuHost() {
               ))}
             </View>
           ) : null}
-          {menu.groups
-            .filter((group) => group.length > 0)
-            .map((group, groupIndex) => (
-              <View
-                key={`${groupIndex}-${group[0]?.name}`}
-                style={{ ...shape.card, overflow: "hidden", backgroundColor: tokens.popover }}
-              >
-                {group.map((item, index) => (
-                  <Pressable
-                    key={item.name}
-                    accessibilityRole="menuitem"
-                    accessibilityLabel={item.text}
-                    onPress={() => run(item.onPress)}
-                    style={({ pressed }) => ({
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 12,
-                      paddingStart: shape.row.paddingHorizontal,
-                      backgroundColor: pressed ? tokens.accent : undefined,
-                    })}
-                  >
-                    <Ionicons
-                      name={item.icon}
-                      size={iconSize.circle}
-                      color={tokens.mutedForeground}
-                    />
+          <View
+            style={{
+              ...shape.card,
+              overflow: "hidden",
+              backgroundColor: tokens.popover,
+              paddingVertical: 8,
+            }}
+          >
+            {menu.groups
+              .filter((group) => group.length > 0)
+              .map((group, groupIndex) => (
+                <View key={`${groupIndex}-${group[0]?.name}`}>
+                  {groupIndex > 0 ? (
                     <View
                       style={{
-                        flex: 1,
-                        minHeight: shape.row.minHeight,
-                        justifyContent: "center",
-                        paddingEnd: shape.row.paddingHorizontal,
-                        paddingVertical: 10,
-                        borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
-                        borderTopColor: tokens.border,
+                        marginHorizontal: shape.row.paddingHorizontal,
+                        marginVertical: 4,
+                        height: StyleSheet.hairlineWidth,
+                        backgroundColor: tokens.border,
                       }}
+                    />
+                  ) : null}
+                  {group.map((item) => (
+                    <Pressable
+                      key={item.name}
+                      accessibilityRole="menuitem"
+                      accessibilityLabel={item.text}
+                      onPress={() => run(item.onPress)}
+                      style={({ pressed }) => ({
+                        flexDirection: "row",
+                        alignItems: "center",
+                        gap: 16,
+                        paddingStart: shape.row.paddingHorizontal,
+                        backgroundColor: pressed ? tokens.accent : undefined,
+                      })}
                     >
-                      <Text style={{ ...typeScale.body, color: tokens.foreground }}>
-                        {item.text}
-                      </Text>
-                    </View>
-                  </Pressable>
-                ))}
-              </View>
-            ))}
+                      <Ionicons
+                        name={item.icon}
+                        size={iconSize.row}
+                        color={tokens.secondaryForeground}
+                      />
+                      <View
+                        style={{
+                          flex: 1,
+                          minHeight: 48,
+                          justifyContent: "center",
+                          paddingEnd: shape.row.paddingHorizontal,
+                          paddingVertical: 10,
+                        }}
+                      >
+                        <Text style={{ ...typeScale.body, color: tokens.popoverForeground }}>
+                          {item.text}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              ))}
+          </View>
         </ScrollView>
       </View>
     </Modal>

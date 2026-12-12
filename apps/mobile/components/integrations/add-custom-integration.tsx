@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { McpSourcePreset } from "@rakazo/contracts";
@@ -6,8 +5,10 @@ import type { ConnectionOwnerChoice } from "@rakazo/core";
 import { Text, View } from "react-native";
 import { iconSize } from "../../lib/appearance/shape";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
+import { headerMenuActions } from "../../lib/navigation/header-menu";
 import type { ScreenHeaderMenuProps } from "../../lib/navigation/screen-header";
 import { openExternalUrl } from "../../lib/platform/open-url";
+import { MenuView } from "../menus/menu-view";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 import { FormField } from "../settings/form-field";
@@ -34,7 +35,7 @@ export function AddCustomMenu({ label, items, onSelect }: ScreenHeaderMenuProps)
     <MenuView
       colorScheme={scheme}
       title={label}
-      actions={items.map((item) => ({ id: item.id, title: item.label }))}
+      actions={headerMenuActions(items)}
       onPressAction={({ nativeEvent }) => onSelect(nativeEvent.event)}
     >
       {/* A plain view: on Android the menu opens from its own Pressable, which a

@@ -20,6 +20,8 @@ const native = vi.hoisted(() => ({
   text: vi.fn(),
   row: vi.fn(),
 }));
+vi.mock("expo-font", () => ({ useFonts: () => [true] }));
+vi.mock("../menus/menu-icon.android", () => ({ menuFont: {}, MenuIcon: () => null }));
 vi.mock("react-native", () => ({
   Platform: { OS: "android" },
   I18nManager: { isRTL: false },

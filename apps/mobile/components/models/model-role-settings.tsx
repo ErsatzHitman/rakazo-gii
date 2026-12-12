@@ -1,5 +1,4 @@
 import type { MenuAction, MenuComponentRef } from "@expo/ui/community/menu";
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type {
@@ -38,8 +37,8 @@ import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import { typeScale } from "@rakazo/ui-tokens";
 import type { Href } from "expo-router";
-import type { ComponentProps, ReactNode } from "react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import type { ComponentProps } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { AccessibilityInfo, Platform, StyleSheet, Text, View } from "react-native";
 import type { RpcArgs } from "../../lib/api/api";
 import { captureApiRequestContext, currentApiBase, rpc } from "../../lib/api/api";
@@ -55,6 +54,8 @@ import {
 } from "../../lib/native/native";
 import { rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { menuChoice } from "../menus/menu-choice";
+import { MenuView } from "../menus/menu-view";
 import { NativeSymbol } from "../native/native-symbol";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
 import { AddRowMark, ModelTile } from "./model-row-marks";
@@ -478,7 +479,14 @@ export function ModelRoleSettings({
           menu={{
             title: organizationName,
             connection: organizationChoice ? t`Organization` : "",
-            actions: [{ id: "remove", title: t`Remove`, attributes: { destructive: true } }],
+            actions: [
+              {
+                id: "remove",
+                image: "minus.circle" as const,
+                title: t`Remove`,
+                attributes: { destructive: true },
+              },
+            ],
             disabled: locked,
             onAction: () => selectOrganization.run(null),
           }}
@@ -506,12 +514,13 @@ export function ModelRoleSettings({
             ? [
                 {
                   id: "thinking",
+                  image: "brain",
                   title: t`Thinking`,
                   subactions: [null, ...thinkingLevels].map((level) => ({
                     // MenuView reports an empty id as the title, so keep a prefix.
                     id: `thinking:${level ?? ""}`,
                     title: level ? thinkingLevelLabel(level) : t`Default`,
-                    state: level === thinking ? "on" : "off",
+                    ...menuChoice(level === thinking),
                   })),
                 },
               ]
@@ -519,13 +528,24 @@ export function ModelRoleSettings({
         const connection = connectionFor(choice);
         const actions: MenuAction[] = [
           ...thinkingMenu,
-          ...(index > hiddenPrimaryCount ? [{ id: "moveUp", title: t`Move up` }] : []),
-          ...(index < rows.length - 1 ? [{ id: "moveDown", title: t`Move down` }] : []),
-          ...(connection && modelSettingsEditable(connection, entryFor(choice), choice.modelId)
-            ? [{ id: "manageModel", title: t`Manage model` }]
+          ...(index > hiddenPrimaryCount
+            ? [{ id: "moveUp", image: "arrow.up" as const, title: t`Move up` }]
             : []),
-          ...(connection ? [{ id: "manage", title: t`Manage provider` }] : []),
-          { id: "remove", title: t`Remove`, attributes: { destructive: true } },
+          ...(index < rows.length - 1
+            ? [{ id: "moveDown", image: "arrow.down" as const, title: t`Move down` }]
+            : []),
+          ...(connection && modelSettingsEditable(connection, entryFor(choice), choice.modelId)
+            ? [{ id: "manageModel", image: "slider.horizontal.3" as const, title: t`Manage model` }]
+            : []),
+          ...(connection
+            ? [{ id: "manage", image: "gearshape" as const, title: t`Manage provider` }]
+            : []),
+          {
+            id: "remove",
+            image: "minus.circle" as const,
+            title: t`Remove`,
+            attributes: { destructive: true },
+          },
         ];
         const accessibilityActions = actions.flatMap((action) =>
           action.subactions
@@ -691,44 +711,7 @@ function RowMenuButton({
   );
 }
 
-/** A long-press native menu around a full-width row. */
-export function RowMenu({
-  title,
-  actions,
-  onAction,
-  children,
-}: {
-  title: string;
-  actions: MenuAction[];
-  onAction: (id: string) => void;
-  /** Not rendered: a group reads it from this element to inset its separators at the row's text. */
-  leading?: ReactNode;
-  children: ReactNode;
-}) {
-  const colorScheme = useResolvedAppearance();
-  // Native menu hosts size to their contents, so measure outside the host.
-  const [width, setWidth] = useState<number>();
-  return (
-    <View
-      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-      style={rowMenuStyles.fullWidth}
-    >
-      <MenuView
-        shouldOpenOnLongPress
-        colorScheme={colorScheme}
-        title={title}
-        actions={actions}
-        onPressAction={({ nativeEvent }) => onAction(nativeEvent.event)}
-        style={rowMenuStyles.fullWidth}
-      >
-        <View style={{ width }}>{children}</View>
-      </MenuView>
-    </View>
-  );
-}
-
 const rowMenuStyles = StyleSheet.create({
-  fullWidth: { width: "100%" },
   row: { flexDirection: "row", alignItems: "center" },
   content: { flex: 1 },
   button: { borderRadius: 22, overflow: "hidden" },

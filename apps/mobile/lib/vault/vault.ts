@@ -25,6 +25,8 @@ import {
   VAULT_KINDS,
   vaultKind,
 } from "@rakazo/contracts";
+import type { IoniconsIconName } from "@react-native-vector-icons/ionicons";
+import type { SFSymbol } from "expo-symbols";
 
 export type CredentialAuth = NonNullable<BotSecretMetadata["auth"]>;
 export type CredentialType = CredentialAuth["type"];
@@ -42,7 +44,7 @@ export function vaultKindLabel(kind: VaultKind): string {
 }
 
 /** The SF Symbol and Ionicons fallback for a kind. */
-export function vaultKindSymbol(kind: VaultKind): { ios: string; android: string } {
+export function vaultKindSymbol(kind: VaultKind): { ios: SFSymbol; android: IoniconsIconName } {
   if (kind === "login") return { ios: "key", android: "key-outline" };
   if (kind === "card") return { ios: "creditcard", android: "card-outline" };
   if (kind === "contact") return { ios: "mappin.and.ellipse", android: "location-outline" };

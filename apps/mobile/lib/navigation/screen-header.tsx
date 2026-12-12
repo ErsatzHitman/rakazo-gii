@@ -10,6 +10,7 @@ import type { NativeSymbol } from "../../components/native/native-symbol";
 import { mobileTokens } from "../appearance/appearance";
 import { shape } from "../appearance/shape";
 import { iosAtLeast } from "../native/native-controls";
+import { headerMenuGroups } from "./header-menu";
 
 /** A header action's glyph: an SF Symbol on iOS and the shared outline icon on Android. */
 export type ScreenHeaderIcon = {
@@ -35,7 +36,13 @@ export type ScreenHeaderAction = {
 
 export type ScreenHeaderMenuProps = {
   label: string;
-  items: readonly { id: string; label: string }[];
+  items: readonly {
+    id: string;
+    label: string;
+    symbol: SFSymbol;
+    disabled?: boolean;
+    secondary?: boolean;
+  }[];
   onSelect: (id: string) => void;
 };
 
@@ -170,6 +177,14 @@ function headerMenuOptions(
   if (!iosAtLeast(26)) {
     return { headerRight: () => <Fallback label={label} items={items} onSelect={onSelect} /> };
   }
+  const [main, secondary] = headerMenuGroups(items);
+  const action = ({ id, label, symbol, disabled }: (typeof items)[number]) => ({
+    type: "action" as const,
+    icon: { type: "sfSymbol" as const, name: symbol },
+    disabled,
+    label,
+    onPress: () => onSelect(id),
+  });
   return {
     unstable_headerRightItems: () => [
       {
@@ -178,11 +193,19 @@ function headerMenuOptions(
         accessibilityLabel: label,
         icon: { type: "sfSymbol", name: symbol },
         menu: {
-          items: items.map(({ id, label }) => ({
-            type: "action",
-            label,
-            onPress: () => onSelect(id),
-          })),
+          items: [
+            ...main.map(action),
+            ...(secondary
+              ? [
+                  {
+                    type: "submenu" as const,
+                    label: "",
+                    inline: true,
+                    items: secondary.map(action),
+                  },
+                ]
+              : []),
+          ],
         },
       },
     ],

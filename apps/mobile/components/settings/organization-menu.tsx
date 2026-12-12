@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { OrganizationList } from "@rakazo/contracts";
 import type { ReactNode } from "react";
@@ -11,6 +10,7 @@ import {
   organizationForAction,
 } from "../../lib/spaces/organizations";
 import { useOrganizationMenuAction } from "../../lib/spaces/use-organization-menu-action";
+import { MenuView } from "../menus/menu-view";
 
 const NEW_ORGANIZATION = "new-organization";
 const ORGANIZATION_SETTINGS = "organization-settings";

@@ -126,36 +126,40 @@ export default function SpendingLimitSettings() {
     value: string,
     choices: Array<{ key: string; label: string }>,
     onChange: (key: string) => void,
-  ) => (
-    <MenuPickerMenu
-      choices={choices}
-      disabled={pending}
-      label={label}
-      onChange={onChange}
-      value={value}
-    >
-      <View>
-        <SettingsRow
-          accessible
-          accessibilityLabel={label}
-          accessibilityRole="button"
-          dimmed={pending}
-          leading={leading}
-          title={label}
-          fixedTrailing
-          trailing={
-            <NativeSymbol
-              android="chevron-expand"
-              color={native.tertiaryLabel}
-              ios="chevron.up.chevron.down"
-              size={13}
-            />
-          }
-          value={choices.find((choice) => choice.key === value)?.label}
-        />
-      </View>
-    </MenuPickerMenu>
-  );
+  ) => {
+    const selected = choices.find((choice) => choice.key === value)?.label;
+    return (
+      <MenuPickerMenu
+        choices={choices}
+        disabled={pending}
+        label={label}
+        onChange={onChange}
+        value={value}
+      >
+        <View>
+          <SettingsRow
+            accessible
+            accessibilityLabel={label}
+            accessibilityRole="button"
+            dimmed={pending}
+            leading={leading}
+            title={label}
+            fixedTrailing
+            trailing={
+              <NativeSymbol
+                android="chevron-expand"
+                color={native.tertiaryLabel}
+                ios="chevron.up.chevron.down"
+                size={13}
+              />
+            }
+            value={selected}
+            accessibilityValue={selected ? { text: selected } : undefined}
+          />
+        </View>
+      </MenuPickerMenu>
+    );
+  };
 
   return (
     <>

@@ -101,6 +101,7 @@ export function organizationActions(list: OrganizationList | undefined): MenuAct
   return list.organizations.map((organization) => ({
     id: `${ORGANIZATION_ACTION_PREFIX}${organization.id}`,
     title: organization.name,
+    image: "building.2",
     state: organization.id === active?.id ? "on" : "off",
   }));
 }

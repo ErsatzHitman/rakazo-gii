@@ -1,5 +1,5 @@
-import { MenuView } from "@expo/ui/community/menu";
 import type { ComponentProps } from "react";
+import { MenuView } from "../menus/menu-view";
 
 /**
  * A long-press menu around one row of a `SettingsGroup`. The group starts the hairline under a

@@ -149,6 +149,8 @@ export default function SpaceMembersScreen() {
   const inviteRow = (
     <SettingsRow
       key="invite"
+      accessibilityLabel={t`Invite`}
+      accessibilityState={{ disabled: pending }}
       title={t`Invite`}
       leading={<RowIcon ios="person.badge.plus" android="person-add-outline" />}
       disabled={pending}
@@ -232,6 +234,7 @@ export default function SpaceMembersScreen() {
                 actions={[
                   ...addable.map((person) => ({
                     id: person.userId,
+                    image: "person" as const,
                     title: accountDisplay(person, person.email).label,
                   })),
                   { id: EMAIL_ACTION, title: t`Invite by email`, image: "envelope" as const },

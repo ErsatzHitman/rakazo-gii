@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { useLingui } from "@lingui/react/macro";
 import type { CloudComputers, ComputerSize, UserDeviceSummary } from "@rakazo/contracts";
 import {
@@ -12,6 +11,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { MenuView } from "../../components/menus/menu-view";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { InkRefreshControl } from "../../components/ui/ink-refresh-control";
 import { RowIcon } from "../../components/ui/row-accessories";
@@ -111,6 +111,10 @@ export default function ComputersSettings() {
       <SettingsRow
         key={computer.id}
         title={computerName(computer)}
+        accessibilityLabel={cloud?.canManage ? computerName(computer) : undefined}
+        accessibilityRole={cloud?.canManage ? "button" : undefined}
+        accessibilityState={{ disabled: resize.pending }}
+        accessibilityValue={{ text: computerSizeLabel(size) }}
         value={computerSizeLabel(size)}
         leading={<RowIcon ios="cloud" android="cloud-outline" />}
         detail={resized === computer.id ? t`Applies on its next start.` : undefined}
@@ -124,6 +128,7 @@ export default function ComputersSettings() {
         key={computer.id}
         actions={cloud.available.map((option) => ({
           id: option,
+          image: "desktopcomputer",
           title: computerSizeLabel(option),
           state: option === size ? ("on" as const) : ("off" as const),
           attributes: { disabled: resize.pending },

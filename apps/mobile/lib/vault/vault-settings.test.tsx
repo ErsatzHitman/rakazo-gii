@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { MenuAction } from "@expo/ui/community/menu";
 import { i18n } from "@lingui/core";
 import { VAULT_ITEM_LIMIT } from "@rakazo/contracts";
 import type { Deferred } from "@rakazo/core/test-async";
@@ -139,11 +140,7 @@ vi.mock("@expo/ui/community/menu", () => ({
     title,
     children,
   }: {
-    actions: {
-      id: string;
-      title: string;
-      attributes?: { destructive?: boolean; disabled?: boolean };
-    }[];
+    actions: MenuAction[];
     onPressAction: (event: { nativeEvent: { event: string } }) => void;
     title: string;
     children: ReactNode;
@@ -152,19 +149,21 @@ vi.mock("@expo/ui/community/menu", () => ({
       "div",
       { "aria-label": title },
       children,
-      actions.map((action) =>
-        createElement(
-          "button",
-          {
-            key: action.id,
-            type: "button",
-            "data-destructive": action.attributes?.destructive === true,
-            disabled: action.attributes?.disabled === true,
-            onClick: () => onPressAction({ nativeEvent: { event: action.id } }),
-          },
-          action.title,
+      actions
+        .flatMap((action) => action.subactions ?? [action])
+        .map((action) =>
+          createElement(
+            "button",
+            {
+              key: action.id,
+              type: "button",
+              "data-destructive": action.attributes?.destructive === true,
+              disabled: action.attributes?.disabled === true,
+              onClick: () => onPressAction({ nativeEvent: { event: action.id ?? action.title } }),
+            },
+            action.title,
+          ),
         ),
-      ),
     ),
 }));
 // Above a list read before, a failure reads as the error state does on a first read.

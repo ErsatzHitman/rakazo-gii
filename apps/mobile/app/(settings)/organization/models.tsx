@@ -1,4 +1,3 @@
-import { MenuView } from "@expo/ui/community/menu";
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { OrganizationModelConnectInput } from "@rakazo/contracts";
@@ -13,6 +12,7 @@ import { useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text } from "react-native";
+import { MenuView } from "../../../components/menus/menu-view";
 import { AddRowMark, ModelTile } from "../../../components/models/model-row-marks";
 import {
   SettingsGroup,
@@ -139,7 +139,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
     { key: "apiKey" as const, label: t`API key` },
   ];
   const providerLabel = (id: string) => providers.find((entry) => entry.id === id)?.name;
-  const providerName = providerLabel(provider);
+  const providerName = providerLabel(provider) ?? t`Choose a provider`;
   const loadFailure =
     (query.error && !query.isFetching) || (catalog.error && !catalog.isFetching)
       ? (query.error ?? catalog.error)
@@ -221,7 +221,10 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
           >
             <SettingsRow
               title={t`Provider`}
-              value={providerName ?? t`Choose a provider`}
+              value={providerName}
+              accessible
+              accessibilityLabel={t`Provider`}
+              accessibilityValue={{ text: providerName }}
               leading={provider ? <ModelTile mark={modelMark({ provider })} /> : undefined}
               chevron="down"
               accessibilityRole="button"

@@ -258,8 +258,8 @@ describe("organizationSwitchActions", () => {
     expect(
       organizationSwitchActions({ activeOrganizationId: home.id, organizations: [work, home] }),
     ).toEqual([
-      { id: "organization:org-work", title: "Work", state: "off" },
-      { id: "organization:org-home", title: "Home", state: "on" },
+      { id: "organization:org-work", title: "Work", image: "building.2", state: "off" },
+      { id: "organization:org-home", title: "Home", image: "building.2", state: "on" },
     ]);
   });
 });

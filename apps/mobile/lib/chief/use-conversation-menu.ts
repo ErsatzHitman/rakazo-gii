@@ -74,6 +74,7 @@ export function useConversationMenu({
             subactions: spaces.map((space) => ({
               id: `${SPACE_PREFIX}${space.id}`,
               title: space.name,
+              image: "square.stack" as const,
               state: space.id === selected ? ("on" as const) : ("off" as const),
             })),
           },
