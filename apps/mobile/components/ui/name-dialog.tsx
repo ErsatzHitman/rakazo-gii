@@ -15,9 +15,12 @@ import {
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { dimOnPress } from "../../lib/appearance/press";
 import { fieldFocusRing, shape } from "../../lib/appearance/shape";
+import { useSheetPadding } from "../../lib/layout/side-insets";
 import { isNameDialogAvailable } from "../../lib/native/name-dialog-available";
 import { useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import { PressableScale } from "./pressable-scale";
+
+const DIALOG_MARGIN = 24;
 
 const ComposeNameDialog = lazy(() => import("./name-dialog-compose"));
 
@@ -88,11 +91,20 @@ export function TextFieldDialog({
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
   const appearance = useResolvedAppearance();
+  const sides = useSheetPadding();
   const [focused, setFocused] = useState(false);
   const disabled = saving || !value.trim();
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={styles.overlay}>
+      <KeyboardAvoidingView
+        style={[
+          styles.overlay,
+          {
+            paddingLeft: DIALOG_MARGIN + sides.paddingLeft,
+            paddingRight: DIALOG_MARGIN + sides.paddingRight,
+          },
+        ]}
+      >
         <Pressable
           accessible={false}
           importantForAccessibility="no"
@@ -186,7 +198,7 @@ function createStyles() {
       flex: 1,
       justifyContent: "center",
       alignItems: "center",
-      padding: 24,
+      padding: DIALOG_MARGIN,
       backgroundColor: tokens.overlay,
     },
     dialog: {

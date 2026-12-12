@@ -56,6 +56,7 @@ import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import type { MobileMe, MobileModel, MobileModelCredential } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { useSubscriptionSignIn } from "../../lib/auth/use-subscription-sign-in";
+import { useSideInsets } from "../../lib/layout/side-insets";
 import {
   MODEL_CONNECT_TIMEOUT_MS,
   modelConnectionRequest,
@@ -76,6 +77,7 @@ type FeedbackAnchor = "model" | "connection";
 export default function ModelConnection() {
   const styles = useThemedStyles(createModelsStyles);
   const router = useRouter();
+  const sideInsets = useSideInsets();
   const { requestId = "" } = useLocalSearchParams<{ requestId?: string }>();
   const [request] = useState(() => modelConnectionRequest(requestId));
   const makeDefault = request?.makeDefault ?? false;
@@ -851,6 +853,7 @@ export default function ModelConnection() {
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
+        style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"

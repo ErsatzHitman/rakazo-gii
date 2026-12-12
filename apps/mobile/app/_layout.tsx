@@ -16,13 +16,11 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { Platform, ScrollView, View } from "react-native";
+import { Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardAvoidingView, KeyboardProvider } from "react-native-keyboard-controller";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { CallCard } from "../components/calls/CallCard";
+import { CallDock } from "../components/calls/call-dock";
 import { IncomingCall } from "../components/calls/IncomingCall";
-import { VoicePlayerBar } from "../components/calls/voice-player-bar";
 import { ComputerUpdateProgress } from "../components/computers/computer-update-progress";
 import { ChatChartView } from "../components/messages/chat-chart";
 import { CodeCopyButton } from "../components/messages/code-copy-button";
@@ -66,6 +64,7 @@ import { loadComposerEnterToSendPreference } from "../lib/composer/composer-ente
 import { loadComposerModelPickerPreference } from "../lib/composer/composer-model-picker-preference";
 import { bootstrapI18n, refreshDeviceDateFormat } from "../lib/i18n/i18n";
 import { clearLastBot } from "../lib/inbox/last-bot";
+import { PaneLayoutContext, systemSizedPresentation } from "../lib/layout/pane-layout";
 import { loadLinkFavicon } from "../lib/messages/link-favicons";
 import { OpenPageContext } from "../lib/messages/message-mentions";
 import { loadHapticsPreference } from "../lib/native/haptics";
@@ -180,7 +179,6 @@ export const unstable_settings = { anchor: "index" };
 function LayoutContent() {
   const call = useCallActive();
   const { t } = useLingui();
-  const insets = useSafeAreaInsets();
   const [ready, setReady] = useState(false);
   useNavigatorMounted(ready);
   useNotificationResponses(ready);
@@ -337,7 +335,13 @@ function LayoutContent() {
                             <CallKeyboardContext.Provider
                               value={Platform.OS === "ios" ? false : call}
                             >
-                              {children}
+                              {systemSizedPresentation(Platform.OS, options.presentation) ? (
+                                <PaneLayoutContext.Provider value={null}>
+                                  {children}
+                                </PaneLayoutContext.Provider>
+                              ) : (
+                                children
+                              )}
                             </CallKeyboardContext.Provider>
                           ) : (
                             children
@@ -508,29 +512,14 @@ function LayoutContent() {
                         }}
                       />
                     </Stack>
-                    <ScrollView
-                      keyboardShouldPersistTaps="handled"
-                      // The dock sits outside the screens, over the bare window: paint it as a page.
-                      style={{
-                        flexGrow: 0,
-                        flexShrink: 1,
-                        maxHeight: "50%",
-                        backgroundColor: String(native.page),
-                      }}
-                    >
-                      <CallCard />
-                      {/* On a call, the call card holds Stop for the reply being said. */}
-                      {call ? null : (
-                        <VoicePlayerBar style={{ marginTop: 8, marginBottom: insets.bottom + 8 }} />
-                      )}
-                    </ScrollView>
+                    <CallDock call={call} />
                   </KeyboardAvoidingView>
+                  <ComputerUpdateProgress />
+                  <IncomingCall />
                 </DrawerHost>
               </CallKeyboardContext.Provider>
-              <ComputerUpdateProgress />
               <MessageMenuHost />
               <MessageActionSheetHost />
-              <IncomingCall />
             </ThemeProvider>
           </ChatContentProviders>
         ) : (

@@ -13,7 +13,6 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
@@ -28,6 +27,7 @@ import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useUiLocale } from "../lib/i18n/i18n";
 import { readableGutters } from "../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../lib/layout/content-bottom-inset";
+import { usePaneWidth } from "../lib/layout/pane-layout";
 import { native, useThemedStyles } from "../lib/native/native";
 import { HighlightedText } from "../lib/search/search-highlight";
 import type { SearchSheetRow } from "../lib/search/search-sheet";
@@ -53,7 +53,7 @@ export default function SearchSheet() {
   const insets = useSafeAreaInsets();
   const contentBottomInset = useContentBottomInset();
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
-  const gutters = readableGutters(useWindowDimensions().width, insets);
+  const gutters = readableGutters(usePaneWidth(), insets);
   const field = useRef<TextInputInstance>(null);
   const opening = useRef(false);
   const attempt = useRef(0);

@@ -54,3 +54,29 @@ export function drawerDestinations({
     { id: "integrations", href: "/integrations" },
   ];
 }
+
+const destinationRoutes: Record<Exclude<DrawerDestinationId, "chat">, readonly string[]> = {
+  specialists: ["/specialists", "/specialist"],
+  board: ["/board", "/new-ticket"],
+  meetings: ["/meetings", "/meeting-calendar", "/meeting-transcript"],
+  routines: ["/routines", "/routine", "/routine-runs"],
+  pages: ["/pages", "/page-review", "/shared-pages", "/page-share"],
+  artifacts: ["/artifacts", "/artifact"],
+  integrations: ["/integrations", "/mcp-server", "/skills", "/skill", "/plugin", "/tool-source"],
+};
+
+/** iOS presents these as sheets over the screen, so no row is selected for them. */
+const sheetsOnIos: readonly DrawerDestinationId[] = ["specialists", "integrations"];
+
+/** The place a route belongs to, or null when no row stands for it. */
+export function destinationForPathname(pathname: string, os: string): DrawerDestinationId | null {
+  if (pathname === "/") return "chat";
+  for (const [id, routes] of Object.entries(destinationRoutes) as [
+    keyof typeof destinationRoutes,
+    readonly string[],
+  ][]) {
+    if (!routes.includes(pathname)) continue;
+    return os === "ios" && sheetsOnIos.includes(id) ? null : id;
+  }
+  return null;
+}

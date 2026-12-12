@@ -1,5 +1,8 @@
 {
-  "platforms": ["apple"],
+  "platforms": ["android", "apple"],
+  "android": {
+    "modules": ["com.rakazo.foldregions.RakazoFoldRegionsModule"]
+  },
   "apple": {
     "modules": ["RakazoFoldRegionsModule"]
   }

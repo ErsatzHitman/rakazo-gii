@@ -4,12 +4,19 @@ export const READABLE_COLUMN_WIDTH = 720;
 /** Widest a standalone form, such as sign-in or plans, grows on a tablet. */
 export const FORM_COLUMN_WIDTH = 480;
 
+/** Widest a sheet or dialog grows, matching Material's bottom sheet. */
+export const SHEET_COLUMN_WIDTH = 640;
+
 /**
  * Side space that centres a readable column in a wide window. Zero on a phone, unless a
  * display cutout or system bar needs more than the column leaves.
  */
-export function readableGutter(windowWidth: number, edgeInset = 0): number {
-  return Math.max(0, edgeInset, (windowWidth - READABLE_COLUMN_WIDTH) / 2);
+export function readableGutter(
+  windowWidth: number,
+  edgeInset = 0,
+  columnWidth = READABLE_COLUMN_WIDTH,
+): number {
+  return Math.max(0, edgeInset, (windowWidth - columnWidth) / 2);
 }
 
 /** Centre in the usable area while preserving each physical safe edge independently. */

@@ -13,6 +13,7 @@ import {
 } from "../../components/settings/settings-group";
 import { MenuPicker } from "../../components/ui/menu-picker";
 import { errorText } from "../api/user-error";
+import { useSideInsets } from "../layout/side-insets";
 import { useMobileTokens } from "../native/native";
 import { targetRpcQuery, useSave } from "../query/query";
 import { useScreenQuery } from "../query/screen-query";
@@ -38,6 +39,7 @@ export function PageReviewComments({
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const sideInsets = useSideInsets();
   const [cursor, setCursor] = useState<string>();
   const [section, setSection] = useState("");
   const [sectionName, setSectionName] = useState("");
@@ -96,7 +98,11 @@ export function PageReviewComments({
   const anchor = choices.length ? selected?.anchor : { section: sectionName };
   const canPost = !save.pending && Boolean(anchor?.section.trim() && body.trim());
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      style={sideInsets}
+      contentContainerStyle={styles.content}
+    >
       {current ? (
         <SettingsGroup>
           {sections.length ? (

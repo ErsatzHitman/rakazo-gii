@@ -1,18 +1,11 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { PressableProps } from "react-native";
-import {
-  ActivityIndicator,
-  Image,
-  Pressable,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { ImageArtifactPreviewTarget } from "../../lib/artifacts/artifact-gallery";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
+import { usePaneWidth } from "../../lib/layout/pane-layout";
 import { NativeSymbol } from "../native/native-symbol";
 import { useImagePreview } from "./use-image-preview";
 
@@ -46,10 +39,10 @@ export function ImageAttachmentDeck({
 }) {
   const { t } = useLingui();
   const tokens = mobileTokens();
-  const { width: windowWidth } = useWindowDimensions();
+  const paneWidth = usePaneWidth();
   const shown = images.slice(0, MAX_CARDS);
   const stackPadding = PEEK * (shown.length - 1) + 24;
-  const width = Math.max(1, Math.min(Math.round(windowWidth * 0.5), 240, maxWidth - stackPadding));
+  const width = Math.max(1, Math.min(Math.round(paneWidth * 0.5), 240, maxWidth - stackPadding));
   const height = Math.round(width * 1.5);
 
   return (

@@ -16,6 +16,7 @@ import {
 import { RowIcon } from "../components/ui/row-accessories";
 import { SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
@@ -32,6 +33,11 @@ export default function PageShareScreen() {
   const { pageId } = useLocalSearchParams<{ pageId: string }>();
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const sideInsets = useSideInsets();
+  const centerPadding = {
+    paddingLeft: 24 + sideInsets.paddingLeft,
+    paddingRight: 24 + sideInsets.paddingRight,
+  };
   const pageRead = rpcQuery("pages/get", { pageId, link: true });
   const page = useScreenQuery(pageRead);
   const grantsRead = rpcQuery("pageReviews/grants", { pageId });
@@ -62,14 +68,18 @@ export default function PageShareScreen() {
   });
   if (page.isPending) {
     return (
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={sideInsets}
+        contentContainerStyle={styles.content}
+      >
         <SkeletonList rows={4} leading />
       </ScrollView>
     );
   }
   if (!page.data || (page.isError && pageLoadProblem(page.error) === "gone")) {
     return (
-      <View style={styles.center}>
+      <View style={[styles.center, centerPadding]}>
         <PageLoadFailure
           error={page.error}
           fallback={t`Could not load this page.`}
@@ -113,7 +123,11 @@ export default function PageShareScreen() {
     },
   ] as const;
   return (
-    <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.content}>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      style={sideInsets}
+      contentContainerStyle={styles.content}
+    >
       <SettingsGroup label={t`Who can view`}>
         {options.map(({ value, title, ios, android, detail }) => (
           <SettingsRow

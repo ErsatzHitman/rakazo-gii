@@ -3,9 +3,10 @@ import type { MessageBlock } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useState } from "react";
 import type { ViewProps } from "react-native";
-import { Alert, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Alert, StyleSheet, Text, View } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { shape } from "../../lib/appearance/shape";
+import { usePaneWidth } from "../../lib/layout/pane-layout";
 import {
   choiceCardOptions,
   DISMISSED_CHOICE_ANSWER_ID,
@@ -42,7 +43,7 @@ export function ChoiceCard({
   const { t } = useLingui();
   const readOnly = useThreadReadOnly();
   const tokens = useMobileTokens();
-  const { width: windowWidth } = useWindowDimensions();
+  const paneWidth = usePaneWidth();
   // Shows the outcome before the thread stream delivers the updated block.
   const [localAnswerId, setLocalAnswerId] = useState<string>();
   const answerId = block.answerId ?? localAnswerId;
@@ -67,10 +68,7 @@ export function ChoiceCard({
   }
 
   return (
-    <View
-      testID="choice-card"
-      style={[cardSurface(tokens), { width: threadCardWidth(windowWidth) }]}
-    >
+    <View testID="choice-card" style={[cardSurface(tokens), { width: threadCardWidth(paneWidth) }]}>
       <View style={styles.header}>
         <View style={styles.heading}>
           <Text

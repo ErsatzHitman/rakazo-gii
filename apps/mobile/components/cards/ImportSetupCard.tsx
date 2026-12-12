@@ -12,9 +12,10 @@ import type { Href } from "expo-router";
 import { useRouter } from "expo-router";
 import { useEffect, useRef } from "react";
 import type { ViewProps } from "react-native";
-import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import type { ImportSetupBlock } from "../../lib/cards/import-setup";
 import { importSetupDetail } from "../../lib/cards/import-setup";
+import { usePaneWidth } from "../../lib/layout/pane-layout";
 import { threadCardWidth } from "../../lib/messages/message-presentation";
 import { useMobileTokens } from "../../lib/native/native";
 import { rpcQuery } from "../../lib/query/query";
@@ -65,7 +66,7 @@ export function ImportSetupCard({
   const router = useRouter();
   const readOnly = useThreadReadOnly();
   const tokens = useMobileTokens();
-  const { width: windowWidth } = useWindowDimensions();
+  const paneWidth = usePaneWidth();
   const retired = isRetiredImportSetup(block);
   // Read again on return from a routine or model screen, and when the thread brings a new block.
   const query = useScreenQuery(
@@ -82,7 +83,7 @@ export function ImportSetupCard({
   }, [block, retired, refetch]);
 
   if (retired) return null;
-  const cardStyle = [cardSurface(tokens), { width: threadCardWidth(windowWidth) }];
+  const cardStyle = [cardSurface(tokens), { width: threadCardWidth(paneWidth) }];
 
   if (isImportSetupComplete(block, state)) {
     return (

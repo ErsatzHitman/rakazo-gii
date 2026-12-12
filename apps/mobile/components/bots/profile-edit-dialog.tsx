@@ -6,9 +6,13 @@ import { Alert, Modal, Platform, Pressable, Text, TextInput, View } from "react-
 import { dimOnPress } from "../../lib/appearance/press";
 import { shape } from "../../lib/appearance/shape";
 import { lengthLimitMessage, promptText } from "../../lib/dialogs/text-prompt";
+import { useSheetPadding } from "../../lib/layout/side-insets";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+
+const DIALOG_MARGIN = 24;
+
 /**
  * Edits one line of text: the system prompt on iOS (Alert.prompt is iOS-only), a small dialog
  * elsewhere. `ask` opens it on a value; Save hands back the trimmed text.
@@ -22,6 +26,7 @@ export function useTextEditDialog(
 } {
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const sides = useSheetPadding();
   const [asked, setAsked] = useState<{
     draft: string;
     onCommit: (next: string) => void;
@@ -54,13 +59,23 @@ export function useTextEditDialog(
           style={{
             flex: 1,
             justifyContent: "center",
-            padding: 24,
+            alignItems: "center",
+            padding: DIALOG_MARGIN,
+            paddingLeft: DIALOG_MARGIN + sides.paddingLeft,
+            paddingRight: DIALOG_MARGIN + sides.paddingRight,
             backgroundColor: tokens.overlay,
           }}
         >
           <View
             accessibilityViewIsModal
-            style={{ ...shape.dialog, padding: 24, gap: 20, backgroundColor: tokens.dialog }}
+            style={{
+              ...shape.dialog,
+              width: "100%",
+              maxWidth: 420,
+              padding: 24,
+              gap: 20,
+              backgroundColor: tokens.dialog,
+            }}
           >
             <Text
               accessibilityRole="header"

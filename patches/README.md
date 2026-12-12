@@ -64,6 +64,16 @@ Native stack sheets request horizontal bars on iOS 27.1 so UIKit positions
 them clear of the camera and status bar on the iPhone Duo outer display.
 Drop when the native stack supports setting the sheet's vertical bar behavior.
 
+On Android, a window resize (fold or unfold) can leave a screen's shadow state
+with a stale frame: the commit hook zeroes it, and an older revision can come
+back. A full-window screen gets a new native frame and republishes it, but a
+screen beside the foldable sidebar can keep its native frame, so its content
+stayed laid out at the old window width and pushed the composer off the edge.
+The patch republishes the native frame whenever the state that reaches the view
+differs from it. Drop once upstream keeps the state in step itself: fold, unfold
+and half-open with the sidebar showing and check the composer stays inside the
+pane.
+
 ## `@expo__ui@58.0.29.patch`
 
 SwiftUI bottom sheets request the same horizontal bars on the iPhone Duo

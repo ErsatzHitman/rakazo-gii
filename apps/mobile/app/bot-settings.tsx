@@ -56,7 +56,7 @@ import { botReadsIn, useBotSetting, useNotifyOnFinish } from "../lib/bots/bot-se
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { COMPUTER_LIFECYCLE_TIMEOUT_MS } from "../lib/computers/computer";
 import { useDateLocale } from "../lib/i18n/i18n";
-import { useSideInsets } from "../lib/layout/side-insets";
+import { useSheetPadding, useSideInsets } from "../lib/layout/side-insets";
 import { native, useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { formRead, rpcQuery, useSave } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
@@ -72,6 +72,7 @@ export default function BotSettingsScreen() {
 function BotSettings() {
   const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const sideInsets = useSideInsets();
+  const sheetSides = useSheetPadding();
   const tokens = useMobileTokens();
   const appearance = useResolvedAppearance();
   const { t } = useLingui();
@@ -724,7 +725,16 @@ function BotSettings() {
           presentationStyle="pageSheet"
           onRequestClose={() => setAvatarOpen(false)}
         >
-          <View style={[styles.sheet, { backgroundColor: tokens.dialog }]}>
+          <View
+            style={[
+              styles.sheet,
+              {
+                backgroundColor: tokens.dialog,
+                paddingLeft: sheetSides.paddingLeft,
+                paddingRight: sheetSides.paddingRight,
+              },
+            ]}
+          >
             <SheetBar
               title={t`Edit avatar`}
               trailing={<SheetBarConfirm label={t`Done`} onPress={() => setAvatarOpen(false)} />}

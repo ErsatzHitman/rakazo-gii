@@ -33,6 +33,7 @@ import { MenuPicker } from "../../components/ui/menu-picker";
 import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import type { MobileModel, MobileModelCredential } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
+import { useSideInsets } from "../../lib/layout/side-insets";
 import { useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formRead, queryClient, targetRpcQuery, useSave } from "../../lib/query/query";
@@ -100,6 +101,7 @@ function ModelSettingsForm(route: ModelRoute) {
   const { credentialId, modelId, spaceId } = route;
   const styles = useThemedStyles(createModelsStyles);
   const router = useRouter();
+  const sideInsets = useSideInsets();
   const { t } = useLingui();
   const target = useMemo(() => settingsTarget(spaceId), [spaceId]);
   // Every read answers with its own object, so an edit can tell which read it was made on.
@@ -229,6 +231,7 @@ function ModelSettingsForm(route: ModelRoute) {
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
+        style={sideInsets}
         contentContainerStyle={[styles.content, page.content]}
         contentInsetAdjustmentBehavior="automatic"
         keyboardDismissMode="on-drag"

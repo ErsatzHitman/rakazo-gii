@@ -2,14 +2,11 @@ import type { BottomSheetProps } from "@expo/ui/community/bottom-sheet";
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Keyboard, Platform, ScrollView, useWindowDimensions, View } from "react-native";
+import { SHEET_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
 import { isComposeViewAvailable } from "../../lib/native/compose-available";
 import { useMobileTokens } from "../../lib/native/native";
 
 const sheetViews = ["HostView", "ModalBottomSheetView", "RNHostView", "SlotView"];
-// Material's BottomSheetDefaults.SheetMaxWidth. The adapter lays content out at the window width,
-// so on tablets and unfolded foldables it overflows the narrower centered sheet and gets clipped.
-const sheetMaxWidth = 640;
-
 // Loading constructs native adapters, so even preloading must follow the view checks.
 let loadedSheet: ComponentType<BottomSheetProps> | null | undefined;
 const sheetLoad =
@@ -81,7 +78,9 @@ export function NativeSheet({
         onClose();
       }}
     >
-      <View style={{ width: Math.min(width, sheetMaxWidth), alignSelf: "center" }}>
+      {/* The adapter lays content out at the window width, so a wide window needs this cap or
+          the content overflows the centred sheet and is clipped. */}
+      <View style={{ width: Math.min(width, SHEET_COLUMN_WIDTH), alignSelf: "center" }}>
         {/* The community adapter only supports hiding its stock handle. */}
         <View
           accessible={false}

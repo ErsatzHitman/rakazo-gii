@@ -5,6 +5,7 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ADD_SERVER } from "../../lib/api/server-menu";
+import { PaneLayoutContext } from "../../lib/layout/pane-layout";
 import { drawerHome, drawerOpen } from "../../lib/navigation/drawer";
 import { HomeNavigation } from "./home-navigation";
 
@@ -83,4 +84,21 @@ it("withdraws the menu and its header button when the session ends", () => {
 
   expect(drawerHome()).toBeNull();
   expect(mocks.options.unstable_headerLeftItems).toBeUndefined();
+});
+
+it("shows the menu opener only while the menu is not a sidebar", () => {
+  const pane = (persistent: boolean) => (
+    <PaneLayoutContext.Provider
+      value={{ width: 700, start: 300, persistent, sheet: { left: 0, right: 0 } }}
+    >
+      <HomeNavigation signedIn chief={null} />
+    </PaneLayoutContext.Provider>
+  );
+
+  act(() => root.render(pane(true)));
+  expect(mocks.options.headerLeft).toBeUndefined();
+  expect(mocks.options.unstable_headerLeftItems).toBeUndefined();
+
+  act(() => root.render(pane(false)));
+  expect(mocks.options.unstable_headerLeftItems?.({ tintColor: undefined })).toHaveLength(1);
 });

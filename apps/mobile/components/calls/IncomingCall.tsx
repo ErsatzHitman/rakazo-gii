@@ -10,15 +10,19 @@ import {
   subscribeIncomingCalls,
   usesNativeIncomingCallRingtone,
 } from "../../lib/calls/incoming-calls";
+import { useSheetPadding } from "../../lib/layout/side-insets";
 import { useMobileTokens } from "../../lib/native/native";
 import { activateVoiceAudio } from "../../lib/voice/voice";
 import { BotAvatar } from "../bots/bot-avatar";
 import { NativeActionButton } from "../native/native-action-button";
 
+const SCREEN_PADDING = 32;
+
 export function IncomingCall() {
   const incoming = useSyncExternalStore(subscribeIncomingCalls, getIncomingCall, getIncomingCall);
   const active = useCallSession();
   const tokens = useMobileTokens();
+  const sides = useSheetPadding();
   const { t } = useLingui();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -74,7 +78,14 @@ export function IncomingCall() {
       onRequestClose={() => {}}
     >
       <View
-        style={[styles.screen, { backgroundColor: tokens.background }]}
+        style={[
+          styles.screen,
+          {
+            backgroundColor: tokens.background,
+            paddingLeft: SCREEN_PADDING + sides.paddingLeft,
+            paddingRight: SCREEN_PADDING + sides.paddingRight,
+          },
+        ]}
         accessibilityViewIsModal
       >
         <BotAvatar
@@ -109,6 +120,12 @@ export function IncomingCall() {
   );
 }
 const styles = StyleSheet.create({
-  screen: { flex: 1, alignItems: "center", justifyContent: "center", gap: 32, padding: 32 },
+  screen: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 32,
+    padding: SCREEN_PADDING,
+  },
   name: { fontSize: 28, fontWeight: "600" },
 });
