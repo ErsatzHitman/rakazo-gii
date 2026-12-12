@@ -11,7 +11,8 @@ import {
   RemoteImagesContext,
 } from "@rakazo/chat-ui/native";
 import { analyticsScreen } from "@rakazo/core";
-import { DarkTheme, Stack, ThemeProvider, usePathname, useRouter } from "expo-router";
+import { useFonts } from "expo-font";
+import { DarkTheme, Stack, ThemeProvider, useIsFocused, usePathname, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
@@ -19,6 +20,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { Platform, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardAvoidingView, KeyboardProvider } from "react-native-keyboard-controller";
+import { useReducedMotion } from "react-native-reanimated";
 import { CallDock } from "../components/calls/call-dock";
 import { IncomingCall } from "../components/calls/IncomingCall";
 import { ComputerUpdateProgress } from "../components/computers/computer-update-progress";
@@ -53,6 +55,7 @@ import {
   subscribeSessionGeneration,
 } from "../lib/api/session";
 import { loadAppearancePreference, mobileTokens } from "../lib/appearance/appearance";
+import { fonts } from "../lib/appearance/fonts";
 import { shape } from "../lib/appearance/shape";
 import { capTextScaling } from "../lib/appearance/text-scale";
 import { replaceWithSignIn } from "../lib/auth/auth-routing";
@@ -69,6 +72,7 @@ import { loadLinkFavicon } from "../lib/messages/link-favicons";
 import { OpenPageContext } from "../lib/messages/message-mentions";
 import { loadHapticsPreference } from "../lib/native/haptics";
 import { native, useMobileTokens, useResolvedAppearance } from "../lib/native/native";
+import { ActionProgressContext } from "../lib/native/native-controls";
 import { useNavigatorMounted } from "../lib/navigation/navigator-mounted";
 import { clearAppBadge } from "../lib/notifications/app-badge";
 import {
@@ -91,6 +95,7 @@ import {
   subscribeRemoteImages,
 } from "../lib/preferences/remote-images-preference";
 import { loadResponseStreamingPreference } from "../lib/preferences/response-streaming";
+import { loadToolActivityPreference } from "../lib/preferences/tool-activity";
 import { clearQueries, queryClient, resetRpcQueries } from "../lib/query/query";
 import { clearSavedReads, keepSavedReads } from "../lib/query/saved-reads";
 import {
@@ -133,6 +138,9 @@ function ChatContentProviders({
 }) {
   const { t } = useLingui();
   const endpoint = useSyncExternalStore(subscribeApiBase, currentApiBase, currentApiBase);
+  const reducedMotion = useReducedMotion();
+  const working = t`Working`;
+  const progress = useMemo(() => ({ reducedMotion, working }), [reducedMotion, working]);
   const linkFavicons = useMemo<LinkFavicons>(
     () => ({ endpoint, load: (origin) => loadLinkFavicon(origin, endpoint), globe: <LinkGlobe /> }),
     [endpoint],
@@ -164,7 +172,11 @@ function ChatContentProviders({
           <MermaidDiagramContext.Provider value={MermaidDiagram}>
             <ChatChartContext.Provider value={ChatChartView}>
               <CodeCopyButtonContext.Provider value={CodeCopyButton}>
-                <OpenPageContext.Provider value={openPage}>{children}</OpenPageContext.Provider>
+                <OpenPageContext.Provider value={openPage}>
+                  <ActionProgressContext.Provider value={progress}>
+                    {children}
+                  </ActionProgressContext.Provider>
+                </OpenPageContext.Provider>
               </CodeCopyButtonContext.Provider>
             </ChatChartContext.Provider>
           </MermaidDiagramContext.Provider>
@@ -176,10 +188,40 @@ function ChatContentProviders({
 
 export const unstable_settings = { anchor: "index" };
 
+/** Use the route context published by Expo Router, including when the screen is covered. */
+function ScreenAvatars({ children }: { children: ReactNode }) {
+  const focused = useIsFocused();
+  return <AvatarScreenFocus value={focused}>{children}</AvatarScreenFocus>;
+}
+
 function LayoutContent() {
   const call = useCallActive();
   const { t } = useLingui();
-  const [ready, setReady] = useState(false);
+  const [booted, setBooted] = useState(false);
+  const [loaded, fontError] = useFonts([
+    {
+      fontFamily: fonts.body,
+      fontDefinitions: [
+        { path: require("@rakazo/ui-tokens/fonts/HankenGrotesk-400.ttf"), weight: 400 },
+        { path: require("@rakazo/ui-tokens/fonts/HankenGrotesk-500.ttf"), weight: 500 },
+        { path: require("@rakazo/ui-tokens/fonts/HankenGrotesk-600.ttf"), weight: 600 },
+      ],
+    },
+    {
+      fontFamily: fonts.title,
+      fontDefinitions: [
+        { path: require("@rakazo/ui-tokens/fonts/Newsreader-600.ttf"), weight: 600 },
+      ],
+    },
+    {
+      fontFamily: fonts.mono,
+      fontDefinitions: [
+        { path: require("@rakazo/ui-tokens/fonts/JetBrainsMono-400.ttf"), weight: 400 },
+      ],
+    },
+  ]);
+  // If a bundled face fails to register, let native text fall back and still dismiss the splash.
+  const ready = booted && (loaded || fontError !== null);
   useNavigatorMounted(ready);
   useNotificationResponses(ready);
   useEffect(() => {
@@ -302,6 +344,7 @@ function LayoutContent() {
         trackMobileStartup("images", loadRemoteImagesPreference()),
         trackMobileStartup("enterToSend", loadComposerEnterToSendPreference()),
         trackMobileStartup("modelPicker", loadComposerModelPickerPreference()),
+        trackMobileStartup("toolActivity", loadToolActivityPreference()),
       ]).catch(() => undefined),
       trackMobileStartup("language", bootstrapI18n()).catch(() => undefined),
     ])
@@ -315,7 +358,7 @@ function LayoutContent() {
           )
           .catch(() => undefined);
       })
-      .finally(() => setReady(true));
+      .finally(() => setBooted(true));
   }, []);
 
   return (
@@ -329,8 +372,8 @@ function LayoutContent() {
                 <DrawerHost active={pathname === "/"}>
                   <KeyboardAvoidingView enabled={call} behavior="padding" style={{ flex: 1 }}>
                     <Stack
-                      screenLayout={({ navigation, options, children }) => (
-                        <AvatarScreenFocus navigation={navigation}>
+                      screenLayout={({ options, children }) => (
+                        <ScreenAvatars>
                           {options.presentation && options.presentation !== "card" ? (
                             <CallKeyboardContext.Provider
                               value={Platform.OS === "ios" ? false : call}
@@ -346,7 +389,7 @@ function LayoutContent() {
                           ) : (
                             children
                           )}
-                        </AvatarScreenFocus>
+                        </ScreenAvatars>
                       )}
                       screenOptions={{
                         headerStyle: { backgroundColor: navigationTheme.colors.background },

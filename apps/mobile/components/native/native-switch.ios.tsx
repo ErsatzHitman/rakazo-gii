@@ -7,6 +7,7 @@ import {
   tint,
   toggleStyle,
 } from "@expo/ui/swift-ui/modifiers";
+import { tokensForAppearance } from "@rakazo/ui-tokens";
 import { useResolvedAppearance } from "../../lib/native/native";
 import type { NativeSwitchProps } from "../../lib/native/native-controls";
 
@@ -32,8 +33,7 @@ export function NativeSwitch({
           accessibilityLabelModifier(accessibilityLabel),
           ...(hint ? [accessibilityHint(hint)] : []),
           disable(Boolean(disabled)),
-          // SwiftUI defaults to systemGreen (adapts to dark mode and Increase Contrast), so no default tint is set.
-          ...(tintColor ? [tint(tintColor)] : []),
+          tint(tintColor ?? tokensForAppearance(scheme).primary),
         ]}
       />
     </Host>

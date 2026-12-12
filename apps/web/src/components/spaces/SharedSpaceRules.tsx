@@ -1,6 +1,6 @@
 import { Trans } from "@lingui/react/macro";
 import { cn } from "@rakazo/ui-web";
-import { KeyRound, Lock, Users } from "lucide-react";
+import { KeyRound, Lock, Users } from "@rakazo/ui-web/icons";
 
 /** What joining a shared space means, shown once: on the invite, when someone agrees to it. */
 export function SharedSpaceRules({ className }: { className?: string }) {

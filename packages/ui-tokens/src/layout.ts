@@ -1,11 +1,14 @@
 /**
  * Sizes in points (CSS pixels) that every client draws with, so a control or card is the same
- * size wherever it appears. Web reads `controlHeight` through `control-size.ts`; the native
+ * size wherever it appears. Web reads `webControlHeight` through `control-size.ts`; the native
  * clients read these values directly or through generated files.
  */
 
 /** One height per size name for every form control, so controls side by side line up. */
 export const controlHeight = { xs: 24, sm: 28, default: 32, lg: 36, xl: 48 } as const;
+
+/** Web and Electron. Narrow touch layouts lift medium controls to touchTarget. */
+export const webControlHeight = { xs: 24, sm: 32, default: 40, lg: 44, xl: 48 } as const;
 
 export type ControlSize = keyof typeof controlHeight;
 
@@ -43,13 +46,13 @@ export const mobileLayout = {
   stateMark: 72,
   tile: 40,
   radius: {
-    tile: 10,
+    tile: 8,
     option: 12,
-    field: 16,
-    card: 22,
-    bubble: 22,
-    composer: 26,
-    dialog: 28,
-    sheet: 32,
+    field: 12,
+    card: 16,
+    bubble: 16,
+    composer: 20,
+    dialog: 16,
+    sheet: 20,
   },
 } as const;

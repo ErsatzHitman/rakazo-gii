@@ -1,7 +1,6 @@
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { BotAvatarSet } from "@rakazo/contracts";
 import { avatarPhotoDot } from "@rakazo/core";
-import { MAX_FONT_SCALE, typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 import type { SharedValue } from "react-native-reanimated";
@@ -18,7 +17,6 @@ import Animated, {
 } from "react-native-reanimated";
 import { useAvatarOnScreen } from "../../lib/bots/avatar-life";
 import { useMobileTokens } from "../../lib/native/native";
-import { ShimmerText } from "../ui/shimmer-text";
 import { BotAvatar } from "./bot-avatar";
 
 /** A working bot; `composing` while it writes reply text (the mark turns into dots). */
@@ -51,18 +49,15 @@ const DOTS_RUN_MS = 24 * 60 * 60 * 1000;
 /**
  * The bot at the end of a chat while it works: its avatar moves (or turns into the
  * typing dots while it writes) and plays a little reaction when tapped. It grows in once
- * the chat is scrolled to the newest message. `label` says what it is doing beside it.
+ * the chat is scrolled to the newest message.
  */
 export function ActivityMark({
   bots,
   atBottom,
-  label,
 }: {
   bots: readonly ActivityMarkBot[];
   atBottom: boolean;
-  label?: string;
 }) {
-  const tokens = useMobileTokens();
   const reducedMotion = useReducedMotion();
   // A covered screen or a backgrounded app neither cycles members nor pulses dots.
   const onScreen = useAvatarOnScreen();
@@ -115,17 +110,6 @@ export function ActivityMark({
           )}
         </Animated.View>
       </Animated.View>
-      {label ? (
-        <ShimmerText
-          maxFontSizeMultiplier={MAX_FONT_SCALE}
-          style={typeScale.secondary}
-          color={tokens.mutedForeground}
-          highlight={tokens.foreground}
-          paused={!onScreen}
-        >
-          {label}
-        </ShimmerText>
-      ) : null}
     </Animated.View>
   );
 }

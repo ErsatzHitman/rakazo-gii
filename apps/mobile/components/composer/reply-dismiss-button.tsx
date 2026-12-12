@@ -16,7 +16,7 @@ export function ReplyDismissButton({ onPress }: { onPress: () => void }) {
         ios="xmark.circle.fill"
         android="close-circle"
         size={20}
-        color={mobileTokens().mutedForeground}
+        color={mobileTokens().composerMuted}
       />
     </Pressable>
   );

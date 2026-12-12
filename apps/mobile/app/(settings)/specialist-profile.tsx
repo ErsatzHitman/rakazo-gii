@@ -4,10 +4,11 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { SettingsGroup, SettingsInputRow } from "../../components/settings/settings-group";
+import { InlineInput } from "../../components/ui/inline-input";
 import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -137,13 +138,12 @@ function ProfileEditor({ id }: { id: string }) {
               />
             </SettingsGroup>
             <SettingsGroup label={t`Instructions`}>
-              <TextInput
+              <InlineInput
+                outlined
                 accessibilityLabel={t`Instructions`}
                 editable={editable}
                 multiline
                 onChangeText={(instructions) => setEdited((now) => ({ ...now, instructions }))}
-                placeholderTextColor={native.tertiaryLabel}
-                cursorColor={mobileTokens().foreground}
                 style={styles.editor}
                 textAlignVertical="top"
                 value={draft.instructions}
@@ -180,6 +180,7 @@ function createStyles() {
     // Grows to the screen so the first load centres in it.
     content: { flexGrow: 1, ...settingsPageContent },
     editor: {
+      margin: 4,
       minHeight: 240,
       color: native.label,
       paddingHorizontal: 16,

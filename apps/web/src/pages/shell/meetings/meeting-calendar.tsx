@@ -27,7 +27,6 @@ import {
   DropdownMenuTrigger,
   SectionHeading,
 } from "@rakazo/ui-web";
-import { useQuery } from "@tanstack/react-query";
 import {
   CalendarCheck,
   CalendarDays,
@@ -37,7 +36,8 @@ import {
   Ellipsis,
   Repeat,
   Unplug,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ErrorNotice } from "../../../components/ErrorNotice";
 import { connectMeetingCalendar } from "../../../lib/integrations/meeting-calendar-connect";

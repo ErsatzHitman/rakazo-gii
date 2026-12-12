@@ -265,10 +265,10 @@ test("logout protects bot deep links and sign-in restores the session", async ({
   await page.waitForURL((url) => url.pathname === protectedBotPath, {
     timeout: 20_000,
   });
-  const composer = page.getByRole("combobox", { name: "Message Chief" });
+  const composer = page.getByRole("combobox", { name: "Message to Chief" });
   await expect(composer).toHaveAttribute("name", "chat-message");
   await expect(composer).toHaveAttribute("autocomplete", "off");
-  await expect(composer).toHaveAttribute("aria-label", "Message Chief of Staff");
+  await expect(composer).toHaveAttribute("aria-label", "Message to Chief of Staff");
   await expect(page.getByRole("button", { name: new RegExp(userName, "i") })).toBeVisible();
 
   await composer.fill("line one");
@@ -290,7 +290,7 @@ test("logout protects bot deep links and sign-in restores the session", async ({
   await composer.fill(message);
   // The transcript is optimistic; wait for the previous send to finish before
   // testing Enter again, just as the enabled Send control requires.
-  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeEnabled();
   await captureScreenshot(page, testInfo, "40-restored-auth-session");
   await composer.press("Enter");
   await expect(composer).toHaveValue("");

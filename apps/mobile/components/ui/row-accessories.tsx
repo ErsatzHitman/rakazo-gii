@@ -22,10 +22,11 @@ export function Chevron({ expanded }: { expanded?: boolean }) {
 
 /** Trailing mark on the selected row of a list. */
 export function Checkmark() {
+  const tokens = useMobileTokens();
   return (
     <NativeSymbol
       android="checkmark"
-      color={native.label}
+      color={tokens.link}
       ios="checkmark"
       size={17}
       weight="semibold"
@@ -34,16 +35,20 @@ export function Checkmark() {
 }
 
 /**
- * A row's leading glyph, for `SettingsRow`'s `leading`: 22pt outline, in ink, or red on a
- * destructive row.
+ * A row's leading glyph. Confirmed and failed results pair a status symbol with its color.
  */
-export function RowIcon({ ios, android, destructive }: RowSymbol & { destructive?: boolean }) {
+export function RowIcon({
+  ios,
+  android,
+  destructive,
+  confirmed,
+}: RowSymbol & { destructive?: boolean; confirmed?: boolean }) {
   const tokens = useMobileTokens();
   return (
     <NativeSymbol
       ios={ios}
       android={android}
-      color={destructive ? tokens.destructive : tokens.foreground}
+      color={destructive ? tokens.destructive : confirmed ? tokens.success : tokens.foreground}
       size={iconSize.row}
       weight="regular"
     />

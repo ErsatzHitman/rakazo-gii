@@ -6,13 +6,14 @@ import { typeScale } from "@rakazo/ui-tokens";
 import type { RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { shape } from "../../lib/appearance/shape";
 import { useThemedStyles } from "../../lib/native/native";
 import { loginFieldTraits } from "../../lib/vault/secret-field-traits";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSwitch } from "../native/native-switch";
+import { InlineInput } from "../ui/inline-input";
 
 export type LoginFieldRow = LoginFieldInput & { id: number };
 
@@ -92,12 +93,11 @@ export function LoginFieldsEditor({
           <View key={field.id} style={styles.group}>
             {labels ? null : (
               <View style={[styles.row, styles.separated]}>
-                <TextInput
+                <InlineInput
                   accessibilityLabel={t`Label`}
                   value={field.label}
                   onChangeText={(label) => change(field.id, { label })}
                   placeholder={t`Label`}
-                  placeholderTextColor={styles.placeholder.color}
                   textContentType="none"
                   autoComplete="off"
                   autoCorrect={false}
@@ -126,7 +126,7 @@ export function LoginFieldsEditor({
                 labels && styles.labeledRow,
               ]}
             >
-              <TextInput
+              <InlineInput
                 ref={(node) => {
                   inputs.current[index] = node;
                 }}
@@ -134,7 +134,6 @@ export function LoginFieldsEditor({
                 value={field.value}
                 onChangeText={(value) => change(field.id, { value })}
                 placeholder={labels ? undefined : name}
-                placeholderTextColor={styles.placeholder.color}
                 secureTextEntry={field.hidden && !isShown(field)}
                 {...loginFieldTraits(field.hidden)}
                 autoCorrect={false}
@@ -225,6 +224,5 @@ function createStyles() {
       alignSelf: "center",
     },
     switchLabel: { flex: 1, ...typeScale.body, color: tokens.foreground },
-    placeholder: { color: tokens.faintForeground },
   });
 }

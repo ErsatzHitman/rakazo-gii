@@ -168,7 +168,7 @@ it("pairs a text Dismiss with primary Save at the default button size", async ()
   const card = container.querySelector('[data-testid="secret-ask-card"]')!;
   expect(card.classList.contains("max-w-xl")).toBe(true);
   for (const label of ["Save", "Dismiss"]) {
-    expect(button(label)?.classList.contains("h-8")).toBe(true);
+    expect(button(label)?.classList.contains("h-10")).toBe(true);
     expect(button(label)?.classList.contains("flex-1")).toBe(false);
   }
   await type("API key", "example-key");
@@ -512,9 +512,32 @@ it("sizes approval buttons like the other card buttons", async () => {
     ],
   });
   for (const label of ["Allow once", "Deny"]) {
-    expect(button(label)?.classList.contains("min-h-8")).toBe(true);
+    expect(button(label)?.getAttribute("data-size")).toBe("default");
     expect(button(label)?.classList.contains("py-3")).toBe(false);
   }
+});
+
+it("folds long approval prose while leaving commands fully visible", async () => {
+  const block: AskBlock = {
+    kind: "ask",
+    approvalEffectId: "effect-1",
+    text: "Allow this action?",
+    status: "pending",
+    detail: "First line\nSecond line\nThird line",
+    detailFormat: "text",
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "deny", label: "Deny" },
+    ],
+  };
+  await render(block);
+  expect(container.querySelector(".line-clamp-2")?.textContent).toBe(block.detail);
+  await act(async () => button("Show full text")!.click());
+  expect(button("Show less")?.getAttribute("aria-expanded")).toBe("true");
+  await render({ ...block, detailFormat: "code" });
+  expect(button("Show less")).toBeUndefined();
+  expect(container.querySelector(".line-clamp-2")).toBeNull();
+  expect(container.textContent).toContain(block.detail);
 });
 
 it("says Apply now on the card whose approval replaces a bot's instructions", async () => {

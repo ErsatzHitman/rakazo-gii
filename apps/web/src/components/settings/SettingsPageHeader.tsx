@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button } from "@rakazo/ui-web";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 
 /**
@@ -41,7 +41,7 @@ export function SettingsPageHeader({
       <div className="min-w-0">
         <h3
           data-testid="settings-page-title"
-          className="truncate text-body-lg font-medium text-foreground"
+          className="truncate text-heading3 font-semibold text-foreground"
         >
           {title}
         </h3>

@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { buttonVariants } from "@rakazo/ui-web";
-import { MessagesSquare, SquareKanban } from "lucide-react";
+import { MessagesSquare, SquareKanban } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { createContext, Suspense, use } from "react";
 import { Link, Outlet, useMatch } from "react-router-dom";

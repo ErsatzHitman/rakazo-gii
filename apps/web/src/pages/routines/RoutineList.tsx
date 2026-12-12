@@ -10,8 +10,17 @@ import {
 } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { Button, Empty, EmptyHeader, EmptyMedia, EmptyTitle, Switch } from "@rakazo/ui-web";
-import type { LucideIcon } from "lucide-react";
-import { Clock, Eye, GitBranch, Globe, Mail, MessageSquare, Plus, Repeat } from "lucide-react";
+import type { GiiIcon } from "@rakazo/ui-web/icons";
+import {
+  Clock,
+  Eye,
+  GitBranch,
+  Globe,
+  Mail,
+  MessageSquare,
+  Plus,
+  Repeat,
+} from "@rakazo/ui-web/icons";
 import { OwnerLabel } from "./routine-editor/access-note";
 
 export function routineTriggerSummary(
@@ -37,7 +46,7 @@ export function routineTriggerSummary(
 }
 
 /** The icon of the trigger the summary leads with. */
-function routineTriggerIcon(routine: Routine): LucideIcon {
+function routineTriggerIcon(routine: Routine): GiiIcon {
   if (routine.crons.length > 0) return Clock;
   if (routine.watch) return Eye;
   if (routine.messageProvider) return MessageSquare;
@@ -198,7 +207,7 @@ function RoutineListRow({
           <span className="block truncate text-body-lg font-medium text-foreground" dir="auto">
             {routine.name}
           </span>
-          <span className="flex min-w-0 flex-wrap gap-x-2 text-body-sm text-muted-foreground/80">
+          <span className="flex min-w-0 flex-wrap gap-x-2 text-body-sm text-muted-foreground">
             <span className="truncate">
               {routineTriggerSummary(routine, scheduleLabels, i18n.locale)}
             </span>

@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { ImageOff } from "lucide-react";
+import { ImageOff } from "@rakazo/ui-web/icons";
 
 /** Subtle warning for a model that cannot read images. Screen readers get the words via `aria-describedby`. */
 export function TextOnlyMark() {

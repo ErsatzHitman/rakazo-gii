@@ -3,8 +3,8 @@ import { useLinkPrompt } from "@rakazo/chat-ui/web";
 import type { MessageBlock } from "@rakazo/contracts";
 import { appConnectedInput, appConnectRequest, appConnectState, waitForSignIn } from "@rakazo/core";
 import { Button, Dialog, DialogClose, DialogContent, DialogTitle } from "@rakazo/ui-web";
+import { X } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { BuiCard, SuccessPop } from "../../../components/ai/primitives";
 import { ErrorNotice } from "../../../components/ErrorNotice";
@@ -423,7 +423,11 @@ export function McpApprovalCard({
 
   const summary = endpoint ?? `stdio (${transport})`;
   return (
-    <BuiCard data-testid="mcp-approval-card" className="w-full min-w-0 max-w-xl p-4">
+    <BuiCard
+      aria-busy={busy || undefined}
+      data-testid="mcp-approval-card"
+      className={`w-full min-w-0 max-w-xl p-4 ${state === "pending" || state === "connecting" ? "border-2 border-approval-edge bg-approval-bg" : ""}`}
+    >
       <div className="flex items-center gap-2">
         <span className="grid h-7 w-7 place-items-center rounded-lg bg-muted text-label text-foreground">
           M
@@ -432,7 +436,7 @@ export function McpApprovalCard({
           <Trans>Connect MCP server “{name}”</Trans>
         </span>
       </div>
-      <p className="mt-1.5 truncate text-label text-muted-foreground">{summary}</p>
+      <p className="mt-2 wrap-anywhere text-body-sm text-muted-foreground">{summary}</p>
       {state === "pending" || state === "connecting" ? (
         <>
           <p className="mt-2 text-body-sm leading-[1.5] text-foreground/75">
@@ -446,8 +450,12 @@ export function McpApprovalCard({
             </div>
           ) : null}
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={state !== "pending" || busy} onClick={() => void authorize()}>
-              {state === "connecting" ? t`Connecting…` : needsOAuth ? t`Authorize` : t`Approve`}
+            <Button
+              pendingLabel={state === "connecting" ? t`Connecting…` : undefined}
+              disabled={state !== "pending" || busy}
+              onClick={() => void authorize()}
+            >
+              {needsOAuth ? t`Authorize` : t`Approve`}
             </Button>
             <Button
               variant="secondary"

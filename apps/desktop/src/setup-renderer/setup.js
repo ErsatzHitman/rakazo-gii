@@ -1,4 +1,11 @@
 (() => {
+  const appearance = window.matchMedia?.("(prefers-color-scheme: dark)");
+  function applyAppearance() {
+    document.documentElement.dataset.theme = appearance?.matches ? "dark" : "light";
+  }
+  applyAppearance();
+  appearance?.addEventListener("change", applyAppearance);
+
   const bridge = window.rakazoSetup;
   document.documentElement.dataset.platform = bridge?.platform ?? "browser";
   const lang = bridge?.locale?.lang ?? "en";
@@ -109,6 +116,7 @@
   function setStatus(message, tone, fromCheck = false) {
     showingCheckStatus = fromCheck;
     status.textContent = message;
+    status.toggleAttribute("data-pending", Boolean(message && !tone && continueButton.disabled));
     if (tone === undefined) status.removeAttribute("data-tone");
     else status.setAttribute("data-tone", tone);
   }
@@ -116,6 +124,7 @@
   function setBusy(busy) {
     checkButton.disabled = busy;
     continueButton.disabled = busy;
+    if (!busy) status.removeAttribute("data-pending");
   }
 
   /** A save in flight cannot be cancelled, so the choice it commits must not change under it. */

@@ -19,6 +19,7 @@ vi.mock("../../lib/native/haptics", () => ({
 
 const viewProps = vi.hoisted(() => [] as { style?: unknown; accessibilityRole?: string }[]);
 vi.mock("react-native", () => ({
+  ActivityIndicator: () => createElement("progress"),
   useWindowDimensions: () => ({ width: 402, fontScale: 1 }),
   StyleSheet: { create: (styles: unknown) => styles },
   Pressable: ({
@@ -57,7 +58,7 @@ vi.mock("../../lib/api/verified-scope", () => ({
 vi.mock("../../lib/thread/saved-chats", () => ({ liveSavedChatsScope: async () => null }));
 vi.mock("../../lib/native/native", () => ({
   native: { fill: "native-fill" },
-  useMobileTokens: () => ({ card: "token-card" }),
+  useMobileTokens: () => ({ card: "token-card", dangerBg: "error-bg", dangerEdge: "error-edge" }),
   useResolvedAppearance: () => "light",
 }));
 
@@ -273,22 +274,33 @@ it("offers provider recovery once the chat reaches its live end", () => {
   expect(liveEndRunError(null, null)).toBeNull();
 });
 
-it("says the last loaded messages stay on screen when a refresh fails", () => {
+it("says the last loaded messages stay on screen when a refresh fails", async () => {
+  const onRetry = vi.fn(async () => {});
   const node = mount(
-    createElement(ThreadFetchErrorNotice, { error: "Network request failed", showingSaved: true }),
+    createElement(ThreadFetchErrorNotice, {
+      error: "Network request failed",
+      showingSaved: true,
+      onRetry,
+    }),
   );
-  expect(node.textContent).toBe("Couldn't refresh. Showing the last loaded messages.");
+  expect(node.textContent).toContain("Couldn't refresh. Showing the last loaded messages.");
+  await act(async () =>
+    node.querySelector<HTMLButtonElement>('button[aria-label="Retry sync"]')?.click(),
+  );
+  expect(onRetry).toHaveBeenCalledOnce();
   expect(
     mount(createElement(ThreadFetchErrorNotice, { error: null, showingSaved: true })).textContent,
   ).toBe("");
 });
 
-it("draws the error notice as a filled card without an outline", () => {
+it("distinguishes failures with an error fill and edge", () => {
   viewProps.length = 0;
   mount(createElement(ThreadErrorNotice, { error: "Run failed", summary: null }));
   const card = viewProps.find((props) => props.accessibilityRole === "alert");
   const style = Object.assign({}, ...[card?.style].flat(2));
-  expect(style.backgroundColor).toBe("native-fill");
-  expect(style).not.toHaveProperty("borderWidth");
-  expect(style).not.toHaveProperty("borderColor");
+  expect(style).toMatchObject({
+    backgroundColor: "error-bg",
+    borderColor: "error-edge",
+    borderWidth: 1,
+  });
 });

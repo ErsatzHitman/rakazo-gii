@@ -30,7 +30,7 @@ import {
 import { MAX_FONT_SCALE, typeScale } from "@rakazo/ui-tokens";
 import type { Ref } from "react";
 import { useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import type { ScrollViewInstance, TextInputInstance, ViewStyle } from "react-native";
+import type { ScrollViewInstance, TextInputInstance } from "react-native";
 import {
   AppState,
   Pressable,
@@ -51,7 +51,6 @@ import type { ComposerModel } from "../../lib/composer/composer-model";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import type { ComposerSnapshot } from "../../lib/thread/send/thread-feedback";
 import { MenuView } from "../menus/menu-view";
-import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { ComposerAccessory } from "./composer-accessory";
 import { ComposerCircleButton } from "./composer-circle-button";
@@ -94,6 +93,8 @@ function samePickerQuery(first: ComposerMentionQuery | null, second: ComposerMen
   );
 }
 
+type SendFailure = { message: string; retryable: boolean };
+
 type ThreadComposerProps = {
   ref: Ref<ThreadComposerHandle>;
   /** Where the unsent text is kept; without it the draft lives only while mounted. */
@@ -108,12 +109,11 @@ type ThreadComposerProps = {
   botId?: string;
   onCall: boolean;
   sending: boolean;
-  styles: { composerFill: ViewStyle };
   attachActions: MenuAction[];
   attachFrom: (source: string) => void;
-  send: () => Promise<void>;
+  send: () => Promise<SendFailure | undefined>;
   startVoiceCall: () => Promise<void>;
-  /** Set while the bot replies: an empty composer offers Stop where Call would be. */
+  /** Set while the bot replies: Stop replaces the disabled Send button. */
   stop?: { onPress: () => void; pending: boolean };
   onSlashAction: (action: SlashActionId) => void;
   /** The composer holds no text: the last of it was deleted or sent. */
@@ -135,7 +135,6 @@ export function ThreadComposer({
   botId,
   onCall,
   sending,
-  styles,
   attachActions,
   attachFrom,
   send,
@@ -147,17 +146,17 @@ export function ThreadComposer({
 }: ThreadComposerProps) {
   const tokens = useMobileTokens();
   const mentionStyle = (selected: boolean) => ({
-    color: tokens.link,
+    color: tokens.composerForeground,
+    backgroundColor: tokens.composerHover,
     textDecorationLine: "underline" as const,
-    fontWeight: selected ? ("bold" as const) : undefined,
+    fontWeight: selected ? ("600" as const) : undefined,
   });
   const { fontScale } = useWindowDimensions();
   // The input text stops growing at MAX_FONT_SCALE, so its height limits stop there too.
   const textScale = Math.min(fontScale, MAX_FONT_SCALE);
-  const minEditorHeight = Math.max(
-    shape.circle.height,
-    LINE_HEIGHT * textScale + 2 * INPUT_PADDING,
-  );
+  const minInputHeight = 2 * LINE_HEIGHT * textScale;
+  const minEditorHeight = minInputHeight + 2 * INPUT_PADDING;
+  const [focused, setFocused] = useState(false);
   const colorScheme = useResolvedAppearance();
   const { t } = useLingui();
   const inputRef = useRef<TextInputInstance>(null);
@@ -228,9 +227,21 @@ export function ThreadComposer({
     dictatedBase.current = null;
   }
   const [sendAfterDictation, setSendAfterDictation] = useState(false);
+  const [failure, setFailure] = useState<SendFailure | null>(null);
+  const attached = attachmentIds.join(",");
+  useEffect(() => {
+    setFailure(null);
+  }, [draft, selectedSkill, attached, replyTargetId, replyQuote]);
+  async function submit() {
+    // Once the outbox accepts a message its own retry UI holds the original nonce.
+    // Only failures before acceptance leave a draft here to send again.
+    setFailure(null);
+    const failed = await send();
+    if (failed && draftRef.current === draft) setFailure(failed);
+  }
   function sendOrFinish() {
     if (recording) dictation.finish(() => setSendAfterDictation(true));
-    else void send();
+    else void submit();
   }
   // Saving waits for a pause in typing; closing the conversation or leaving the app saves at once.
   const pendingSave = useRef<(() => boolean) | null>(null);
@@ -465,7 +476,7 @@ export function ThreadComposer({
   useEffect(() => {
     if (!sendAfterDictation || recording) return;
     setSendAfterDictation(false);
-    if (canSend) void send();
+    if (canSend) void submit();
   }, [sendAfterDictation, recording]);
   // Sending resets the box, so words still being transcribed wait; send while the mic is open
   // stops it and sends once its words are in.
@@ -549,12 +560,52 @@ export function ThreadComposer({
         />
       ) : null}
       {/* One card: what the message replies to or attaches, the text, then a row of tools. */}
-      <GlassSurface
-        shape="roundedRectangle"
-        cornerRadius={shape.composer.borderRadius}
+      {failure ? (
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 8 }}>
+          <NativeSymbol
+            ios="exclamationmark.circle"
+            android="alert-circle-outline"
+            size={18}
+            color={tokens.destructive}
+          />
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="assertive"
+            style={{ flex: 1, ...typeScale.caption, color: tokens.destructive }}
+          >
+            {failure.message}
+          </Text>
+          {failure.retryable ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t`Send again`}
+              disabled={sendBlocked}
+              accessibilityState={{ disabled: sendBlocked }}
+              onPress={sendOrFinish}
+              style={dimOnPress({
+                minHeight: shape.circle.height,
+                maxWidth: "40%",
+                justifyContent: "center",
+              })}
+            >
+              <Text style={{ ...typeScale.label, color: tokens.link }}>{t`Send again`}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      <View
+        testID="composer-field"
+        onFocusCapture={() => setFocused(true)}
+        onBlurCapture={() => setFocused(false)}
+        pointerEvents={sending ? "none" : "auto"}
+        accessibilityState={{ disabled: sending }}
         style={{
           ...shape.composer,
-          // The keyboard-adjusted parent supplies the height. Preserve one line and the tools
+          ...floatingShadow(colorScheme),
+          backgroundColor: sending ? tokens.composerHover : tokens.composer,
+          ...(focused &&
+            !sending && { outlineWidth: 2, outlineOffset: 3, outlineColor: tokens.ring }),
+          // The keyboard-adjusted parent supplies the height. Preserve two lines and the tools
           // while long drafts and accessories scroll independently above the keyboard.
           flexShrink: 1,
           justifyContent: "flex-end",
@@ -565,7 +616,6 @@ export function ThreadComposer({
           paddingEnd: CARD_INSET,
           paddingBottom: CARD_INSET,
         }}
-        fallbackStyle={[styles.composerFill, floatingShadow(colorScheme)]}
       >
         {accessory || selectedSkill ? (
           <ScrollView
@@ -583,7 +633,7 @@ export function ThreadComposer({
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 6,
-                  backgroundColor: tokens.secondary,
+                  backgroundColor: tokens.composerHover,
                   paddingStart: 12,
                   maxWidth: "100%",
                 }}
@@ -592,11 +642,11 @@ export function ThreadComposer({
                   ios="cube"
                   android="cube-outline"
                   size={13}
-                  color={tokens.mutedForeground}
+                  color={tokens.composerMuted}
                 />
                 <Text
                   numberOfLines={1}
-                  style={{ ...typeScale.label, color: tokens.foreground, flexShrink: 1 }}
+                  style={{ ...typeScale.label, color: tokens.composerForeground, flexShrink: 1 }}
                 >
                   {selectedSkill.name}
                 </Text>
@@ -658,7 +708,8 @@ export function ThreadComposer({
                   start: 0,
                   end: 0,
                   ...typeScale.body,
-                  color: tokens.mutedForeground,
+                  top: INPUT_PADDING,
+                  color: tokens.composerMuted,
                 }}
               >
                 {composerPrompt}
@@ -721,6 +772,10 @@ export function ThreadComposer({
                 updatePickerQueries(draftRef.current, next.start, next.end);
               }}
               accessibilityLabel={composerPrompt}
+              accessibilityHint={
+                failure?.message ?? t`Type @ to mention a person or / for a command.`
+              }
+              editable={!sending}
               onKeyPress={(event) => {
                 if (
                   event.nativeEvent.key === "Backspace" &&
@@ -731,18 +786,18 @@ export function ThreadComposer({
                 }
               }}
               keyboardAppearance={colorScheme}
-              cursorColor={tokens.foreground}
+              cursorColor={tokens.composerForeground}
               multiline
               scrollEnabled
               textAlignVertical="top"
               blurOnSubmit={false}
               style={{
-                color: tokens.foreground,
+                color: tokens.composerForeground,
                 ...typeScale.body,
                 padding: 0,
                 // Native text and lineHeight scale with Dynamic Type; the viewport must too.
-                minHeight: LINE_HEIGHT * textScale,
-                maxHeight: 5 * LINE_HEIGHT * textScale,
+                minHeight: minInputHeight,
+                maxHeight: 192,
                 flexShrink: 1,
                 writingDirection: "auto",
               }}
@@ -762,7 +817,11 @@ export function ThreadComposer({
             </TextInput>
           </Pressable>
         </ComposerKeyboard>
-        <View style={{ flexDirection: "row", alignItems: "center" }}>
+        <View
+          accessibilityElementsHidden={sending}
+          importantForAccessibility={sending ? "no-hide-descendants" : "auto"}
+          style={{ flexDirection: "row", alignItems: "center", opacity: sending ? 0.45 : 1 }}
+        >
           <MenuView
             align="start"
             separateLast
@@ -776,16 +835,7 @@ export function ThreadComposer({
               accessibilityLabel={t`Attach file`}
               style={{ ...shape.circle, alignItems: "center", justifyContent: "center" }}
             >
-              <View
-                style={{
-                  ...shape.circleCompact,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: tokens.secondary,
-                }}
-              >
-                <NativeSymbol ios="plus" android="add" size={20} color={tokens.foreground} />
-              </View>
+              <NativeSymbol ios="plus" android="add" size={22} color={tokens.composerForeground} />
             </View>
           </MenuView>
           <ComposerToolRow
@@ -808,8 +858,17 @@ export function ThreadComposer({
               </DictationBar>
             ) : (
               <>
-                {model ? <ModelChip model={model} /> : null}
                 <View style={{ flexGrow: 1 }} />
+                {model ? <ModelChip model={model} /> : null}
+                {!canSend && !stop && botId && !onCall ? (
+                  <ComposerCircleButton
+                    tone="plain"
+                    label={t`Call`}
+                    ios="waveform"
+                    android="pulse-outline"
+                    onPress={() => void startVoiceCall()}
+                  />
+                ) : null}
                 {onCall ? null : (
                   <ComposerCircleButton
                     tone="plain"
@@ -832,14 +891,6 @@ export function ThreadComposer({
                     disabled={stop.pending}
                     onPress={stop.onPress}
                   />
-                ) : !canSend && botId && !onCall ? (
-                  <ComposerCircleButton
-                    tone="ink"
-                    label={t`Call`}
-                    ios="waveform"
-                    android="pulse-outline"
-                    onPress={() => void startVoiceCall()}
-                  />
                 ) : (
                   sendButton
                 )}
@@ -847,7 +898,7 @@ export function ThreadComposer({
             )}
           </ComposerToolRow>
         </View>
-      </GlassSurface>
+      </View>
     </>
   );
 }

@@ -26,11 +26,13 @@ import {
   Textarea,
   toast,
 } from "@rakazo/ui-web";
+import { ChevronLeft, MessageCircle } from "@rakazo/ui-web/icons";
 import { isCancelledError, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, MessageCircle } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { QueryFailure } from "../../components/ErrorNotice";
 import { IconTooltip } from "../../components/IconTooltip";
+import { Notice } from "../../components/Notice";
 import { WindowChrome } from "../../components/WindowChrome";
 import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { desktopBridge } from "../../lib/platform/desktop";
@@ -68,8 +70,7 @@ export function BoardPage() {
     : tickets;
   const selected = shownTickets.find((ticket) => ticket.id === selectedId);
   const [streamError, setError] = useState("");
-  const loadFailed = ticketsQuery.error ?? botsQuery.error;
-  const error = streamError || (loadFailed ? errorText(loadFailed) : "");
+  const failedQuery = ticketsQuery.error ? ticketsQuery : botsQuery.error ? botsQuery : null;
 
   useEffect(() => {
     let currentController: AbortController | undefined;
@@ -150,7 +151,7 @@ export function BoardPage() {
               <ChevronLeft />
             </Link>
           </IconTooltip>
-          <h1 className="font-medium">
+          <h1 className="min-w-0 truncate font-title text-heading2 font-semibold text-foreground">
             <Trans>Board</Trans>
           </h1>
         </div>
@@ -177,10 +178,14 @@ export function BoardPage() {
           <Trans>New ticket</Trans>
         </Button>
       </header>
-      {error ? (
-        <p role="alert" className="px-4 py-2 text-body text-destructive">
-          {error}
-        </p>
+      {failedQuery ? (
+        <div className="px-4 pt-4">
+          <QueryFailure query={failedQuery} />
+        </div>
+      ) : streamError ? (
+        <Notice className="mx-4 mt-4" tone="error">
+          {streamError}
+        </Notice>
       ) : null}
       <main className="relative min-h-0 min-w-0 flex-1 overflow-auto p-4">
         {view === "table" ? (
@@ -194,7 +199,9 @@ export function BoardPage() {
             onMove={(id, status) => change.run({ id, status })}
           />
         )}
-        {!error && (ticketsQuery.isPending || (ticketsQuery.isSuccess && tickets.length === 0)) ? (
+        {!failedQuery &&
+        !streamError &&
+        (ticketsQuery.isPending || (ticketsQuery.isSuccess && tickets.length === 0)) ? (
           <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-body text-muted-foreground">
             {ticketsQuery.isPending ? <Spinner /> : <Trans>No tickets yet</Trans>}
           </p>
@@ -393,7 +400,11 @@ function TicketDialog({
             </Field>
             {ticket && textChanged ? (
               <div className="flex justify-end">
-                <Button type="submit" disabled={busy || !title.trim()}>
+                <Button
+                  type="submit"
+                  disabled={busy || !title.trim()}
+                  pendingLabel={saving.pending ? <Trans>Saving…</Trans> : undefined}
+                >
                   <Trans>Save</Trans>
                 </Button>
               </div>
@@ -407,12 +418,13 @@ function TicketDialog({
                   id={`${formId}-owner`}
                   className="min-w-0 flex-1"
                   value={owner || null}
+                  placeholder={t`Unassigned`}
                   onValueChange={(value) => {
                     if (!ticket) setOwner(value);
                     else if (value !== ticket.assigneeBotId)
                       changeField({ id: ticket.id, assigneeBotId: value });
                   }}
-                  disabled={busy}
+                  disabled={busy || !bots.length}
                   required={!ticket}
                   options={bots.map((bot) => ({ value: bot.id, label: bot.name }))}
                 />
@@ -467,7 +479,11 @@ function TicketDialog({
             </Field>
             {!ticket ? (
               <div className="flex justify-end">
-                <Button type="submit" disabled={busy || !title.trim() || !owner}>
+                <Button
+                  type="submit"
+                  disabled={busy || !title.trim() || !owner}
+                  pendingLabel={saving.pending ? <Trans>Creating…</Trans> : undefined}
+                >
                   <Trans>Create</Trans>
                 </Button>
               </div>
@@ -507,7 +523,11 @@ function TicketDialog({
                 maxLength={TICKET_COMMENT_MAX_LENGTH}
               />
               <div className="flex justify-end">
-                <Button type="submit" disabled={busy || !body.trim()}>
+                <Button
+                  type="submit"
+                  disabled={busy || !body.trim()}
+                  pendingLabel={commenting.pending ? <Trans>Sending…</Trans> : undefined}
+                >
                   <Trans>Comment</Trans>
                 </Button>
               </div>

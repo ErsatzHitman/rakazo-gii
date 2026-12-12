@@ -15,8 +15,8 @@ import {
   Textarea,
 } from "@rakazo/ui-web";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rakazo/ui-web/components/ui/tooltip";
+import { Download, Plus } from "@rakazo/ui-web/icons";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Plus } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   AvailabilityControl,
@@ -33,10 +33,6 @@ const NO_DOCS: MemoryDocument[] = [];
 const NO_SKILLS: AgentSkillCatalogEntry[] = [];
 
 const fieldClass = "mt-2 w-full font-mono text-body-sm leading-relaxed";
-
-function rowClass(open: boolean): string {
-  return `h-auto w-full justify-start whitespace-normal px-2.5 py-2.5 text-start ${open ? "bg-muted" : ""}`;
-}
 
 /**
  * Bot memory. Skills belong to the person in a space, not to one bot, so they live in
@@ -234,7 +230,7 @@ function MemoryDocumentList({
                   type="button"
                   disabled={busy}
                   onClick={() => (openId === doc.id ? closeDoc() : openDoc(doc))}
-                  className="-ms-2 h-auto min-w-0 flex-1 justify-start whitespace-normal px-2 py-2.5 text-start"
+                  className="-ms-2 min-w-0 flex-1 justify-start px-2"
                 >
                   <span
                     className="min-w-0 truncate text-body font-normal text-foreground"
@@ -468,7 +464,8 @@ export function AgentSkills() {
               type="button"
               disabled={busy}
               onClick={() => void openSkill(entry)}
-              className={`${rowClass(false)} -mx-2.5 w-[calc(100%+1.25rem)] block`}
+              data-gii-shape="card"
+              className="block -mx-2.5 w-[calc(100%+1.25rem)] px-3 py-3"
             >
               <span className="flex w-full items-center justify-between gap-3">
                 <span className="min-w-0 truncate text-body font-normal text-foreground" dir="auto">
@@ -549,7 +546,7 @@ export function AgentSkills() {
             className={fieldClass}
             dir="auto"
           />
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             {!open?.readOnly ? (
               <Button
                 variant="ghost"
@@ -582,7 +579,7 @@ export function AgentSkills() {
                 disabled={busy}
                 onClick={() => void remove(open)}
                 className={`ms-auto px-3 py-1.5 text-body-sm ${
-                  confirmingDelete ? "bg-destructive/10 text-destructive" : "text-destructive"
+                  confirmingDelete ? "bg-danger-bg text-destructive" : "text-destructive"
                 }`}
               >
                 {confirmingDelete ? (
@@ -612,7 +609,7 @@ export function AgentSkills() {
             setDraft(NEW_SKILL_TEMPLATE);
             setError(null);
           }}
-          className="-mx-2.5 mt-2 h-auto min-h-11 w-[calc(100%+1.25rem)] justify-between px-2.5 py-2.5 text-body font-normal text-foreground"
+          className="-mx-2.5 mt-2 w-[calc(100%+1.25rem)] justify-between px-3 text-body font-normal text-foreground"
         >
           <Trans>New skill</Trans>
           <Plus aria-hidden="true" className="size-4 text-muted-foreground" />

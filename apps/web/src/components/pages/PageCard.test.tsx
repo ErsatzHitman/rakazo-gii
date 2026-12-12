@@ -60,8 +60,7 @@ it("runs a page from when its card nears view until newer previews push it out",
   );
   const cards = () => [...chat.querySelectorAll('[data-testid="page-card"]')];
   const live = () => cards().map((card) => card.querySelector("iframe") !== null);
-  const placeholder = (index: number) =>
-    cards()[index]!.querySelector(".motion-safe\\:animate-pulse");
+  const placeholder = (index: number) => cards()[index]!.querySelector('[aria-busy="true"]');
   const draw = (index: number) =>
     act(() => {
       const source = cards()[index]!.querySelector("iframe")!.contentWindow;
@@ -98,7 +97,7 @@ it("runs a page from when its card nears view until newer previews push it out",
   act(() => root.unmount());
 });
 
-it("stops pulsing once its page can't be read", async () => {
+it("stops showing a loading state once its page can't be read", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const none = class {
     observe() {}
@@ -107,13 +106,13 @@ it("stops pulsing once its page can't be read", async () => {
   vi.stubGlobal("IntersectionObserver", none);
   vi.stubGlobal("ResizeObserver", none);
   const root = createRoot(document.body.appendChild(document.createElement("div")));
-  const pulsing = () => document.body.querySelectorAll(".motion-safe\\:animate-pulse").length;
+  const loading = () => document.body.querySelectorAll('[aria-busy="true"]').length;
   await act(async () => root.render(<PageCard title="Plan" document={null} onOpen={() => {}} />));
-  expect(pulsing()).toBe(1);
+  expect(loading()).toBe(1);
   await act(async () =>
     root.render(<PageCard title="Plan" document={null} failed onOpen={() => {}} />),
   );
-  expect(pulsing()).toBe(0);
+  expect(loading()).toBe(0);
   expect(document.body.textContent).toContain("Plan");
   // A preview that cannot load says so rather than leaving a still outline.
   expect(document.body.textContent).toContain("This page couldn't load");

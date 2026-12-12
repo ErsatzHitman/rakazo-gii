@@ -905,6 +905,7 @@ describe("web markdown streaming", () => {
       [...node.childNodes]
         .map((child) => {
           if (!(child instanceof Element)) return child.textContent;
+          if (child.classList.contains("rk-chat-markdown-delta")) return shape(child);
           const inner = child.tagName === "CODE" ? child.textContent : shape(child);
           return `<${child.tagName}>${inner}</>`;
         })
@@ -919,9 +920,7 @@ describe("web markdown streaming", () => {
         streamedRoot.render(<ChatMarkdown streaming>{text}</ChatMarkdown>);
         wholeRoot.render(<ChatMarkdown key={end}>{closeUnterminatedFence(text)}</ChatMarkdown>);
       });
-      expect(shape(streamed.firstChild!), JSON.stringify(text)).toBe(
-        `${shape(whole.firstChild!)}<SPAN></>`,
-      );
+      expect(shape(streamed.firstChild!), JSON.stringify(text)).toBe(shape(whole.firstChild!));
     }
     await act(async () => {
       streamedRoot.render(<ChatMarkdown>{reply}</ChatMarkdown>);

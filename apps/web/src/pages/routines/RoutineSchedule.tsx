@@ -12,7 +12,7 @@ import {
 } from "@rakazo/core";
 import { cronUnitLabel } from "@rakazo/i18n/cron";
 import { Button, Input, OptionSelect } from "@rakazo/ui-web";
-import { Clock, X } from "lucide-react";
+import { Clock, X } from "@rakazo/ui-web/icons";
 import { cronFreqLabel } from "../../lib/routines/cron";
 
 const UNITS: CronUnit[] = ["minutes", "hours", "days"];

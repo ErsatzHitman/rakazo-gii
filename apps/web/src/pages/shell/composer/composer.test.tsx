@@ -112,17 +112,32 @@ function holdMic(mic: HTMLButtonElement | null | undefined) {
   act(() => mic?.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 })));
 }
 
-it("colors the send button like the bot's user bubbles", () => {
-  renderComposer(async () => true, {
-    sendColors: { background: "#9C47E9", foreground: "#FFFFFF" },
-  });
-  const send = () => container?.querySelector<HTMLButtonElement>('button[aria-label="Send"]');
-  expect(send()?.style.getPropertyValue("--chat-user")).toBe("#9C47E9");
-  expect(send()?.className).toContain("bg-chat-user");
+it("keeps the same action in the corner when Send becomes Stop", () => {
+  const input = renderComposer(async () => true);
+  type(input, "Hello");
+  const action = container?.querySelector<HTMLButtonElement>("[data-composer-action]");
+  act(() => action?.focus());
+  rerenderComposer({ running: true });
+  expect(action?.getAttribute("aria-label")).toBe("Stop response");
+  expect(document.activeElement).toBe(action);
+});
 
-  rerenderComposer({ sendColors: undefined });
-  expect(send()?.style.getPropertyValue("--chat-user")).toBe("");
-  expect(send()?.className).not.toContain("bg-chat-user");
+it("retries the restored message once with the same nonce from the error action", async () => {
+  const send = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  const field = renderComposer(send);
+  type(field, "Hello");
+  pressEnter(field);
+  await act(async () => {});
+  rerenderComposer({ sendError: "Check your connection.", canResend: true });
+  const alert = container?.querySelector('[role="alert"]');
+  expect(field.getAttribute("aria-describedby")?.split(" ")).toContain(alert?.id);
+  expect(field.value).toBe("Hello");
+  const retry = [...(alert?.querySelectorAll("button") ?? [])].find(
+    (button) => button.textContent === "Send again",
+  );
+  await act(async () => retry?.click());
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(send.mock.calls[1]).toEqual(send.mock.calls[0]);
 });
 
 it("shows a readable run error with raw details, while preserving send errors", () => {
@@ -210,7 +225,7 @@ it("describes an exhausted computer allowance without offering purchase or retry
     onRetryRun: vi.fn(),
   });
   const error = container?.querySelector('[data-testid="composer-error"]');
-  expect(error?.firstElementChild?.firstChild?.textContent).toBe(
+  expect(error?.textContent).toContain(
     "Computer access is unavailable. Contact your administrator.",
   );
   expect(error?.querySelector('[data-testid="composer-error-action"]')).toBeNull();
@@ -716,24 +731,14 @@ describe("Composer", () => {
     expect(container?.querySelector('[data-testid="mention-chip"]')?.textContent).toBe("@Alice");
   });
 
-  it.each([false, true])(
-    "draws an idle Send button with the primary disabled tokens (running: %s)",
-    (running) => {
-      renderComposer(vi.fn(), { running });
-      const send = container?.querySelector<HTMLButtonElement>('button[aria-label="Send"]');
-      expect(send?.disabled).toBe(true);
-      expect(send?.className.split(" ")).toEqual(
-        expect.arrayContaining([
-          "bg-primary",
-          "hover:bg-primary-hover",
-          "disabled:bg-primary-disabled",
-          "disabled:text-foreground/30",
-          "disabled:opacity-100",
-        ]),
-      );
-      expect(send?.className).not.toContain("disabled:opacity-50");
-    },
-  );
+  it("dims Send until there is a draft", () => {
+    const input = renderComposer(vi.fn());
+    const send = container?.querySelector<HTMLButtonElement>("[data-composer-action]");
+    expect(send?.disabled).toBe(true);
+    expect(send?.classList.contains("disabled:opacity-40")).toBe(true);
+    type(input, "Hello");
+    expect(send?.disabled).toBe(false);
+  });
 
   it("clears the draft once the message is sent", async () => {
     const onSend = vi.fn().mockResolvedValue(true);

@@ -11,7 +11,7 @@ import {
   FieldLabel,
   Input,
 } from "@rakazo/ui-web";
-import { ChevronRight, History, MoreHorizontal, Trash2 } from "lucide-react";
+import { ChevronRight, History, MoreHorizontal, Trash2 } from "@rakazo/ui-web/icons";
 import { useEffect, useId, useState } from "react";
 import { AuditLog } from "../../components/audit/AuditLog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";

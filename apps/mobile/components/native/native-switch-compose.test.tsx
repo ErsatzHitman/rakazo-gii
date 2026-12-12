@@ -33,7 +33,6 @@ vi.mock("react-native", () => ({
 }));
 vi.mock("../../lib/native/native", () => ({
   useResolvedAppearance: () => state.scheme,
-  systemGreen: (scheme: string) => (scheme === "dark" ? "#30D158" : "#34C759"),
 }));
 vi.mock("@expo/ui/jetpack-compose", () => {
   state.composeLoads++;
@@ -108,23 +107,11 @@ describe("guarded Android Compose switch", () => {
   );
 
   it.each([
-    [
-      "light",
-      "#34C759",
-      mobileLightTokens.secondary,
-      mobileLightTokens.mutedForeground,
-      mobileLightTokens.ring,
-    ],
-    [
-      "dark",
-      "#30D158",
-      mobileDarkTokens.secondary,
-      mobileDarkTokens.mutedForeground,
-      "transparent",
-    ],
+    ["light", mobileLightTokens],
+    ["dark", mobileDarkTokens],
   ] as const)(
-    "uses green and neutral colors in %s with a compact host",
-    async (scheme, green, track, thumb, border) => {
+    "uses action and neutral colors in %s with a compact host",
+    async (scheme, tokens) => {
       state.scheme = scheme;
       const { render, getViewConfig } = await load();
       await render();
@@ -140,14 +127,14 @@ describe("guarded Android Compose switch", () => {
         value: true,
         enabled: true,
         colors: {
-          checkedTrackColor: green,
-          checkedThumbColor: "#FFFFFF",
-          uncheckedTrackColor: track,
-          uncheckedThumbColor: thumb,
-          uncheckedBorderColor: border,
-          disabledCheckedTrackColor: green,
-          disabledUncheckedTrackColor: track,
-          disabledUncheckedBorderColor: border,
+          checkedTrackColor: tokens.primary,
+          checkedThumbColor: tokens.primaryForeground,
+          uncheckedTrackColor: tokens.secondary,
+          uncheckedThumbColor: tokens.mutedForeground,
+          uncheckedBorderColor: tokens.input,
+          disabledCheckedTrackColor: tokens.primary,
+          disabledUncheckedTrackColor: tokens.secondary,
+          disabledUncheckedBorderColor: tokens.input,
         },
         modifiers: [{ name: "alpha", value: 1 }],
       });

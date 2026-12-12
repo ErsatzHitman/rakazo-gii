@@ -150,8 +150,15 @@ export function ModelSettingsPanel({
       {dirty || customized ? (
         <div className="mt-4 flex items-center gap-2">
           {dirty ? (
-            <Button type="button" variant="secondary" size="sm" disabled={pending} onClick={save}>
-              {pending ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              disabled={pending}
+              onClick={save}
+              pendingLabel={pending ? <Trans>Saving…</Trans> : undefined}
+            >
+              <Trans>Save</Trans>
             </Button>
           ) : null}
           {customized ? (

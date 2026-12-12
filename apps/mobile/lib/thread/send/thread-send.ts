@@ -158,8 +158,10 @@ export function useThreadSend({
     try {
       await prepareUnsentSends();
     } catch (error) {
-      Alert.alert(t`Failed to send message`, errorText(error));
-      return;
+      return {
+        message: errorText(error, t`The message was not sent. Check your connection.`),
+        retryable: true,
+      };
     } finally {
       preparingSend.current = false;
     }
@@ -181,8 +183,7 @@ export function useThreadSend({
         : { text: plan.trimmed };
     if (plan.shouldSend && !messageTextFits(fromPage.text)) {
       const limit = new Intl.NumberFormat(dateLocaleForUi()).format(THREAD_MESSAGE_TEXT_MAX_LENGTH);
-      Alert.alert(t`Failed to send message`, t`Messages can be up to ${limit} characters.`);
-      return;
+      return { message: t`Messages can be up to ${limit} characters.`, retryable: false };
     }
     const pageCard = messages.find((message) => message.id === fromPage.replyToMessageId);
     let attempt: SendAttempt;
@@ -204,8 +205,10 @@ export function useThreadSend({
         fromPage: pageCard ? true : undefined,
       });
     } catch (error) {
-      Alert.alert(t`Failed to send message`, errorText(error));
-      return;
+      return {
+        message: errorText(error, t`The message was not sent. Check your connection.`),
+        retryable: true,
+      };
     }
     composerRef.current?.reset();
     setPendingAttachments((current) =>

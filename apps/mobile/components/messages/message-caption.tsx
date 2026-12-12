@@ -2,6 +2,7 @@ import { ChatMarkdown, LinkifiedText } from "@rakazo/chat-ui/native";
 import { splitMentionText } from "@rakazo/core";
 import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
 import { useContext } from "react";
+import { useReducedMotion } from "react-native-reanimated";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 import {
   MessageMentionsContext,
@@ -26,6 +27,7 @@ export function MessageCaption({
   colorScheme: ResolvedAppearance;
   streaming: boolean;
 }) {
+  const reduceMotion = useReducedMotion();
   const mentionLink = useContext(MessageMentionsContext);
   const userMentions = useContext(UserMentionsContext);
   const openPage = useContext(OpenPageContext);
@@ -63,6 +65,7 @@ export function MessageCaption({
       palette={tokens}
       colorScheme={colorScheme}
       streaming={streaming}
+      reduceMotion={reduceMotion}
       mentionLink={mentionLink}
       onOpenPage={openPage}
     >

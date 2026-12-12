@@ -10,7 +10,7 @@ import {
   DialogTitle,
   Input,
 } from "@rakazo/ui-web";
-import { Lock } from "lucide-react";
+import { Lock } from "@rakazo/ui-web/icons";
 import { useId, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useSave } from "../../lib/query/query";
@@ -121,8 +121,12 @@ export function NewSpaceDialog({
             </p>
           ) : null}
           <DialogFooter>
-            <Button disabled={saving} onClick={finish}>
-              {saving ? <Trans>Saving…</Trans> : <Trans>Continue</Trans>}
+            <Button
+              disabled={saving}
+              onClick={finish}
+              pendingLabel={saving ? <Trans>Saving…</Trans> : undefined}
+            >
+              <Trans>Continue</Trans>
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -143,7 +147,7 @@ export function NewSpaceDialog({
             <Trans>New space</Trans>
           </DialogTitle>
         </DialogHeader>
-        <label htmlFor={nameId} className="block text-body text-foreground/75">
+        <label htmlFor={nameId} className="block text-body text-foreground">
           <Trans>Name</Trans>
           <Input
             id={nameId}
@@ -170,8 +174,12 @@ export function NewSpaceDialog({
           <Button variant="outline" disabled={saving} onClick={onCancel}>
             <Trans>Cancel</Trans>
           </Button>
-          <Button disabled={saving || !name.trim()} onClick={create}>
-            {saving ? <Trans>Creating…</Trans> : <Trans>Create space</Trans>}
+          <Button
+            disabled={saving || !name.trim()}
+            onClick={create}
+            pendingLabel={saving ? <Trans>Creating…</Trans> : undefined}
+          >
+            <Trans>Create space</Trans>
           </Button>
         </DialogFooter>
       </DialogContent>

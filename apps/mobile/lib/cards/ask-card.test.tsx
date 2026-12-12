@@ -727,7 +727,7 @@ it.each([undefined, "pending", "answered"] as const)(
   },
 );
 
-it("keeps pending approvals primary without adding a selection state", async () => {
+it("emphasizes one-time approval without preselecting a permission", async () => {
   await act(async () =>
     root.render(
       <AskActions
@@ -744,7 +744,7 @@ it("keeps pending approvals primary without adding a selection state", async () 
   const actions = [...container.querySelectorAll("button")];
   expect(actions.map((button) => button.getAttribute("data-prominence"))).toEqual([
     "primary",
-    "primary",
+    "secondary",
     "secondary",
   ]);
   expect(actions.map((button) => button.getAttribute("data-selected"))).toEqual([null, null, null]);

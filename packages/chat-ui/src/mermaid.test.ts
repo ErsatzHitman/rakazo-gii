@@ -1,4 +1,4 @@
-import { darkTokens, lightTokens } from "@rakazo/ui-tokens";
+import { mobileDarkTokens, mobileLightTokens } from "@rakazo/ui-tokens";
 import { describe, expect, it } from "vitest";
 import { chatMermaidConfig, isMermaidFence, mermaidSvgImage } from "./mermaid";
 
@@ -20,7 +20,7 @@ describe("isMermaidFence", () => {
 
 describe("chatMermaidConfig", () => {
   it("keeps Mermaid's sanitizer on and its labels out of HTML", () => {
-    const config = chatMermaidConfig(darkTokens, "dark");
+    const config = chatMermaidConfig(mobileDarkTokens, "dark");
     expect(config.securityLevel).toBe("strict");
     expect(config.htmlLabels).toBe(false);
     expect(config.flowchart.htmlLabels).toBe(false);
@@ -31,22 +31,24 @@ describe("chatMermaidConfig", () => {
   });
 
   it("fills edge labels with the surface the diagram is drawn on", () => {
-    const native = chatMermaidConfig(darkTokens, "dark", { surface: darkTokens.background });
-    expect(native.themeVariables.background).toBe(darkTokens.background);
-    expect(native.themeVariables.edgeLabelBackground).toBe(darkTokens.background);
+    const native = chatMermaidConfig(mobileDarkTokens, "dark", {
+      surface: mobileDarkTokens.background,
+    });
+    expect(native.themeVariables.background).toBe(mobileDarkTokens.background);
+    expect(native.themeVariables.edgeLabelBackground).toBe(mobileDarkTokens.background);
   });
 
   it("draws with the app palette so text stays readable in both themes", () => {
-    const dark = chatMermaidConfig(darkTokens, "dark");
+    const dark = chatMermaidConfig(mobileDarkTokens, "dark");
     expect(dark.darkMode).toBe(true);
-    expect(dark.themeVariables.textColor).toBe(darkTokens.foreground);
-    expect(dark.themeVariables.primaryTextColor).toBe(darkTokens.foreground);
-    expect(dark.themeVariables.background).toBe(darkTokens.card);
+    expect(dark.themeVariables.textColor).toBe(mobileDarkTokens.foreground);
+    expect(dark.themeVariables.primaryTextColor).toBe(mobileDarkTokens.foreground);
+    expect(dark.themeVariables.background).toBe(mobileDarkTokens.card);
 
-    const light = chatMermaidConfig(lightTokens, "light");
+    const light = chatMermaidConfig(mobileLightTokens, "light");
     expect(light.darkMode).toBe(false);
-    expect(light.themeVariables.textColor).toBe(lightTokens.foreground);
-    expect(light.themeVariables.lineColor).toBe(lightTokens.mutedForeground);
+    expect(light.themeVariables.textColor).toBe(mobileLightTokens.foreground);
+    expect(light.themeVariables.lineColor).toBe(mobileLightTokens.mutedForeground);
   });
 });
 

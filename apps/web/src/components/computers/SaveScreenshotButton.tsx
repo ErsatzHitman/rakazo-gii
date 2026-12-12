@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button } from "@rakazo/ui-web";
-import { Camera } from "lucide-react";
+import { Camera } from "@rakazo/ui-web/icons";
 import { decodeArtifactBase64, downloadArtifactBytes } from "../../lib/pages/artifact-open";
 import { useSave } from "../../lib/query/query";
 import { IconTooltip } from "../IconTooltip";

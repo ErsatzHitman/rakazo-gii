@@ -455,62 +455,63 @@ test("sign-in, specialists, and stop work in the shell", async ({ page }, testIn
   ).toBeVisible({ timeout: 30_000 });
   await captureScreenshot(page, testInfo, "13-delegated-specialist");
 
+  const sendMessage = page.getByRole("button", { name: "Send message", exact: true });
+  const stopResponse = page.getByRole("button", { name: "Stop response", exact: true });
   await composer.fill("keep working until I stop you");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible({
+  await expect(stopResponse).toBeVisible({
     timeout: 30_000,
   });
   await expect(composer).toHaveAttribute("placeholder", "Message Chief of Staff");
-  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+  await expect(sendMessage).toHaveCount(0);
   const dictate = page
     .getByTestId("composer-bar")
     .getByRole("button", { name: "Dictate", exact: true });
   await expect(dictate).toBeVisible();
   await composer.fill("Use the newer report and keep the answer short.");
   await expect(dictate).toBeVisible();
-  // Stop can arrive over the live stream before the first send returns; Send stays disabled
-  // until then, and Tab would skip it.
-  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeEnabled();
+  // A new draft brings back Send alongside Stop once the previous send has returned.
+  await expect(stopResponse).toBeVisible();
+  await expect(sendMessage).toBeEnabled();
   await composer.press("Tab");
   await expect(dictate).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeFocused();
+  await expect(sendMessage).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(
     page.getByTestId("transcript").getByText("Use the newer report and keep the answer short."),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await expect(stopResponse).toBeVisible();
   await captureScreenshot(page, testInfo, "14-active-bot-work");
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await expect(sendMessage).toHaveCount(0);
+  await expect(stopResponse).toBeVisible();
   await expect(composer).toHaveAttribute("placeholder", "Message Chief of Staff");
   await captureScreenshot(page, testInfo, "14-active-bot-work-mobile");
   await page.setViewportSize({ width: 1280, height: 720 });
   expect(browserErrors).toEqual([]);
   expect(failedRequests).toEqual([]);
-  let releaseStopRequest: () => void = () => undefined;
-  let markStopRequestStarted: () => void = () => undefined;
-  const stopRequestStarted = new Promise<void>((resolve) => {
-    markStopRequestStarted = resolve;
-  });
+  const stopRequestStarted = deferred();
+  const releaseStopRequest = deferred();
   await page.route("**/rpc/threads/stop", async (route) => {
-    markStopRequestStarted();
-    await new Promise<void>((release) => {
-      releaseStopRequest = release;
-    });
+    stopRequestStarted.resolve();
+    await releaseStopRequest.promise;
     await route.continue();
   });
-  await page.getByRole("button", { name: "Stop", exact: true }).click();
-  await stopRequestStarted;
-  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeDisabled();
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeDisabled();
-  releaseStopRequest();
+  try {
+    await stopResponse.click();
+    await stopRequestStarted.promise;
+    await expect(sendMessage).toHaveCount(0);
+    await expect(stopResponse).toBeDisabled();
+  } finally {
+    releaseStopRequest.resolve();
+  }
   // Idle Send stays disabled with an empty draft; wait for Stop to leave instead.
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0, {
+  await expect(stopResponse).toHaveCount(0, {
     timeout: 30_000,
   });
-  await expect(page.getByRole("button", { name: "Send", exact: true })).toBeVisible();
+  await expect(sendMessage).toBeVisible();
+  await expect(sendMessage).toBeDisabled();
 
   await page.context().clearCookies();
   await page.goto("/sign-in");

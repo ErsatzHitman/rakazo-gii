@@ -9,10 +9,10 @@ export const motion = {
     /** A control getting out of the way: fast enough to never be waited on. */
     press: 100,
     /** A small state change: a chip, a toggle, a control swapping its icon. */
-    quick: 150,
+    quick: 120,
     /** Content arriving on a screen: an empty state, a loaded list, a new message. */
-    enter: 200,
-    /** One pass of a loading pulse. */
+    enter: 240,
+    /** One pass of the loading highlight. */
     pulse: 1100,
   },
   // Built when first used, so a module that only reads a duration never needs the curve.
@@ -29,14 +29,14 @@ export const motion = {
   /** Springs for `withSpring`, by what they move. */
   spring: {
     /** A press releasing, a small swap: settles fast with no visible bounce. */
-    snappy: { damping: 22, stiffness: 260, mass: 0.9 },
+    snappy: { damping: 31, stiffness: 260, mass: 0.9 },
     /** The drawer and sheets: a larger travel that eases in to rest. */
-    gentle: { damping: 26, stiffness: 180, mass: 1 },
+    gentle: { damping: 27, stiffness: 180, mass: 1 },
   },
   /** How far a card, pill or circle shrinks under the finger. */
-  pressScale: 0.985,
+  pressScale: 0.98,
   /** How far content rises as it fades in. */
-  enterOffset: 4,
+  enterOffset: 8,
 } as const;
 
 /** Let content arrive together. Reduced Motion skips both the rise and the fade. */

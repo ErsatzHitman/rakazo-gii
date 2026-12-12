@@ -13,14 +13,14 @@ import { useMobileTokens } from "../../lib/native/native";
 import { BotAvatar } from "../bots/bot-avatar";
 import { NativeSymbol } from "../native/native-symbol";
 
-const MENTION_ROW_HEIGHT = 48;
+const MENTION_ROW_HEIGHT = 44;
 const MENTION_ROW_PADDING = shape.row.paddingHorizontal;
 const MENTION_ROW_GAP = 12;
 const MENTION_AVATAR_SIZE = 24;
 
 /**
  * The menu of suggestions that opens over the composer while someone types `@` or `/`: a
- * large-radius popover card with a hairline, so it stays distinct from the messages under it.
+ * popover with a hairline, so it stays distinct from the messages under it.
  */
 export function composerPickerStyle(tokens: ColorTokens): ViewStyle {
   return {
@@ -28,7 +28,7 @@ export function composerPickerStyle(tokens: ColorTokens): ViewStyle {
     flexGrow: 0,
     flexShrink: 1,
     marginTop: 8,
-    ...shape.card,
+    ...shape.option,
     borderWidth: 0.5,
     borderColor: tokens.glassStroke,
     backgroundColor: tokens.popover,
@@ -85,7 +85,7 @@ export function ComposerMentionPicker({
               gap: MENTION_ROW_GAP,
               minHeight: MENTION_ROW_HEIGHT,
               paddingHorizontal: MENTION_ROW_PADDING,
-              backgroundColor: index === highlightedIndex ? tokens.secondary : undefined,
+              backgroundColor: index === highlightedIndex ? tokens.accent : undefined,
             })}
           >
             <MentionOptionIcon mention={mention} />

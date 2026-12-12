@@ -45,6 +45,7 @@ vi.mock("@rakazo/ui-web", () => {
   // Base UI's cancel closes through the dialog's onOpenChange.
   let close = () => {};
   return {
+    SectionHeading: "h3",
     Button,
     AlertDialog: ({
       children,

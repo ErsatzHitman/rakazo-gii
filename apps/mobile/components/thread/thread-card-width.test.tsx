@@ -275,6 +275,28 @@ describe("thread cards", () => {
     );
   }
 
+  it("keeps a finished tool note collapsed until the viewer opens both disclosures", () => {
+    renderBlocks([
+      {
+        kind: "steps",
+        steps: [
+          { label: "Search inbox", count: 1, note: "Matching threads", outcomes: { succeeded: 1 } },
+        ],
+      },
+    ]);
+    const summary = container.querySelector("button");
+    expect(summary?.getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).not.toContain("Search inbox");
+    act(() => summary!.click());
+    const note = [...container.querySelectorAll("button")].find((button) =>
+      button.textContent?.includes("Search inbox"),
+    );
+    expect(note?.getAttribute("aria-expanded")).toBe("false");
+    expect(container.textContent).not.toContain("Matching threads");
+    act(() => note!.click());
+    expect(container.textContent).toContain("Matching threads");
+  });
+
   it.each(["user", "bot"] as const)(
     "keeps %s image attachments outside the caption and file bubbles",
     (role) => {
@@ -306,7 +328,7 @@ describe("thread cards", () => {
         expect(style).not.toHaveProperty("paddingHorizontal");
         expect(style).not.toHaveProperty("paddingVertical");
       }
-      const bubble = { borderRadius: 22, paddingHorizontal: 16, paddingVertical: 12 };
+      const bubble = { borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12 };
       // A bot's caption is prose on the canvas; a person's sits in their bubble.
       if (role === "user") expect(styleOf(outer.firstElementChild)).toMatchObject(bubble);
       else expect(styleOf(outer.firstElementChild)).not.toHaveProperty("backgroundColor");
@@ -348,7 +370,7 @@ describe("thread cards", () => {
     expect(container.children).toHaveLength(1);
     expect(styleOf(container.firstElementChild)).toMatchObject({
       width: "100%",
-      borderRadius: 22,
+      borderRadius: 16,
     });
     if (block.kind === "subagent") {
       expect(styleOf(container.querySelector("button[aria-expanded]"))).toMatchObject({
@@ -587,8 +609,8 @@ describe("thread cards", () => {
   it.each([
     ["an unmarked", undefined, undefined, 15],
     ["a text", "text" as const, undefined, 15],
-    ["a code", "code" as const, "Menlo", 13],
-    ["an unmarked approval", undefined, "Menlo", 13, "effect-1"],
+    ["a code", "code" as const, "JetBrains Mono", 14],
+    ["an unmarked approval", undefined, "JetBrains Mono", 14, "effect-1"],
     ["a text approval", "text" as const, undefined, 15, "effect-1"],
   ])(
     "sets %s question detail in its font",

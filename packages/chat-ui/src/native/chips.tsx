@@ -1,5 +1,5 @@
 import type { ColorTokens } from "@rakazo/ui-tokens";
-import { darkTokens, pageIconBars, typeScale } from "@rakazo/ui-tokens";
+import { mobileDarkTokens, pageIconBars, typeScale } from "@rakazo/ui-tokens";
 import type { MarkdownStyleMap } from "@ronradtke/react-native-markdown-display";
 import type { ReactNode } from "react";
 import { createContext, useContext } from "react";
@@ -11,7 +11,7 @@ import { PAGE_ICON } from "../page-icon";
 /** What a chip in the text does: a mention's rendering, and opening a linked page. */
 export const InlineChipsContext = createContext<
   Pick<ChatMarkdownProps, "renderMention" | "onOpenPage"> & { palette: ColorTokens }
->({ palette: darkTokens });
+>({ palette: mobileDarkTokens });
 
 /** `PAGE_ICON` drawn from views so it can sit inline in text; the flap is a border triangle. */
 export function PageIcon({

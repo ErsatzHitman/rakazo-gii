@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { avatarIdentitySeed, avatarPhaseMs } from "@rakazo/core";
-import { captureScreenshot } from "../helpers/helpers";
+import { captureScreenshot, themeColor } from "../helpers/helpers";
 
 test("photo working avatars show a visible ring while idle avatars stay plain", async ({
   page,
@@ -21,14 +21,7 @@ test("photo working avatars show a visible ring while idle avatars stay plain", 
   const ringAnimation = await ring.evaluate((el: SVGElement) => getComputedStyle(el).animationName);
   const ringColor = await ring.locator("circle").evaluate((el) => getComputedStyle(el).stroke);
   const pictureAnimation = await picture.evaluate((el) => getComputedStyle(el).animationName);
-  const workingColor = await page.evaluate(() => {
-    const probe = document.createElement("span");
-    probe.style.color = "var(--status-working)";
-    document.body.append(probe);
-    const color = getComputedStyle(probe).color;
-    probe.remove();
-    return color;
-  });
+  const workingColor = await themeColor(page, "status-working");
   expect(overflow).not.toBe("hidden");
   expect(pictureOverflow).toBe("hidden");
   expect(ringAnimation).toBe("rakazo-avatar-spin");

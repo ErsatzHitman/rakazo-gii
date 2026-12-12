@@ -10,29 +10,36 @@ import { GlassBackButton, GlassCloseButton } from "../../components/native/sheet
 
 type HeaderItem = { label: string; onPress: () => void };
 type BackButtonProps = { label: string; onPress: () => void };
-type ScreenOptions = (props: {
-  navigation: { getState: () => { routes: { key: string }[] } };
-  route: { key: string };
-}) => {
+type ScreenOptions = {
   unstable_headerLeftItems?: () => HeaderItem[];
   headerBackVisible?: boolean;
   headerLeft?: (props: { tintColor?: string }) => ReactElement<BackButtonProps>;
 };
 
 const { stack, sheet, controls } = vi.hoisted(() => ({
-  stack: { screenOptions: undefined as ScreenOptions | undefined },
+  stack: { route: "", routes: [] as { key: string }[], options: {} as ScreenOptions },
   controls: { ios26: true },
   sheet: { canGoBack: vi.fn(), goBack: vi.fn(), dispatch: vi.fn() },
 }));
 
 vi.mock("expo-router", () => {
-  function Stack(props: { screenOptions: ScreenOptions; children?: ReactNode }) {
-    stack.screenOptions = props.screenOptions;
-    return null;
+  function Stack({
+    screenLayout,
+  }: {
+    screenLayout: (args: { route: { key: string }; children: ReactNode }) => ReactNode;
+  }) {
+    return screenLayout({ route: { key: stack.route }, children: null });
   }
-  Stack.Screen = () => null;
+  Stack.Screen = ({ options }: { options: ScreenOptions }) => {
+    stack.options = options;
+    return null;
+  };
   return { Stack, useNavigation: () => sheet };
 });
+vi.mock("expo-router/react-navigation", () => ({
+  useNavigationState: (select: (state: { routes: { key: string }[] }) => boolean) =>
+    select({ routes: stack.routes }),
+}));
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("../../components/native/glass-title", () => ({
   floatingHeaderOptions: () => ({}),
@@ -46,10 +53,13 @@ vi.mock("../native/native-controls", () => ({ iosAtLeast: () => controls.ios26 }
 vi.mock("../native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
 
 function headerOptions(page: string, pages: string[]) {
-  return stack.screenOptions!({
-    navigation: { getState: () => ({ routes: pages.map((key) => ({ key })) }) },
-    route: { key: page },
-  });
+  stack.route = page;
+  stack.routes = pages.map((key) => ({ key }));
+  stack.options = {};
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<SettingsLayout />));
+  act(() => root.unmount());
+  return stack.options;
 }
 
 function headerItems(page: string, pages: string[]) {
@@ -57,14 +67,11 @@ function headerItems(page: string, pages: string[]) {
 }
 
 describe("settings sheet header", () => {
-  beforeEach(async () => {
+  beforeEach(() => {
     vi.clearAllMocks();
     Platform.OS = "ios";
     controls.ios26 = true;
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-    const root = createRoot(document.createElement("div"));
-    await act(async () => root.render(<SettingsLayout />));
-    act(() => root.unmount());
   });
   afterEach(() => vi.unstubAllGlobals());
 

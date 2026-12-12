@@ -1,0 +1,171 @@
+/* GII's owned treatment sits above the Base UI slots. Raised surfaces on a dark
+   canvas are distinguished by their fill and edge rather than a dark shadow. */
+:root,
+[data-theme="dark"] {
+  --shadow-action: inset 0 1px color-mix(in oklab, var(--foreground) 16%, transparent);
+  --shadow-card: 0 0 0 1px var(--border);
+  --shadow-overlay: 0 0 0 1px var(--control-edge);
+  --shadow-float: none;
+}
+
+[data-theme="light"] {
+  --shadow-action:
+    inset 0 1px color-mix(in oklab, var(--primary-foreground) 25%, transparent),
+    0 2px 4px color-mix(in oklab, var(--primary) 15%, transparent);
+  --shadow-card:
+    0 0 0 1px var(--border), 0 2px 6px color-mix(in oklab, var(--foreground) 4%, transparent);
+  --shadow-overlay:
+    0 0 0 1px var(--border), 0 4px 8px color-mix(in oklab, var(--foreground) 5%, transparent),
+    0 12px 32px color-mix(in oklab, var(--foreground) 10%, transparent);
+  --shadow-float: 0 8px 24px color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+
+@utility shadow-action {
+  box-shadow: var(--shadow-action);
+}
+@utility shadow-card {
+  box-shadow: var(--shadow-card);
+}
+@utility shadow-overlay {
+  box-shadow: var(--shadow-overlay);
+}
+@utility shadow-float {
+  box-shadow: var(--shadow-float);
+}
+
+/* The field group takes a single ring even when a child owns keyboard focus. */
+:where(
+  a[href],
+  button,
+  input,
+  textarea,
+  summary,
+  [contenteditable="true"],
+  [tabindex],
+  [role="button"],
+  [role="checkbox"],
+  [role="radio"],
+  [role="switch"],
+  [role="tab"]
+):focus-visible:not(
+  :where(
+    [tabindex="-1"]:not(button, a[href], [role="tab"], [role="radio"]),
+    [data-slot="input-group-control"],
+    [data-slot="button-group"] input,
+    [data-slot="input-otp"],
+    [role^="menuitem"],
+    [role="option"],
+    [data-slot="dialog-content"],
+    [data-slot="alert-dialog-content"],
+    [data-slot="sheet-content"]
+  )
+),
+[data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible),
+[data-slot="button-group"]:has(input:focus-visible),
+[data-slot="input-otp-slot"][data-active="true"] {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--background);
+}
+
+:where([role^="menuitem"], [role="option"], [data-sidebar="menu-button"], a.w-full):focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+
+:where([data-slot="dialog-content"], [data-slot="sheet-content"]):has(
+    > :is([data-slot="dialog-close"], [data-slot="sheet-close"])
+  )
+  :where([data-slot="dialog-title"], [data-slot="sheet-title"]) {
+  padding-inline-end: 2.5rem;
+  overflow-wrap: anywhere;
+}
+
+:where(
+    [data-slot="empty-description"],
+    [data-slot="dialog-description"],
+    [data-slot="alert-dialog-description"],
+    [data-slot="field-description"]
+  )
+  a[href] {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.gii-button[aria-busy="true"] {
+  opacity: 1;
+  cursor: progress;
+}
+
+[data-gii-shape="card"] {
+  border-radius: var(--radius-xl);
+  height: auto;
+  min-block-size: 2.5rem;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+:where([data-slot="select-item"], [data-slot="command-item"], [role^="menuitem"]) {
+  min-block-size: 2.5rem;
+  line-height: 1.4;
+}
+
+:where([role="menuitemcheckbox"], [role="menuitemradio"], [role="option"])[aria-checked="true"],
+[data-slot="select-item"][aria-selected="true"] {
+  font-weight: 600;
+}
+
+:where([data-slot="toggle-group"][data-variant="segmented"][data-orientation="horizontal"])
+  [data-slot="toggle-group-item"] {
+  height: 2rem;
+}
+
+:where([data-slot="toggle-group"][data-variant="segmented"][data-size="sm"])
+  [data-slot="toggle-group-item"] {
+  height: 1.5rem;
+}
+
+:where([data-slot="toggle-group"][data-variant="segmented"][data-size="lg"])
+  [data-slot="toggle-group-item"] {
+  height: 2.25rem;
+}
+
+/* Sonner ships an unlayered system stack and hard-coded compact type. */
+[data-sonner-toaster].toaster {
+  font-family: var(--font-sans);
+}
+[data-sonner-toaster].toaster [data-sonner-toast][data-styled="true"] {
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  box-shadow: var(--shadow-overlay);
+  border-radius: var(--radius-xl);
+  transition:
+    transform var(--gii-duration-panel) var(--gii-ease-out),
+    opacity var(--gii-duration-panel);
+}
+[data-sonner-toaster].toaster [data-sonner-toast][data-styled="true"] [data-button] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-radius: 999px;
+  min-height: 2rem;
+  padding-inline: 0.75rem;
+  font-size: var(--text-label);
+}
+
+@media (width < 40rem) {
+  [data-gii-shape="card"],
+  :where([data-slot="select-item"], [data-slot="command-item"], [role^="menuitem"]) {
+    min-block-size: 2.75rem;
+  }
+  :where(
+      [data-slot="toggle-group"][data-variant="segmented"][data-orientation="horizontal"]:not(
+        [data-size="sm"]
+      )
+    )
+    [data-slot="toggle-group-item"] {
+    height: 2.25rem;
+  }
+}

@@ -1,6 +1,7 @@
 import { i18n } from "@lingui/core";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
+import { currentToolPanel } from "@rakazo/chat-ui/tool-activity";
 import type {
   BotAvatarSet,
   ComputerReleaseReason,
@@ -26,8 +27,8 @@ import {
 } from "@rakazo/core";
 import type { GroupAvatarMember } from "@rakazo/ui-web";
 import { Button, cn, Spinner } from "@rakazo/ui-web";
-import { ArrowDown } from "lucide-react";
-import type { CSSProperties, RefObject } from "react";
+import { ArrowDown } from "@rakazo/ui-web/icons";
+import type { RefObject } from "react";
 import {
   Fragment,
   memo,
@@ -68,8 +69,8 @@ import { useReplyAnnouncement } from "./use-reply-announcement";
 /** Bubbles stop at a readable line length instead of stretching with wide windows. */
 export function bubbleFrameWidth(role: ThreadMessage["role"]) {
   return role === "user"
-    ? "max-w-[min(84%,calc(100%_-_8rem),39rem)] [@media(hover:none)]:max-w-[min(84%,39rem)]"
-    : "max-w-[min(88%,calc(100%_-_8rem),39rem)] [@media(hover:none)]:max-w-[min(88%,39rem)]";
+    ? "max-w-[min(84%,calc(100%_-_8rem),39rem)] inline-actions:max-w-[min(84%,39rem)]"
+    : "max-w-[min(88%,calc(100%_-_8rem),39rem)] inline-actions:max-w-[min(88%,39rem)]";
 }
 
 /** Rows drawn in the frame a chat opens; the rest mount right after without blocking input. */
@@ -93,7 +94,6 @@ export const Transcript = memo(function Transcript({
   running,
   workingBots,
   workingRoutine,
-  userBubble,
   onCallBack,
   onLoadOlder,
   onOpenBot,
@@ -137,7 +137,6 @@ export const Transcript = memo(function Transcript({
   workingBots: GroupAvatarMember[];
   workingRoutine?: string;
   /** Your bubbles take the bot's color in its own chat. */
-  userBubble?: { background: string; foreground: string };
   /** Calls the bot back from a missed call in the transcript. */
   onCallBack?: () => void;
   onLoadOlder: () => void | Promise<void>;
@@ -305,8 +304,8 @@ export const Transcript = memo(function Transcript({
   );
   const shownItems = showTail ? items.slice(-FIRST_FRAME_ROWS) : items;
   const continuedSenderIds = continuedSenderMessageIds(shownItems, separatorIds, unreadDividerId);
-  const workingLabel =
-    liveActivityLine(messages) ?? (workingRoutine ? t`Running ${workingRoutine}…` : t`Thinking…`);
+  const activity = liveActivityLine(messages);
+  const workingLabel = activity ?? (workingRoutine ? t`Running ${workingRoutine}…` : t`Thinking…`);
   const [quoteDraft, setQuoteDraft] = useState<{
     message: ThreadMessage;
     text: string;
@@ -670,14 +669,6 @@ export const Transcript = memo(function Transcript({
             }
           }}
           className={`rk-scroll isolate flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto scroll-pt-(--chat-top-clearance) scroll-pb-7 pt-(--chat-top-clearance) pb-12 md:pb-13 ${TRANSCRIPT_CONTENT_PADDING}`}
-          style={
-            userBubble
-              ? ({
-                  "--chat-user": userBubble.background,
-                  "--chat-user-foreground": userBubble.foreground,
-                } as CSSProperties)
-              : undefined
-          }
         >
           {olderCursor != null && !showTail ? (
             <Button
@@ -751,7 +742,7 @@ export const Transcript = memo(function Transcript({
                                   block.kind === "tool_question" ||
                                   block.kind === "ui",
                               )
-                            ? "relative w-full min-w-0 max-w-[min(calc(100%_-_8rem),36rem)] [@media(hover:none)]:max-w-xl"
+                            ? "relative w-full min-w-0 max-w-[min(calc(100%_-_8rem),36rem)] inline-actions:max-w-xl"
                             : `relative ${
                                 message.blocks.some(
                                   (block) =>
@@ -837,9 +828,11 @@ export const Transcript = memo(function Transcript({
           })}
           {running &&
           !messages.some(
-            (message) => message.id.startsWith("progress:") && liveMessageComposing(message.blocks),
+            (message) =>
+              (showToolActivity && currentToolPanel(message)) ||
+              (message.id.startsWith("progress:") && liveMessageComposing(message.blocks)),
           ) ? (
-            <ActiveBotGlyph bots={workingBots} label={workingLabel} />
+            <ActiveBotGlyph bots={workingBots} label={workingLabel} tool={Boolean(activity)} />
           ) : null}
         </div>
       </ImageGalleryProvider>

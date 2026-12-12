@@ -1,7 +1,8 @@
+import { tokensForAppearance } from "@rakazo/ui-tokens";
 import { lazy, Suspense } from "react";
 import { Platform, Switch } from "react-native";
 import { isComposeViewAvailable } from "../../lib/native/compose-available";
-import { systemGreen, useResolvedAppearance } from "../../lib/native/native";
+import { useResolvedAppearance } from "../../lib/native/native";
 import type { NativeSwitchProps } from "../../lib/native/native-controls";
 
 // Do not evaluate Expo UI's native view adapters until the running binary supports them.
@@ -26,7 +27,7 @@ export function NativeSwitch({
       disabled={disabled}
       onValueChange={onValueChange}
       thumbColor={thumbColor}
-      trackColor={trackColor ?? { true: tintColor ?? systemGreen(scheme) }}
+      trackColor={trackColor ?? { true: tintColor ?? tokensForAppearance(scheme).primary }}
       value={value}
     />
   );

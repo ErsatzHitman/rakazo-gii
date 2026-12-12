@@ -1,5 +1,6 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { PressableProps } from "react-native";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -141,6 +142,6 @@ const styles = StyleSheet.create({
   },
   filling: { width: "100%", height: "100%" },
   caption: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 2 },
-  captionText: { fontSize: 13 },
-  label: { fontSize: 13, padding: 12 },
+  captionText: { ...typeScale.caption },
+  label: { ...typeScale.caption, padding: 12 },
 });

@@ -11,7 +11,6 @@ import { LoginFieldsEditor } from "./login-fields-editor";
 vi.mock("../../lib/appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../../lib/native/compose-available", () => ({ isComposeViewAvailable: () => false }));
 vi.mock("../../lib/native/native", () => ({
-  systemGreen: () => undefined,
   useResolvedAppearance: () => "light",
   useThemedStyles: (factory: () => unknown) => factory(),
 }));

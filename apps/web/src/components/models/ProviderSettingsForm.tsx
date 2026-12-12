@@ -23,7 +23,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@rakazo/ui-web";
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { useId, useState } from "react";
 
@@ -299,18 +299,11 @@ export function ProviderSettingsForm({
         className="mt-5"
         disabled={busy || !ready}
         onClick={submit}
+        pendingLabel={
+          busy ? editing ? <Trans>Saving…</Trans> : <Trans>Connecting…</Trans> : undefined
+        }
       >
-        {editing ? (
-          busy ? (
-            <Trans>Saving…</Trans>
-          ) : (
-            <Trans>Save</Trans>
-          )
-        ) : busy ? (
-          <Trans>Connecting…</Trans>
-        ) : (
-          <Trans>Connect</Trans>
-        )}
+        {editing ? <Trans>Save</Trans> : <Trans>Connect</Trans>}
       </Button>
     </>
   );

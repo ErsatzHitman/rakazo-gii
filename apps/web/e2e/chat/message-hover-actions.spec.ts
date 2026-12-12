@@ -11,7 +11,7 @@ import {
 /** Submit from the Send control so an in-flight prior send cannot swallow Enter. */
 async function sendComposerMessage(page: Page, composer: Locator, text: string) {
   await composer.fill(text);
-  const send = page.getByRole("button", { name: "Send", exact: true });
+  const send = page.getByRole("button", { name: "Send message", exact: true });
   await expect(send).toBeEnabled();
   await send.click();
   await expect(composer).toHaveValue("");
@@ -33,8 +33,8 @@ async function revealHoverRail(row: Locator): Promise<Locator> {
   return rail;
 }
 
-/** Touch drops the side gutter, so the bubble cap stays wider than the row minus 8rem. */
-async function expectNoTouchSideGutter(frame: Locator) {
+/** Inline actions drop the side gutter, so the bubble cap stays wider than the row minus 8rem. */
+async function expectNoSideGutter(frame: Locator) {
   const widths = await frame.evaluate((element) => {
     const parentWidth = element.parentElement?.getBoundingClientRect().width ?? 0;
     const maxWidth = getComputedStyle(element).maxWidth;
@@ -354,10 +354,12 @@ test("message hover shows beside-bubble actions; reply links to parent", async (
 
   await page.setViewportSize({ width: 390, height: 844 });
   await botRow.scrollIntoViewIfNeeded();
-  await revealHoverRail(botRow);
+  await expect(botRow.getByTestId("message-hover-rail")).toHaveCSS("position", "static");
+  await expectNoSideGutter(botRow.getByTestId("message-bubble-frame"));
   await captureScreenshot(page, testInfo, "message-bot-actions-mobile");
   await parentRow.scrollIntoViewIfNeeded();
-  await revealHoverRail(parentRow);
+  await expect(parentRow.getByTestId("message-hover-rail")).toHaveCSS("position", "static");
+  await expectNoSideGutter(parentRow.getByTestId("message-bubble-frame"));
   await captureScreenshot(page, testInfo, "message-user-actions-mobile");
   await page.setViewportSize({ width: 1280, height: 812 });
   await expect(page.getByTestId("bots-sidebar")).toBeVisible();
@@ -443,7 +445,7 @@ test.describe("touch message actions", () => {
     expect(railBox).not.toBeNull();
     expect(railBox!.y).toBeGreaterThanOrEqual(bubbleBox!.y + bubbleBox!.height - 1);
     expect(railBox!.x - bubbleBox!.x).toBeLessThan(8);
-    await expectNoTouchSideGutter(row.getByTestId("message-bubble-frame"));
+    await expectNoSideGutter(row.getByTestId("message-bubble-frame"));
     await captureScreenshot(page, testInfo, "message-actions-touch-row");
     await rail.getByRole("button", { name: "React", exact: true }).tap();
     await expect(page.getByRole("button", { name: "🎉", exact: true })).toBeVisible();
@@ -470,7 +472,7 @@ test.describe("touch message actions", () => {
     await expect(userRow).toBeVisible({ timeout: 20_000 });
     // The row shows before the server stores the send and is then replaced; measure the stored one.
     await expectStoredSend(userRow);
-    await expectNoTouchSideGutter(userRow.getByTestId("message-bubble-frame"));
+    await expectNoSideGutter(userRow.getByTestId("message-bubble-frame"));
     await rail.scrollIntoViewIfNeeded();
     await rail.getByRole("button", { name: "Reply", exact: true }).tap();
     await expect(page.getByRole("button", { name: "Cancel reply" })).toBeVisible();
@@ -525,6 +527,6 @@ test("a reaction receipt refreshes live work and exposes Stop", async ({ page },
   const rail = await revealHoverRail(row);
   await rail.getByRole("button", { name: "React" }).click();
   await page.getByRole("button", { name: "🎉", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop response", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "reaction-run-working");
 });

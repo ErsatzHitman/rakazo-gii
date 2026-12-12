@@ -1,8 +1,8 @@
 import { Input as InputPrimitive } from "@base-ui/react/input";
 import { Button } from "@rakazo/ui-web/components/ui/button";
 import { cn } from "@rakazo/ui-web/lib/utils";
-import { EyeIcon, EyeOffIcon } from "lucide-react";
 import * as React from "react";
+import { EyeIcon, EyeOffIcon } from "../../icons";
 import type { FieldSize } from "../../lib/control-size.js";
 import { controlHeight } from "../../lib/control-size.js";
 
@@ -11,14 +11,13 @@ type InputProps = Omit<React.ComponentProps<"input">, "size"> & {
 };
 
 const inputClass =
-  // off-scale: 16px below md stops iOS Safari zooming into a focused field.
-  "w-full min-w-0 rounded-lg border border-input bg-transparent dark:bg-input/30 px-3 py-1 text-[16px]/6 text-foreground transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-body file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-input/50 disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:text-body dark:disabled:bg-input/80 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40";
+  "w-full min-w-0 rounded-lg border border-input bg-card px-3 py-1 text-body text-foreground transition-colors outline-none file:inline-flex file:h-6 file:border-0 file:bg-transparent file:text-body file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40";
 
 const inputSize: Record<FieldSize, string> = {
   sm: controlHeight.sm,
-  default: controlHeight.default,
+  default: `${controlHeight.default} max-sm:h-11`,
   lg: controlHeight.lg,
-  xl: `${controlHeight.xl} rounded-xl px-4 md:text-body-lg`,
+  xl: `${controlHeight.xl} px-4`,
 };
 
 /** The labels of the show/hide button on hidden fields; the kit itself is not translated. */
@@ -80,7 +79,7 @@ function HiddenInput({
           inputSize[size],
           "block",
           className,
-          size === "xl" ? "pr-12" : "pr-9",
+          size === "xl" ? "pr-14" : "pr-10",
         )}
         {...props}
       />

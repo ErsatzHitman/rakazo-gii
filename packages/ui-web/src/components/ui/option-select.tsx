@@ -1,5 +1,6 @@
 import { cn } from "@rakazo/ui-web/lib/utils";
 import type { FieldSize } from "../../lib/control-size.js";
+import { useKitLabels } from "./kit-labels.js";
 import {
   Select,
   SelectContent,
@@ -47,6 +48,9 @@ function OptionSelect<T extends string>({
   "aria-labelledby"?: string;
   "data-testid"?: string;
 }) {
+  const labels = useKitLabels();
+  // Base UI otherwise shows the raw identifier while the list is stale or unavailable.
+  const missing = value !== null && !options.some((option) => option.value === value);
   return (
     <Select
       value={value}
@@ -66,7 +70,9 @@ function OptionSelect<T extends string>({
         data-testid={testId}
         className={cn("w-full", className)}
       >
-        <SelectValue placeholder={placeholder} />
+        <SelectValue placeholder={placeholder}>
+          {missing ? labels.unavailable : undefined}
+        </SelectValue>
       </SelectTrigger>
       {/* As wide as its longest option, never narrower than the button. */}
       <SelectContent className="w-max max-w-(--available-width) min-w-(--anchor-width)">

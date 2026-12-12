@@ -101,7 +101,12 @@ export function VaultImportPage({
             <Trans>Done</Trans>
           </Button>
         ) : (
-          <Button size="sm" disabled={busy || !plan.rows.length} onClick={save}>
+          <Button
+            size="sm"
+            disabled={busy || !plan.rows.length}
+            onClick={save}
+            pendingLabel={busy ? <Trans>Importing…</Trans> : undefined}
+          >
             <Trans>Import</Trans>
           </Button>
         )}

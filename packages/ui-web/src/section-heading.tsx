@@ -3,12 +3,12 @@ import { cva } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { cn } from "./lib/utils.js";
 
-const sectionHeadingVariants = cva("font-medium", {
+const sectionHeadingVariants = cva("font-heading font-semibold", {
   variants: {
     variant: {
       heading: "text-heading3 text-foreground",
       title: "text-body-lg text-foreground",
-      label: "text-label text-muted-foreground",
+      label: "text-label font-medium text-muted-foreground",
     },
   },
   defaultVariants: { variant: "title" },

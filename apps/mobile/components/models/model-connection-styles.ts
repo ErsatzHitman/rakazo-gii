@@ -1,6 +1,7 @@
 import { typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { fonts } from "../../lib/appearance/fonts";
 import { shape } from "../../lib/appearance/shape";
 import { native } from "../../lib/native/native";
 import { settingsPageContent } from "../../lib/settings/settings-page-layout";
@@ -97,7 +98,7 @@ export function createModelsStyles() {
     },
     code: {
       color: native.label,
-      fontFamily: "monospace",
+      fontFamily: fonts.mono,
       fontSize: 28,
       lineHeight: 36,
       letterSpacing: 4,

@@ -1,12 +1,12 @@
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";
 import { cn } from "@rakazo/ui-web/lib/utils";
-import { CheckIcon, ChevronRightIcon } from "lucide-react";
 import type * as React from "react";
+import { CheckIcon, ChevronRightIcon } from "../../icons";
 
 const itemStyle =
-  "relative flex cursor-default items-center gap-2.5 rounded-md px-2.5 py-2 text-start text-body wrap-anywhere outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-inset:ps-9 pointer-coarse:py-3 [&>svg]:pointer-events-none [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:stroke-[1.75]";
+  "relative flex cursor-default items-center gap-3 rounded-lg px-3 py-2 text-start text-body wrap-anywhere outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 data-highlighted:bg-accent data-highlighted:text-accent-foreground data-inset:ps-9 [&>svg]:pointer-events-none [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:stroke-[1.6]";
 const choiceStyle = "pe-9 data-checked:font-medium";
-const indicatorStyle = "pointer-events-none absolute end-2.5 flex items-center [&_svg]:size-4";
+const indicatorStyle = "pointer-events-none absolute end-3 flex items-center [&_svg]:size-4";
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
   return <MenuPrimitive.Root data-slot="dropdown-menu" {...props} />;
@@ -41,8 +41,7 @@ function DropdownMenuContent({
         <MenuPrimitive.Popup
           data-slot="dropdown-menu-content"
           className={cn(
-            "z-50 max-h-(--available-height) w-max max-w-[min(22rem,var(--available-width))] min-w-[min(12rem,var(--available-width))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl bg-popover p-1.5 text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
-            "transition-[opacity,scale] duration-150 ease-out data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 data-ending-style:duration-100 motion-reduce:transition-none",
+            "z-50 max-h-(--available-height) w-max max-w-[min(22rem,var(--available-width))] min-w-[min(12rem,var(--available-width))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl bg-popover p-2 text-popover-foreground shadow-overlay outline-none",
             className,
           )}
           {...props}
@@ -68,7 +67,7 @@ function DropdownMenuLabel({
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
-        "px-2.5 py-1.5 text-label font-medium wrap-anywhere text-muted-foreground data-inset:ps-9",
+        "px-3 py-1 text-label font-medium wrap-anywhere text-muted-foreground data-inset:ps-9",
         className,
       )}
       {...props}
@@ -94,7 +93,7 @@ function DropdownMenuItem({
         itemStyle,
         "group/dropdown-menu-item",
         variant === "destructive" &&
-          "text-destructive data-highlighted:bg-destructive/10 data-highlighted:text-destructive",
+          "text-destructive data-highlighted:bg-danger-bg data-highlighted:text-destructive",
         className,
       )}
       {...props}
@@ -221,7 +220,7 @@ function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"spa
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "ms-auto text-label tracking-widest text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground",
+        "ms-auto text-label text-muted-foreground group-focus/dropdown-menu-item:text-accent-foreground",
         className,
       )}
       {...props}

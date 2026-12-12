@@ -15,18 +15,15 @@ export type SegmentedPillsProps<T extends string> = NativeSegmentedControlProps<
 };
 
 /** Space between the track's edge and the selected pill. */
-export const TRACK_PADDING = 3;
+export const TRACK_PADDING = 4;
 
 /**
- * The selected pill's look: white and lifted on the light track; in dark, a second layer of the
- * track's grey, so it sits lighter than the track wherever the control is.
+ * The selected pill lifts onto the card surface in both themes.
  */
 export function useSelectedPillStyle(): ViewStyle {
   const tokens = useMobileTokens();
   const appearance = useResolvedAppearance();
-  return appearance === "light"
-    ? { backgroundColor: tokens.popover, ...floatingShadow(appearance) }
-    : { backgroundColor: tokens.secondary };
+  return { backgroundColor: tokens.card, ...floatingShadow(appearance) };
 }
 
 /**
@@ -56,7 +53,7 @@ export function SegmentedTrack<T extends string>({
         ...(stacked ? shape.option : shape.pill),
         flexDirection: stacked ? "column" : "row",
         padding: TRACK_PADDING,
-        backgroundColor: tokens.secondary,
+        backgroundColor: tokens.muted,
         opacity: disabled ? 0.5 : 1,
       }}
     >

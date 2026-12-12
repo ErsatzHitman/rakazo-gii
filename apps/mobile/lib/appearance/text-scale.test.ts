@@ -58,15 +58,26 @@ describe("capTextScaling", () => {
 
     const text = rendered(reactNative.Text, { children: "Hello" });
     expect(text.type).toBe(Text);
-    expect(text.props).toEqual({ children: "Hello", maxFontSizeMultiplier: MAX_FONT_SCALE });
+    expect(text.props).toMatchObject({ children: "Hello", maxFontSizeMultiplier: MAX_FONT_SCALE });
 
     const input = rendered(reactNative.TextInput, { placeholder: "Message" });
     expect(input.type).toBe(TextInput);
     expect(input.props.maxFontSizeMultiplier).toBe(MAX_FONT_SCALE);
 
-    expect(rendered(reactNative.Text, { maxFontSizeMultiplier: 1.2 }).props).toEqual({
+    expect(rendered(reactNative.Text, { maxFontSizeMultiplier: 1.2 }).props).toMatchObject({
       maxFontSizeMultiplier: 1.2,
     });
+  });
+
+  it("uses the body face for text and fields while preserving explicit font families", () => {
+    const { reactNative } = fakeReactNative();
+    capTextScaling(reactNative);
+    for (const component of [reactNative.Text, reactNative.TextInput]) {
+      const style = (props: object) =>
+        Object.assign({}, ...(rendered(component, props).props.style as object[]));
+      expect(style({}).fontFamily).toBe("Hanken Grotesk");
+      expect(style({ style: { fontFamily: "Newsreader" } }).fontFamily).toBe("Newsreader");
+    }
   });
 
   it("keeps refs and TextInput's statics, and caps only once", () => {

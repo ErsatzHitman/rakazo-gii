@@ -48,7 +48,7 @@ export function DictationBar({
           accessibilityLiveRegion="polite"
           style={{ ...shape.circle, alignItems: "center", justifyContent: "center" }}
         >
-          <ActivityIndicator size="small" color={tokens.mutedForeground} />
+          <ActivityIndicator size="small" color={tokens.composerMuted} />
         </View>
       ) : (
         <ComposerCircleButton
@@ -106,7 +106,8 @@ function DictationLevels({ onLevel }: { onLevel: LevelSource }) {
               width: BAR_WIDTH,
               height: level === undefined ? BAR_WIDTH : Math.max(BAR_WIDTH, level * MAX_HEIGHT),
               borderRadius: BAR_WIDTH / 2,
-              backgroundColor: level === undefined ? tokens.faintForeground : tokens.foreground,
+              backgroundColor:
+                level === undefined ? tokens.composerMuted : tokens.composerForeground,
             }}
           />
         );

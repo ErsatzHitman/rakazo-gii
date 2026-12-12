@@ -1,3 +1,7 @@
+import { atlasColors } from "@rakazo/ui-tokens/atlas";
+import { hexToOklch } from "@rakazo/ui-tokens/color";
+
+export { atlasColors, validateAccent } from "@rakazo/ui-tokens/atlas";
 export const APPEARANCE_PREFERENCES = ["system", "light", "dark"] as const;
 
 export type AppearancePreference = (typeof APPEARANCE_PREFERENCES)[number];
@@ -11,7 +15,7 @@ export const UI_APPEARANCE_STORAGE_KEY = "rakazo.uiAppearance";
  * convention so the same slot means the same thing on every surface: a `border`
  * is always a border and never a fill.
  */
-export type ColorTokens = {
+export type BaseColors = {
   background: string;
   /** Modals: a step lighter than the page so they read as raised above it. */
   dialog: string;
@@ -128,7 +132,7 @@ export const darkTokens = {
   pageTile: "#343434",
   pageTileEdge: "#414141",
   pageTileLine: "#626262",
-} as const satisfies ColorTokens;
+} as const satisfies BaseColors;
 
 export const lightTokens = {
   background: "#FCFCFC",
@@ -180,152 +184,20 @@ export const lightTokens = {
   pageTile: "#ECECEE",
   pageTileEdge: "#DADADD",
   pageTileLine: "#A1A1A6",
-} as const satisfies ColorTokens;
+} as const satisfies BaseColors;
 
-/**
- * Mobile's values for the slots it draws differently from the base palettes: a deep quiet canvas,
- * borderless grouped cards a step off it, and raised glass controls. Read them through
- * `tokensForAppearance` (in the app, `mobileTokens()` or `useMobileTokens()`).
- */
-export const mobileDarkOverrides = {
-  background: "#0A0A0A",
-  sidebar: "#111111",
-  dialog: "#151515",
-  card: "#1C1C1C",
-  muted: "#222222",
-  popover: "#262626",
-  glassFill: "#323232",
-  glassStroke: "#FFFFFF19",
-  chatUser: "#2C2C2C",
-  sidebarAccent: "#292929",
-  mutedForeground: "#B8B8B8",
-  faintForeground: "#9C9C9C",
-  secondary: "#FFFFFF17",
-  accent: "#FFFFFF20",
-  ring: "#B8B8B8",
-  success: "#46AF71",
-  destructiveFill: "#C32B32",
-  link: "#DEDEDE",
-  statusWorking: "#DEDEDE",
-  unread: "#DEDEDE",
-  overlay: "rgba(0, 0, 0, 0.48)",
-} as const satisfies Partial<ColorTokens>;
+/** Shared application palette. The alpha client still consumes the original base roles. */
+export const webDarkOverrides = atlasColors("dark");
+export const webLightOverrides = atlasColors("light");
+export const mobileDarkOverrides = webDarkOverrides;
+export const mobileLightOverrides = webLightOverrides;
 
-export const mobileLightOverrides = {
-  background: "#FFFFFF",
-  card: "#F1F1F1",
-  muted: "#E9E9E9",
-  chatUser: "#E7E7E7",
-  chatUserForeground: "#000000",
-  sidebarAccent: "#E6E6E6",
-  mutedForeground: "#505050",
-  faintForeground: "#656565",
-  secondary: "#0000000F",
-  accent: "#0000001A",
-  destructive: "#BF272D",
-  destructiveFill: "#C32B32",
-  link: "#333333",
-  statusWorking: "#333333",
-  unread: "#333333",
-} as const satisfies Partial<ColorTokens>;
-
-export const mobileDarkTokens: ColorTokens = { ...darkTokens, ...mobileDarkOverrides };
-export const mobileLightTokens: ColorTokens = { ...lightTokens, ...mobileLightOverrides };
-
-/** Web and Electron only: the primary fill's hover and disabled states. Mobile has no hover. */
-export type WebColorTokens = ColorTokens & {
-  primaryHover: string;
-  primaryDisabled: string;
-};
-
-/**
- * Web and Electron values for the tokens they draw differently from the base palettes. Web reads
- * `tokens.css`, rendered from these merged palettes. Surfaces are opaque; text, borders, hover
- * and selection are the ink at an opacity, so they read the same on every surface.
- */
-export const webDarkOverrides = {
-  background: "#0A0A0A",
-  dialog: "#161616",
-  foreground: "#F5F5F5",
-  card: "#232323",
-  cardForeground: "#F5F5F5",
-  popover: "#232323",
-  popoverForeground: "#F5F5F5",
-  primary: "#F5F5F5",
-  primaryHover: "#DBDBDB",
-  primaryDisabled: "#F5F5F521",
-  primaryForeground: "#121212",
-  secondary: "#F5F5F514",
-  secondaryForeground: "#F5F5F5",
-  chatUser: "#3E3E3E",
-  chatUserForeground: "#F5F5F5",
-  muted: "#232323",
-  mutedForeground: "#F5F5F5A8",
-  faintForeground: "#F5F5F58A",
-  accent: "#F5F5F51A",
-  accentForeground: "#F5F5F5",
-  destructive: "#FF6463",
-  destructiveFill: "#CF2B35",
-  border: "#F5F5F51A",
-  input: "#F5F5F538",
-  ring: "#1884FC",
-  sidebar: "#0A0A0A",
-  sidebarForeground: "#F5F5F5",
-  sidebarBorder: "#F5F5F50F",
-  sidebarAccent: "#F5F5F514",
-  sidebarAccentForeground: "#F5F5F5",
-  link: "#4D9BFF",
-  success: "#00BA69",
-  warning: "#E28600",
-  statusWorking: "#4D9BFF",
-  unread: "#4D9BFF",
-  workingDot: "#0E9F5A",
-  overlay: "#000000B2",
-  scrollbar: "#F5F5F538",
-  scrollbarHover: "#F5F5F580",
-} as const satisfies Partial<WebColorTokens>;
-
-export const webLightOverrides = {
-  background: "#FFFFFF",
-  foreground: "#1C1C1C",
-  card: "#F2F2F2",
-  cardForeground: "#1C1C1C",
-  popoverForeground: "#1C1C1C",
-  primary: "#1C1C1C",
-  primaryHover: "#363636",
-  primaryDisabled: "#1C1C1C26",
-  primaryForeground: "#FCFCFC",
-  secondary: "#1C1C1C0F",
-  secondaryForeground: "#1C1C1C",
-  chatUser: "#1C1C1C",
-  muted: "#F2F2F2",
-  mutedForeground: "#1C1C1CAD",
-  faintForeground: "#1C1C1C8F",
-  accent: "#1C1C1C0F",
-  accentForeground: "#1C1C1C",
-  destructive: "#CD2834",
-  destructiveFill: "#E72E3B",
-  border: "#1C1C1C1F",
-  input: "#1C1C1C3D",
-  ring: "#1E86FC",
-  sidebar: "#F5F5F5",
-  sidebarForeground: "#1C1C1C",
-  sidebarBorder: "#1C1C1C1F",
-  sidebarAccent: "#1C1C1C14",
-  sidebarAccentForeground: "#1C1C1C",
-  link: "#0B6DD3",
-  success: "#00854A",
-  warning: "#AA6300",
-  statusWorking: "#0B6DD3",
-  unread: "#0B6DD3",
-  workingDot: "#10AB61",
-  overlay: "#00000080",
-  scrollbar: "#1C1C1C3D",
-  scrollbarHover: "#1C1C1C85",
-} as const satisfies Partial<WebColorTokens>;
-
+export type ColorTokens = BaseColors & ReturnType<typeof atlasColors>;
+export type WebColorTokens = ColorTokens;
 export const webDarkTokens: WebColorTokens = { ...darkTokens, ...webDarkOverrides };
 export const webLightTokens: WebColorTokens = { ...lightTokens, ...webLightOverrides };
+export const mobileDarkTokens = webDarkTokens;
+export const mobileLightTokens = webLightTokens;
 
 /** Dark palette. Prefer `tokensForAppearance` when theme-aware. */
 export const tokens = darkTokens;
@@ -340,13 +212,13 @@ export const fontWeight = {
 } as const;
 
 /**
- * Native text styles on the system font, in points. Size carries the hierarchy: titles are
+ * Native text styles in Hanken Grotesk, in points. Size carries the hierarchy: titles are
  * heavier and tracked slightly tight, body text is calm and 17pt like iOS body text. Spread a
  * style first and set the colour after it.
  */
 export const typeScale = {
   /** A root screen's large title (Settings, the sign-in hero). */
-  display: { fontSize: 30, lineHeight: 36, fontWeight: fontWeight.bold, letterSpacing: -0.6 },
+  display: { fontSize: 32, lineHeight: 36, fontWeight: fontWeight.semibold, letterSpacing: -0.6 },
   /** A profile name, a sheet's title. */
   title: { fontSize: 24, lineHeight: 29, fontWeight: fontWeight.semibold, letterSpacing: -0.4 },
   /** An empty state's title, a card's heading. */
@@ -358,11 +230,11 @@ export const typeScale = {
   /** A row's subtitle, helper text. */
   secondary: { fontSize: 15, lineHeight: 20 },
   /** A section label, a status pill. */
-  label: { fontSize: 13, lineHeight: 18, fontWeight: fontWeight.medium },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: fontWeight.medium },
   /** Small supporting text: a footer under a group, a chip's text. */
-  caption: { fontSize: 13, lineHeight: 18 },
+  caption: { fontSize: 14, lineHeight: 20 },
   /** Timestamps. */
-  footnote: { fontSize: 12, lineHeight: 16 },
+  footnote: { fontSize: 14, lineHeight: 20 },
 } as const;
 
 /**
@@ -590,10 +462,18 @@ export function cssVariableName(token: keyof WebColorTokens): string {
   return `--${token.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)}`;
 }
 
-function renderBlock(selector: string, colorScheme: ResolvedAppearance, palette: WebColorTokens) {
-  const lines = (Object.keys(palette) as (keyof WebColorTokens)[]).map(
-    (token) => `  ${cssVariableName(token)}: ${palette[token].toLowerCase()};`,
-  );
+function renderBlock(
+  selector: string,
+  colorScheme: ResolvedAppearance,
+  palette: WebColorTokens,
+  perceptual = false,
+) {
+  const lines = (Object.keys(palette) as (keyof WebColorTokens)[]).map((token) => {
+    const hex = palette[token].toLowerCase();
+    if (!perceptual || hex.length !== 7) return `  ${cssVariableName(token)}: ${hex};`;
+    const [l, c, h] = hexToOklch(hex);
+    return `  ${cssVariableName(token)}: oklch(${Number(l.toFixed(6))} ${Number(c.toFixed(6))} ${Number(((h * 180) / Math.PI).toFixed(4))});`;
+  });
   return `${selector} {\n  color-scheme: ${colorScheme};\n${lines.join("\n")}\n  --radius: ${RADIUS};\n}`;
 }
 
@@ -603,5 +483,12 @@ export function renderTokensCss(): string {
     "/* Generated by `pnpm --filter @rakazo/ui-tokens generate`. Edit src/index.ts instead. */",
     renderBlock(':root,\n[data-theme="dark"]', "dark", webDarkTokens),
     renderBlock('[data-theme="light"]', "light", webLightTokens),
+    [
+      "@supports (color: oklch(0 0 0)) {",
+      renderBlock(':root,\n[data-theme="dark"]', "dark", webDarkTokens, true).replace(/^/gm, "  "),
+      "",
+      renderBlock('[data-theme="light"]', "light", webLightTokens, true).replace(/^/gm, "  "),
+      "}",
+    ].join("\n"),
   ].join("\n\n")}\n`;
 }

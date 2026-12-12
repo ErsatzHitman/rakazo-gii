@@ -19,7 +19,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
 import {
@@ -28,6 +28,7 @@ import {
   SettingsRow,
 } from "../../components/settings/settings-group";
 import { GrowingTextInput } from "../../components/ui/growing-text-input";
+import { InlineInput } from "../../components/ui/inline-input";
 import { MenuPickerMenu } from "../../components/ui/menu-picker";
 import { ErrorState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
@@ -242,7 +243,8 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
                 title={t`Every`}
                 trailing={
                   <View style={styles.hours}>
-                    <TextInput
+                    <InlineInput
+                      outlined
                       accessibilityLabel={t`${ph({ sender: sender.name })} rollup hours`}
                       keyboardType="number-pad"
                       value={hoursDrafts[sender.id] ?? String(policy.rollupHours ?? 6)}

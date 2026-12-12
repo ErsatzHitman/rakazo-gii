@@ -35,6 +35,7 @@ import { currentApiBase } from "../lib/api/api";
 import { displayApiHost, usesCustomApiBase } from "../lib/api/endpoint";
 import { loadSessionToken } from "../lib/api/session";
 import { credentialIssueText, errorText } from "../lib/api/user-error";
+import { fonts } from "../lib/appearance/fonts";
 import { dimOnPress } from "../lib/appearance/press";
 import { fieldFocusRing, shape } from "../lib/appearance/shape";
 import type { PasswordResetCapabilities } from "../lib/auth/api-auth";
@@ -316,15 +317,15 @@ export default function SignIn() {
     resetSent || codeStep
       ? t`Check your email`
       : chooser
-        ? t`Welcome to Rakazo`
+        ? t`Welcome to GII Atlas`
         : presented && mode === "in"
           ? t`Welcome back`
           : presented && mode === "up"
             ? t`Create your account`
             : mode === "in"
-              ? t`Sign in to Rakazo`
+              ? t`Sign in to GII Atlas`
               : mode === "up"
-                ? t`Sign up for Rakazo`
+                ? t`Sign up for GII Atlas`
                 : t`Reset your password`;
   const checkEmail = step === "sent" || step === "code";
   const subtitle = checkEmail ? email.trim() : null;
@@ -373,12 +374,14 @@ export default function SignIn() {
           />
         </View>
       ) : (
-        <AppMark monochrome size={compact ? shape.circle.width : shape.circleLarge.width} />
+        <AppMark size={compact ? shape.circle.width : shape.circleLarge.width} />
       )}
       <Text
         accessibilityRole="header"
         style={{
           ...(compact ? typeScale.title : typeScale.display),
+          fontFamily: fonts.title,
+          fontWeight: "600",
           color: tokens.foreground,
           textAlign: "center",
           marginTop: compact ? 8 : 16,
@@ -760,7 +763,7 @@ function AuthField({
         alignItems: "center",
         backgroundColor: code ? tokens.card : focused ? tokens.glassFill : "transparent",
         borderWidth: fieldFocusRing,
-        borderColor: focused ? tokens.ring : "transparent",
+        borderColor: focused ? tokens.ring : tokens.input,
       }}
     >
       <View style={{ flex: 1, minWidth: 0 }}>

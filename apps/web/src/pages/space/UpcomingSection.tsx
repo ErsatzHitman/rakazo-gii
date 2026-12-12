@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { writeSaved } from "@rakazo/core/query";
 import { Button, SectionHeading } from "@rakazo/ui-web";
+import { X } from "@rakazo/ui-web/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { useState } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 
@@ -45,7 +45,7 @@ export function UpcomingSection({ botId }: { botId: string }) {
               <div className="text-start text-body-lg text-foreground" dir="auto">
                 {item.name}
               </div>
-              <div className="mt-0.5 text-body-sm text-muted-foreground/80">
+              <div className="mt-0.5 text-body-sm text-muted-foreground">
                 {new Date(item.runAt).toLocaleString(i18n.locale || "en", {
                   weekday: "short",
                   month: "short",
@@ -61,7 +61,7 @@ export function UpcomingSection({ botId }: { botId: string }) {
               aria-label={t`Cancel ${item.name}`}
               disabled={cancel.pending}
               onClick={() => cancel.run(item.id)}
-              className="-mt-0.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
+              className="-mt-0.5 shrink-0 text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
             >
               <X />
             </Button>

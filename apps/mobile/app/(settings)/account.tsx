@@ -30,6 +30,7 @@ import { rpc } from "../../lib/api/api";
 import type { MobileMe } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { fonts } from "../../lib/appearance/fonts";
 import { shape } from "../../lib/appearance/shape";
 import { signOut } from "../../lib/auth/api-auth";
 import { replaceWithSignIn } from "../../lib/auth/auth-routing";
@@ -523,6 +524,8 @@ function createAccountStyles() {
     ...createSettingsPageStyles(),
     title: {
       ...typeScale.display,
+      fontFamily: fonts.title,
+      fontWeight: "600",
       color: native.label,
       marginBottom: -4,
     },

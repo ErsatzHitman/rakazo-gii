@@ -33,8 +33,8 @@ import {
   Spinner,
   Switch,
 } from "@rakazo/ui-web";
+import { Play, XIcon } from "@rakazo/ui-web/icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { Play, XIcon } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Notice } from "../../components/Notice";
 import { SettingsGroup, SettingsRow } from "../../components/settings/SettingsRows";
@@ -946,7 +946,7 @@ export function VoiceSettingsOverlay({
         data-testid="voice-settings"
         aria-describedby={undefined}
         showCloseButton={false}
-        className="flex h-[min(680px,calc(100%-2rem))] w-[920px] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:h-[min(680px,calc(100%-5rem))] sm:max-w-[calc(100%-5rem)]"
+        className="flex h-[min(680px,calc(100%-2rem))] w-[920px] flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-screen max-sm:max-w-full max-sm:rounded-none sm:h-[min(680px,calc(100%-5rem))] sm:max-w-[calc(100%-5rem)]"
       >
         <div className="flex items-start justify-between px-6 pt-6 sm:px-8 sm:pt-7">
           <DialogTitle className="text-heading2 font-medium text-foreground">

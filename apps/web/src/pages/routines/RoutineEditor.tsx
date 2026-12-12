@@ -20,8 +20,8 @@ import {
   Switch,
   Textarea,
 } from "@rakazo/ui-web";
+import { ChevronLeft, X } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, X } from "lucide-react";
 import { useId, useState } from "react";
 import { useIdentityConfirmation } from "../../components/account/ConfirmIdentityDialog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -179,7 +179,7 @@ export function RoutineEditor({
       <div className="mb-5 flex items-center justify-between gap-3">
         <label
           htmlFor={`${fieldId}-active`}
-          className="flex items-center gap-2.5 text-body text-foreground/75"
+          className="flex items-center gap-2.5 text-body text-foreground"
         >
           <Switch
             id={`${fieldId}-active`}
@@ -252,7 +252,7 @@ export function RoutineEditor({
         <div className="mt-5 text-body text-muted-foreground">
           <div className="flex items-center gap-2">
             <Trans>When to run</Trans>
-            <span className="text-label text-muted-foreground/70">{timezone}</span>
+            <span className="text-label text-muted-foreground">{timezone}</span>
             <RoutineModelSettings
               draft={draft}
               onChange={onChange}

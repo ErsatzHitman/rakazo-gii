@@ -4,7 +4,7 @@ import { CONNECTION_LABEL_MAX_LENGTH } from "@rakazo/contracts";
 import type { ConnectionOwnerChoice } from "@rakazo/core";
 import { catalogItemAccounts, catalogItemKey } from "@rakazo/core";
 import { Button, FieldGroup, Input, Spinner } from "@rakazo/ui-web";
-import { ChevronLeft, Plus } from "lucide-react";
+import { ChevronLeft, Plus } from "@rakazo/ui-web/icons";
 import { useState } from "react";
 import { ConnectionOwnerPicker } from "../../components/integrations/connection-owner-picker";
 import { ConnectorWatch } from "./connector-watch";
@@ -84,8 +84,9 @@ export function ConnectorDetail({
             size="sm"
             disabled={uninstalling || connecting}
             onClick={() => void uninstall(item)}
+            pendingLabel={uninstalling ? <Trans>Removing…</Trans> : undefined}
           >
-            {uninstalling ? <Trans>Removing…</Trans> : <Trans>Uninstall</Trans>}
+            <Trans>Uninstall</Trans>
           </Button>
         ) : null}
       </div>
@@ -151,8 +152,9 @@ export function ConnectorDetail({
                 className="shrink-0 px-2.5 text-label text-muted-foreground pointer-fine:opacity-0 pointer-fine:group-focus-within/account:opacity-100 pointer-fine:group-hover/account:opacity-100"
                 disabled={pending === row.id || uninstalling}
                 onClick={() => revokeAccount(row)}
+                pendingLabel={pending === row.id ? <Trans>Removing…</Trans> : undefined}
               >
-                {pending === row.id ? <Trans>Removing…</Trans> : <Trans>Remove</Trans>}
+                <Trans>Remove</Trans>
               </Button>
             ) : null}
           </div>

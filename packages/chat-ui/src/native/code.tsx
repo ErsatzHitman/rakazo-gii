@@ -1,6 +1,6 @@
 import type { ChatChart } from "@rakazo/contracts";
 import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
-import { darkTokens } from "@rakazo/ui-tokens";
+import { mobileDarkTokens } from "@rakazo/ui-tokens";
 import { Highlight, themes } from "prism-react-renderer";
 import type { ComponentType, ReactNode } from "react";
 import { createContext, useContext } from "react";
@@ -58,7 +58,7 @@ export function CodeScrollView({ code, children }: { code: string; children?: Re
 export const DiagramSurfaceContext = createContext<{
   palette: ColorTokens;
   colorScheme: ResolvedAppearance;
-}>({ palette: darkTokens, colorScheme: "dark" });
+}>({ palette: mobileDarkTokens, colorScheme: "dark" });
 
 export function MermaidFence({ source, fallback }: { source: string; fallback: ReactNode }) {
   const Diagram = useContext(MermaidDiagramContext);

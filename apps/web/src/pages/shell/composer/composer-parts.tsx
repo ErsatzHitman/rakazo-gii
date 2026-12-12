@@ -3,8 +3,8 @@ import type { AgentSkillCatalogEntry } from "@rakazo/contracts";
 import type { ComposerMention, SLASH_ACTIONS, SlashActionId } from "@rakazo/core";
 import { mentionChipKey, truncateSlashDescription } from "@rakazo/core";
 import { Button } from "@rakazo/ui-web";
-import { ArrowUp, Box, Paperclip, Settings, Square, X } from "lucide-react";
-import type { CSSProperties, ReactNode, RefObject } from "react";
+import { ArrowUp, Box, Paperclip, Settings, X } from "@rakazo/ui-web/icons";
+import type { ReactNode, RefObject } from "react";
 import type { PendingAttachment } from "../chat/chat-shared";
 import { MentionOptionIcon, slashActionLabel } from "./composer-mentions";
 import type { useHoldToTalk } from "./hold-to-talk";
@@ -21,11 +21,11 @@ export function PendingAttachmentChips({
   const { t } = useLingui();
   if (!attachments.length) return null;
   return (
-    <div className="mb-3 flex flex-wrap gap-2">
+    <div className="col-span-2 row-start-1 flex min-w-0 flex-wrap gap-2 px-2">
       {attachments.map((attachment) => (
         <div
           key={attachment.id}
-          className="flex items-center gap-2 rounded-full border border-border bg-muted px-3 py-1.5 text-body-sm text-foreground/75"
+          className="flex min-w-0 items-center gap-2 rounded-lg bg-accent px-3 py-1 text-body-sm text-foreground"
         >
           {attachment.previewUrl ? (
             <img
@@ -43,7 +43,7 @@ export function PendingAttachmentChips({
             type="button"
             aria-label={t`Remove ${attachment.file.name}`}
             onClick={() => onRemove(attachment)}
-            className="text-muted-foreground hover:text-foreground"
+            className="grid size-6 place-items-center text-muted-foreground hover:text-foreground"
           >
             <X size={13} strokeWidth={2} />
           </button>
@@ -82,7 +82,7 @@ export function MentionPicker({
       role="listbox"
       aria-label={t`Mentions`}
       data-testid="mention-picker"
-      className="mb-2 overflow-hidden rounded-[14px] border border-border bg-muted animate-in fade-in-0 slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
+      className="mb-2 overflow-hidden max-h-[min(40vh,20rem)] overflow-y-auto rounded-lg border border-border bg-popover shadow-overlay animate-in fade-in-0 slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
     >
       {options.map((mention, index) => {
         const optionId = `${listboxId}-option-${index}`;
@@ -103,7 +103,7 @@ export function MentionPicker({
             onClick={() => onPick(mention)}
             // Opening the list under a stationary pointer must not steal the keyboard highlight.
             onMouseMove={() => onHighlight(mention)}
-            className={`flex w-full items-center gap-3 px-4 py-2.5 text-start hover:bg-accent ${
+            className={`flex min-h-11 w-full items-center gap-3 px-4 py-2 text-start hover:bg-accent ${
               highlighted ? "bg-accent" : ""
             }`}
           >
@@ -150,7 +150,7 @@ export function SlashPicker({
       role="listbox"
       aria-label={t`Command menu`}
       data-testid="slash-picker"
-      className="mb-2 overflow-hidden rounded-[14px] border border-border bg-muted"
+      className="mb-2 overflow-hidden max-h-[min(40vh,20rem)] overflow-y-auto rounded-lg border border-border bg-popover shadow-overlay"
     >
       {skills.map((skill, index) => (
         <button
@@ -163,7 +163,7 @@ export function SlashPicker({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onSkill(skill)}
           onMouseMove={() => onHighlight(`skill:${skill.id}`)}
-          className={`flex w-full items-center gap-3 px-4 py-2.5 text-start hover:bg-accent ${
+          className={`flex min-h-11 w-full items-center gap-3 px-4 py-2 text-start hover:bg-accent ${
             index === activeIndex ? "bg-accent" : ""
           }`}
         >
@@ -192,7 +192,7 @@ export function SlashPicker({
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onAction(action.id)}
             onMouseMove={() => onHighlight(`action:${action.id}`)}
-            className={`flex w-full items-center gap-3 px-4 py-2.5 text-start hover:bg-accent ${
+            className={`flex min-h-11 w-full items-center gap-3 px-4 py-2 text-start hover:bg-accent ${
               index === activeIndex ? "bg-accent" : ""
             }`}
           >
@@ -208,20 +208,18 @@ export function SlashPicker({
 /** The dictation mic, Send, and while a reply runs, Stop. */
 export function ComposerActions({
   actionsRef,
-  expanded,
   talk,
   running,
   showTalk,
   talkDisabled,
   sendDisabled,
   stopDisabled,
-  sendColors,
+  sending,
   modelPicker,
   onSend,
   onStop,
 }: {
   actionsRef: RefObject<HTMLDivElement | null>;
-  expanded: boolean;
   talk: ReturnType<typeof useHoldToTalk>;
   running: boolean;
   /** The mic shows beside Send whenever dictation can work. */
@@ -229,68 +227,41 @@ export function ComposerActions({
   talkDisabled: boolean;
   sendDisabled: boolean | undefined;
   stopDisabled: boolean;
-  /** The bot's color, as your messages to it wear it; the send button matches them. */
-  sendColors?: { background: string; foreground: string };
+  sending: boolean;
   modelPicker?: ReactNode;
   onSend: () => void;
   onStop: () => void;
 }) {
   const { t } = useLingui();
-  // The same chat-user colors your bubbles in this chat wear (set the same way in the transcript).
-  const sendStyle = sendColors
-    ? ({
-        "--chat-user": sendColors.background,
-        "--chat-user-foreground": sendColors.foreground,
-      } as CSSProperties)
-    : undefined;
-  // An empty draft keeps the quiet disabled look either way; the bot's color shows once it can go.
-  const sendClassName = `shrink-0 rounded-full transition-transform active:scale-95 disabled:bg-primary-disabled disabled:text-foreground/30 disabled:opacity-100 ${sendColors ? "bg-chat-user text-chat-user-foreground hover:bg-chat-user/90" : ""}`;
+  const stop = running && !talk.recording?.locked;
   return (
-    <div
-      ref={actionsRef}
-      className={`col-start-3 flex shrink-0 items-center gap-2 justify-self-end ${
-        expanded ? "row-start-2" : ""
-      }`}
-    >
-      {talk.recording?.locked ? null : modelPicker}
+    <div ref={actionsRef} className="col-start-2 flex min-w-0 items-center justify-end gap-1">
       {talk.recording?.locked ? (
         <HoldToTalkControls talk={talk} />
-      ) : running ? (
-        <>
-          {showTalk ? <HoldToTalkControls talk={talk} disabled={talkDisabled} /> : null}
-          <Button
-            size="icon"
-            aria-label={t`Send`}
-            disabled={sendDisabled}
-            onClick={onSend}
-            style={sendStyle}
-            className={sendClassName}
-          >
-            <ArrowUp size={16} strokeWidth={2.2} />
-          </Button>
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label={t`Stop`}
-            disabled={stopDisabled}
-            onClick={onStop}
-            className="rounded-full border border-border bg-muted text-foreground/80 shadow-sm transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <Square size={11} strokeWidth={0} fill="currentColor" />
-          </Button>
-        </>
       ) : (
         <>
+          {modelPicker}
           {showTalk ? <HoldToTalkControls talk={talk} disabled={talkDisabled} /> : null}
+          {stop && !sendDisabled ? (
+            <Button variant="ghost" size="icon" aria-label={t`Send message`} onClick={onSend}>
+              <ArrowUp size={18} />
+            </Button>
+          ) : null}
           <Button
+            variant="ghost"
             size="icon"
-            aria-label={t`Send`}
-            disabled={sendDisabled}
-            onClick={onSend}
-            style={sendStyle}
-            className={sendClassName}
+            aria-label={stop ? t`Stop response` : t`Send message`}
+            focusableWhenDisabled={sending}
+            disabled={stop ? stopDisabled : sendDisabled}
+            onClick={stop ? onStop : onSend}
+            data-composer-action=""
+            className="shrink-0 disabled:pointer-events-auto bg-composer-foreground text-composer hover:bg-composer-foreground hover:text-composer disabled:opacity-40"
           >
-            <ArrowUp size={16} strokeWidth={2.2} />
+            {stop ? (
+              <span key="stop" className="block size-3 rounded-[2px] bg-current" />
+            ) : (
+              <ArrowUp key="send" size={18} />
+            )}
           </Button>
         </>
       )}

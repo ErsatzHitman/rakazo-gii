@@ -8,7 +8,7 @@ test("typing stop while the bot works stops it and says so", async ({ page }, te
   const composer = page.locator('textarea[name="chat-message"]');
   await composer.fill("keep working until I stop you");
   await page.keyboard.press("Enter");
-  const stopButton = page.getByRole("button", { name: "Stop", exact: true });
+  const stopButton = page.getByRole("button", { name: "Stop response", exact: true });
   await expect(stopButton).toBeVisible({ timeout: 30_000 });
 
   await composer.fill("Stop now");

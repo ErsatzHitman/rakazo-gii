@@ -1,8 +1,9 @@
 import { typeScale } from "@rakazo/ui-tokens";
-import { StyleSheet, Text, TextInput, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { shape } from "../../lib/appearance/shape";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { SettingsRow, useStackedSettings } from "../settings/settings-group";
+import { InlineInput } from "../ui/inline-input";
 import { createModelsStyles } from "./model-connection-styles";
 
 /** A row that shows or hides the section below it. */
@@ -53,14 +54,14 @@ export function LimitField({
   return (
     <View style={[styles.row, stacked && styles.stacked]}>
       <Text style={[styles.label, !stacked && styles.inlineLabel]}>{label}</Text>
-      <TextInput
+      <InlineInput
+        outlined
         accessibilityLabel={label}
         editable={!busy}
         keyboardType="number-pad"
         maxLength={maxLength}
         onChangeText={onChangeText}
         placeholder={placeholder}
-        placeholderTextColor={native.tertiaryLabel}
         style={[styles.input, !stacked && styles.inlineInput]}
         value={value}
       />

@@ -122,7 +122,6 @@ vi.mock("../../lib/native/native", () => ({
   },
   useThemedStyles: <T,>(factory: () => T) => factory(),
   useResolvedAppearance: () => "light",
-  systemGreen: () => "system-green",
 }));
 
 vi.mock("../../lib/appearance/appearance", () => ({
@@ -212,7 +211,7 @@ describe("settings group", () => {
     expect(view.innerHTML).toBe("");
   });
 
-  it("sets the group label and footer at 13pt, and the row detail at 15pt", () => {
+  it("sets the group label and footer at 14pt, and the row detail at 15pt", () => {
     const view = render(
       <SettingsGroup label="Appearance" footer="Applies on this device.">
         <SettingsRow title="Language" detail="Follows the system" />
@@ -226,7 +225,7 @@ describe("settings group", () => {
     };
 
     for (const content of ["Appearance", "Applies on this device."]) {
-      expect(textStyle(content)).toMatchObject({ fontSize: 13, lineHeight: 18 });
+      expect(textStyle(content)).toMatchObject({ fontSize: 14, lineHeight: 20 });
     }
     expect(textStyle("Follows the system")).toMatchObject({ fontSize: 15, lineHeight: 20 });
     expect(textStyle("Language")).toMatchObject({ fontSize: 17 });

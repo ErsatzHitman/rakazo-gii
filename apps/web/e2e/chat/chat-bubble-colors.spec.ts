@@ -5,9 +5,10 @@ import {
   completeOnboarding,
   rpc,
   signup,
+  themeColor,
 } from "../helpers/helpers";
 
-test("user bubbles stay close to the avatar color with white text in both themes", async ({
+test("the bubble and composer keep their theme colors independently of the avatar", async ({
   page,
 }, testInfo) => {
   await signup(page, `bubble-colors-${Date.now()}@rakazo.test`, "password12", "Bubble Demo");
@@ -22,7 +23,7 @@ test("user bubbles stay close to the avatar color with white text in both themes
   const stored = page.waitForResponse(
     (response) => response.url().includes("/rpc/threads/send") && response.ok(),
   );
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
   await stored;
   const bubble = page.getByTestId("message-user-bubble").filter({ hasText: message });
   await expect(bubble).toBeVisible();
@@ -31,18 +32,20 @@ test("user bubbles stay close to the avatar color with white text in both themes
     await page.evaluate((theme) => localStorage.setItem("rakazo.uiAppearance", theme), theme);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(bubble).toHaveCSS("color", "rgb(255, 255, 255)");
-    await expect(bubble).toHaveCSS("background-color", "rgb(205, 74, 0)");
-    // The send button stays quiet on an empty draft...
-    const send = page.getByRole("button", { name: "Send", exact: true });
+    await expect(bubble).toHaveCSS("color", await themeColor(page, "chat-user-foreground"));
+    await expect(bubble).toHaveCSS("background-color", await themeColor(page, "chat-user"));
+    const bar = page.getByTestId("composer-bar");
+    const send = bar.getByRole("button", { name: "Send message", exact: true });
+    await expect(bar).toHaveCSS("background-color", await themeColor(page, "composer"));
     await expect(send).toBeDisabled();
-    await expect(send).not.toHaveCSS("background-color", "rgb(205, 74, 0)");
-    await captureScreenshot(page, testInfo, `chat-bubble-avatar-color-${theme}`);
-    // ...and wears the bubble's color once there is something to send.
+    await expect(send).toHaveCSS("opacity", "0.4");
+    await captureScreenshot(page, testInfo, `chat-bubble-${theme}`);
     await composer.fill("And the week after.");
-    await expect(send).toHaveCSS("background-color", "rgb(205, 74, 0)");
-    await expect(send).toHaveCSS("color", "rgb(255, 255, 255)");
-    await captureScreenshot(page, testInfo, `chat-send-button-bot-color-${theme}`);
+    await expect(send).toBeEnabled();
+    await expect(send).toHaveCSS("opacity", "1");
+    await expect(send).toHaveCSS("background-color", await themeColor(page, "composer-foreground"));
+    await expect(send).toHaveCSS("color", await themeColor(page, "composer"));
+    await captureScreenshot(page, testInfo, `chat-send-button-${theme}`);
     await composer.fill("");
   }
 });

@@ -481,7 +481,11 @@ function VaultItems({ spaceId }: { spaceId: string | undefined }) {
         {!items && !unread ? <SkeletonList rows={4} tile detail /> : null}
         {!unread ? null : items ? (
           // The list read before stays on screen, so this sits above it.
-          <LoadFailure message={unread} onRetry={readAgain} />
+          <LoadFailure
+            lastSyncedAt={listQuery.dataUpdatedAt}
+            message={unread}
+            onRetry={readAgain}
+          />
         ) : (
           <ErrorState message={unread} onRetry={readAgain} inline />
         )}

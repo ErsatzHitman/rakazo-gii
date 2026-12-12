@@ -10,8 +10,8 @@ import {
 import { routineRunLateLabel, runStatusLabel } from "@rakazo/i18n/activity";
 import { translateRunError } from "@rakazo/i18n/run-error";
 import { Button, SectionHeading, Spinner } from "@rakazo/ui-web";
+import { ChevronRight } from "@rakazo/ui-web/icons";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useSpaceQueries } from "../../lib/query/query";
 import { statusTone } from "../space/ActivityList";
@@ -72,6 +72,7 @@ export function RoutineRunHistory({ routineId }: { routineId: string }) {
           disabled={history.isFetchingNextPage}
           onClick={() => void history.fetchNextPage()}
           className="mt-1 font-normal"
+          pendingLabel={history.isFetchingNextPage ? <Trans>Loading…</Trans> : undefined}
         >
           <Trans>Load older runs</Trans>
         </Button>

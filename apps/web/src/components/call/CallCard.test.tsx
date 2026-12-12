@@ -162,7 +162,7 @@ it("consumes call Escape before underlying document handlers", async () => {
   expect(underlyingClose).not.toHaveBeenCalled();
 });
 
-const bars = () => container.querySelectorAll("span.animate-pulse");
+const bars = () => container.querySelectorAll("[data-call-bar]");
 const orb = () => container.querySelector('[data-testid="call-orb"]');
 const stopButton = () => container.querySelector<HTMLButtonElement>('button[aria-label="Stop"]');
 /** The orb loads as its own chunk. */

@@ -48,6 +48,13 @@ name: Settings
     commands:
       - tapOn: "Appearance"
 - tapOn: "System"
+- scrollUntilVisible:
+    element: ".*Show tool activity.*"
+    direction: DOWN
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 03b-chat-activity
 - openLink: "rakazo:///profile"
 - extendedWaitUntil:
     visible: ".*Change password.*"

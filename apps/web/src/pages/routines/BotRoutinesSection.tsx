@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button } from "@rakazo/ui-web";
+import { ChevronRight, Plus } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Plus } from "lucide-react";
 import { useSpaceQueries } from "../../lib/query/query";
 import { PanelSection } from "../shell/bots/bot-settings-sections";
 import type { BotRoutineList } from "../shell/use-routine-list";

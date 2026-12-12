@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import type { ColorTokens } from "./index.js";
+import type { BaseColors } from "./index.js";
 import {
   botColors,
   cssVariableName,
@@ -18,6 +18,7 @@ import {
   resolveAppearancePreference,
   tokensForAppearance,
   UI_APPEARANCE_STORAGE_KEY,
+  validateAccent,
   webDarkOverrides,
   webDarkTokens,
   webLightOverrides,
@@ -56,8 +57,9 @@ describe("appearance preference", () => {
     ["base", darkTokens, lightTokens],
     ["mobile", mobileDarkTokens, mobileLightTokens],
   ] as const)("returns distinct light and dark %s token sets", (_name, dark, light) => {
-    for (const key of Object.keys(dark) as (keyof ColorTokens)[]) {
+    for (const key of Object.keys(dark) as (keyof typeof mobileDarkTokens)[]) {
       if (
+        key === "accentSeed" ||
         key === "chatUserForeground" ||
         key === "destructiveForeground" ||
         key === "destructiveFill" ||
@@ -66,7 +68,7 @@ describe("appearance preference", () => {
         key === "workingDot"
       )
         continue;
-      expect(dark[key], key).not.toBe(light[key]);
+      expect(dark[key as keyof typeof dark], key).not.toBe(light[key as keyof typeof light]);
     }
     expect(dark.faviconPlate).toBe(light.faviconPlate);
   });
@@ -78,7 +80,7 @@ describe("appearance preference", () => {
       [darkTokens, mobileDarkOverrides, mobileDarkTokens],
       [lightTokens, mobileLightOverrides, mobileLightTokens],
     ] as const) {
-      for (const key of Object.keys(base) as (keyof ColorTokens)[]) {
+      for (const key of Object.keys(base) as (keyof BaseColors)[]) {
         expect(mobile[key], key).toBe(
           key in overrides ? overrides[key as keyof typeof overrides] : base[key],
         );
@@ -184,7 +186,7 @@ it.each([mobileLightTokens, mobileDarkTokens])(
 describe.each([
   ["base", lightTokens],
   ["mobile", mobileLightTokens],
-] as const)("%s light palette readability", (_name, light: ColorTokens) => {
+] as const)("%s light palette readability", (_name, light: BaseColors) => {
   it.each(["background", "card", "muted"] as const)(
     "keeps faint text readable and lighter than secondary text on %s",
     (surface) => {
@@ -195,10 +197,14 @@ describe.each([
     },
   );
 
-  it("separates grouped cells at least as much as the iOS grouped palette", () => {
-    expect(contrastRatio(light.card, light.background)).toBeGreaterThanOrEqual(
-      contrastRatio("#FFFFFF", "#F2F2F7"),
-    );
+  it("separates grouped cells with a distinct hairline and raised fill", () => {
+    expect(light.card).not.toBe(light.background);
+    expect(
+      Math.max(
+        contrastRatio(light.border, light.card),
+        contrastRatio(light.card, light.background),
+      ),
+    ).toBeGreaterThanOrEqual(contrastRatio("#FFFFFF", "#F2F2F7"));
   });
 
   it("keeps enabled password actions readable", () => {
@@ -209,7 +215,7 @@ describe.each([
 describe.each([
   ["base", darkTokens],
   ["mobile", mobileDarkTokens],
-] as const)("%s dark palette readability", (_name, dark: ColorTokens) => {
+] as const)("%s dark palette readability", (_name, dark: BaseColors) => {
   // The destructive fill follows the system palette; ordinary body text meets AA.
   it.each(["background", "card", "muted"] as const)(
     "keeps faint text readable on %s",
@@ -230,11 +236,11 @@ describe.each([
   ["base light", lightTokens],
   ["mobile dark", mobileDarkTokens],
   ["mobile light", mobileLightTokens],
-] as const)("%s palette contrast", (name, palette: ColorTokens) => {
+] as const)("%s palette contrast", (name, palette: BaseColors) => {
   // Opaque text tokens on the surfaces they are drawn on. Secondary and faint text are
   // translucent system label colours and white on the solid red fill is 3.9:1, so the
   // palette matches the iOS design there instead of 4.5:1; they are not listed.
-  const pairs: [keyof ColorTokens, keyof ColorTokens][] = [
+  const pairs: [keyof BaseColors, keyof BaseColors][] = [
     ["foreground", "background"],
     ["foreground", "dialog"],
     ["cardForeground", "card"],
@@ -253,7 +259,7 @@ describe.each([
     ["success", "card"],
     // Mobile's light bubble is a soft grey with ink on it, so this pair is the base palettes' own.
     ...(name.startsWith("base")
-      ? ([["chatUserForeground", "unread"]] as [keyof ColorTokens, keyof ColorTokens][])
+      ? ([["chatUserForeground", "unread"]] as [keyof BaseColors, keyof BaseColors][])
       : []),
   ];
 
@@ -291,7 +297,7 @@ describe("web palette", () => {
     "differs from the %s base palette only in its overrides",
     (theme, mobile, overrides, web) => {
       expect(webTokensForAppearance(theme)).toBe(web);
-      for (const key of Object.keys(mobile) as (keyof ColorTokens)[]) {
+      for (const key of Object.keys(mobile) as (keyof BaseColors)[]) {
         expect(web[key], key).toBe(
           key in overrides ? overrides[key as keyof typeof overrides] : mobile[key],
         );
@@ -320,11 +326,8 @@ describe("web palette", () => {
 describe.each([
   ["dark", webDarkTokens],
   ["light", webLightTokens],
-] as const)("web %s palette contrast", (theme, palette: ColorTokens) => {
-  // Opaque text on the surfaces it is drawn on. The web palette copies the target design
-  // exactly, so in light mode success and warning text on cards and white on the red fill
-  // sit below 4.5:1 and are not listed.
-  const pairs: [keyof ColorTokens, keyof ColorTokens][] = [
+] as const)("web %s palette contrast", (_theme, palette: BaseColors) => {
+  const pairs: [keyof BaseColors, keyof BaseColors][] = [
     ["foreground", "background"],
     ["foreground", "dialog"],
     ["cardForeground", "card"],
@@ -341,16 +344,45 @@ describe.each([
     ["destructive", "card"],
     ["success", "background"],
     ["warning", "background"],
-    ...(theme === "dark"
-      ? ([
-          ["success", "card"],
-          ["warning", "card"],
-          ["destructiveForeground", "destructiveFill"],
-        ] as [keyof ColorTokens, keyof ColorTokens][])
-      : []),
+    ["success", "card"],
+    ["warning", "card"],
+    ["destructiveForeground", "destructiveFill"],
   ];
 
   it.each(pairs)("%s on %s meets WCAG AA (4.5:1)", (text, surface) => {
     expect(contrastRatio(palette[text], palette[surface])).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+describe.each([webDarkTokens, webLightTokens])("Atlas state colours", (p) => {
+  it("keeps progress neutral and status labels legible against their own tints", () => {
+    expect(p.statusWorking).toBe(p.mutedForeground);
+    for (const [ink, bg] of [
+      [p.success, p.successBg],
+      [p.destructive, p.dangerBg],
+      [p.warning, p.warningBg],
+      [p.composerMuted, p.composer],
+      [p.composerForeground, p.composer],
+    ] as const) {
+      expect(contrastRatio(ink, bg)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it("keeps input boundaries and focus visible across raised surfaces", () => {
+    for (const bg of [
+      p.background,
+      p.card,
+      p.muted,
+      p.approvalBg,
+      p.popover,
+      p.dialog,
+      p.sidebar,
+    ]) {
+      for (const boundary of [p.input, p.ring])
+        expect(contrastRatio(boundary, bg)).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+it("validates action and citation contrast across appearances before accepting an accent", () => {
+  expect(validateAccent(webLightTokens.accentSeed)).toBe(true);
+  expect(validateAccent("#eeeeee")).toBe(false);
 });

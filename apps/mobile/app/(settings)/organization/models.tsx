@@ -172,7 +172,11 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
         <ErrorState message={errorText(loadFailure)} onRetry={retryLoad} inline />
       ) : loadFailure ? (
         // The list is still on screen, so a failed refresh stays a line above it.
-        <LoadFailure message={errorText(loadFailure)} onRetry={retryLoad} />
+        <LoadFailure
+          lastSyncedAt={query.error ? query.dataUpdatedAt : catalog.dataUpdatedAt}
+          message={errorText(loadFailure)}
+          onRetry={retryLoad}
+        />
       ) : null}
       {!view && !loadFailure ? <SkeletonList rows={3} tile /> : null}
       {view && view.connections.length === 0 && !view.canManage ? (

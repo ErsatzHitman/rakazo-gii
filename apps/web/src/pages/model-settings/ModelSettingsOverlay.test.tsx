@@ -104,14 +104,19 @@ vi.mock("@rakazo/ui-web", async (importOriginal) => {
     AlertDialogTitle: Pass,
     Button: ({
       children,
+      pendingLabel,
       onClick,
       disabled,
       variant: _variant,
       size: _size,
       ...props
-    }: ComponentProps<"button"> & { variant?: string; size?: string }) => (
+    }: ComponentProps<"button"> & {
+      variant?: string;
+      size?: string;
+      pendingLabel?: ReactNode;
+    }) => (
       <button type="button" disabled={disabled} onClick={onClick} {...props}>
-        {children}
+        {pendingLabel ?? children}
       </button>
     ),
     // Dialogs render inline, and only while open.

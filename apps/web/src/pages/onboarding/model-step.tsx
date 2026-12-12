@@ -61,7 +61,7 @@ export function ModelStep({ model, fieldId }: { model: OnboardingModel; fieldId:
 
   return (
     <div>
-      <h1 className="text-display font-medium text-foreground">
+      <h1 className="font-title text-display font-semibold text-foreground">
         <Trans>Connect a model</Trans>
       </h1>
       <div className="mt-8 block text-body font-medium text-foreground">

@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Bot } from "@rakazo/contracts";
 import { MEETING_CALENDAR_RETURN_PARAM } from "@rakazo/contracts";
 import { BotAvatar, Button } from "@rakazo/ui-web";
-import { Menu, Phone, Video } from "lucide-react";
+import { Menu, Phone, Video } from "@rakazo/ui-web/icons";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { IconTooltip } from "../../../components/IconTooltip";

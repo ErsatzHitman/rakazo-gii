@@ -2,17 +2,18 @@ import { useLingui } from "@lingui/react/macro";
 import { CHART_AREA_OPACITY, chartLayout, indexAt, pointReadout } from "@rakazo/chat-ui/chart";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { ChatChartProps } from "@rakazo/chat-ui/native";
-import { MAX_FONT_SCALE } from "@rakazo/ui-tokens";
+import { MAX_FONT_SCALE, typeScale } from "@rakazo/ui-tokens";
 import { useMemo, useState } from "react";
 import type { GestureResponderEvent, LayoutChangeEvent } from "react-native";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from "react-native-svg";
+import { shape } from "../../lib/appearance/shape";
 
 const FALLBACK_WIDTH = 320;
 const TIP_WIDTH = 150;
 const TIP_GAP = 8;
 const TIP_PADDING = 8;
-const TIP_LINE = 16;
+const TIP_LINE = typeScale.caption.lineHeight;
 const TIP_HIDE_MS = 5000;
 
 type Active = { index: number; touch: boolean };
@@ -240,23 +241,23 @@ const styles = StyleSheet.create({
   card: {
     width: "100%",
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 8,
-    padding: 8,
+    ...shape.card,
+    padding: 12,
     overflow: "hidden",
   },
-  title: { fontSize: 13, fontWeight: "600", marginBottom: 4 },
+  title: { ...typeScale.cardTitle, marginBottom: 4 },
   key: { flexDirection: "row", flexWrap: "wrap", columnGap: 12, rowGap: 2, marginBottom: 4 },
   keyItem: { flexDirection: "row", alignItems: "center", columnGap: 6 },
-  keyText: { fontSize: 12 },
+  keyText: typeScale.caption,
   swatch: { width: 8, height: 8, borderRadius: 4 },
   tip: {
     position: "absolute",
     width: TIP_WIDTH,
     padding: TIP_PADDING,
     borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 8,
+    ...shape.option,
   },
   tipRow: { flexDirection: "row", alignItems: "center", columnGap: 6 },
   tipName: { flex: 1 },
-  tipText: { fontSize: 12, lineHeight: TIP_LINE },
+  tipText: typeScale.caption,
 });

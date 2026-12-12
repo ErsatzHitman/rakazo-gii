@@ -7,6 +7,18 @@
    which restyles every element on the page mid-resize. */
 @source not inline("container");
 
+/* Narrow panes need the action row below the message, even with a mouse. */
+@custom-variant inline-actions {
+  @media (hover: none), (pointer: coarse), (width < 40rem) {
+    @slot;
+  }
+}
+@custom-variant side-actions {
+  @media (hover: hover) and (pointer: fine) and (width >= 40rem) {
+    @slot;
+  }
+}
+
 /* The floating chat header draws over the transcript. The fade, the transcript's top
    padding and its scroll padding all read this clearance; it is global so fixture
    transcripts and any other surface that renders the transcript share the same spacing. */
@@ -154,4 +166,57 @@ body,
 [data-finding] ::highlight(rk-find-current) {
   background-color: var(--primary);
   color: var(--primary-foreground);
+}
+
+/* Keep the field's contrast independent of the surrounding page and portalled menus. */
+[data-slot="composer"] {
+  --foreground: var(--composer-foreground);
+  --muted-foreground: var(--composer-muted);
+  --accent: var(--composer-hover);
+  --accent-foreground: var(--composer-foreground);
+  --muted: var(--composer-hover);
+}
+
+[data-slot="composer"][data-disabled] {
+  --composer: var(--secondary);
+  --composer-hover: var(--card);
+  --composer-foreground: var(--secondary-foreground);
+  --composer-muted: var(--faint-foreground);
+  box-shadow: none;
+}
+
+[data-slot="composer"]:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+[data-slot="composer"] textarea:focus {
+  outline: none;
+  box-shadow: none;
+}
+[data-slot="composer"] button {
+  --ring: var(--composer-foreground);
+}
+[data-slot="composer"] [data-size="icon"] {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+@media (min-width: 40rem) {
+  [data-slot="composer"] [data-size="icon"] {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}
+[data-composer-action] {
+  transition:
+    color 120ms,
+    background-color 120ms,
+    opacity 120ms;
+}
+[data-composer-action] > * {
+  animation: composer-fade 120ms ease-out;
+}
+@keyframes composer-fade {
+  from {
+    opacity: 0;
+  }
 }

@@ -2,6 +2,18 @@ import type { Locator, Page, Route, TestInfo } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import { signupRequiresEmailVerification } from "@rakazo/core";
 
+/** Resolve the theme's color in the same CSS color space as getComputedStyle. */
+export function themeColor(page: Page, token: string) {
+  return page.evaluate((token) => {
+    const probe = document.createElement("span");
+    probe.style.color = `var(--${token})`;
+    document.body.append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  }, token);
+}
+
 export function isRealSandboxProvider(provider = process.env.SANDBOX_PROVIDER) {
   return (
     provider === "e2b" ||

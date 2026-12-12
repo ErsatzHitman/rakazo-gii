@@ -1,17 +1,18 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { MarkdownLongPressContext, withBlockMentions } from "@rakazo/chat-ui/native";
+import { currentToolPanel } from "@rakazo/chat-ui/tool-activity";
 import type { LoginFieldInput, MessageBlock } from "@rakazo/contracts";
 import { isAttachmentAudioMimeType } from "@rakazo/contracts";
 import type { ChildBotBlock, PeerExchange } from "@rakazo/core";
 import {
   isApprovalAskBlock,
   isQuestionAskBlock,
+  liveActivityLine,
   messagingProviderLabel,
   resolveAskChoice,
-  selectedAskActionLabel,
 } from "@rakazo/core";
-import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { ComponentProps } from "react";
 import { memo, useContext, useMemo, useState } from "react";
 import type { TextProps } from "react-native";
@@ -20,10 +21,10 @@ import type { MobileBot, MobileMessage, MobileSnapshot } from "../../lib/api/mob
 import { blockText } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { fonts } from "../../lib/appearance/fonts";
 import { shape } from "../../lib/appearance/shape";
 import type { MobileArtifactTarget } from "../../lib/artifacts/artifact-open";
 import { openMobileArtifact } from "../../lib/artifacts/artifact-open";
-import { allowsSpace } from "../../lib/cards/ask-action-label";
 import { plainAskTitle } from "../../lib/cards/ask-title";
 import { attachmentGroups } from "../../lib/messages/attachment-groups";
 import { isInlineImageBlock } from "../../lib/messages/inline-image";
@@ -45,10 +46,11 @@ import { PageCard } from "../../lib/pages/page-card";
 import { botDisplayName, speakerColorFor } from "../../lib/thread/thread-message-text";
 import { AppConnectCard } from "../cards/AppConnectCard";
 import { AskActions } from "../cards/AskActions";
+import { ApprovalDecision, ApprovalHeading, AskDetail } from "../cards/approval-detail";
 import { AskReceiptView } from "../cards/ask-receipt";
 import { ChoiceCard } from "../cards/ChoiceCard";
 import { ComputerCard } from "../cards/ComputerCard";
-import { CARD_PADDING } from "../cards/card-surface";
+import { approvalSurface, CARD_PADDING } from "../cards/card-surface";
 import { ChangeUndo, isUndoableChange } from "../cards/change-undo";
 import { FeedbackReceiptCard } from "../cards/feedback-receipt-card";
 import { ImportSetupCard } from "../cards/ImportSetupCard";
@@ -72,25 +74,7 @@ import type { MessageRowActions } from "./message-row";
 import { PeerReceiptLine } from "./peer-receipt-line";
 import { RoutineEventRows } from "./routine-event-row";
 import { isSpecialMessageBlock, SpecialMessageCard } from "./special-message-card";
-
-type AskAction = NonNullable<Extract<MessageBlock, { kind: "ask" }>["actions"]>[number];
-
-function formatApprovalAnswer(
-  answer: string | undefined,
-  actions: AskAction[] | undefined,
-  approval: boolean,
-): string {
-  if (!answer) return t`Answered`;
-  const selectedAction = actions?.find((action) => action.id === answer);
-  const outcome = selectedAction?.outcome;
-  if (approval && outcome === "created") return t`Created`;
-  if (approval && outcome === "cancelled") return t`Cancelled`;
-  if (approval && answer === "allow")
-    return allowsSpace(actions) ? t`Allowed in this space` : t`Allowed once`;
-  if (approval && answer === "always") return t`Always allowed`;
-  if (approval && answer === "deny") return t`Denied`;
-  return t`Answered: ${ph({ answer: selectedAskActionLabel(answer, actions) })}`;
-}
+import { ToolActivity } from "./tool-activity";
 
 export type MessageActionProps = Pick<
   TextProps,
@@ -157,6 +141,7 @@ function MessageBubbleWithMentions({
 function isOwnCardBlock(block: MessageBlock): boolean {
   return (
     isSpecialMessageBlock(block) ||
+    block.kind === "steps" ||
     block.kind === "page" ||
     block.kind === "chart" ||
     block.kind === "app" ||
@@ -190,6 +175,17 @@ function MessageBubbleBody(props: ComponentProps<typeof MessageBubbleContent>) {
         onAnswer={(_, ...answer) => props.onAnswer(message, ...answer)}
       />
     );
+    if (first.kind === "steps") {
+      const live = currentToolPanel(message) === first;
+      return (
+        <ToolActivity
+          block={first}
+          live={live}
+          activityLabel={live ? liveActivityLine([message]) : undefined}
+          key={`tools-${index}-${live}`}
+        />
+      );
+    }
     if (first.kind === "page")
       return <PageCard key={`page-${index}`} block={first} messageId={message.id} />;
     if (first.kind === "chart")
@@ -480,6 +476,10 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
       ? resolveAskChoice(askBlock.answer ?? "", askBlock.actions)
       : undefined;
     const actionable = canAnswer && (question || Boolean(onAnswer));
+    const approval =
+      isApprovalAskBlock(askBlock) || Boolean(askBlock.instructionUpdate || askBlock.routineUpdate);
+    const waiting =
+      approval && actionable && !answered && !askBlock.outgoingDraft && !isUndoableChange(askBlock);
     const stale =
       !askBlock.outgoingDraft &&
       !isUndoableChange(askBlock) &&
@@ -504,7 +504,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                     paddingTop: 4,
                     ...(askBlock.detailFormat === "code" ||
                     (!askBlock.detailFormat && askBlock.approvalEffectId)
-                      ? { ...typeScale.caption, fontFamily: "Menlo" }
+                      ? { ...typeScale.caption, fontFamily: fonts.mono }
                       : typeScale.secondary),
                   }}
                 >
@@ -521,6 +521,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
               ...shape.card,
               backgroundColor: askBlock.outgoingDraft ? undefined : tokens.card,
               padding: askBlock.outgoingDraft ? 0 : CARD_PADDING,
+              ...(waiting ? approvalSurface(tokens) : {}),
             }}
           >
             {askBlock.outgoingDraft ? (
@@ -535,6 +536,7 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
               <ChangeUndo block={askBlock} />
             ) : (
               <>
+                {waiting ? <ApprovalHeading /> : null}
                 {askBlock.text ? (
                   <Text
                     {...actionProps}
@@ -552,26 +554,14 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                   <RoutineApprovalDetail review={askBlock.routineUpdate} />
                 ) : askBlock.receipt ? (
                   <AskReceiptView receipt={askBlock.receipt} />
-                ) : askBlock.detail ? (
-                  <Text
-                    {...(askBlock.text ? {} : actionProps)}
-                    style={{
-                      color:
-                        askBlock.detailFormat === "text" && !answeredQuestion
-                          ? tokens.foreground
-                          : tokens.mutedForeground,
-                      marginTop: askBlock.text ? 8 : 0,
-                      // Commands and an approval's tool arguments read as code; a bot's own note
-                      // under its question is text.
-                      ...(askBlock.detailFormat === "code" ||
-                      (!askBlock.detailFormat && askBlock.approvalEffectId)
-                        ? { ...typeScale.caption, fontFamily: "Menlo" }
-                        : typeScale.secondary),
-                    }}
-                  >
-                    {askBlock.detail}
-                  </Text>
-                ) : null}
+                ) : (
+                  <AskDetail
+                    block={askBlock}
+                    approval={approval}
+                    muted={answeredQuestion}
+                    actionProps={actionProps}
+                  />
+                )}
                 {question && (answered || canAnswer) ? (
                   <AskActions
                     actions={askOptions(askBlock)}
@@ -584,30 +574,11 @@ const MessageBubbleContent = memo(function MessageBubbleContent({
                   />
                 ) : null}
                 {separateAnswers?.has(askBlock) || selectedChoice ? null : answered ? (
-                  <Text
-                    {...actionProps}
-                    style={{
-                      color:
-                        question || askBlock.answer === "deny"
-                          ? tokens.mutedForeground
-                          : tokens.success,
-                      marginTop: 12,
-                      ...typeScale.secondary,
-                      fontWeight: fontWeight.medium,
-                    }}
-                  >
-                    {askBlock.expired
-                      ? t`Expired`
-                      : askBlock.instructionUpdate
-                        ? askBlock.answer === "deny"
-                          ? t`Dismissed`
-                          : t`Allowed once`
-                        : formatApprovalAnswer(
-                            askBlock.answer,
-                            askBlock.actions,
-                            isApprovalAskBlock(askBlock),
-                          )}
-                  </Text>
+                  <ApprovalDecision
+                    block={askBlock}
+                    question={question}
+                    actionProps={actionProps}
+                  />
                 ) : question && canAnswer ? null : canAnswer && onAnswer ? (
                   <AskActions
                     actions={askBlock.actions}

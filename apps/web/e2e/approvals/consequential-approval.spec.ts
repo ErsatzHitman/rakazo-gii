@@ -7,6 +7,7 @@ import {
   openUserSettings,
   rpc,
   signup,
+  themeColor,
 } from "../helpers/helpers";
 
 test("A change asks without an approval model, and approvals settings shape what asks", async ({
@@ -42,8 +43,9 @@ test("A change asks without an approval model, and approvals settings shape what
   if (viewport) await page.setViewportSize(viewport);
 
   await deny.click();
-  await expect(page.getByTestId("transcript").getByText("Denied", { exact: true })).toHaveClass(
-    /text-muted-foreground/,
+  await expect(page.getByTestId("transcript").getByText("Denied", { exact: true })).toHaveCSS(
+    "color",
+    await themeColor(page, "muted-foreground"),
   );
   await waitForRunIdle(page);
   await expectComposerReady(page);
@@ -159,7 +161,7 @@ async function expectComposerReady(page: Page) {
   const composer = page.getByPlaceholder(/Message/);
   await expect(composer).toBeVisible();
   await expect(composer).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stop response", exact: true })).toHaveCount(0);
 }
 
 async function requestDestinationWrite(page: Page, prompt: string) {

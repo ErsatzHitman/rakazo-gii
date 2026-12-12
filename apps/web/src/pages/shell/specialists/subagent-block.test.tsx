@@ -7,6 +7,7 @@ import { SpecialistPanelProvider } from "./specialist-panel-context";
 import { SubagentBlock } from "./subagent-block";
 
 vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({ t: (parts: TemplateStringsArray) => parts[0] }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@rakazo/chat-ui/web", () => ({

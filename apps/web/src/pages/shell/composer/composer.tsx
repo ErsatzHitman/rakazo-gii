@@ -15,11 +15,12 @@ import {
   updateComposerMentionBindings,
 } from "@rakazo/core";
 import { Button } from "@rakazo/ui-web";
-import { Box, Plus } from "lucide-react";
+import { Box, Plus } from "@rakazo/ui-web/icons";
 import type { ClipboardEvent, ComponentProps, ReactNode, RefObject } from "react";
 import {
   memo,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -67,7 +68,7 @@ import { useComposerTriggers } from "./use-composer-triggers";
 export const LARGE_PASTE_THRESHOLD = 4_000;
 
 const ATTACHMENT_ACCEPT = attachmentPickerAccept(navigator.userAgent);
-const COMPOSER_TEXT = "rk-scroll whitespace-pre-wrap break-words px-0.5 py-0.5 text-body-lg";
+const COMPOSER_TEXT = "rk-scroll whitespace-pre-wrap break-words text-body leading-6";
 const ComposerBody = memo(function Composer({
   artifactTarget,
   activeName,
@@ -76,6 +77,7 @@ const ComposerBody = memo(function Composer({
   pendingAttachments,
   attachmentNotice,
   sendError,
+  canResend,
   imageConfirmation,
   onDraftEdited,
   onOpenModels,
@@ -103,7 +105,6 @@ const ComposerBody = memo(function Composer({
   onSlashAction,
   draftKey,
   enterToSend,
-  sendColors,
   modelPicker,
   docked = false,
 }: {
@@ -113,6 +114,7 @@ const ComposerBody = memo(function Composer({
   pendingAttachments: PendingAttachment[];
   attachmentNotice: string | null;
   sendError: string | null;
+  canResend?: boolean;
   imageConfirmation?: boolean;
   onDraftEdited?: () => void;
   onOpenModels: () => void;
@@ -148,8 +150,6 @@ const ComposerBody = memo(function Composer({
   onSlashAction?: (action: SlashActionId) => void;
   draftKey: string;
   enterToSend: boolean;
-  /** The bot's color, as your messages to it wear it; the send button matches them. */
-  sendColors?: { background: string; foreground: string };
   /** The chat's model, shown beside Send when the person turned that on. */
   modelPicker?: ReactNode;
   /** Floating over an open page instead of sitting under the chat. */
@@ -345,16 +345,10 @@ const ComposerBody = memo(function Composer({
     queuedDictation.current = null;
     if (editRevision.current === dictationSendDue) void send();
   }, [dictationSendDue, sending]);
-  const {
-    textareaRef,
-    onTextareaScroll,
-    mirrorRef,
-    attachButtonRef,
-    composerActionsRef,
-    composerBarRef,
-    composerFieldRef,
-    expanded,
-  } = useComposerLayout(draft, selectedSkill !== null);
+  const { textareaRef, onTextareaScroll, mirrorRef, composerActionsRef, composerFieldRef } =
+    useComposerLayout(draft);
+  const errorId = useId();
+  const shortcutId = useId();
   useDictationKeys(talk, textareaRef, canDictate && !disabled && !onCall);
   useLayoutEffect(() => {
     // The field is hidden while recording, so a caret waits for it to show again.
@@ -618,14 +612,22 @@ const ComposerBody = memo(function Composer({
   return (
     <fieldset
       ref={setFieldset}
+      disabled={disabled}
       aria-label={t`Message composer`}
-      className={`relative z-30 m-0 min-w-0 border-0 ${docked ? "p-0" : "px-3 pb-4 pt-0 md:px-[max(1.5rem,calc((100%_-_60rem)/2))] md:pb-6"} [&>*]:pointer-events-auto ${fileDragActive ? "pointer-events-auto" : "pointer-events-none"}`}
+      className={`relative z-30 m-0 min-w-0 border-0 ${docked ? "p-0" : "px-4 pb-4 pt-0 md:px-[max(1.5rem,calc((100%_-_44rem)/2))] md:pb-6"} [&>*]:pointer-events-auto ${fileDragActive ? "pointer-events-auto" : "pointer-events-none"}`}
     >
       {fileDropOverlay}
       <div role="status" data-testid="composer-announcement" className="sr-only">
         {replyAnnouncement || talk.status}
       </div>
+      <span id={shortcutId} className="sr-only">
+        {enterToSend ? t`Enter sends. Shift+Enter adds a line.` : t`Enter adds a line.`}
+        {mentionTargets?.length ? t` Type @ to mention someone.` : null}
+        {onSlashOpen ? t` Type / for a command.` : null}
+      </span>
       <ComposerError
+        id={errorId}
+        onResend={canResend && canSend && !sending && !disabled ? () => void send() : undefined}
         sendError={sendError}
         imageConfirmation={imageConfirmation}
         onSendAsFile={imageConfirmation && !sending ? () => void send("file") : undefined}
@@ -679,13 +681,6 @@ const ComposerBody = memo(function Composer({
           </Button>
         </fieldset>
       ) : null}
-      <PendingAttachmentChips
-        attachments={pendingAttachments}
-        onRemove={(attachment) => {
-          markEdited();
-          onRemoveAttachment(attachment);
-        }}
-      />
       {mentionPickerOpen ? (
         <MentionPicker
           listboxId={mentionListboxId}
@@ -708,9 +703,12 @@ const ComposerBody = memo(function Composer({
       ) : null}
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Padding redirects to the keyboard-accessible textarea. */}
       <div
-        ref={composerBarRef}
         data-testid="composer-bar"
-        data-expanded={expanded}
+        data-slot="composer"
+        data-attachments={pendingAttachments.length > 0 || undefined}
+        data-disabled={disabled || undefined}
+        aria-invalid={sendError ? true : undefined}
+        aria-describedby={sendError ? errorId : undefined}
         onMouseDown={(event) => {
           if (event.button !== 0 || disabled || talk.recording) return;
           // Only the layout surfaces redirect focus. The textarea handles caret placement.
@@ -724,17 +722,17 @@ const ComposerBody = memo(function Composer({
           event.preventDefault();
           textareaRef.current?.focus({ preventScroll: true });
         }}
-        className={`grid grid-cols-[auto_minmax(0,1fr)_auto] content-end items-center rounded-[26px] border border-border pe-2.5 ps-3 transition-colors focus-within:border-input [&_button:disabled]:pointer-events-auto ${
-          docked ? "bg-card" : "bg-background dark:bg-card"
-        } ${
-          expanded
-            ? "gap-x-2 gap-y-2 pb-[9px] pt-3"
-            : docked
-              ? "gap-x-3 py-[5px] ps-2 pe-2"
-              : "gap-x-3.5 py-[9px]"
-        }`}
+        className="group/composer grid grid-cols-[auto_minmax(0,1fr)] gap-2 rounded-2xl bg-composer p-2 pt-4 text-composer-foreground shadow-float dark:shadow-none"
       >
+        <PendingAttachmentChips
+          attachments={pendingAttachments}
+          onRemove={(attachment) => {
+            markEdited();
+            onRemoveAttachment(attachment);
+          }}
+        />
         <input
+          disabled={disabled}
           ref={fileInputRef}
           type="file"
           multiple
@@ -743,24 +741,19 @@ const ComposerBody = memo(function Composer({
           onChange={(event) => pickAttachments(event.target.files)}
         />
         <Button
-          ref={attachButtonRef}
           variant="ghost"
           size="icon"
-          aria-label={t`Attach file`}
+          aria-label={t`Add files`}
           disabled={disabled}
           onClick={() => fileInputRef.current?.click()}
-          className={`col-start-1 shrink-0 rounded-full border border-border bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground ${
-            expanded ? "row-start-2" : ""
-          }`}
+          className="col-start-1 shrink-0 disabled:pointer-events-auto text-foreground hover:bg-accent"
         >
-          <Plus size={16} strokeWidth={2} />
+          <Plus size={20} />
         </Button>
         <div
           ref={composerFieldRef}
           data-testid="composer-field"
-          className={`flex min-w-0 flex-wrap items-end gap-1.5 ${
-            expanded ? "col-span-3 row-start-1 px-1.5" : "col-start-2"
-          }`}
+          className="col-span-2 row-start-1 flex group-data-[attachments]/composer:row-start-2 min-w-0 flex-wrap items-center gap-2 px-2"
         >
           {selectedSkill ? (
             <ComposerChip
@@ -898,7 +891,7 @@ const ComposerBody = memo(function Composer({
                     : t`Message…`
                   : undefined
               }
-              aria-label={activeName ? t`Message ${activeName}` : t`Message`}
+              aria-label={activeName ? t`Message to ${activeName}` : t`Message`}
               role="combobox"
               aria-autocomplete="list"
               aria-haspopup="listbox"
@@ -910,8 +903,10 @@ const ComposerBody = memo(function Composer({
               name="chat-message"
               autoComplete="off"
               dir="auto"
-              rows={1}
-              className={`${COMPOSER_TEXT} block max-h-25 min-h-[24px] w-full resize-none overflow-y-auto bg-transparent caret-foreground outline-none placeholder:text-muted-foreground selection:bg-ring/30 disabled:opacity-40 forced-colors:text-[CanvasText] ${imeComposing ? "text-foreground" : "text-transparent selection:text-transparent"}`}
+              rows={2}
+              aria-invalid={sendError ? true : undefined}
+              aria-describedby={sendError ? `${shortcutId} ${errorId}` : shortcutId}
+              className={`${COMPOSER_TEXT} block max-h-48 min-h-12 w-full resize-none overflow-y-auto bg-transparent caret-foreground outline-none placeholder:text-muted-foreground selection:bg-ring/30 disabled:opacity-40 forced-colors:text-[CanvasText] ${imeComposing ? "text-foreground" : "text-transparent selection:text-transparent"}`}
             />
             <ComposerMentionHighlights
               ref={mirrorRef}
@@ -924,15 +919,14 @@ const ComposerBody = memo(function Composer({
         </div>
         <ComposerActions
           actionsRef={composerActionsRef}
-          expanded={expanded}
           talk={talk}
           running={running}
           showTalk={canDictate}
           talkDisabled={disabled || onCall}
           sendDisabled={sending || !canSend || disabled}
-          stopDisabled={sending}
-          sendColors={sendColors}
-          modelPicker={modelPicker}
+          stopDisabled={sending || !!disabled}
+          sending={sending}
+          modelPicker={disabled ? null : modelPicker}
           onSend={() => void send()}
           onStop={() => void onStop()}
         />

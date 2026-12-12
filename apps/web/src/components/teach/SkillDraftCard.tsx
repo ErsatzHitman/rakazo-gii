@@ -187,8 +187,12 @@ export function SkillDraftCard({
         </>
       )}
       <div className="mt-4 flex flex-wrap gap-2">
-        <Button disabled={busy} onClick={() => void saveDraft()}>
-          {saved ? <Trans>Saved</Trans> : busy ? <Trans>Saving…</Trans> : <Trans>Save skill</Trans>}
+        <Button
+          disabled={busy}
+          onClick={() => void saveDraft()}
+          pendingLabel={!saved && busy ? <Trans>Saving…</Trans> : undefined}
+        >
+          {saved ? <Trans>Saved</Trans> : <Trans>Save skill</Trans>}
         </Button>
         <Button variant="outline" disabled={busy} onClick={() => void testDraft()}>
           <Trans>Try it</Trans>

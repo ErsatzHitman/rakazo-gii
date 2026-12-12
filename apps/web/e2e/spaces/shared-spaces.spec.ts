@@ -118,7 +118,7 @@ test("an owner invites someone by link and both see the space's members", async 
     .locator("aside")
     .first()
     .locator(`[data-sidebar-space="${home.id}"]`);
-  await expect(homeSection.locator("svg.lucide-globe")).toBeVisible();
+  await expect(homeSection.locator('svg[data-gii-icon="Globe"]')).toBeVisible();
   await expect(homeSection.getByText("Shared with guests", { exact: true })).toHaveCount(1);
   await captureScreenshot(ownerPage, testInfo, "shared-thread-owner");
 

@@ -5,18 +5,9 @@ import { useMemo } from "react";
 import type { ColorSchemeName, GestureResponderEvent } from "react-native";
 import { Platform, Pressable, View } from "react-native";
 import { createDoubleTapDetector } from "../../lib/messages/double-tap";
-import type { MessageMenuEntry, MessageMenuSymbol } from "../../lib/messages/message-context-menu";
+import type { MessageMenuEntry } from "../../lib/messages/message-context-menu";
 
-const symbols = {
-  reply: "arrowshape.turn.up.left",
-  copy: "doc.on.doc",
-  react: "face.smiling",
-  quote: "text.quote",
-  speak: "speaker.wave.2",
-  select: "character.cursor.ibeam",
-  selectMessages: "checkmark.circle",
-  unread: "message.badge",
-} as const satisfies Record<MessageMenuSymbol, Extract<NonNullable<MenuAction["image"]>, string>>;
+import { messageSymbols } from "./message-menu-symbols";
 
 const tapPoint = (event: GestureResponderEvent) => ({
   x: event.nativeEvent.pageX,
@@ -95,7 +86,7 @@ function toMenuAction(entry: MessageMenuEntry): MenuAction {
   return {
     id: entry.id,
     title: entry.title,
-    image: entry.symbol ? symbols[entry.symbol] : undefined,
+    image: entry.symbol ? messageSymbols[entry.symbol].ios : undefined,
     displayInline: entry.displayInline,
     subactions: entry.subactions?.map(toMenuAction),
   };

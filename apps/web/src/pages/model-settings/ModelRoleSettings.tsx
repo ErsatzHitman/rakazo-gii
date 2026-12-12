@@ -42,7 +42,6 @@ import {
   DropdownMenuTrigger,
   SectionHeading,
 } from "@rakazo/ui-web";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
@@ -54,7 +53,8 @@ import {
   Settings2,
   SlidersHorizontal,
   Trash2,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { spaceQueries, useSave } from "../../lib/query/query";
@@ -499,7 +499,7 @@ export function ModelRoleSettings({
                 <>
                   <GripVertical
                     aria-hidden
-                    className={`size-3.5 shrink-0 text-muted-foreground/60 ${sortable ? "cursor-grab" : "invisible"}`}
+                    className={`size-3.5 shrink-0 text-muted-foreground ${sortable ? "cursor-grab" : "invisible"}`}
                   />
                   {number(index + offset)}
                 </>

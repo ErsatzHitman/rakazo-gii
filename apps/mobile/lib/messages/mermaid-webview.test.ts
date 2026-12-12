@@ -1,6 +1,6 @@
 import { chatMermaidConfig } from "@rakazo/chat-ui/mermaid";
 import { flush } from "@rakazo/core/test-async";
-import { darkTokens } from "@rakazo/ui-tokens";
+import { mobileDarkTokens } from "@rakazo/ui-tokens";
 import { describe, expect, it, vi } from "vitest";
 import {
   diagramBootScript,
@@ -10,7 +10,9 @@ import {
   parseDiagramMessage,
 } from "./mermaid-webview";
 
-const config = chatMermaidConfig(darkTokens, "dark", { surface: darkTokens.background });
+const config = chatMermaidConfig(mobileDarkTokens, "dark", {
+  surface: mobileDarkTokens.background,
+});
 
 function policyOf(html: string) {
   const content = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html)?.[1] ?? "";

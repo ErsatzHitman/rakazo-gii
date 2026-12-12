@@ -49,7 +49,7 @@ export function NativeSegmentedControl<T extends string>({
         modifiers={[
           pickerStyle(stacked ? "menu" : "segmented"),
           labelsHidden(),
-          ...(stacked ? [tint(tokens.foreground)] : []),
+          ...(stacked ? [tint(tokens.link)] : []),
           ...(disabled ? [disable(true)] : []),
         ]}
         onSelectionChange={(selection) => {

@@ -29,7 +29,7 @@ import {
   SelectValue,
   Textarea,
 } from "@rakazo/ui-web";
-import { RotateCcw } from "lucide-react";
+import { RotateCcw } from "@rakazo/ui-web/icons";
 import { useId, useMemo, useRef, useState } from "react";
 import { SuccessPop } from "../../components/ai/primitives";
 import { useSave } from "../../lib/query/query";
@@ -255,8 +255,9 @@ export function ExternalConversationSettings({
               json: draftJson,
             });
           }}
+          pendingLabel={save.pending ? <Trans>Saving…</Trans> : undefined}
         >
-          {save.pending ? <Trans>Saving...</Trans> : <Trans>Save</Trans>}
+          <Trans>Save</Trans>
         </Button>
         {saved ? <SuccessPop label={t`Saved`} /> : null}
       </div>

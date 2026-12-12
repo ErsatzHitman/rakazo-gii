@@ -14,7 +14,6 @@ import {
   SectionHeading,
   Spinner,
 } from "@rakazo/ui-web";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   ChevronRight,
   FileText,
@@ -27,7 +26,8 @@ import {
   Share,
   Trash2,
   Users,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useDeferredValue, useState } from "react";
 import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { pageMutationOptions } from "../../lib/pages/page-actions";
@@ -166,10 +166,10 @@ function OwnerPages({
   const pinned = items.filter((page) => page.pinned);
   const rest = items.filter((page) => !page.pinned);
   const row = (page: PageSummary) => (
-    <li key={page.id} className="flex items-center rounded-md hover:bg-accent">
+    <li key={page.id} className="flex items-center rounded-xl hover:bg-accent">
       {renaming?.id === page.id ? (
         <div className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2">
-          <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-muted">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted">
             <PageIcon className="h-5 w-4" />
           </span>
           <input
@@ -192,20 +192,20 @@ function OwnerPages({
                 setRenaming(null);
               }
             }}
-            className="h-8 min-w-0 flex-1 rounded-sm bg-background px-2 text-body text-foreground ring-1 ring-ring outline-none"
+            className="h-10 min-w-0 flex-1 rounded-lg border border-control-edge bg-card px-3 text-body text-foreground"
           />
         </div>
       ) : (
         <button
           type="button"
           onClick={() => openPage(page.id)}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-3 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="grid size-8 shrink-0 place-items-center rounded-sm bg-muted text-foreground">
+          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-muted text-foreground">
             <PageIcon className="h-5 w-4" />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-body text-foreground" dir="auto">
+            <span className="truncate text-body font-medium text-foreground" dir="auto">
               {page.title}
             </span>
             <span className="flex items-center gap-1 text-label text-muted-foreground">
@@ -218,7 +218,7 @@ function OwnerPages({
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label={t`Actions for ${page.title}`}
-          className="me-1 grid size-8 shrink-0 place-items-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent"
+          className="me-1 grid size-10 shrink-0 place-items-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-popup-open:bg-accent"
         >
           <MoreHorizontal className="size-4" />
         </DropdownMenuTrigger>

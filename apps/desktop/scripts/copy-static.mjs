@@ -1,4 +1,4 @@
-import { copyFile, mkdir } from "node:fs/promises";
+import { copyFile, mkdir, readdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,18 +15,24 @@ const STATIC_FILES = [
   "setup-renderer/setup.css",
   "setup-renderer/setup.js",
 ];
-const TOKENS_FILE = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  "../../../packages/ui-tokens/src/tokens.css",
-);
-
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
 
-await mkdir(dist, { recursive: true });
+const tokens = path.resolve(root, "../../packages/ui-tokens");
+const fonts = (await readdir(path.join(tokens, "fonts"))).filter(
+  (file) => file.endsWith(".woff2") || file.endsWith("-OFL.txt"),
+);
+
+// Preserve the relative font URLs used by the shared stylesheet.
+await mkdir(path.join(dist, "ui"), { recursive: true });
+await mkdir(path.join(dist, "fonts"), { recursive: true });
 await Promise.all([
   ...STATIC_FILES.map((file) =>
     copyFile(path.join(root, "src", file), path.join(dist, path.basename(file))),
   ),
-  copyFile(TOKENS_FILE, path.join(dist, "tokens.css")),
+  copyFile(path.join(tokens, "src/tokens.css"), path.join(dist, "tokens.css")),
+  copyFile(path.join(tokens, "src/fonts.css"), path.join(dist, "ui/fonts.css")),
+  ...fonts.map((file) =>
+    copyFile(path.join(tokens, "fonts", file), path.join(dist, "fonts", file)),
+  ),
 ]);

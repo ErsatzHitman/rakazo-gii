@@ -31,7 +31,7 @@ test("a failed run is visible once without returning after reload", async ({ pag
   // "fail this run" makes the scripted runtime throw, so the run fails the same way a
   // real provider error would, without depending on how models are configured.
   await page.getByPlaceholder(/^Message /).fill("fail this run");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
 
   const error = page.getByTestId("composer-error");
   await expect(error).toBeVisible({ timeout: 30_000 });
@@ -56,7 +56,7 @@ test("a failed run is visible once without returning after reload", async ({ pag
   await captureScreenshot(page, testInfo, "seen-run-error-hidden-after-reload");
 
   await page.getByPlaceholder(/^Message /).fill("fail this run");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(error).toBeVisible({ timeout: 30_000 });
   await expect(error).toContainText("The model provider returned an error.");
 
@@ -75,7 +75,9 @@ test("a covered run error is not remembered until it is presented", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
 
   await page.getByPlaceholder(/^Message /).fill("fail this run");
-  const sendButton = await page.getByRole("button", { name: "Send" }).elementHandle();
+  const sendButton = await page
+    .getByRole("button", { name: "Send message", exact: true })
+    .elementHandle();
   if (!sendButton) throw new Error("Send button not found");
   await page.getByRole("button", { name: "Open navigation" }).click();
   await expect(page.getByRole("button", { name: "Close navigation" })).toBeVisible();
@@ -99,7 +101,9 @@ test("a covered run error is not remembered until it is presented", async ({ pag
 
   const recordedErrorCount = await seenRunErrorCount(page);
   await page.getByPlaceholder(/^Message /).fill("fail this run");
-  const nextSendButton = await page.getByRole("button", { name: "Send" }).elementHandle();
+  const nextSendButton = await page
+    .getByRole("button", { name: "Send message", exact: true })
+    .elementHandle();
   if (!nextSendButton) throw new Error("Send button not found");
   await page.getByRole("button", { name: "Open navigation" }).click();
   await nextSendButton.evaluate((button) => (button as HTMLButtonElement).click());
@@ -120,7 +124,9 @@ test("a covered run error is not remembered until it is presented", async ({ pag
   await expect(page.locator("main")).not.toHaveAttribute("aria-hidden", "true");
   await expect(page.locator("main")).toHaveJSProperty("inert", false);
   await page.getByPlaceholder(/^Message /).fill("fail this run");
-  const modalSendButton = await page.getByRole("button", { name: "Send" }).elementHandle();
+  const modalSendButton = await page
+    .getByRole("button", { name: "Send message", exact: true })
+    .elementHandle();
   if (!modalSendButton) throw new Error("Send button not found");
   await openNewSpace(page);
   const newSpaceDialog = page.getByRole("dialog", { name: "New space" });
@@ -153,7 +159,7 @@ test("an operator usage cap explains the pause without offering a billing upgrad
     await route.fulfill({ response, json: body });
   });
   await page.getByPlaceholder(/^Message /).fill("fail this run");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
   const error = page.getByTestId("composer-error");
   await expect(error).toContainText("Usage limit reached. Contact support to continue.", {
     timeout: 30_000,
@@ -186,7 +192,7 @@ test("a retryable failure offers Try again on the original message", async ({ pa
   );
   const prompt = "fail this run";
   await page.getByPlaceholder(/^Message /).fill(prompt);
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
   const retry = page.getByTestId("composer-error").getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible({ timeout: 30_000 });
   await captureScreenshot(page, testInfo, "retry-failed-reply");
@@ -221,7 +227,7 @@ test("a model server Rakazo cannot reach says so, with what the check found", as
     await route.fulfill({ response, json: body });
   });
   await page.getByPlaceholder(/^Message /).fill("fail this run");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
   const error = page.getByTestId("composer-error");
   await expect(error).toContainText(
     "Your model provider couldn't be reached. Check that it's running.",

@@ -17,13 +17,6 @@ async function openThread(page: Page, phase: "live" | "done") {
   await expect(page.getByTestId("message-user-bubble")).toBeVisible();
 }
 
-/** Cards stay hidden until this browser saved "on". Seed only when a test needs them visible. */
-async function seedToolActivityOn(page: Page) {
-  await page.addInitScript((key) => {
-    if (localStorage.getItem(key) == null) localStorage.setItem(key, "on");
-  }, STORAGE_KEY);
-}
-
 async function setToggle(page: Page, on: boolean) {
   await page.goto(`${fixture}?view=settings`);
   const settings = page.getByTestId("user-settings");
@@ -41,10 +34,7 @@ async function setToggle(page: Page, on: boolean) {
   await toggle.scrollIntoViewIfNeeded();
 }
 
-test("tool activity shows for live and finished runs when the user turned it on", async ({
-  page,
-}, testInfo) => {
-  await seedToolActivityOn(page);
+test("tool activity shows for live and finished runs on first use", async ({ page }, testInfo) => {
   for (const viewport of viewports) {
     await page.setViewportSize(viewport);
 
@@ -53,11 +43,11 @@ test("tool activity shows for live and finished runs when the user turned it on"
     await expect(liveLine).toHaveCount(1);
     await expect(page.getByTestId("message-bot-bubble")).toHaveCount(0);
     const liveCard = page.getByTestId("tool-activity");
-    await expect(liveCard.locator("button[aria-expanded]")).toHaveAttribute(
+    await expect(liveCard.getByTestId("tool-activity-trigger")).toHaveAttribute(
       "aria-expanded",
       "true",
     );
-    await expect(liveCard.locator("button[aria-expanded]")).toContainText(/Working…\s*8 tools/);
+    await expect(liveCard.getByTestId("tool-activity-trigger")).toContainText(/Activity\s*8 tools/);
     await expect(page.getByTestId("tool-rows-hidden")).toHaveText("+2 earlier steps");
     await expect(page.getByTestId("tool-rows")).not.toContainText("Open calendar");
     await expect(page.getByTestId("tool-rows")).toContainText("Check conflicts");
@@ -65,8 +55,8 @@ test("tool activity shows for live and finished runs when the user turned it on"
     await expect(page.locator("body")).toHaveJSProperty("scrollWidth", viewport.width);
     await captureScreenshot(page, testInfo, `default-live-${viewport.name}`);
 
-    await liveCard.locator("button[aria-expanded]").click();
-    await expect(liveCard.locator("button[aria-expanded]")).toHaveAttribute(
+    await liveCard.getByTestId("tool-activity-trigger").click();
+    await expect(liveCard.getByTestId("tool-activity-trigger")).toHaveAttribute(
       "aria-expanded",
       "false",
     );
@@ -75,21 +65,25 @@ test("tool activity shows for live and finished runs when the user turned it on"
     await expect(page.getByTestId("message-bot-bubble")).toContainText(REPLY_TEXT);
     const doneCard = page.getByTestId("tool-activity");
     await expect(doneCard).toHaveCount(1);
-    await expect(doneCard.locator("button[aria-expanded]")).toHaveAttribute(
+    await expect(doneCard.getByTestId("tool-activity-trigger")).toHaveAttribute(
       "aria-expanded",
       "false",
     );
-    await expect(doneCard.locator("button[aria-expanded]")).toContainText(/Done\s*8 tools\s*12s/);
+    await expect(doneCard.getByTestId("tool-activity-trigger")).toContainText(
+      /Done\s*8 tools\s*12s/,
+    );
     await captureScreenshot(page, testInfo, `default-done-collapsed-${viewport.name}`);
 
-    await doneCard.locator("button[aria-expanded]").click();
-    await expect(doneCard.locator("button[aria-expanded]")).toHaveAttribute(
+    await doneCard.getByTestId("tool-activity-trigger").click();
+    await expect(doneCard.getByTestId("tool-activity-trigger")).toHaveAttribute(
       "aria-expanded",
       "true",
     );
     await expect(page.getByTestId("tool-rows-hidden")).toHaveCount(0);
     await expect(page.getByTestId("tool-rows")).toContainText("Open calendar");
     await expect(page.getByTestId("tool-rows")).toContainText("Check conflicts");
+    await doneCard.getByRole("button", { name: /Check conflicts/ }).click();
+    await expect(page.getByTestId("tool-step-note")).toBeVisible();
     await expect(page.getByTestId("tool-step-note")).toHaveText(NOTE_TEXT);
     await expect(page.locator("body")).toHaveJSProperty("scrollWidth", viewport.width);
     await captureScreenshot(page, testInfo, `default-done-expanded-${viewport.name}`);
@@ -99,17 +93,17 @@ test("tool activity shows for live and finished runs when the user turned it on"
 test("the settings toggle hides and restores tool activity", async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // Nothing saved leaves the switch off and the cards hidden.
+  // First use leaves storage untouched until the first explicit choice.
   await page.goto(`${fixture}?view=settings`);
   const settings = page.getByTestId("user-settings");
   await expect(settings).toBeVisible();
   const initialToggle = settings.getByTestId("tool-activity-toggle");
   await expect(initialToggle).toBeVisible();
-  await expect(initialToggle).not.toBeChecked();
+  await expect(initialToggle).toBeChecked();
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key), STORAGE_KEY))
     .toBeNull();
-  await initialToggle.scrollIntoViewIfNeeded();
+  await setToggle(page, false);
   await captureScreenshot(page, testInfo, "settings-tool-activity-off");
 
   await openThread(page, "done");
@@ -129,8 +123,8 @@ test("the settings toggle hides and restores tool activity", async ({ page }, te
 
   await openThread(page, "done");
   await expect(page.getByTestId("tool-activity")).toHaveCount(1);
-  await expect(page.getByTestId("tool-activity").locator("button[aria-expanded]")).toContainText(
-    /Done\s*8 tools/,
-  );
+  await expect(
+    page.getByTestId("tool-activity").getByTestId("tool-activity-trigger"),
+  ).toContainText(/Done\s*8 tools/);
   await captureScreenshot(page, testInfo, "on-again-done");
 });

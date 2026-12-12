@@ -24,6 +24,7 @@ import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 import type { MessageActionProps } from "./message-bubble";
 import type { MessageRowActions } from "./message-row";
+import { ActivitySymbol } from "./tool-activity";
 
 // A running helper's live card and the saved message that replaces it have different ids, so
 // its row mounts again when the helper finishes. Remember open cards by agent id across that.
@@ -144,16 +145,17 @@ function HelperMessageCard({
             >
               {safeDisplayName(special.name, t`subagent`)}
             </Text>
+            <ActivitySymbol
+              status={failed ? "failed" : stopped ? "stopped" : running ? "running" : "done"}
+            />
             <Text
               style={{
                 flexShrink: 1,
                 color: failed
                   ? tokens.destructive
-                  : running
-                    ? tokens.warning
-                    : stopped
-                      ? tokens.mutedForeground
-                      : tokens.success,
+                  : running || stopped
+                    ? tokens.mutedForeground
+                    : tokens.success,
                 ...typeScale.label,
               }}
             >
@@ -224,7 +226,12 @@ function HelperMessageCard({
       ) : null}
       {subagentOpen && body ? (
         <View style={{ paddingHorizontal: 16, paddingBottom: 14, marginTop: -6 }}>
-          <ChatMarkdown palette={tokens} colorScheme={colorScheme} streaming={running}>
+          <ChatMarkdown
+            palette={tokens}
+            colorScheme={colorScheme}
+            streaming={running}
+            reduceMotion={helperReducedMotion}
+          >
             {body}
           </ChatMarkdown>
         </View>
@@ -252,7 +259,8 @@ export function SpecialMessageCard(props: SpecialMessageCardProps) {
               ? t`expired`
               : t`failed`;
     const running = special.status === "running";
-    const failed = special.status !== "running" && special.status !== "finished";
+    const failed = special.status === "failed";
+    const done = special.status === "finished";
     const prHref = cloudAgentHttpsUrl(special.prUrl);
     const href = prHref ?? cloudAgentHttpsUrl(special.url);
     return (
@@ -277,9 +285,12 @@ export function SpecialMessageCard(props: SpecialMessageCardProps) {
           <Text style={{ flexShrink: 1, color: tokens.cardForeground, ...typeScale.cardTitle }}>
             {title}
           </Text>
+          <ActivitySymbol
+            status={failed ? "failed" : done ? "done" : running ? "running" : "stopped"}
+          />
           <Text
             style={{
-              color: failed ? tokens.destructive : running ? tokens.warning : tokens.success,
+              color: failed ? tokens.destructive : done ? tokens.success : tokens.mutedForeground,
               ...typeScale.label,
             }}
           >

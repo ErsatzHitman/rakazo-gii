@@ -1,15 +1,14 @@
 import { useLingui } from "@lingui/react/macro";
-import { Button } from "@rakazo/ui-web";
-import { Bell, PanelLeft, PanelLeftClose, Search } from "lucide-react";
+import { Button, GiiMark } from "@rakazo/ui-web";
+import { Bell, PanelLeft, PanelLeftClose, Search } from "@rakazo/ui-web/icons";
 import { IconTooltip } from "../../../components/IconTooltip";
 import { WindowChrome } from "../../../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../../../lib/platform/desktop";
 import { useAppRail } from "../app-rail";
 
 // A size class, since the Button sizes any svg without one to 16px.
-const ICON = "size-4";
+const ICON = "size-5";
 const TOGGLE_ICON = `${ICON} rtl:rotate-180`;
-const STROKE = 1.75;
 
 export function SidebarHeader({
   mini = false,
@@ -50,9 +49,9 @@ export function SidebarHeader({
         onClick={() => setBotsSidebarCollapsedPref(!mini)}
       >
         {mini ? (
-          <PanelLeft className={TOGGLE_ICON} strokeWidth={STROKE} aria-hidden="true" />
+          <PanelLeft className={TOGGLE_ICON} size={20} aria-hidden="true" />
         ) : (
-          <PanelLeftClose className={TOGGLE_ICON} strokeWidth={STROKE} aria-hidden="true" />
+          <PanelLeftClose className={TOGGLE_ICON} size={20} aria-hidden="true" />
         )}
       </Button>
     </IconTooltip>
@@ -65,6 +64,14 @@ export function SidebarHeader({
         {hasWindowChrome ? <WindowChrome className={rail ? "md:hidden" : undefined} /> : null}
         {toggle}
       </div>
+      {!mini ? (
+        <div className="@container min-w-0 flex-1">
+          <div className="hidden items-center gap-2 px-2 text-body font-semibold text-foreground @min-[44px]:flex">
+            <GiiMark size={28} />
+            <span className="hidden whitespace-nowrap @min-[120px]:inline">GII Atlas</span>
+          </div>
+        </div>
+      ) : null}
       {/* Fits beside the macOS window controls at the narrowest sidebar width. */}
       <div className={`relative flex items-center gap-1 ${mini ? "flex-col" : ""}`}>
         {onSearch && !mini ? (
@@ -76,9 +83,9 @@ export function SidebarHeader({
               aria-pressed={searchOpen}
               data-testid="sidebar-search-trigger"
               onClick={onSearch}
-              className="app-no-drag"
+              className="app-no-drag aria-pressed:bg-accent aria-pressed:text-link"
             >
-              <Search className={ICON} strokeWidth={STROKE} aria-hidden="true" />
+              <Search className={ICON} size={20} aria-hidden="true" />
             </Button>
           </IconTooltip>
         ) : null}
@@ -91,12 +98,12 @@ export function SidebarHeader({
               aria-pressed={activityMode}
               data-activity-mode={activityMode ? "on" : "off"}
               onClick={toggleActivityMode}
-              className={`app-no-drag ${activityMode ? "text-foreground" : ""}`}
+              className="app-no-drag aria-pressed:bg-accent aria-pressed:text-link"
             >
               {/* A filled bell marks Activity on, so on and hovered never look alike. */}
               <Bell
                 className={ICON}
-                strokeWidth={STROKE}
+                size={20}
                 fill={activityMode ? "currentColor" : "none"}
                 aria-hidden="true"
               />

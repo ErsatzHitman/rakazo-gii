@@ -78,12 +78,14 @@ vi.mock("@rakazo/ui-web", async () => {
       "Button",
       ({
         children,
+        pendingLabel,
         onClick,
         disabled,
         type,
         "aria-label": label,
       }: {
         children?: ReactNode;
+        pendingLabel?: ReactNode;
         onClick?: () => void;
         disabled?: boolean;
         type?: "button" | "submit";
@@ -92,7 +94,7 @@ vi.mock("@rakazo/ui-web", async () => {
         createElement(
           "button",
           { type: type ?? "button", onClick, disabled, "aria-label": label },
-          children,
+          pendingLabel ?? children,
         ),
     ],
     [

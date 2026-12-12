@@ -16,7 +16,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rakazo/ui-web";
-import { Building2, CircleUserRound, LogOut, Trash2, UserRoundX } from "lucide-react";
+import { Building2, CircleUserRound, LogOut, Trash2, UserRoundX } from "@rakazo/ui-web/icons";
 import { useState } from "react";
 import { authClient } from "../../lib/auth/auth";
 import { useQueryUserId } from "../../lib/query/query";

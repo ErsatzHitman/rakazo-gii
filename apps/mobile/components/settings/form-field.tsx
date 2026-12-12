@@ -6,8 +6,7 @@ import { fieldFocusRing, shape } from "../../lib/appearance/shape";
 import { useMobileTokens } from "../../lib/native/native";
 
 /**
- * A single-line field standing on its own in a form: the card fill with no border, and an ink
- * ring while it has focus. The ring's width is always reserved, so focusing never moves the text.
+ * Reserve the focus ring's width so focusing never shifts the field's text.
  */
 export function FormField({
   label,
@@ -27,8 +26,8 @@ export function FormField({
   const input = (
     <TextInput
       accessibilityLabel={label}
-      placeholderTextColor={tokens.faintForeground}
-      cursorColor={tokens.foreground}
+      placeholderTextColor={tokens.mutedForeground}
+      cursorColor={tokens.primary}
       {...props}
       onFocus={(event) => {
         setFocused(true);
@@ -41,11 +40,12 @@ export function FormField({
       style={{
         ...shape.field,
         borderWidth: fieldFocusRing,
-        borderColor: focused ? tokens.foreground : "transparent",
+        borderColor: focused ? tokens.ring : tokens.input,
         paddingHorizontal: shape.row.paddingHorizontal - fieldFocusRing,
-        paddingVertical: 10,
-        backgroundColor: nested ? tokens.background : tokens.card,
-        color: tokens.foreground,
+        paddingVertical: 8,
+        backgroundColor:
+          props.editable === false ? tokens.muted : nested ? tokens.background : tokens.card,
+        color: props.editable === false ? tokens.mutedForeground : tokens.foreground,
         // No line height: Android draws a single-line field's text off centre with one.
         fontSize: typeScale.body.fontSize,
       }}
@@ -61,7 +61,7 @@ export function FormField({
         style={{
           ...typeScale.label,
           color: tokens.mutedForeground,
-          paddingHorizontal: shape.row.paddingHorizontal,
+          paddingHorizontal: 0,
         }}
       >
         {label}

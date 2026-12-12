@@ -8,7 +8,7 @@ import {
   InputGroupInput,
   Sidebar,
 } from "@rakazo/ui-web";
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Search, SlidersHorizontal } from "@rakazo/ui-web/icons";
 import type { ReactNode, Ref, UIEvent } from "react";
 import { useState } from "react";
 import { PasskeyOffer } from "../../../components/account/PasskeyOffer";
@@ -122,11 +122,12 @@ export function ShellSidebar({
       <button
         type="button"
         aria-label={t`Close navigation`}
+        data-sidebar-scrim=""
         aria-hidden={mobileOpen ? undefined : true}
         inert={mobileOpen ? undefined : true}
         tabIndex={mobileOpen ? undefined : -1}
         onClick={() => setMobileOpen(false)}
-        className={`absolute inset-y-0 end-0 start-[min(calc(100%-48px),316px)] z-30 bg-overlay transition-opacity duration-150 ease-out motion-reduce:transition-none md:hidden ${
+        className={`absolute inset-0 z-30 touch-pan-y bg-overlay transition-opacity duration-(--gii-duration-panel) ease-out data-dragging:transition-none motion-reduce:transition-none md:hidden ${
           mobileOpen ? "opacity-100" : "pointer-events-none opacity-0"
         }`}
       />
@@ -134,13 +135,15 @@ export function ShellSidebar({
         collapsible={isMobile ? "none" : "icon"}
         side={document.documentElement.dir === "rtl" ? "right" : "left"}
         data-testid="bots-sidebar"
+        data-sidebar-drawer={isMobile ? "" : undefined}
+        tabIndex={isMobile ? -1 : undefined}
         data-space-switch="sidebar"
         inert={isMobile && !mobileOpen ? true : undefined}
         aria-hidden={isMobile && !mobileOpen ? true : undefined}
         data-collapsed={collapsed ? "true" : "false"}
         className={
           isMobile
-            ? `absolute inset-y-0 start-0 z-40 flex w-[calc(100%-48px)] max-w-[316px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar transition-transform duration-200 ease-out motion-reduce:transition-none ${mobileOpen ? "translate-x-0" : "-translate-x-full rtl:translate-x-full"}`
+            ? `absolute inset-y-0 start-0 z-40 flex w-[calc(100%-48px)] max-w-[316px] shrink-0 flex-col border-e border-sidebar-border bg-sidebar touch-pan-y transition-transform data-dragging:transition-none motion-reduce:transition-none ${mobileOpen ? "translate-x-0 duration-(--gii-duration-drawer) ease-(--gii-ease-out)" : "-translate-x-full rtl:translate-x-full duration-(--gii-duration-panel) ease-(--gii-ease-in)"}`
             : // The sidebar is fixed to the window edge, so it steps aside for the rail there.
               `h-full overflow-hidden border-sidebar-border ${rail ? "data-[side=left]:left-18 data-[side=right]:right-18" : ""}`
         }
@@ -168,10 +171,7 @@ export function ShellSidebar({
           query ||
           (activityMode && (activityFilterCount > 0 || activityFiltersExpanded))
         ) ? null : (
-          <InputGroup
-            data-testid="sidebar-search"
-            className="mx-2.5 mb-3 w-auto rounded-xl bg-card dark:bg-input border border-border text-muted-foreground focus-within:border-ring"
-          >
+          <InputGroup data-testid="sidebar-search" className="mx-3 mb-3 w-auto">
             <InputGroupAddon>
               <Search size={16} strokeWidth={1.8} aria-hidden="true" />
             </InputGroupAddon>
@@ -207,7 +207,7 @@ export function ShellSidebar({
                   aria-expanded={activityFiltersExpanded}
                   aria-controls={activityFiltersId}
                   onClick={() => setActivityFiltersExpanded((expanded) => !expanded)}
-                  className="relative rounded-lg"
+                  className="relative"
                 >
                   <SlidersHorizontal size={16} aria-hidden="true" />
                   {activityFilterCount > 0 ? (

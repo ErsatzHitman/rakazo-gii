@@ -770,18 +770,21 @@ function EditorForm({
             <Trans>Dismiss request</Trans>
           </Button>
         ) : null}
-        <Button type="submit" data-testid="vault-editor-save" disabled={!ready || busy}>
-          {asking && kind === "login" && !remember ? (
+        <Button
+          type="submit"
+          data-testid="vault-editor-save"
+          disabled={!ready || busy}
+          pendingLabel={
             busy ? (
-              <Trans>Sending…</Trans>
-            ) : (
-              <Trans>Continue</Trans>
-            )
-          ) : busy ? (
-            <Trans>Saving…</Trans>
-          ) : (
-            <Trans>Save</Trans>
-          )}
+              asking && kind === "login" && !remember ? (
+                <Trans>Sending…</Trans>
+              ) : (
+                <Trans>Saving…</Trans>
+              )
+            ) : undefined
+          }
+        >
+          {asking && kind === "login" && !remember ? <Trans>Continue</Trans> : <Trans>Save</Trans>}
         </Button>
       </div>
     </form>

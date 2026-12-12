@@ -18,8 +18,8 @@ import {
   OptionSelect,
   SectionHeading,
 } from "@rakazo/ui-web";
+import { MoreHorizontal, Plus, Trash2 } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useSave, useSpaceQueries } from "../../lib/query/query";

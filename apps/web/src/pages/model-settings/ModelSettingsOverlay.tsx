@@ -24,8 +24,8 @@ import {
   DropdownMenuItem,
   Spinner,
 } from "@rakazo/ui-web";
+import { Monitor, Unplug, X } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Monitor, Unplug, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
@@ -228,9 +228,10 @@ export function ModelSettingsOverlay({
           size="sm"
           disabled={busy}
           onClick={() => setConfirmDisconnect(true)}
+          pendingLabel={pending === "disconnect" ? <Trans>Disconnecting…</Trans> : undefined}
         >
           <Unplug data-icon="inline-start" />
-          {pending === "disconnect" ? <Trans>Disconnecting…</Trans> : <Trans>Disconnect</Trans>}
+          <Trans>Disconnect</Trans>
         </Button>
       </div>
     ) : null;
@@ -246,8 +247,9 @@ export function ModelSettingsOverlay({
           size="sm"
           disabled={busy || !model.openAiCompatibleReady}
           onClick={() => void connectKey()}
+          pendingLabel={pending === "connect" ? <Trans>Saving…</Trans> : undefined}
         >
-          {pending === "connect" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+          <Trans>Save</Trans>
         </Button>
       </>
     ) : credential ? (
@@ -261,8 +263,9 @@ export function ModelSettingsOverlay({
             className="mt-4"
             disabled={busy}
             onClick={() => void connectKey({ settingsOnly: true })}
+            pendingLabel={pending === "settings" ? <Trans>Saving…</Trans> : undefined}
           >
-            {pending === "settings" ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+            <Trans>Save</Trans>
           </Button>
         ) : null}
       </>

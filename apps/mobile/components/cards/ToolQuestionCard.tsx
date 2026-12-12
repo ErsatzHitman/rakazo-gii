@@ -17,7 +17,7 @@ import { NativeActionButton } from "../native/native-action-button";
 import { NativeSwitch } from "../native/native-switch";
 import { MenuPicker } from "../ui/menu-picker";
 import { CardOutcome } from "./card-outcome";
-import { cardFieldStyle, cardSurface } from "./card-surface";
+import { approvalSurface, cardFieldStyle, cardSurface } from "./card-surface";
 
 type ToolQuestionBlock = Extract<MessageBlock, { kind: "tool_question" }>;
 
@@ -156,7 +156,10 @@ export function ToolQuestionCard({
   const status = toolQuestionShownStatus(block.status, sent);
   const open = status === "pending" && canAnswer && !readOnly;
   return (
-    <View testID="tool-question-card" style={[cardSurface(tokens), styles.card]}>
+    <View
+      testID="tool-question-card"
+      style={[cardSurface(tokens), open && approvalSurface(tokens), styles.card]}
+    >
       <View style={styles.heading}>
         <Text style={[typeScale.label, { color: tokens.mutedForeground }]}>{question.source}</Text>
         <Text style={[typeScale.cardTitle, { color: tokens.foreground }]}>{question.message}</Text>
@@ -185,6 +188,7 @@ export function ToolQuestionCard({
               prominence="quiet"
               fill
               disabled={answer.pending}
+              busy={answer.pending && answer.input?.action === "decline"}
               onPress={() => answer.run({ action: "decline" })}
             />
           </View>

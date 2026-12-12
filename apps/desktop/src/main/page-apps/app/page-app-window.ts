@@ -9,11 +9,15 @@ import { systemWindowBackground } from "../../windows/window-options.js";
 import { FRAME_ORIGIN, PAGE_APP_SCHEME, SHELL_ORIGIN, SHELL_URL } from "./page-app-shell.js";
 
 /** The shell runs only its own files and frames only the page; the page keeps the sandbox policy. */
-const SHELL_CSP = `default-src 'none'; script-src ${SHELL_ORIGIN}; style-src ${SHELL_ORIGIN}; frame-src ${FRAME_ORIGIN}; base-uri 'none'; form-action 'none'`;
+const SHELL_CSP = `default-src 'none'; script-src ${SHELL_ORIGIN}; style-src ${SHELL_ORIGIN}; font-src ${SHELL_ORIGIN}; frame-src ${FRAME_ORIGIN}; base-uri 'none'; form-action 'none'`;
 const FRAME_CSP = `${SANDBOXED_ARTIFACT_CSP}; sandbox allow-scripts`;
 const SHELL_FILES: Record<string, string> = {
   "/page-app-shell.html": "text/html; charset=utf-8",
   "/page-app-shell.css": "text/css; charset=utf-8",
+  "/tokens.css": "text/css; charset=utf-8",
+  "/ui/fonts.css": "text/css; charset=utf-8",
+  "/fonts/HankenGrotesk-latin.woff2": "font/woff2",
+  "/fonts/HankenGrotesk-latin-ext.woff2": "font/woff2",
   "/page-app-shell.js": "text/javascript; charset=utf-8",
 };
 

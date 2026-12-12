@@ -14,11 +14,12 @@ import type { ChildBotBlock, PeerExchange } from "@rakazo/core";
 import {
   isPeerReceiptBlocks,
   isToolActivityBlock,
+  liveActivityLine,
   messageAuthorName,
   otherAuthor,
 } from "@rakazo/core";
 import { BotAvatar, cn, resolvePersonaColorDef } from "@rakazo/ui-web";
-import { UserRound } from "lucide-react";
+import { UserRound } from "@rakazo/ui-web/icons";
 import { memo, useCallback, useMemo } from "react";
 import { CollaborationMarker } from "../../../components/ai/CollaborationMarker";
 import { BuiCard } from "../../../components/ai/primitives";
@@ -29,11 +30,9 @@ import { CloudAgentCard } from "../../../components/messages/CloudAgentCard";
 import { McpAppCard } from "../../../components/messages/McpAppCard";
 import { OutgoingDraftCard } from "../../../components/messages/OutgoingDraftCard";
 import {
-  LIVE_TOOL_STEP_WINDOW,
   StandaloneToolActivity,
   ToolActivityDisclosure,
   ToolOnlyNarration,
-  ToolSteps,
 } from "../../../components/messages/ToolActivityDisclosure";
 import { ToolQuestionCard } from "../../../components/messages/ToolQuestionCard";
 import { UiSurfaceCard } from "../../../components/messages/ui-surface/UiSurfaceCard";
@@ -43,7 +42,6 @@ import {
   isToolOnlyNarration,
   renderableMessageBlocks,
   shouldRenderToolCard,
-  toolStepCount,
 } from "../../../lib/chat/tool-activity-view";
 import { messageProviderLabel } from "../../../lib/integrations/messaging";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
@@ -160,6 +158,7 @@ export const MessageView = memo(function MessageView({
       (block) => block.kind === "text" || block.kind === "progress" || block.kind === "steps",
     );
   const isLive = message.id.startsWith("progress:");
+  const activityLabel = isLive ? liveActivityLine([message]) : undefined;
   const quoteMessageId = message.id.includes(":") ? undefined : message.id;
 
   // Only what is drawn names the mentioned bots; copy, quote, and speech keep the original text.
@@ -281,7 +280,11 @@ export const MessageView = memo(function MessageView({
         <>
           {messageContext}
           <div className="relative">
-            <ToolOnlyNarration blocks={visibleNarrationBlocks} live={isLive} />
+            <ToolOnlyNarration
+              blocks={visibleNarrationBlocks}
+              live={isLive}
+              activityLabel={activityLabel}
+            />
             {hoverActions}
           </div>
         </>
@@ -290,11 +293,11 @@ export const MessageView = memo(function MessageView({
     return (
       <>
         {messageContext}
-        <div className="relative w-fit max-w-full [@media(hover:none)]:w-full">
-          <div className="flex w-fit max-w-full justify-start [@media(hover:none)]:w-full">
+        <div className="relative w-fit max-w-full inline-actions:w-full">
+          <div className="flex w-fit max-w-full justify-start inline-actions:w-full">
             <div
               data-testid="message-bot-bubble"
-              className="max-w-full space-y-2.5 rounded-2xl bg-muted px-4 py-2.5 text-body-lg text-foreground"
+              className="min-w-0 max-w-full space-y-3 text-body text-foreground"
               dir="auto"
             >
               {visibleNarrationBlocks.map((block, i) => {
@@ -302,16 +305,11 @@ export const MessageView = memo(function MessageView({
                   return (
                     <ToolActivityDisclosure
                       key={i}
-                      live={isLive}
-                      stepCount={toolStepCount(block.steps)}
+                      activityLabel={activityLabel}
+                      live={isLive && i === visibleNarrationBlocks.length - 1}
+                      steps={block.steps}
                       durationMs={block.durationMs}
-                    >
-                      <ToolSteps
-                        steps={block.steps}
-                        currentIndex={isLive ? block.steps.length - 1 : undefined}
-                        limit={isLive ? LIVE_TOOL_STEP_WINDOW : undefined}
-                      />
-                    </ToolActivityDisclosure>
+                    />
                   );
                 }
                 if (block.kind === "text" || block.kind === "progress") {
@@ -354,9 +352,9 @@ export const MessageView = memo(function MessageView({
             return (
               <StandaloneToolActivity
                 key={i}
-                live={isLive}
+                activityLabel={activityLabel}
+                live={isLive && block === visibleNarrationBlocks.at(-1)}
                 steps={block.steps}
-                stepCount={toolStepCount(block.steps)}
                 durationMs={block.durationMs}
               />
             );
@@ -437,13 +435,10 @@ export const MessageView = memo(function MessageView({
           }
           if (block.kind === "progress") {
             return (
-              <div
-                key={i}
-                className="flex w-fit max-w-full justify-start [@media(hover:none)]:w-full"
-              >
+              <div key={i} className="flex w-fit max-w-full justify-start inline-actions:w-full">
                 <div
                   data-testid="message-bot-bubble"
-                  className="max-w-full rounded-2xl bg-muted px-4 py-2.5 text-body-lg text-foreground"
+                  className="max-w-full rounded-2xl bg-muted px-4 py-2.5 text-body text-foreground"
                   dir="auto"
                 >
                   <ChatMarkdown streaming renderMention={renderMention} onOpenPage={openPage}>
@@ -627,13 +622,13 @@ export const MessageView = memo(function MessageView({
             return (
               <div
                 key={i}
-                className="relative flex w-fit max-w-full justify-end [@media(hover:none)]:w-full [@media(hover:none)]:flex-wrap"
+                className="relative flex w-fit max-w-full justify-end inline-actions:w-full inline-actions:flex-wrap"
               >
                 <div
                   data-testid="message-user-bubble"
                   data-quote-message-id={quoteMessageId}
                   className={cn(
-                    "max-w-full whitespace-pre-wrap wrap-anywhere rounded-2xl px-4 py-2.5 text-body-lg",
+                    "max-w-full whitespace-pre-wrap wrap-anywhere rounded-2xl px-4 py-2.5 text-body",
                     author
                       ? "bg-muted text-foreground/90"
                       : "bg-chat-user text-chat-user-foreground",
@@ -650,11 +645,11 @@ export const MessageView = memo(function MessageView({
             return (
               <div
                 key={i}
-                className="relative flex w-fit max-w-full justify-start [@media(hover:none)]:w-full [@media(hover:none)]:flex-wrap"
+                className="relative flex w-fit max-w-full justify-start inline-actions:w-full inline-actions:flex-wrap"
               >
                 <div
                   data-testid="message-bot-bubble"
-                  className="max-w-full rounded-2xl bg-muted px-4 py-2.5 text-body-lg text-foreground"
+                  className="max-w-full rounded-2xl bg-muted px-4 py-2.5 text-body text-foreground"
                   dir="auto"
                 >
                   <div data-quote-message-id={quoteMessageId}>

@@ -5,8 +5,8 @@ import {
   outgoingDraftAnswer,
   outgoingDraftPresentation,
 } from "@rakazo/contracts";
-import { Button, Input, Textarea } from "@rakazo/ui-web";
-import { Mail, MessageSquare } from "lucide-react";
+import { Button, cn, Input, Textarea } from "@rakazo/ui-web";
+import { Mail, MessageSquare } from "@rakazo/ui-web/icons";
 import { useId, useState } from "react";
 import type { ArtifactTarget } from "../../lib/pages/artifact-open";
 import { useSave } from "../../lib/query/query";
@@ -52,9 +52,13 @@ export function OutgoingDraftCard({
   return (
     <BuiCard
       data-testid="outgoing-draft-card"
-      className="w-full min-w-0 max-w-xl overflow-hidden border border-border"
+      aria-busy={answer.pending || undefined}
+      className={cn(
+        "w-full min-w-0 max-w-xl overflow-hidden",
+        open && "border-2 border-approval-edge bg-approval-bg",
+      )}
     >
-      <div className="px-5 pt-5 sm:px-6">
+      <div className="px-4 pt-4">
         <div className="flex items-center gap-2 text-body-sm text-muted-foreground">
           <Icon aria-hidden="true" className="size-4 shrink-0" />
           {t`${draft.source} draft`}
@@ -126,6 +130,7 @@ export function OutgoingDraftCard({
               size="sm"
               className="text-muted-foreground"
               disabled={answer.pending}
+              pendingLabel={answer.pending && answer.input === "deny" ? t`Discarding…` : undefined}
               onClick={() => answer.run("deny")}
             >
               <Trans>Discard</Trans>
@@ -135,13 +140,20 @@ export function OutgoingDraftCard({
               size="sm"
               className="min-w-16"
               disabled={answer.pending || !OutgoingDraftValues.safeParse(values).success}
+              pendingLabel={answer.pending && answer.input !== "deny" ? t`Sending…` : undefined}
               onClick={() => answer.run(outgoingDraftAnswer(values))}
             >
               <Trans>Send</Trans>
             </Button>
           </>
         ) : (
-          <div className="text-body-sm text-muted-foreground">
+          <div
+            role="status"
+            className={cn(
+              "text-body-sm",
+              status === "approved" ? "text-success" : "text-muted-foreground",
+            )}
+          >
             {status === "expired"
               ? t`Expired`
               : status === "discarded"

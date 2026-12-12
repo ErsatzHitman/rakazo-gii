@@ -31,7 +31,7 @@ test("memory and skills are readable and editable in the app", async ({ page }, 
     content: `# Memory\n\n${retiredContent}\n`,
   });
   const savedFact = `Printing jobs go to Clyde ${stamp}`;
-  const setupComposer = page.getByRole("combobox", { name: "Message Chief" });
+  const setupComposer = page.getByRole("combobox", { name: "Message to Chief" });
   await setupComposer.fill(`save shared memory with: ${savedFact}`);
   await setupComposer.press("Enter");
   await expect

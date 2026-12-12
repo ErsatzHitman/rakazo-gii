@@ -1,5 +1,5 @@
 import { Button, cn } from "@rakazo/ui-web";
-import { Check } from "lucide-react";
+import { Check } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 
 /** A lettered answer row for question cards; it only fills on hover or once chosen. */

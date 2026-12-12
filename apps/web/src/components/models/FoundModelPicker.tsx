@@ -11,7 +11,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@rakazo/ui-web";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@rakazo/ui-web/icons";
 import { useRef, useState } from "react";
 
 export function FoundModelPicker({

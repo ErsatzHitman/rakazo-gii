@@ -280,6 +280,33 @@ it("still offers Load more when filters match nothing on the loaded page", async
   }
 });
 
+it("keeps a stale list visible with its sync time until a retry succeeds", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  api.listSpace
+    .mockReset()
+    .mockResolvedValueOnce({ items: [artifact("Old notes", "first")], nextCursor: null })
+    .mockRejectedValueOnce(new Error("Unavailable"))
+    .mockResolvedValueOnce({ items: [artifact("New notes", "last")], nextCursor: null });
+  const page = await renderArtifacts();
+  try {
+    await act(async () => {
+      await queryClient.invalidateQueries();
+    });
+    await act(flush);
+    expect(page.container.textContent).toContain("Old notes");
+    const status = page.container.querySelector('[role="status"]');
+    expect(status?.textContent).toContain("May be out of date");
+    expect(status?.querySelector("time")?.dateTime).toBeTruthy();
+    await act(async () => status?.querySelector("button")?.click());
+    await act(flush);
+    expect(page.container.textContent).toContain("New notes");
+    expect(page.container.textContent).not.toContain("May be out of date");
+  } finally {
+    await page.cleanup();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("reopens with cached artifacts and refreshes them in the background", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   api.listSpace.mockReset().mockResolvedValue({

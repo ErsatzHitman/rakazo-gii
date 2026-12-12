@@ -26,14 +26,16 @@ import {
   DropdownMenuTrigger,
   ListSearchInput,
   SectionHeading,
+  Skeleton,
 } from "@rakazo/ui-web";
+import { ChevronRight, FileUp, Plus } from "@rakazo/ui-web/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, FileUp, Plus } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { useSpaceQueries } from "../../lib/query/query";
 import { useSpaceRpc } from "../../lib/query/space-rpc";
 import { errorCode, errorText } from "../../lib/query/user-error";
 import { useIdentityConfirmation } from "../account/ConfirmIdentityDialog";
+import { QueryFailure } from "../ErrorNotice";
 import { useOwnSpaces } from "../integrations/space-availability";
 import { BotEmailAddresses } from "./BotEmailAddresses";
 import { useVaultKindLabels, useVaultSubtitle, VaultTile } from "./kinds";
@@ -357,7 +359,7 @@ export function VaultSettings({
 
   return (
     <section data-testid="vault" className="space-y-3">
-      <div className="flex items-center justify-between gap-3 px-3.5">
+      <div className="flex items-center justify-between gap-3 px-4">
         <SectionHeading variant="heading">
           <Trans>Items</Trans>
         </SectionHeading>
@@ -378,7 +380,11 @@ export function VaultSettings({
                   data-testid={`vault-new-${kind}`}
                   onClick={() => setEditing(newItem(kind))}
                 >
-                  <VaultTile kind={kind} title="" className="size-4 rounded-none bg-transparent" />
+                  <VaultTile
+                    kind={kind}
+                    title=""
+                    className="size-5 rounded-none bg-transparent [&_svg]:size-5"
+                  />
                   {one[kind]}
                 </DropdownMenuItem>
               </Fragment>
@@ -423,7 +429,7 @@ export function VaultSettings({
                   size="sm"
                   aria-pressed={activeFilter === kind}
                   data-testid={`vault-filter-${kind}`}
-                  className="rounded-full text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+                  className="rounded-full text-muted-foreground aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-foreground"
                   onClick={() => setFilter(kind)}
                 >
                   {kind === "all" ? t`All` : many[kind]}
@@ -453,12 +459,15 @@ export function VaultSettings({
         </p>
       ) : null}
       {listQuery.isError ? (
-        <p className="text-body-sm text-destructive">
-          <Trans>Could not load credentials.</Trans>
-        </p>
+        <QueryFailure query={listQuery} fallback={t`Could not load credentials.`} />
+      ) : listQuery.isPending ? (
+        <div role="status" aria-label={t`Loading…`} className="space-y-2">
+          <Skeleton className="h-16 rounded-xl" />
+          <Skeleton className="h-16 rounded-xl" />
+        </div>
       ) : null}
       {shown.length ? (
-        <ul data-testid="vault-card" className="overflow-hidden rounded-xl bg-muted/50">
+        <ul data-testid="vault-card" className="overflow-hidden rounded-xl bg-card shadow-card">
           {shown.map((item) => {
             const kind = item.auth ? vaultKind(item.auth.type) : null;
             const line = item.auth ? subtitle(item) : "";
@@ -468,7 +477,7 @@ export function VaultSettings({
                   type="button"
                   data-testid="vault-credential-row"
                   data-name={item.name}
-                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-start hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                  className="flex w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
                   onClick={() => {
                     setDetailError(null);
                     setOpened(item.name);

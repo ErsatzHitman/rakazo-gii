@@ -28,7 +28,6 @@ import {
   DropdownMenuTrigger,
   SectionHeading,
 } from "@rakazo/ui-web";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   Bot,
@@ -38,7 +37,8 @@ import {
   PlusIcon,
   Unlink,
   Unplug,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 
@@ -54,7 +54,7 @@ const NO_INSTALLATIONS: MessagingInstallationsStatus = { available: false, insta
 
 function Row({ children, actions }: { children: ReactNode; actions: ReactNode }) {
   return (
-    <li className="flex items-center justify-between gap-3 text-body text-foreground/75">
+    <li className="flex items-center justify-between gap-3 text-body text-foreground">
       <span className="min-w-0 truncate">{children}</span>
       <span className="flex shrink-0 gap-2">{actions}</span>
     </li>
@@ -71,7 +71,7 @@ function RequestRow({
 }) {
   const id = useId();
   return (
-    <li className="flex items-center justify-between gap-3 text-body text-foreground/75">
+    <li className="flex items-center justify-between gap-3 text-body text-foreground">
       <span id={id} className="min-w-0 break-words">
         {children}
       </span>
@@ -93,7 +93,7 @@ function RequestRow({
 }
 
 function Meta({ children }: { children: ReactNode }) {
-  return <span className="ml-2 text-label text-muted-foreground/70">{children}</span>;
+  return <span className="ml-2 text-label text-muted-foreground">{children}</span>;
 }
 
 function InviteText({ channel, agent }: { channel: MessagingChannelMembership; agent: string }) {
@@ -447,7 +447,7 @@ export function MessagingSettingsPanel() {
     const address = status?.addresses?.[linkRequest.provider];
     return (
       <>
-        <p className="mt-2 text-body text-foreground/75" data-testid="messaging-link-code">
+        <p className="mt-2 text-body text-foreground" data-testid="messaging-link-code">
           {address ? (
             <Trans>
               Send <span className="font-mono text-foreground">{code}</span> to{" "}
@@ -711,7 +711,7 @@ export function MessagingSettingsPanel() {
               const bot = bots.find((candidate) => candidate.id === conversation.botId);
               const open = settingsConversationId === conversation.id;
               return (
-                <li key={conversation.id} className="text-body text-foreground/75">
+                <li key={conversation.id} className="text-body text-foreground">
                   <div className="flex items-center justify-between gap-3">
                     <span className="min-w-0 truncate">
                       {conversation.displayName || t`External conversation`}

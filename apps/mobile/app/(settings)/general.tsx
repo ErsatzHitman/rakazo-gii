@@ -75,6 +75,10 @@ import {
   setResponseStreamingPreference,
   subscribeResponseStreaming,
 } from "../../lib/preferences/response-streaming";
+import {
+  setToolActivityPreference,
+  useToolActivityPreference,
+} from "../../lib/preferences/tool-activity";
 import { accountRpcQuery, queryClient, useSave } from "../../lib/query/query";
 import { createQueuedSave } from "../../lib/query/queued-save";
 import { useScreenQuery } from "../../lib/query/screen-query";
@@ -178,6 +182,7 @@ export default function General() {
   });
   const { data: appIcon } = useScreenQuery(appIconRead);
   const appearance = getCachedAppearancePreference();
+  const showToolActivity = useToolActivityPreference();
   const enterToSend = useComposerHardwareEnterPreference();
   const chatSaveDisabled = loadingAccount || chatSave.pending;
   const deviceStreamReplies = useSyncExternalStore(
@@ -462,6 +467,12 @@ export default function General() {
               if (me?.chatPreferences) chatSave.run({ streamReplies: checked });
               else void setResponseStreamingPreference(checked ? "on" : "off");
             }}
+          />
+          <SettingsSwitch
+            label={t`Show tool activity`}
+            leading={<RowIcon ios="wrench" android="build-outline" />}
+            value={showToolActivity}
+            onChange={(checked) => void setToolActivityPreference(checked)}
           />
           <SettingsSwitch
             label={t`Model picker in chat`}

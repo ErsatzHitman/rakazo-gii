@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@rakazo/ui-web/components/ui/tooltip";
-import { CircleHelp } from "lucide-react";
+import { CircleHelp } from "@rakazo/ui-web/icons";
 import { useId, useRef, useState } from "react";
 
 /** Help for a settings label, available to pointer, keyboard and touch users. */

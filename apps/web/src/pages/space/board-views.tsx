@@ -10,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from "@rakazo/ui-web/components/ui/table";
+import { CircleAlert, CircleCheck, TriangleAlert } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useTicketPriorityLabels } from "./ticket-priority";
@@ -17,27 +18,27 @@ import { useTicketStatusLabels } from "./ticket-status";
 
 const TICKET_DRAG_TYPE = "application/x-rakazo-ticket";
 
-const badgeColors = {
-  success: { surface: "bg-success/10", dot: "bg-success" },
-  warning: { surface: "bg-warning/10", dot: "bg-warning" },
-  destructive: { surface: "bg-destructive/10", dot: "bg-destructive" },
+const badgeIcon = {
+  success: CircleCheck,
+  warning: TriangleAlert,
+  destructive: CircleAlert,
 };
 
-const statusTones: Partial<Record<TicketStatus, keyof typeof badgeColors>> = {
+const statusTones: Partial<Record<TicketStatus, keyof typeof badgeIcon>> = {
   blocked: "warning",
   done: "success",
 };
 
-const priorityTones: Partial<Record<TicketPriority, keyof typeof badgeColors>> = {
+const priorityTones: Partial<Record<TicketPriority, keyof typeof badgeIcon>> = {
   high: "warning",
   urgent: "destructive",
 };
 
-function TicketBadge({ tone, children }: { tone?: keyof typeof badgeColors; children: ReactNode }) {
-  const colors = tone ? badgeColors[tone] : undefined;
+function TicketBadge({ tone, children }: { tone?: keyof typeof badgeIcon; children: ReactNode }) {
+  const Icon = tone ? badgeIcon[tone] : null;
   return (
-    <Badge variant="secondary" className={colors ? `${colors.surface} text-foreground` : undefined}>
-      {colors ? <span aria-hidden className={`size-1.5 rounded-full ${colors.dot}`} /> : null}
+    <Badge variant={tone ?? "secondary"}>
+      {Icon ? <Icon aria-hidden size={16} /> : null}
       {children}
     </Badge>
   );
@@ -78,7 +79,7 @@ export function BoardColumns({
           <section
             key={status}
             aria-labelledby={`board-column-${status}`}
-            className={`min-w-40 flex-1 space-y-2 rounded-lg ${canDrop && destination === status ? "bg-muted ring-1 ring-border" : ""}`}
+            className={`min-w-48 flex-1 space-y-3 rounded-xl ${canDrop && destination === status ? "bg-muted ring-1 ring-border" : ""}`}
             onDragOver={(event) => {
               if (!canDrop) return;
               event.preventDefault();
@@ -110,7 +111,7 @@ export function BoardColumns({
                   key={ticket.id}
                   type="button"
                   data-testid={`board-card-${ticket.id}`}
-                  className="flex w-full flex-col items-start gap-1 rounded-lg border bg-background p-3 text-left text-body hover:bg-muted enabled:cursor-grab focus-visible:outline-2 focus-visible:outline-ring"
+                  className="flex w-full flex-col items-start gap-2 rounded-xl bg-card p-4 text-start text-body shadow-card transition-colors hover:bg-accent enabled:cursor-grab focus-visible:outline-2 focus-visible:outline-ring"
                   draggable={!moving}
                   onDragStart={(event) => {
                     event.dataTransfer.effectAllowed = "move";
@@ -128,7 +129,7 @@ export function BoardColumns({
                       </TicketBadge>
                     ) : null}
                   </span>
-                  <span className="w-full wrap-break-word font-medium">{ticket.title}</span>
+                  <span className="w-full wrap-anywhere font-semibold">{ticket.title}</span>
                   {ticket.assigneeBotId ? (
                     <span className="text-label text-muted-foreground">
                       {bots.find((bot) => bot.id === ticket.assigneeBotId)?.name}
@@ -148,7 +149,7 @@ export function TicketTable({ tickets, bots, onOpen }: TicketViewProps) {
   const priorities = useTicketPriorityLabels();
 
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className="overflow-hidden rounded-xl bg-card shadow-card">
       <Table className="min-w-2xl table-fixed">
         <colgroup>
           <col className="w-[46%]" />
@@ -156,7 +157,7 @@ export function TicketTable({ tickets, bots, onOpen }: TicketViewProps) {
           <col className="w-[20%]" />
           <col className="w-[15%]" />
         </colgroup>
-        <TableHeader className="bg-muted/60">
+        <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead scope="col" className="px-4 text-label text-muted-foreground">
               <Trans>Ticket</Trans>
@@ -175,11 +176,11 @@ export function TicketTable({ tickets, bots, onOpen }: TicketViewProps) {
         <TableBody>
           {tickets.map((ticket) => (
             <TableRow key={ticket.id} className="focus-within:bg-muted/50">
-              <TableCell className="px-4 py-1.5">
+              <TableCell className="px-4 py-2">
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="w-full justify-start px-0 hover:bg-transparent"
+                  className="w-full justify-start px-0 text-body hover:bg-transparent hover:text-link"
                   onClick={() => onOpen(ticket.id)}
                 >
                   <span className="shrink-0 text-label font-normal text-muted-foreground">
@@ -188,15 +189,15 @@ export function TicketTable({ tickets, bots, onOpen }: TicketViewProps) {
                   <span className="truncate">{ticket.title}</span>
                 </Button>
               </TableCell>
-              <TableCell className="px-4 py-1.5">
+              <TableCell className="px-4 py-2">
                 <TicketBadge tone={statusTones[ticket.status]}>
                   {statuses[ticket.status]}
                 </TicketBadge>
               </TableCell>
-              <TableCell className="truncate px-4 py-1.5 text-muted-foreground">
+              <TableCell className="truncate px-4 py-2 text-muted-foreground">
                 {bots.find((bot) => bot.id === ticket.assigneeBotId)?.name ?? "—"}
               </TableCell>
-              <TableCell className="px-4 py-1.5">
+              <TableCell className="px-4 py-2">
                 <TicketBadge tone={priorityTones[ticket.priority]}>
                   {priorities[ticket.priority]}
                 </TicketBadge>

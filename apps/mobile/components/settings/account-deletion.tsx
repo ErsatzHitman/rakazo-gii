@@ -335,7 +335,7 @@ function createStyles() {
       ...shape.field,
       // The ring's width is always held, so focusing never shifts the text.
       borderWidth: fieldFocusRing,
-      borderColor: "transparent",
+      borderColor: tokens.input,
       backgroundColor: tokens.card,
       color: tokens.foreground,
       paddingHorizontal: 16,
@@ -343,7 +343,7 @@ function createStyles() {
       fontSize: typeScale.body.fontSize,
     },
     dialogInputFocused: {
-      borderColor: tokens.foreground,
+      borderColor: tokens.ring,
     },
     dialogError: {
       ...typeScale.secondary,

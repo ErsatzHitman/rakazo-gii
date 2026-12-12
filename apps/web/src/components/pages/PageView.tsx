@@ -3,7 +3,7 @@ import { PageIcon } from "@rakazo/chat-ui/web";
 import type { PageSectionAnchor, PageState } from "@rakazo/contracts";
 import { PAGE_TITLE_MAX_LENGTH } from "@rakazo/contracts";
 import { cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@rakazo/ui-web";
-import { Pencil, X } from "lucide-react";
+import { Pencil, X } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import {
@@ -69,7 +69,7 @@ export function PageView({
   // strip. The sum is a style because Tailwind only emits `left-[…]` from a complete literal.
   const closeLeadingInsetPx = 11;
   const closeButtonClass = cn(
-    "app-no-drag absolute z-10 grid place-items-center rounded-full border border-foreground/[0.06] text-foreground/90 outline-none print:hidden hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring",
+    "app-no-drag absolute z-10 grid place-items-center rounded-full border border-foreground/[0.06] text-foreground outline-none print:hidden hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring",
     compact ? "top-[6px] left-[6px] size-11" : "size-9",
     !compact && (macChrome ? "top-[42px]" : "top-[6px]"),
   );
@@ -255,7 +255,7 @@ function TitlePill({ title, onRename }: { title: string; onRename?: (title: stri
       {onRename ? (
         <Pencil
           aria-hidden="true"
-          className="-mr-1 size-3.5 shrink-0 text-foreground/50 opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100 pointer-coarse:opacity-100"
+          className="-mr-1 size-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover/title:opacity-100 group-focus-visible/title:opacity-100 pointer-coarse:opacity-100"
           strokeWidth={1.8}
         />
       ) : null}

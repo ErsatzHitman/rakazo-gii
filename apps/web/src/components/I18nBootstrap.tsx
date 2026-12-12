@@ -45,7 +45,7 @@ function KitLocale({ children }: { children: ReactNode }) {
   const { t, i18n } = useLingui();
   return (
     <DirectionProvider direction={textDirectionForLocale(i18n.locale)}>
-      <KitLabelsProvider close={t`Close`} loading={t`Loading`}>
+      <KitLabelsProvider close={t`Close`} loading={t`Loading`} unavailable={t`Unavailable`}>
         <InputRevealLabelsProvider show={t`Show password`} hide={t`Hide password`}>
           {children}
         </InputRevealLabelsProvider>

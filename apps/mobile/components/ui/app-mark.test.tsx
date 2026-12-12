@@ -5,13 +5,13 @@ import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("react-native", () => {
-  function MockImage(props: {
+vi.mock("react-native-svg", () => {
+  function MockSvg(props: {
     accessible?: boolean;
     accessibilityElementsHidden?: boolean;
     importantForAccessibility?: string;
   }) {
-    return createElement("img", {
+    return createElement("svg", {
       "data-accessible": String(props.accessible),
       "aria-hidden": props.accessibilityElementsHidden ? "true" : undefined,
       "data-important": props.importantForAccessibility,
@@ -19,14 +19,13 @@ vi.mock("react-native", () => {
   }
 
   return {
-    Image: MockImage,
-    StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
+    default: MockSvg,
+    Path: () => null,
   };
 });
 
 vi.mock("../../lib/native/native", () => ({
-  native: { separator: "separator" },
-  useThemedStyles: <T,>(factory: () => T) => factory(),
+  useMobileTokens: () => ({ mark: "ink" }),
 }));
 
 import { AppMark } from "./app-mark";
@@ -53,7 +52,7 @@ describe("AppMark", () => {
     act(() => {
       root?.render(<AppMark />);
     });
-    const mark = container?.querySelector("img");
+    const mark = container?.querySelector("svg");
 
     expect(mark?.getAttribute("aria-hidden")).toBe("true");
     expect(mark?.dataset.accessible).toBe("false");

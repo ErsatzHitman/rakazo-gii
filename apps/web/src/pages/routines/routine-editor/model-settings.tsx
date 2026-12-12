@@ -17,8 +17,8 @@ import {
   PopoverTrigger,
   SwitchField,
 } from "@rakazo/ui-web";
+import { SlidersHorizontal } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { SlidersHorizontal } from "lucide-react";
 import { Notice } from "../../../components/Notice";
 import { connectedModelOptions, parseModelOptionKey } from "../../../lib/models/model-catalog";
 import { useSpaceQueries } from "../../../lib/query/query";

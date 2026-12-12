@@ -87,7 +87,7 @@ it("reports a copied message separately and keeps the same More button usable", 
   expect(copiedText).toBe("Answer text");
   expect(trigger?.getAttribute("aria-expanded")).toBe("false");
   expect(trigger?.getAttribute("aria-label")).toBe("More");
-  expect(trigger?.querySelector(".lucide-check")).not.toBeNull();
+  expect(trigger?.querySelector('[data-gii-icon="Check"]')).not.toBeNull();
   expect(container.querySelector('[role="status"]')).toBe(status);
   expect(status?.textContent).toBe("Copied");
   expect(trigger?.contains(status)).toBe(false);
@@ -163,7 +163,7 @@ it("drops the copied confirmation when the message changes before it ends", asyn
   );
 
   expect(trigger?.getAttribute("aria-label")).toBe("More");
-  expect(trigger?.querySelector(".lucide-check")).toBeNull();
+  expect(trigger?.querySelector('[data-gii-icon="Check"]')).toBeNull();
   expect(container.querySelector('[role="status"]')).toBe(status);
   expect(status?.textContent).toBe("");
 });

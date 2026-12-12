@@ -6,6 +6,7 @@ type StartupStep =
   | "appearance"
   | "streaming"
   | "images"
+  | "toolActivity"
   | "modelPicker"
   | "enterToSend"
   | "inbox"

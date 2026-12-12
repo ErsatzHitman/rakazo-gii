@@ -14,8 +14,8 @@ import {
   SectionHeading,
   Spinner,
 } from "@rakazo/ui-web";
+import { ChevronDown } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { useId, useMemo, useState } from "react";
 import type { ActivityListFilters } from "../../lib/activity-list-filters";
@@ -144,15 +144,15 @@ export function ActivityList({
       ) : null}
 
       {loading && !hasAnyRuns ? (
-        <p className="px-2.5 py-2 text-body-sm text-muted-foreground/80">
+        <p className="px-2.5 py-2 text-body-sm text-muted-foreground">
           <Spinner aria-label={t`Loading activity…`} />
         </p>
       ) : !loading && !error && noMatches ? (
-        <p className="px-2.5 py-2 text-body-sm text-muted-foreground/80" role="status">
+        <p className="px-2.5 py-2 text-body-sm text-muted-foreground" role="status">
           <Trans>No runs match these filters.</Trans>
         </p>
       ) : !error && !hasAnyRuns && unreadCount === 0 ? (
-        <p className="px-2.5 py-2 text-body-sm text-muted-foreground/80" role="status">
+        <p className="px-2.5 py-2 text-body-sm text-muted-foreground" role="status">
           <Trans>No runs yet</Trans>
         </p>
       ) : null}
@@ -253,7 +253,7 @@ function ActivityFilters({
         <CollapsibleContent id={id} keepMounted className="flex flex-col">
           <div className="space-y-2 pt-1 pb-2">
             <div>
-              <Label htmlFor={statusId} className="text-body-sm text-muted-foreground/80">
+              <Label htmlFor={statusId} className="text-body-sm text-muted-foreground">
                 <Trans>Status</Trans>
               </Label>
               <OptionSelect<ActivityListFilters["status"]>
@@ -273,7 +273,7 @@ function ActivityFilters({
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div className="min-w-0">
-                <Label htmlFor={fromId} className="text-body-sm text-muted-foreground/80">
+                <Label htmlFor={fromId} className="text-body-sm text-muted-foreground">
                   <Trans>From</Trans>
                 </Label>
                 <Input
@@ -288,11 +288,11 @@ function ActivityFilters({
                       dateRange: { ...filters.dateRange, from: event.target.value },
                     })
                   }
-                  className="mt-1 rounded-xl bg-card text-body-sm dark:bg-input"
+                  className="mt-1"
                 />
               </div>
               <div className="min-w-0">
-                <Label htmlFor={toId} className="text-body-sm text-muted-foreground/80">
+                <Label htmlFor={toId} className="text-body-sm text-muted-foreground">
                   <Trans>To</Trans>
                 </Label>
                 <Input
@@ -307,7 +307,7 @@ function ActivityFilters({
                       dateRange: { ...filters.dateRange, to: event.target.value },
                     })
                   }
-                  className="mt-1 rounded-xl bg-card text-body-sm dark:bg-input"
+                  className="mt-1"
                 />
               </div>
             </div>
@@ -445,7 +445,7 @@ function ActivityRow({
             ) : null}
           </span>
           {detailed ? (
-            <span className="shrink-0 text-label text-muted-foreground/80">
+            <span className="shrink-0 text-label text-muted-foreground">
               {formatRelativeTime(run.updatedAt)}
             </span>
           ) : null}
@@ -488,7 +488,7 @@ function ChatRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate text-body font-medium text-foreground">{name}</span>
-          <span className="shrink-0 text-label text-muted-foreground/80">
+          <span className="shrink-0 text-label text-muted-foreground">
             {formatRelativeTime(updatedAt)}
           </span>
         </div>

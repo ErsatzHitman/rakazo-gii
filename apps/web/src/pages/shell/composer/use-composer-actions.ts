@@ -24,6 +24,7 @@ import {
   foldPeerReplies,
   inferAttachmentMimeType,
   isImageInputConfirmation,
+  isNetworkFailure,
   newClientId,
   resolveComposerSendPlan,
 } from "@rakazo/core";
@@ -125,12 +126,15 @@ export function useComposerActions({
   const [sendFailure, setSendFailure] = useState<{
     message: string;
     imageConfirmation: boolean;
+    retryable?: boolean;
   } | null>(null);
   // Counts real composer edits so a late rejection cannot confirm a newer draft.
   const draftEdits = useRef(0);
   const clearImageConfirmation = useCallback(() => {
     draftEdits.current += 1;
-    setSendFailure((current) => (current?.imageConfirmation ? null : current));
+    setSendFailure((current) =>
+      current?.imageConfirmation || current?.retryable ? null : current,
+    );
   }, []);
   const imageConfirmation = sendFailure?.imageConfirmation === true;
   const sendError = sendFailure?.message ?? null;
@@ -462,8 +466,12 @@ export function useComposerActions({
         const isConfirmation = isImageInputConfirmation(error);
         // Offer the file resend only for the unchanged draft this send carried.
         const confirmation = isConfirmation && draftEdits.current === editsAtSend;
+        const offline = !accepted && isNetworkFailure(error);
         const failure = {
-          message: errorText(error, t`Failed to send message`),
+          retryable: offline && editsAtSend === draftEdits.current,
+          message: offline
+            ? t`The message was not sent. Check your connection.`
+            : errorText(error, t`Failed to send message`),
           imageConfirmation: confirmation,
         };
         if (activeBotId.current === botTarget) setSendFailure(failure);
@@ -561,6 +569,7 @@ export function useComposerActions({
     answerMessage,
     reactToMessage,
     sendError,
+    canResend: sendFailure?.retryable === true,
     setSendError,
     imageConfirmation,
     clearImageConfirmation,

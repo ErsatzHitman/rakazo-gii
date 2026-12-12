@@ -11,10 +11,11 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family:
-    "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, Roboto, Helvetica, Arial, sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
+  font:
+    1rem / 1.55 "Hanken Grotesk",
+    system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
 }
@@ -36,7 +37,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 14px;
+  padding: 8px 16px;
   flex: none;
 }
 
@@ -45,9 +46,8 @@ html[data-platform="darwin"] .titlebar {
 }
 
 .titlebar-name {
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.875rem;
+  font-weight: 600;
   color: var(--muted-foreground);
 }
 
@@ -57,10 +57,10 @@ html[data-platform="darwin"] .titlebar {
   border: 0;
   color: var(--muted-foreground);
   font: inherit;
-  font-size: 12px;
+  font-size: 0.875rem;
   cursor: pointer;
-  padding: 4px 8px;
-  border-radius: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
 }
 
 .titlebar-quit:hover {
@@ -73,7 +73,7 @@ html[data-platform="darwin"] .titlebar {
   width: 100%;
   max-width: 620px;
   margin: 0 auto;
-  padding: 24px 28px 32px;
+  padding: 16px clamp(16px, 5vw, 32px) 32px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -81,7 +81,9 @@ html[data-platform="darwin"] .titlebar {
 
 .heading {
   margin: 0 0 8px;
-  font-size: 26px;
+  font-family: "Newsreader", Georgia, serif;
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  line-height: 1.1;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -93,46 +95,58 @@ html[data-platform="darwin"] .titlebar {
 
 .choices {
   border: 0;
-  margin: 0 0 18px;
+  margin: 0 0 16px;
   padding: 0;
   display: grid;
-  gap: 10px;
+  min-width: 0;
+  gap: 12px;
 }
 
 .choice {
   display: flex;
   gap: 12px;
   align-items: center;
-  padding: 14px;
+  padding: 12px 16px;
   border: 1px solid var(--border);
-  border-radius: calc(var(--radius) - 2px);
+  border-radius: calc(var(--radius) + 4px);
   background: var(--card);
   cursor: pointer;
 }
 
 .choice:hover {
-  border-color: var(--input);
+  border-color: var(--control-edge);
 }
 
 .choice:has(input:checked) {
   border-color: var(--primary);
-  background: var(--accent);
+  background: var(--approval-bg);
 }
 
+button:focus-visible,
+summary:focus-visible,
+.field:focus-visible,
 .choice:has(input:focus-visible) {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--background);
+}
+
+.choice:has(input:disabled) {
+  opacity: 0.65;
+  cursor: default;
 }
 
 .choice input {
   margin: 0;
+  width: 18px;
+  height: 18px;
   accent-color: var(--primary);
   flex: none;
 }
 
 .choice-text {
   display: grid;
-  gap: 2px;
+  gap: 4px;
 }
 
 .choice-title {
@@ -140,7 +154,7 @@ html[data-platform="darwin"] .titlebar {
 }
 
 .choice-description {
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--muted-foreground);
 }
 
@@ -150,45 +164,48 @@ html[data-platform="darwin"] .titlebar {
 
 .field-label {
   display: block;
-  font-size: 12px;
+  font-size: 0.875rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+
   color: var(--muted-foreground);
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .field {
   width: 100%;
   padding: 10px 12px;
-  border-radius: calc(var(--radius) - 3px);
-  border: 1px solid var(--input);
-  background: var(--background);
+  border-radius: var(--radius);
+  border: 1px solid var(--control-edge);
+  background: var(--card);
   color: var(--foreground);
   font: inherit;
-  font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, monospace;
-  font-size: 13px;
+  line-height: 1.4;
 }
 
 .headers {
-  margin-top: 10px;
+  margin-top: 12px;
 }
 
 .headers summary {
   cursor: pointer;
-  font-size: 12px;
+  min-height: 24px;
+  font-size: 0.875rem;
   color: var(--muted-foreground);
 }
 
 .headers .field {
-  margin-top: 6px;
+  margin-top: 8px;
   resize: vertical;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
 }
 
-.field:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-  border-color: var(--ring);
+.field::placeholder {
+  color: var(--muted-foreground);
+}
+
+.field:disabled {
+  color: var(--muted-foreground);
+  background: var(--muted);
 }
 
 .stack-head {
@@ -201,7 +218,7 @@ html[data-platform="darwin"] .titlebar {
 .stack-phase {
   margin: 0;
   min-height: 20px;
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--foreground);
 }
 
@@ -210,11 +227,11 @@ html[data-platform="darwin"] .titlebar {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: none;
   color: var(--muted-foreground);
   cursor: pointer;
@@ -226,14 +243,9 @@ html[data-platform="darwin"] .titlebar {
   background: var(--accent);
 }
 
-.icon-button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-
 .icon-button svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   fill: none;
   stroke: currentColor;
   stroke-width: 1.6;
@@ -242,7 +254,7 @@ html[data-platform="darwin"] .titlebar {
 }
 
 .progress {
-  margin-top: 10px;
+  margin-top: 12px;
   height: 4px;
   border-radius: 999px;
   background: var(--accent);
@@ -254,7 +266,7 @@ html[data-platform="darwin"] .titlebar {
   width: 0;
   border-radius: inherit;
   background: var(--primary);
-  transition: width 400ms ease-out;
+  transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -266,7 +278,7 @@ html[data-platform="darwin"] .titlebar {
 .stack-detail {
   margin: 8px 0 0;
   min-height: 18px;
-  font-size: 12px;
+  font-size: 0.875rem;
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
@@ -286,54 +298,91 @@ html[data-platform="darwin"] .titlebar {
 }
 
 .stack-output {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   max-height: 160px;
   overflow: auto;
   padding: 10px 12px;
-  border-radius: calc(var(--radius) - 3px);
+  border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--background);
   color: var(--muted-foreground);
-  font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Menlo, monospace;
-  font-size: 12px;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-size: 0.875rem;
   line-height: 1.45;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .stack-hint {
-  margin: 6px 0 0;
-  font-size: 13px;
+  margin: 8px 0 0;
+  font-size: 0.875rem;
   color: var(--muted-foreground);
 }
 
 .status {
-  margin: 14px 0 0;
+  margin: 12px 0 0;
   min-height: 20px;
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--muted-foreground);
+}
+
+.status:empty {
+  display: none;
+}
+
+.status[data-tone] {
+  border-radius: var(--radius);
+  padding: 8px 12px;
 }
 
 .status[data-tone="ok"] {
   color: var(--success);
+  background: var(--success-bg);
 }
 
 .status[data-tone="error"] {
   color: var(--destructive);
+  background: var(--danger-bg);
+}
+
+.status[data-pending]::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  vertical-align: -2px;
+  margin-inline-end: 8px;
+  border: 2px solid var(--primary);
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .status[data-pending]::before {
+    animation: setup-spin 900ms linear infinite;
+  }
+}
+
+@keyframes setup-spin {
+  to {
+    transform: rotate(1turn);
+  }
 }
 
 .actions {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 12px;
+  margin-top: 16px;
+  flex-wrap: wrap;
 }
 
 .button {
   font: inherit;
-  font-weight: 600;
-  padding: 9px 18px;
-  border-radius: calc(var(--radius) - 3px);
+  font-weight: 500;
+  padding: 8px 16px;
+  min-height: 44px;
+  border-radius: 999px;
   cursor: pointer;
   border: 1px solid transparent;
 }
@@ -343,9 +392,17 @@ html[data-platform="darwin"] .titlebar {
   cursor: default;
 }
 
-.button:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
+@media (prefers-reduced-motion: no-preference) {
+  .choice,
+  button {
+    transition:
+      background-color 120ms,
+      border-color 120ms,
+      scale 100ms;
+  }
+  button:enabled:active {
+    scale: 0.98;
+  }
 }
 
 .button-primary {
@@ -353,18 +410,48 @@ html[data-platform="darwin"] .titlebar {
   color: var(--primary-foreground);
 }
 
+[data-theme="light"] .button-primary:not(:disabled) {
+  box-shadow:
+    inset 0 1px color-mix(in oklab, var(--primary-foreground) 25%, transparent),
+    0 2px 4px color-mix(in oklab, var(--primary) 15%, transparent);
+}
+
 .button-primary:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
+  background: var(--primary-hover);
 }
 
 .button-secondary {
   background: var(--secondary);
   color: var(--secondary-foreground);
-  border-color: var(--input);
+  border-color: var(--control-edge);
 }
 
 .button-secondary:hover:not(:disabled) {
   border-color: var(--muted-foreground);
+}
+
+/* Keep expanded headers reachable at the minimum window height. */
+@media (height < 640px) {
+  .titlebar {
+    padding-block: 4px;
+  }
+  .shell {
+    padding-block: 8px 16px;
+  }
+  .subheading,
+  .choices {
+    margin-bottom: 12px;
+  }
+  .choices {
+    gap: 8px;
+  }
+  .choice {
+    padding-block: 8px;
+  }
+  .headers,
+  .actions {
+    margin-top: 8px;
+  }
 }
 
 /* Last so it wins over the flex layouts above at equal specificity. */

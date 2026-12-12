@@ -265,7 +265,7 @@ vi.mock("react-native-enriched-markdown", async () => {
   return { EnrichedMarkdownText };
 });
 
-import { darkTokens, lightTokens, MAX_FONT_SCALE } from "@rakazo/ui-tokens";
+import { MAX_FONT_SCALE, mobileDarkTokens, mobileLightTokens } from "@rakazo/ui-tokens";
 import { themes } from "prism-react-renderer";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -376,6 +376,15 @@ describe("native markdown view", () => {
     expect(nativeProps().streamingAnimation).toBe(false);
   });
 
+  it("respects reduced motion while receiving a reply", () => {
+    renderToStaticMarkup(
+      <ChatMarkdown streaming reduceMotion>
+        {"Partial reply"}
+      </ChatMarkdown>,
+    );
+    expect(nativeProps().streamingAnimation).toBe(false);
+  });
+
   it("draws tables on the message's own background", () => {
     renderToStaticMarkup(<ChatMarkdown>{"| A |\n| - |\n| 1 |"}</ChatMarkdown>);
     expect(nativeProps().markdownStyle?.table).toMatchObject({
@@ -463,7 +472,7 @@ describe("native markdown prose fences", () => {
   function renderProse(markdown: string, props: { streaming?: boolean } = {}) {
     return renderToStaticMarkup(
       <CodeCopyButtonContext.Provider value={CopyProbe}>
-        <ChatMarkdown palette={lightTokens} colorScheme="light" {...props}>
+        <ChatMarkdown palette={mobileLightTokens} colorScheme="light" {...props}>
           {markdown}
         </ChatMarkdown>
       </CodeCopyButtonContext.Provider>,
@@ -474,7 +483,7 @@ describe("native markdown prose fences", () => {
     "wraps a fence marked %j as prose in the body font",
     (language) => {
       const html = renderToStaticMarkup(
-        <ChatMarkdown palette={lightTokens} colorScheme="light">
+        <ChatMarkdown palette={mobileLightTokens} colorScheme="light">
           {`\`\`\`${language}\n${draft}\n\`\`\``}
         </ChatMarkdown>,
       );
@@ -483,10 +492,10 @@ describe("native markdown prose fences", () => {
       expect(document.querySelector("rn-scroll-view")).toBeNull();
       expect(document.querySelector("native-block")).toBeNull();
       expect(
-        document.querySelector(`[data-background-color="${lightTokens.muted}"]`),
+        document.querySelector(`[data-background-color="${mobileLightTokens.muted}"]`),
       ).not.toBeNull();
       expect(textStyle(html, draft)).toMatchObject({
-        "data-color": lightTokens.foreground,
+        "data-color": mobileLightTokens.foreground,
         "data-font-size": "17",
         "data-line-height": "24",
       });
@@ -520,7 +529,7 @@ describe("native markdown prose fences", () => {
     // The button sits inside the fence's frame, beside the prose.
     const frame = probes[0]?.parentElement?.parentElement;
     expect(frame?.getAttribute("data-border-width")).toBeTruthy();
-    expect(frame?.getAttribute("data-background-color")).toBe(lightTokens.muted);
+    expect(frame?.getAttribute("data-background-color")).toBe(mobileLightTokens.muted);
   });
 
   it("shows the button while a reply streams, and none for an empty fence or without one", () => {
@@ -578,7 +587,7 @@ describe("native markdown diagrams", () => {
       <MermaidDiagramContext.Provider value={ProbeDiagram}>
         <CodeCopyButtonContext.Provider value={CopyProbe}>
           <ChatMarkdown
-            palette={colorScheme === "light" ? lightTokens : darkTokens}
+            palette={colorScheme === "light" ? mobileLightTokens : mobileDarkTokens}
             colorScheme={colorScheme}
             {...rest}
           >
@@ -595,7 +604,7 @@ describe("native markdown diagrams", () => {
     const probe = document.querySelector("diagram-probe");
     expect(probe?.getAttribute("data-source")).toBe(SOURCE);
     expect(probe?.getAttribute("data-scheme")).toBe("light");
-    expect(probe?.getAttribute("data-foreground")).toBe(lightTokens.foreground);
+    expect(probe?.getAttribute("data-foreground")).toBe(mobileLightTokens.foreground);
     expect(probe?.textContent).toContain("A[Clone] --> B[Branch]");
     expect(document.querySelector("native-block")).toBeNull();
   });
@@ -621,12 +630,12 @@ describe("native markdown diagrams", () => {
     expect(row?.querySelector("rn-scroll-view")).not.toBeNull();
     const frame = row?.parentElement;
     expect(frame?.getAttribute("data-border-width")).toBeTruthy();
-    expect(frame?.getAttribute("data-background-color")).toBe(lightTokens.muted);
+    expect(frame?.getAttribute("data-background-color")).toBe(mobileLightTokens.muted);
   });
 
   it.each([
-    ["dark", darkTokens, darkTokens.background, themes.oneDark],
-    ["light", lightTokens, lightTokens.muted, themes.oneLight],
+    ["dark", mobileDarkTokens, mobileDarkTokens.background, themes.oneDark],
+    ["light", mobileLightTokens, mobileLightTokens.muted, themes.oneLight],
   ] as const)(
     "draws the fallback in the %s theme, filled once",
     (scheme, _palette, fill, theme) => {
@@ -637,7 +646,7 @@ describe("native markdown diagrams", () => {
       const token = rows[0]?.querySelector("rn-text");
       expect(token?.getAttribute("data-color")).toBe(theme.plain.color);
       expect(token?.getAttribute("data-font-family")).toBe("ui-monospace");
-      expect(token?.getAttribute("data-font-size")).toBe("13");
+      expect(token?.getAttribute("data-font-size")).toBe("14");
       expect(token?.hasAttribute("data-line-height")).toBe(false);
       expect(html.split(`data-background-color="${fill}"`)).toHaveLength(2);
     },
@@ -699,7 +708,7 @@ describe("native markdown charts", () => {
   const renderWithChart = (markdown: string, streaming = false) =>
     renderToStaticMarkup(
       <ChatChartContext.Provider value={ProbeChart}>
-        <ChatMarkdown streaming={streaming} palette={lightTokens} colorScheme="light">
+        <ChatMarkdown streaming={streaming} palette={mobileLightTokens} colorScheme="light">
           {markdown}
         </ChatMarkdown>
       </ChatChartContext.Provider>,
@@ -709,7 +718,7 @@ describe("native markdown charts", () => {
     const html = renderWithChart(fence(SPEC));
     const probe = new DOMParser().parseFromString(html, "text/html").querySelector("chart-probe");
     expect(probe?.getAttribute("data-type")).toBe("bar");
-    expect(probe?.getAttribute("data-foreground")).toBe(lightTokens.foreground);
+    expect(probe?.getAttribute("data-foreground")).toBe(mobileLightTokens.foreground);
     expect(html).not.toContain("<native-block");
   });
 
@@ -737,7 +746,7 @@ describe("native markdown images", () => {
     expect(html).toContain('accessibilityLabel="chart, images.example.test"');
     expect(html).toContain('accessibilityHint="Q3 revenue"');
     // A filled pill reads as a control on the canvas and on a card in both themes.
-    expect(html).toContain(`data-background-color="${darkTokens.secondary}"`);
+    expect(html).toContain(`data-background-color="${mobileDarkTokens.secondary}"`);
 
     linking.openURL.mockClear();
     const view = await mount(<ChatMarkdown>{markdown}</ChatMarkdown>);
@@ -755,7 +764,7 @@ describe("native markdown images", () => {
   });
 
   it("shows a placeholder when a tapped image is replaced with another url", async () => {
-    const styles = markdownStyles(darkTokens);
+    const styles = markdownStyles(mobileDarkTokens);
     const remote = (href: string) => (
       <RemoteMarkdownImage
         image={{ href, host: "images.example.test" }}
@@ -883,7 +892,7 @@ describe("native website links", () => {
       "https://www.native-b.example.test/status/9?s=1": { label: "native-b.example.test/status/9" },
     });
     expect(variantFor("https://native-a.example.test/p/1")).toEqual(
-      expect.objectContaining({ pill: expect.any(Object), color: darkTokens.foreground }),
+      expect.objectContaining({ pill: expect.any(Object), color: mobileDarkTokens.foreground }),
     );
     await view.cleanup();
   });
@@ -984,10 +993,10 @@ describe("native website links", () => {
     expect(load).not.toHaveBeenCalled();
     // Links that are not websites keep the plain link style.
     for (const url of others.slice(0, 2)) expect(variantFor(url)).toBeUndefined();
-    expect(nativeProps().markdownStyle?.link).toMatchObject({ color: darkTokens.link });
+    expect(nativeProps().markdownStyle?.link).toMatchObject({ color: mobileDarkTokens.link });
     // Addresses the app will not open read as plain text.
     for (const url of ["/docs", "javascript:alert(1)", "ftp://example.test/f"]) {
-      expect(variantFor(url)).toEqual({ color: darkTokens.foreground, underline: false });
+      expect(variantFor(url)).toEqual({ color: mobileDarkTokens.foreground, underline: false });
     }
     expect(variantFor("HTTPS://native-a.example.test/")).toHaveProperty("pill");
     await view.cleanup();
@@ -998,7 +1007,7 @@ describe("native mention links", () => {
   it("colors a mention by its bot and opens it, and does nothing for a bot that is gone", async () => {
     const open = vi.fn();
     const mentionLink = (id: string): MentionLink | undefined =>
-      id === "bot.1" ? { color: lightTokens.destructive, open } : undefined;
+      id === "bot.1" ? { color: mobileLightTokens.destructive, open } : undefined;
     alert.mockClear();
     linking.openURL.mockClear();
     const view = await mount(
@@ -1009,13 +1018,13 @@ describe("native mention links", () => {
       link("rakazo-mention:gone", "Old bot"),
     ]);
     expect(variantFor("rakazo-mention:bot.1")).toEqual({
-      color: lightTokens.destructive,
+      color: mobileLightTokens.destructive,
       underline: false,
     });
     // Only its own URL takes the bot's color: the pattern is exact, dots included.
-    expect(variantFor("rakazo-mention:botx1")?.color).toBe(darkTokens.foreground);
+    expect(variantFor("rakazo-mention:botx1")?.color).toBe(mobileDarkTokens.foreground);
     expect(variantFor("rakazo-mention:gone")).toEqual({
-      color: darkTokens.foreground,
+      color: mobileDarkTokens.foreground,
       underline: false,
     });
 
@@ -1211,7 +1220,11 @@ describe("long user messages", () => {
       "\n",
     );
     const html = renderToStaticMarkup(
-      <LinkifiedText color={darkTokens.foreground} linkColor={darkTokens.link} palette={darkTokens}>
+      <LinkifiedText
+        color={mobileDarkTokens.foreground}
+        linkColor={mobileDarkTokens.link}
+        palette={mobileDarkTokens}
+      >
         {text}
       </LinkifiedText>,
     );
@@ -1221,7 +1234,7 @@ describe("long user messages", () => {
     expect(paragraphs.length).toBe(textBlocks(text).length);
     for (const paragraph of paragraphs) {
       expect(paragraph.tagName.toLowerCase()).toBe("rn-text");
-      expect(paragraph.getAttribute("data-color")).toBe(darkTokens.foreground);
+      expect(paragraph.getAttribute("data-color")).toBe(mobileDarkTokens.foreground);
     }
     expect(
       paragraphs[0]?.querySelectorAll("[data-accessibility-role='link']").length,
@@ -1230,7 +1243,11 @@ describe("long user messages", () => {
 
   it("sets user message text at 17pt on a 24pt line", () => {
     const user = renderToStaticMarkup(
-      <LinkifiedText color={darkTokens.foreground} linkColor={darkTokens.link} palette={darkTokens}>
+      <LinkifiedText
+        color={mobileDarkTokens.foreground}
+        linkColor={mobileDarkTokens.link}
+        palette={mobileDarkTokens}
+      >
         {"Plain message."}
       </LinkifiedText>,
     );
@@ -1253,9 +1270,9 @@ describe("user message links", () => {
       <Pressable accessible={false} onLongPress={longPress}>
         <Pressable onLongPress={longPress}>
           <LinkifiedText
-            color={darkTokens.foreground}
-            linkColor={darkTokens.link}
-            palette={darkTokens}
+            color={mobileDarkTokens.foreground}
+            linkColor={mobileDarkTokens.link}
+            palette={mobileDarkTokens}
           >
             {"# Title **important** https://example.com/docs"}
           </LinkifiedText>
@@ -1288,17 +1305,17 @@ describe("user message links", () => {
   it("underlines a user-message link in the bubble's text colour", () => {
     const html = renderToStaticMarkup(
       <LinkifiedText
-        color={darkTokens.chatUserForeground}
-        linkColor={darkTokens.chatUserForeground}
-        palette={darkTokens}
+        color={mobileDarkTokens.chatUserForeground}
+        linkColor={mobileDarkTokens.chatUserForeground}
+        palette={mobileDarkTokens}
       >
         {"see https://example.com/docs"}
       </LinkifiedText>,
     );
     expect(html).toContain(
-      `data-text-decoration-line="underline" data-text-decoration-color="${darkTokens.chatUserForeground}"`,
+      `data-text-decoration-line="underline" data-text-decoration-color="${mobileDarkTokens.chatUserForeground}"`,
     );
-    expect(html).not.toContain(`data-text-decoration-color="${darkTokens.input}"`);
+    expect(html).not.toContain(`data-text-decoration-color="${mobileDarkTokens.input}"`);
   });
 
   it("draws the tile in user messages, in the message's own colour", async () => {
@@ -1306,9 +1323,9 @@ describe("user message links", () => {
       withFavicons(
         { load: async () => ({ icon: ICON }), globe },
         <LinkifiedText
-          color={lightTokens.secondaryForeground}
-          linkColor={lightTokens.link}
-          palette={lightTokens}
+          color={mobileLightTokens.secondaryForeground}
+          linkColor={mobileLightTokens.link}
+          palette={mobileLightTokens}
         >
           {"look https://native-g.example.test/a/ or mail me@example.com"}
         </LinkifiedText>,
@@ -1318,11 +1335,11 @@ describe("user message links", () => {
       ...view.container.querySelectorAll<HTMLElement>("rn-text[data-accessibility-role='link']"),
     ];
     expect(site?.getAttribute("data-accessibility-label")).toBe("native-g.example.test/a");
-    expect(site?.getAttribute("data-color")).toBe(lightTokens.secondaryForeground);
+    expect(site?.getAttribute("data-color")).toBe(mobileLightTokens.secondaryForeground);
     expect(site?.querySelector("rn-image")).not.toBeNull();
     expect(mail?.textContent).toBe("me@example.com");
     expect(mail?.querySelector("rn-view")).toBeNull();
-    expect(mail?.getAttribute("data-color")).toBe(lightTokens.link);
+    expect(mail?.getAttribute("data-color")).toBe(mobileLightTokens.link);
     await view.cleanup();
   });
 });
@@ -1333,7 +1350,11 @@ describe("user message direction", () => {
 
   function userBubble(text: string) {
     const html = renderToStaticMarkup(
-      <LinkifiedText color={darkTokens.foreground} linkColor={darkTokens.link} palette={darkTokens}>
+      <LinkifiedText
+        color={mobileDarkTokens.foreground}
+        linkColor={mobileDarkTokens.link}
+        palette={mobileDarkTokens}
+      >
         {text}
       </LinkifiedText>,
     );

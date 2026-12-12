@@ -2,8 +2,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { SpecialistDetail, ThreadMessage } from "@rakazo/contracts";
 import { Button } from "@rakazo/ui-web";
+import { X } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { followStream } from "../../../lib/query/follow-stream";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
@@ -123,7 +123,7 @@ function SpecialistBody({
         </p>
       ) : null}
       {specialist.result ? (
-        <div data-testid="specialist-result" className="text-body-lg text-foreground/85">
+        <div data-testid="specialist-result" className="text-body-lg text-foreground">
           <ChatMarkdown>{specialist.result}</ChatMarkdown>
         </div>
       ) : null}
@@ -150,7 +150,7 @@ function SpecialistTranscript({ specialist }: { specialist: SpecialistDetail }) 
           className={
             message.role === "user"
               ? "text-body text-muted-foreground"
-              : "text-body-lg text-foreground/85"
+              : "text-body-lg text-foreground"
           }
         >
           <ChatMarkdown>{text}</ChatMarkdown>

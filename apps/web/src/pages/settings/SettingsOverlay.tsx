@@ -9,8 +9,8 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@rakazo/ui-web";
+import { ChevronLeft, ChevronRight, XIcon } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CloudComputerSizes,
@@ -281,7 +281,7 @@ export function SettingsOverlay({
         initialFocus={() =>
           section === "usage" ? (usageRef.current ?? panelRef.current) : panelRef.current
         }
-        className="flex h-[min(760px,calc(100%-2rem))] max-h-[calc(100%-2rem)] w-[min(936px,calc(100%-2rem))] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-h-[calc(100%-5rem)] sm:max-w-[936px]"
+        className="flex h-[min(760px,calc(100%-2rem))] max-h-[calc(100%-2rem)] w-[min(936px,calc(100%-2rem))] flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-screen max-sm:max-w-full max-sm:rounded-none sm:max-h-[calc(100%-5rem)] sm:max-w-[936px]"
       >
         <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <div className="flex shrink-0 items-center gap-1 border-b border-border px-3 md:contents">
@@ -314,14 +314,16 @@ export function SettingsOverlay({
                     aria-current={active ? "page" : undefined}
                     disabled={panelBusy}
                     onClick={() => onSectionChange(item.id)}
-                    className={`flex shrink-0 items-center gap-2.5 rounded-lg px-2.5 py-2 text-start text-body transition-colors disabled:pointer-events-none disabled:opacity-50 ${
+                    className={`flex shrink-0 items-center min-h-11 gap-2 rounded-full px-3 py-2 text-start md:min-h-10 text-body transition-colors disabled:pointer-events-none disabled:opacity-50 ${
                       active
-                        ? "bg-accent text-accent-foreground"
+                        ? "bg-accent font-semibold text-accent-foreground [&_svg]:text-link"
                         : "text-muted-foreground hover:bg-accent hover:text-foreground"
                     }`}
                   >
-                    <Icon className="size-4 shrink-0" strokeWidth={1.75} />
-                    <span className="whitespace-nowrap">{item.label}</span>
+                    <Icon className="size-5 shrink-0" strokeWidth={1.6} aria-hidden />
+                    <span className="whitespace-nowrap md:whitespace-normal md:wrap-anywhere">
+                      {item.label}
+                    </span>
                   </button>
                 );
               })}
@@ -341,7 +343,7 @@ export function SettingsOverlay({
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             <div
               data-testid="settings-header"
-              className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-6 pb-5 pt-6 sm:px-8 sm:pt-7"
+              className="flex shrink-0 items-start justify-between gap-4 border-b border-border px-4 py-4 sm:px-8 sm:py-6"
             >
               <div className="flex min-w-0 items-center gap-2">
                 {section === "space" ? (
@@ -357,7 +359,7 @@ export function SettingsOverlay({
                   </Button>
                 ) : null}
                 <div className="min-w-0">
-                  <DialogTitle className="break-words text-heading2 font-medium text-foreground">
+                  <DialogTitle className="wrap-anywhere text-heading3 font-semibold text-foreground">
                     {sectionTitle}
                   </DialogTitle>
                   {sectionDescription ? (
@@ -388,7 +390,7 @@ export function SettingsOverlay({
                 className={`min-h-0 flex-1 ${
                   section === "memory"
                     ? "flex flex-col overflow-hidden"
-                    : "rk-scroll overflow-y-auto overscroll-contain px-6 pb-6 pt-6 sm:px-8 sm:pb-8"
+                    : "rk-scroll overflow-y-auto overscroll-contain p-4 sm:px-8 sm:pt-6 sm:pb-8"
                 }`}
               >
                 {/* Memory scrolls its own body and applies the same width there; Usage's table needs the room. */}

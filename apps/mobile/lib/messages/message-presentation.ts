@@ -18,6 +18,7 @@ export function isCenteredAgentEvent(blocks: readonly MessageBlock[]): boolean {
 export function messageHasInlineControls(blocks: readonly MessageBlock[]): boolean {
   return blocks.some(
     (block) =>
+      block.kind === "steps" ||
       block.kind === "ask" ||
       block.kind === "app_connect" ||
       block.kind === "mcp_approval" ||
@@ -76,9 +77,10 @@ export function hasMessageSenderContent(blocks: readonly MessageBlock[]): boolea
 }
 
 export function hasVisibleMessagePresentation(blocks: readonly MessageBlock[]): boolean {
-  return blocks.some(
-    (block) =>
-      !isToolActivityBlock(block) && !isDismissedChoice(block) && !isRetiredImportSetup(block),
+  return blocks.some((block) =>
+    block.kind === "steps"
+      ? block.steps.length > 0
+      : !isToolActivityBlock(block) && !isDismissedChoice(block) && !isRetiredImportSetup(block),
   );
 }
 

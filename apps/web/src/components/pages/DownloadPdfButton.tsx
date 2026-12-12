@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button } from "@rakazo/ui-web";
-import { Download } from "lucide-react";
+import { Download } from "@rakazo/ui-web/icons";
 
 /**
  * Saves the open page as a PDF through the browser's print dialog. Whatever surrounds the page

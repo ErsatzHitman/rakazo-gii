@@ -1,4 +1,3 @@
-import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -10,29 +9,49 @@ import { shape } from "../../lib/appearance/shape";
 import type { ActivityMarkBot } from "../bots/activity-mark";
 import { ActivityMark } from "../bots/activity-mark";
 import { ScrollToBottomButton } from "./scroll-to-bottom-button";
+import { ActivitySymbol, ToolSymbol } from "./tool-activity";
 /** The bots still working on a reply, under the newest message. */
 export function ThreadWorkingFooter({
   bots,
   label,
+  tool,
   atBottom,
 }: {
   bots: ReadonlyArray<ActivityMarkBot & { name?: string }>;
   label: string;
+  tool: boolean;
   atBottom: boolean;
 }) {
-  const { t } = useLingui();
+  const tokens = mobileTokens();
   if (bots.length === 0) return null;
   return (
     <View
-      accessibilityLabel={
-        bots.length === 1
-          ? t`${ph({ name: bots[0]?.name ?? t`Agent` })} is working`
-          : t`${ph({ count: bots.length })} agents working`
-      }
-      accessibilityRole="text"
-      style={{ minHeight: 40, marginTop: 12, justifyContent: "center" }}
+      accessibilityLabel={label}
+      accessibilityLiveRegion="polite"
+      style={{ minHeight: 44, marginTop: 12, flexDirection: "row", alignItems: "center", gap: 8 }}
     >
-      <ActivityMark bots={bots} atBottom={atBottom} label={label} />
+      <ActivityMark bots={bots} atBottom={atBottom} />
+      <View
+        style={{
+          ...shape.option,
+          flexDirection: "row",
+          gap: 8,
+          alignItems: "center",
+          backgroundColor: tokens.surfaceHeader,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
+          flexShrink: 1,
+        }}
+      >
+        {tool ? <ToolSymbol label={label} /> : null}
+        <Text
+          style={{ ...typeScale.secondary, color: tokens.mutedForeground, flexShrink: 1 }}
+          numberOfLines={2}
+        >
+          {label}
+        </Text>
+        <ActivitySymbol status="running" />
+      </View>
     </View>
   );
 }

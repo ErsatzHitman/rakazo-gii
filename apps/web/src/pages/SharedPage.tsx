@@ -65,7 +65,7 @@ function SharedPageBody() {
       <main className="grid min-h-dvh place-items-center bg-background px-6 text-center">
         <div className="flex max-w-[360px] flex-col items-center gap-3">
           <img src="/favicon-32x32.png" alt="" className="size-8 rounded-full" />
-          <h1 className="text-heading3 font-medium text-foreground">
+          <h1 className="min-w-0 truncate font-title text-heading2 font-semibold text-foreground">
             <Trans>This page isn't available</Trans>
           </h1>
           <p className="text-body text-muted-foreground">

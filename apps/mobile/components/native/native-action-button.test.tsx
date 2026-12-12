@@ -6,6 +6,7 @@ import { act, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ActionProgressContext } from "../../lib/native/native-controls";
 import { NativeActionButton as FallbackButton } from "./native-action-button";
 import { NativeActionButton as IosButton } from "./native-action-button.ios";
 
@@ -25,7 +26,7 @@ vi.mock("react-native", () => ({
   useWindowDimensions: () => ({ fontScale: 1 }),
   StyleSheet: { flatten: (style: unknown) => style },
   Platform: platform,
-  ActivityIndicator: () => null,
+  ActivityIndicator: () => <i />,
   Pressable: ({
     children,
     style,
@@ -90,6 +91,7 @@ vi.mock("@expo/ui/swift-ui", () => ({
     return null;
   },
   ProgressView: () => null,
+  HStack: ({ children }: { children: ReactNode }) => children,
   Text: (props: unknown) => {
     swiftText(props);
     return null;
@@ -101,6 +103,7 @@ vi.mock("@expo/ui/swift-ui/modifiers", () => {
     ...Object.fromEntries(
       [
         "accessibilityLabel",
+        "accessibilityValue",
         "accessibilityHidden",
         "accessibilityAddTraits",
         "accessibilityRemoveTraits",
@@ -162,9 +165,31 @@ describe("action haptics", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it("reports progress while the action label is replaced by a spinner", () => {
-    const markup = renderToStaticMarkup(<FallbackButton label="Save" busy onPress={() => {}} />);
+  it.each([false, true])("shows readable progress with reduced motion %s", (reducedMotion) => {
+    const markup = renderToStaticMarkup(
+      <ActionProgressContext.Provider value={{ reducedMotion, working: "Working" }}>
+        <FallbackButton label="Save" busy busyLabel="Saving" onPress={() => {}} />
+      </ActionProgressContext.Provider>,
+    );
     expect(markup).toContain('aria-busy="true"');
+    expect(markup).toContain('aria-label="Save"');
+    expect(markup).toContain(">Saving<");
+    expect(markup.includes("<i>")).toBe(!reducedMotion);
+  });
+
+  it("gives VoiceOver the visible progress while preserving the iOS action name", () => {
+    renderToStaticMarkup(
+      <ActionProgressContext.Provider value={{ reducedMotion: true, working: "Working" }}>
+        <IosButton label="Save" busy busyLabel="Saving" onPress={() => {}} />
+      </ActionProgressContext.Provider>,
+    );
+    expect(swiftText.mock.lastCall?.[0].children).toBe("Saving");
+    expect(swiftButton.mock.lastCall?.[0].modifiers).toEqual(
+      expect.arrayContaining([
+        { name: "accessibilityLabel", value: "Save" },
+        { name: "accessibilityValue", value: "Saving" },
+      ]),
+    );
   });
 
   it("uses one impact for iOS accessibility activation and preserves custom menu actions", () => {

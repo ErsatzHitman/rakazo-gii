@@ -154,7 +154,12 @@ function ProfileEditor({ profile, onBack }: { profile: SpecialistProfile; onBack
           </Field>
           {profile.canEdit ? (
             <Field orientation="horizontal">
-              <Button type="submit" size="sm" disabled={pending || !complete || !changed}>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={pending || !complete || !changed}
+                pendingLabel={pending ? <Trans>Saving…</Trans> : undefined}
+              >
                 <Trans>Save</Trans>
               </Button>
             </Field>

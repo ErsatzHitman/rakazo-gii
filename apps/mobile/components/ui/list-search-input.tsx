@@ -1,15 +1,15 @@
 import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
 import { Platform, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { dimOnPress } from "../../lib/appearance/press";
-import { shape } from "../../lib/appearance/shape";
+import { fieldFocusRing, shape } from "../../lib/appearance/shape";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
 
-/** The search pill above a list: a magnifier, the field, and a clear button while it has text. */
+/** The search field above a list: a magnifier, the field, and a clear button while it has text. */
 export function ListSearchInput({
   query,
   setQuery,
@@ -20,9 +20,10 @@ export function ListSearchInput({
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
   const appearance = useResolvedAppearance();
+  const [focused, setFocused] = useState(false);
   const field = useRef<TextInputInstance>(null);
   return (
-    <View style={styles.pill}>
+    <View style={[styles.box, focused && styles.focused]}>
       <NativeSymbol
         ios="magnifyingglass"
         android="search"
@@ -31,9 +32,12 @@ export function ListSearchInput({
       />
       <TextInput
         ref={field}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         accessibilityLabel={t`Search`}
         placeholder={t`Search`}
         placeholderTextColor={native.secondaryLabel}
+        cursorColor={mobileTokens().primary}
         value={query}
         onChangeText={setQuery}
         autoCapitalize="none"
@@ -48,7 +52,6 @@ export function ListSearchInput({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t`Clear`}
-          hitSlop={8}
           onPress={() => {
             setQuery("");
             field.current?.focus();
@@ -70,10 +73,12 @@ export function ListSearchInput({
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    pill: {
-      ...shape.pill,
-      minHeight: 44,
-      paddingStart: 14,
+    focused: { borderColor: tokens.ring },
+    box: {
+      ...shape.field,
+      borderColor: tokens.input,
+      borderWidth: fieldFocusRing,
+      paddingStart: 12,
       paddingEnd: 8,
       marginBottom: 16,
       flexDirection: "row",
@@ -85,8 +90,13 @@ function createStyles() {
       flex: 1,
       color: native.label,
       fontSize: typeScale.body.fontSize,
-      paddingVertical: 10,
+      paddingVertical: 8,
     },
-    clear: { minWidth: 28, minHeight: 28, alignItems: "center", justifyContent: "center" },
+    clear: {
+      minWidth: shape.circle.width,
+      minHeight: shape.circle.height,
+      alignItems: "center",
+      justifyContent: "center",
+    },
   });
 }

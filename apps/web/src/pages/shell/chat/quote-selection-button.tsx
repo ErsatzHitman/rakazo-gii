@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button, cn } from "@rakazo/ui-web";
-import { TextQuote } from "lucide-react";
+import { TextQuote } from "@rakazo/ui-web/icons";
 import { memo, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isDetachedRange } from "../../../lib/chat/quote-selection";

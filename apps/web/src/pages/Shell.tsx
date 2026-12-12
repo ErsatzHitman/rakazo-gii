@@ -166,7 +166,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
     spaces,
     bots,
   });
-  const { active, activeBotId, userBubble } = useActiveChat({ botId, startChat, bots });
+  const { active, activeBotId } = useActiveChat({ botId, startChat, bots });
   const computerState = useComputerState({ rpc, panel, activeId: active?.id, activeBotId });
   const { computerOpen, setComputerOpen, commitComputer } = computerState;
   useReportedUiLocale(rpc, bootstrapMe?.locale);
@@ -448,7 +448,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
       computerOpen={computerOpen}
       data-testid="shell-root"
       data-ready={shellReady}
-      className="relative flex h-full min-h-0 min-w-0 overflow-hidden bg-background text-foreground/90 [&[data-resizing-sidebar]_*[data-slot=sidebar-gap]]:transition-none [&[data-resizing-sidebar]_*[data-slot=sidebar-container]]:transition-none"
+      className="relative flex h-full min-h-0 min-w-0 overflow-hidden bg-background text-foreground [&[data-resizing-sidebar]_*[data-slot=sidebar-gap]]:transition-none [&[data-resizing-sidebar]_*[data-slot=sidebar-container]]:transition-none"
       {...swipeHandlers}
     >
       <ComputerUpdateProgress
@@ -541,7 +541,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
               recordingSkill={Boolean(recordingSkill)}
               running={composerRunning}
               enterToSend={enterToSend}
-              sendColors={userBubble}
               modelPicker={chatPreferences.composerModelPicker ? modelShortcuts.pickerProps : null}
               onBotSaved={(updated) =>
                 setBots((current) => current.map((bot) => (bot.id === updated.id ? updated : bot)))
@@ -570,7 +569,6 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
             showToolActivity={showToolActivity}
             unreadAfterSeq={read.unreadAfterSeq}
             loadingOlder={loadingOlder}
-            userBubble={userBubble}
             onCallBack={
               bootstrapMe?.phoneCallsEnabled && active ? () => callBot(active) : undefined
             }

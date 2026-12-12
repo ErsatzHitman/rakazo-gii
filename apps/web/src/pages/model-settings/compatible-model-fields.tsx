@@ -183,7 +183,8 @@ export function CompatibleModelFields({
           <Button
             type="button"
             variant="link"
-            className="mt-2 h-auto px-0 text-body-sm leading-[1.5] text-muted-foreground underline"
+            size="sm"
+            className="mt-2 px-0 underline"
             onClick={() => {
               setModelId(probeModels[0] ?? "");
             }}

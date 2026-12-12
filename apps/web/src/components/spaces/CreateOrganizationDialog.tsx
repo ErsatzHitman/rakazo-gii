@@ -87,7 +87,11 @@ export function CreateOrganizationDialog({
             <FieldError>{create.error ? errorText(create.error) : null}</FieldError>
           </Field>
           <DialogFooter>
-            <Button type="submit" disabled={saving || !name.trim()}>
+            <Button
+              type="submit"
+              disabled={saving || !name.trim()}
+              pendingLabel={saving ? <Trans>Creating…</Trans> : undefined}
+            >
               <Trans>Create</Trans>
             </Button>
           </DialogFooter>

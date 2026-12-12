@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { mobileDarkTokens as tokens } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
@@ -164,17 +165,16 @@ it("uses Save and Cancel text buttons", async () => {
   const labels = capture.buttons.mock.calls.map(([props]) => props.children);
   expect(labels.map((label) => label.type)).toEqual([Text, Text]);
   expect(labels.map((label) => label.props.children)).toEqual(["Save", "Cancel"]);
-  // Buttons and the focused field follow the app's own foreground, not a generated palette.
   const colors = capture.buttons.mock.calls.map(([props]) => props.colors?.contentColor);
-  expect(colors).toEqual(["#FFFFFF", "#FFFFFF"]);
+  expect(colors).toEqual([tokens.link, tokens.link]);
   expect(capture.field.mock.lastCall![0].colors).toMatchObject({
-    focusedIndicatorColor: "#FFFFFF",
-    focusedLabelColor: "#FFFFFF",
-    cursorColor: "#FFFFFF",
+    focusedIndicatorColor: tokens.ring,
+    focusedLabelColor: tokens.link,
+    cursorColor: tokens.primary,
   });
   expect(capture.field.mock.lastCall![0].textSelectionColors).toEqual({
-    handleColor: "#FFFFFF",
-    backgroundColor: "#FFFFFF33",
+    handleColor: tokens.primary,
+    backgroundColor: `${tokens.primary}33`,
   });
   capture.field.mock.lastCall![0].value.value = "Latest draft";
   capture.buttons.mock.calls[0]![0].onClick();

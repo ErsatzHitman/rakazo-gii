@@ -1,0 +1,138 @@
+/* Repeated interactions settle immediately. Only pending work loops. */
+:root {
+  --gii-motion-scale: 1;
+  --gii-duration-press: calc(100ms * var(--gii-motion-scale));
+  --gii-duration-color: calc(120ms * var(--gii-motion-scale));
+  --gii-duration-short: calc(150ms * var(--gii-motion-scale));
+  --gii-duration-standard: calc(200ms * var(--gii-motion-scale));
+  --gii-duration-panel: calc(240ms * var(--gii-motion-scale));
+  --gii-duration-drawer: calc(320ms * var(--gii-motion-scale));
+  --gii-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --gii-ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --gii-spring: cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+.gii-button {
+  transition:
+    scale var(--gii-duration-press) var(--gii-ease-out),
+    background-color var(--gii-duration-color),
+    color var(--gii-duration-color);
+}
+
+.gii-button:active:not(:disabled, [aria-disabled="true"]) {
+  scale: calc(1 - 0.02 * min(1, var(--gii-motion-scale)));
+}
+
+[data-slot="switch-thumb"] {
+  transition: translate var(--gii-duration-panel) var(--gii-spring);
+}
+
+:is(
+  [data-slot="tooltip-content"],
+  [data-slot="popover-content"],
+  [data-slot="select-content"],
+  [data-slot="dropdown-menu-content"],
+  [data-slot="dropdown-menu-sub-content"],
+  [data-slot="context-menu-content"],
+  [data-slot="context-menu-sub-content"]
+) {
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity var(--gii-duration-standard),
+    scale var(--gii-duration-standard) var(--gii-ease-out);
+
+  &:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    scale: calc(1 - 0.03 * min(1, var(--gii-motion-scale)));
+  }
+  &:is([data-ending-style], [data-slot="tooltip-content"]) {
+    transition-duration: var(--gii-duration-short);
+  }
+  &:is([data-instant], [data-align-trigger="true"], [role="menu"]:has(:focus-visible)) {
+    transition: none;
+  }
+}
+
+:is(
+  [data-slot="dialog-overlay"],
+  [data-slot="dialog-content"],
+  [data-slot="alert-dialog-overlay"],
+  [data-slot="alert-dialog-content"],
+  [data-slot="sheet-overlay"],
+  [data-slot="sheet-content"],
+  [data-sidebar="sidebar"][data-mobile]
+) {
+  --duration: var(--gii-duration-panel);
+  transition:
+    opacity var(--duration),
+    transform var(--duration) var(--gii-ease-out);
+  &[data-mobile="true"] {
+    --duration: var(--gii-duration-drawer);
+  }
+  &:is([data-starting-style], [data-ending-style]) {
+    opacity: 0;
+    @media (prefers-reduced-motion: no-preference) {
+      &:is([data-slot="dialog-content"], [data-slot="alert-dialog-content"]) {
+        transform: translateY(8px) scale(0.98);
+      }
+      &[data-side="left"] {
+        transform: translateX(-100%);
+      }
+      &[data-side="right"] {
+        transform: translateX(100%);
+      }
+      &[data-side="bottom"] {
+        transform: translateY(100%);
+      }
+      &[data-side="top"] {
+        transform: translateY(-100%);
+      }
+    }
+  }
+  &[data-ending-style] {
+    transition-duration: calc(var(--duration) * 0.75);
+    transition-timing-function: var(--gii-ease-in);
+  }
+}
+
+/* The highlight moves on a separate layer, never on the element's text or layout. */
+[data-slot="skeleton"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 10%,
+    color-mix(in oklab, var(--foreground) 7%, transparent),
+    transparent 90%
+  );
+  animation: gii-shimmer calc(1400ms * var(--gii-motion-scale)) linear infinite;
+}
+@keyframes gii-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --gii-motion-scale: 0;
+  }
+  :root,
+  :root *,
+  :root *::before,
+  :root *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: The user's setting must also override inline and third-party motion. */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Respect the preference even in third-party scroll containers. */
+    scroll-behavior: auto !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Skip transforms even on inline transitions. */
+    transition: none !important;
+  }
+  [data-slot="skeleton"]::after {
+    display: none;
+  }
+}

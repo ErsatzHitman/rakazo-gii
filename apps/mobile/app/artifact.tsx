@@ -11,16 +11,7 @@ import type { File } from "expo-file-system";
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import type { ReactNode } from "react";
 import { useCallback, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  Image,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { ArtifactMediaPager } from "../components/media/artifact-media-pager";
 import { PdfPreview } from "../components/media/pdf-preview";
 import { SandboxedHtmlPreview } from "../components/media/sandboxed-html-preview";
@@ -31,6 +22,7 @@ import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-st
 import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { fonts } from "../lib/appearance/fonts";
 import { dimOnPress } from "../lib/appearance/press";
 import { shape } from "../lib/appearance/shape";
 import { artifactContentRead } from "../lib/artifacts/artifact-detail-read";
@@ -497,7 +489,7 @@ function createStyles() {
     markdownScroll: { paddingTop: 8, paddingBottom: 32, gap: 16 },
     plainText: {
       color: tokens.foreground,
-      fontFamily: Platform.select({ ios: "Menlo", default: "monospace" }),
+      fontFamily: fonts.mono,
       ...typeScale.secondary,
     },
     imageWrap: {

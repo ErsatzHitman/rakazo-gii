@@ -109,6 +109,7 @@ export function AuditLog({
             variant="outline"
             disabled={download.isPending || !log.data || log.isError || refused}
             onClick={() => download.mutate()}
+            pendingLabel={download.isPending ? <Trans>Exporting…</Trans> : undefined}
           >
             <Trans>Export</Trans>
           </Button>
@@ -154,6 +155,7 @@ export function AuditLog({
           variant="outline"
           disabled={log.isFetchingNextPage}
           onClick={() => void log.fetchNextPage()}
+          pendingLabel={log.isFetchingNextPage ? <Trans>Loading…</Trans> : undefined}
         >
           <Trans>Load more</Trans>
         </Button>

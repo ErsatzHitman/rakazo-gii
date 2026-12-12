@@ -18,8 +18,15 @@ import {
   Input,
   SectionHeading,
 } from "@rakazo/ui-web";
+import {
+  ChevronDown,
+  ChevronLeft,
+  Download,
+  MailPlus,
+  MoreHorizontal,
+  X,
+} from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronLeft, Download, MailPlus, MoreHorizontal, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { Suspense, useEffect, useId, useRef, useState } from "react";
 import { BotEmailAddressField } from "../../../components/BotEmailAddressField";

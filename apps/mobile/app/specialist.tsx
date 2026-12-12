@@ -7,7 +7,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SpecialistState } from "../components/specialists/specialist-row";
 import { SpecialistTranscript } from "../components/specialists/specialist-transcript";
 import { LoadFailure } from "../components/ui/load-failure";
-import { ErrorState, LoadingState } from "../components/ui/screen-state";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
 import { shape } from "../lib/appearance/shape";
@@ -50,11 +50,10 @@ export default function SpecialistScreen() {
         : null,
   });
   const notFound = missing || errorCode(detail.error) === "NOT_FOUND";
-  const failed = (notFound ? null : detail.error) ?? list.error ?? stop.error;
+  const failed = (notFound ? null : detail.error) ?? list.error;
   const retry = () => {
-    if (detail.error) void detail.refetch({ cancelRefetch: false });
+    if (!notFound && detail.error) void detail.refetch({ cancelRefetch: false });
     else if (list.error) void list.refetch({ cancelRefetch: false });
-    else stop.reset();
   };
   return (
     <ScrollView
@@ -97,12 +96,25 @@ export default function SpecialistScreen() {
         <LoadingState inline />
       )}
       {failed ? (
-        specialist || notFound ? (
+        specialist && !notFound ? (
           // A failure beside what is already shown stays a quiet line under it.
-          <LoadFailure message={errorText(failed)} onRetry={retry} />
+          <LoadFailure
+            lastSyncedAt={detail.error ? detail.dataUpdatedAt : list.dataUpdatedAt}
+            message={errorText(failed)}
+            onRetry={retry}
+          />
         ) : (
           <ErrorState inline message={errorText(failed)} onRetry={retry} />
         )
+      ) : null}
+      {stop.error ? (
+        <EmptyState
+          inline
+          alert
+          symbol={{ ios: "exclamationmark.triangle", android: "alert-circle-outline" }}
+          title={errorText(stop.error)}
+          action={{ label: t`Dismiss`, onPress: stop.reset }}
+        />
       ) : null}
     </ScrollView>
   );

@@ -300,8 +300,8 @@ it("says a required field is missing on submit when the field has words for it",
 
 it("holds every control while a save is in flight", async () => {
   await render({ busy: true });
-  expect(button("Connecting…").disabled).toBe(true);
+  expect(button("Connecting…").getAttribute("aria-disabled")).toBe("true");
   expect(input("Hosted key").disabled).toBe(true);
   await render({ busy: true, saved: { mode: "cloud" } });
-  expect(button("Saving…").disabled).toBe(true);
+  expect(button("Saving…").getAttribute("aria-disabled")).toBe("true");
 });

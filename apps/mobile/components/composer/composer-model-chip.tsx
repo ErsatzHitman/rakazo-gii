@@ -5,7 +5,6 @@ import { Text, View } from "react-native";
 import { shape } from "../../lib/appearance/shape";
 import type { ComposerModel } from "../../lib/composer/composer-model";
 import { useMobileTokens } from "../../lib/native/native";
-import { ModelMarkIcon } from "../models/model-mark";
 import { NativeSymbol } from "../native/native-symbol";
 import { PressableScale } from "../ui/pressable-scale";
 
@@ -21,6 +20,7 @@ export function ModelChip({ model }: { model: ComposerModel }) {
       accessibilityValue={model.thinking ? { text: model.thinking } : undefined}
       onPress={model.onPress}
       style={{
+        ...shape.pill,
         minHeight: shape.circle.height,
         flexShrink: 1,
         justifyContent: "center",
@@ -35,14 +35,13 @@ export function ModelChip({ model }: { model: ComposerModel }) {
           paddingHorizontal: 8,
         }}
       >
-        <ModelMarkIcon mark={model.mark} size={16} color={tokens.foreground} />
         <View style={{ flexShrink: 1, minWidth: 0 }}>
           <Text
             numberOfLines={1}
             style={{
               ...typeScale.secondary,
               fontWeight: fontWeight.medium,
-              color: tokens.foreground,
+              color: tokens.composerForeground,
               flexShrink: 1,
             }}
           >
@@ -53,7 +52,7 @@ export function ModelChip({ model }: { model: ComposerModel }) {
               numberOfLines={1}
               style={{
                 ...typeScale.footnote,
-                color: tokens.mutedForeground,
+                color: tokens.composerMuted,
                 flexShrink: 1,
               }}
             >
@@ -65,7 +64,7 @@ export function ModelChip({ model }: { model: ComposerModel }) {
           ios="chevron.down"
           android="chevron-down"
           size={12}
-          color={tokens.mutedForeground}
+          color={tokens.composerMuted}
         />
       </View>
     </PressableScale>

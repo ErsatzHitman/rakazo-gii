@@ -19,8 +19,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@rakazo/ui-web";
+import { Trash2 } from "@rakazo/ui-web/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { formatRelativeTime } from "../../lib/locale/relative-time";
 import { useSave, useSpaceQueries } from "../../lib/query/query";

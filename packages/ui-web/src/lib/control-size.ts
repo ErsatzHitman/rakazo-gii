@@ -7,18 +7,18 @@ import type { ControlSize } from "@rakazo/ui-tokens/layout";
  */
 export const controlHeight = {
   xs: "h-6",
-  sm: "h-7",
-  default: "h-8",
-  lg: "h-9",
+  sm: "h-8",
+  default: "h-10",
+  lg: "h-11",
   xl: "h-12",
 } as const satisfies Record<ControlSize, string>;
 
 /** Square controls, such as icon buttons, on the same scale. */
 export const controlSquare = {
   xs: "size-6",
-  sm: "size-7",
-  default: "size-8",
-  lg: "size-9",
+  sm: "size-8",
+  default: "size-10",
+  lg: "size-11",
 } as const satisfies Partial<Record<ControlSize, string>>;
 
 export type { ControlSize };

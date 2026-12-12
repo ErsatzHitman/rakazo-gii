@@ -3,7 +3,7 @@ import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { MessageBlock } from "@rakazo/contracts";
 import { isIdentityConfirmationRequired } from "@rakazo/contracts";
 import { Button } from "@rakazo/ui-web";
-import { KeyRound } from "lucide-react";
+import { KeyRound } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useIdentityConfirmation } from "../../../components/account/ConfirmIdentityDialog";

@@ -1,5 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
+import { currentToolPanel } from "@rakazo/chat-ui/tool-activity";
 import type { AgentSkillCatalogEntry } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
@@ -35,7 +36,6 @@ import { useUiLocale } from "../../lib/i18n/i18n";
 import { readableGutters } from "../../lib/layout/adaptive-layout";
 import { useContentBottomInset } from "../../lib/layout/content-bottom-inset";
 import { usePaneWidth } from "../../lib/layout/pane-layout";
-import { useThemedStyles } from "../../lib/native/native";
 import { NewestPageCards } from "../../lib/pages/page-card";
 import { useChatOnScreen } from "../../lib/pages/page-card-detail";
 import { useDeviceCalendar } from "../../lib/personal-calendar/use-device-calendar";
@@ -84,7 +84,6 @@ import { RunErrorSheet } from "../cards/run-error-sheet";
 import { ThreadComposer } from "../composer/thread-composer";
 import { SelectTextSheet } from "../messages/select-text-sheet";
 import { FailedSendBubble } from "./failed-send-bubble";
-import { createThreadHeaderStyles } from "./header/thread-header-styles";
 import { QuoteSheet } from "./quote-sheet";
 import { SelectionBar } from "./selection-bar";
 import { ThreadComposerDock } from "./thread-composer-dock";
@@ -119,7 +118,6 @@ export function Thread({
 }) {
   useChatOnScreen();
   const tokens = mobileTokens();
-  const styles = useThemedStyles(createThreadHeaderStyles);
   const { t } = useLingui();
   const locale = useUiLocale();
   const focused = useIsFocused();
@@ -236,9 +234,11 @@ export function Thread({
     snap && (!showingSaved || error)
       ? snap.run?.status
       : (titleBot?.threadStatus ?? snap?.run?.status);
-  // Only reply text being written replaces the footer; earlier sentences above a tool call don't.
+  // Live writing and visible tool panels supply their own progress.
   const hasLiveProgress = visibleMessages.some(
-    (message) => message.id.startsWith("progress:") && liveMessageComposing(message.blocks),
+    (message) =>
+      message.id.startsWith("progress:") &&
+      (liveMessageComposing(message.blocks) || currentToolPanel(message)),
   );
   const activityLine = liveActivityLine(snap?.messages ?? []);
   const replying =
@@ -456,6 +456,7 @@ export function Thread({
         composing: composingBots.split(",").includes(bot.id),
       }))}
       atBottom={!scroll.state.detached}
+      tool={Boolean(activityLine)}
       label={
         activityLine ??
         (workingRoutine ? t`Running ${ph({ name: workingRoutine })}…` : t`Thinking…`)
@@ -607,7 +608,19 @@ export function Thread({
             headerHeight={headerHeight}
             keyboardProgress={keyboard.progress}
             columnPadding={columnPadding}
-            notice={<ThreadFetchErrorNotice error={error} showingSaved={showingSaved} />}
+            notice={
+              <ThreadFetchErrorNotice
+                error={error}
+                showingSaved={showingSaved}
+                onRetry={async () => {
+                  try {
+                    await refresh();
+                  } catch (failure) {
+                    if (history.snapRef.current === snap) setError(errorText(failure));
+                  }
+                }}
+              />
+            }
             onHeight={setDockHeight}
             replyTarget={replyTarget}
             replyAuthor={messageAuthorName(
@@ -655,7 +668,6 @@ export function Thread({
               botId={botId}
               onCall={onCall}
               sending={attachments.shareImporting}
-              styles={styles}
               attachActions={attachments.attachActions}
               attachFrom={attachments.attachFrom}
               send={composer.send}

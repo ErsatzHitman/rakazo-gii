@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button, Input } from "@rakazo/ui-web";
+import { X } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { useState } from "react";
 import { useCopyText } from "../../lib/copy-text";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
@@ -44,7 +44,11 @@ export function PagePeople({ pageId, url }: { pageId: string; url: string | null
           readOnly={grant.pending}
           onChange={(event) => setEmail(event.target.value)}
         />
-        <Button type="submit" disabled={grant.pending || revoke.pending || !email.trim()}>
+        <Button
+          type="submit"
+          disabled={grant.pending || revoke.pending || !email.trim()}
+          pendingLabel={grant.pending ? <Trans>Adding…</Trans> : undefined}
+        >
           <Trans>Add</Trans>
         </Button>
       </form>

@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native";
 import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
+import { mobileTokens } from "../../lib/appearance/appearance";
 import { motion, riseIn } from "../../lib/appearance/motion";
 import { iconSize, shape } from "../../lib/appearance/shape";
 import { usePaneWidth } from "../../lib/layout/pane-layout";
@@ -33,14 +34,16 @@ export function EmptyState({ symbol, title, detail, action, inline, alert, style
   const styles = useThemedStyles(createStyles);
   const reducedMotion = useReducedMotion();
   const { frame, compact } = useStateLayout(inline);
-  return (
-    <Animated.View entering={riseIn(reducedMotion)} style={[frame, style]}>
+  const body = (
+    <>
       {symbol ? (
-        <View style={compact ? undefined : styles.mark}>
+        <View style={alert ? styles.errorMark : compact ? undefined : styles.mark}>
           <NativeSymbol
             {...symbol}
-            size={compact ? iconSize.row : 34}
-            color={compact ? native.secondaryLabel : native.label}
+            size={alert ? 20 : compact ? iconSize.row : 32}
+            color={
+              alert ? mobileTokens().destructive : compact ? native.secondaryLabel : native.label
+            }
             weight="regular"
           />
         </View>
@@ -68,6 +71,11 @@ export function EmptyState({ symbol, title, detail, action, inline, alert, style
           style={styles.action}
         />
       ) : null}
+    </>
+  );
+  return (
+    <Animated.View entering={riseIn(reducedMotion)} style={[frame, style]}>
+      {alert ? <View style={styles.errorCard}>{body}</View> : body}
     </Animated.View>
   );
 }
@@ -121,19 +129,19 @@ export function LoadingState({
         accessible
         accessibilityRole="progressbar"
         accessibilityLabel={label}
+        style={styles.loading}
         entering={
           reducedMotion
             ? undefined
             : FadeIn.delay(motion.duration.enter).duration(motion.duration.quick)
         }
       >
-        {reducedMotion ? (
-          <Text accessible={false} style={styles.detail}>
-            {label}
-          </Text>
-        ) : (
+        {!reducedMotion ? (
           <ActivityIndicator accessible={false} color={native.secondaryLabel} />
-        )}
+        ) : null}
+        <Text accessible={false} style={styles.detail}>
+          {label}
+        </Text>
       </Animated.View>
     </View>
   );
@@ -189,7 +197,7 @@ function useStateLayout(inline?: boolean) {
     alignItems: "center",
     justifyContent: "center",
     minHeight: inline ? undefined : Math.min(540, height * 0.62),
-    gap: compact ? 10 : 20,
+    gap: compact ? 12 : 16,
     paddingHorizontal: narrow || inline ? shape.row.paddingHorizontal : 24,
     paddingVertical: compact ? 16 : 24,
   };
@@ -197,7 +205,28 @@ function useStateLayout(inline?: boolean) {
 }
 
 function createStyles() {
+  const tokens = mobileTokens();
   return StyleSheet.create({
+    loading: { flexDirection: "row", alignItems: "center", gap: 8 },
+    errorCard: {
+      ...shape.card,
+      alignItems: "center",
+      width: "100%",
+      maxWidth: 440,
+      gap: 12,
+      borderWidth: 1,
+      borderColor: tokens.dangerEdge,
+      backgroundColor: tokens.card,
+      padding: 16,
+    },
+    errorMark: {
+      width: 32,
+      height: 32,
+      borderRadius: shape.tile.borderRadius,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: tokens.dangerBg,
+    },
     mark: {
       ...shape.card,
       width: shape.circleLarge.width,
@@ -208,7 +237,12 @@ function createStyles() {
     },
     copy: { alignItems: "center", gap: 8, maxWidth: 360 },
     title: { color: native.label, textAlign: "center" },
-    detail: { color: native.secondaryLabel, ...typeScale.secondary, textAlign: "center" },
+    detail: {
+      color: native.secondaryLabel,
+      ...typeScale.secondary,
+      textAlign: "center",
+      flexShrink: 1,
+    },
     // The button aligns itself to the start by default.
     action: { alignSelf: "center", maxWidth: "100%" },
   });

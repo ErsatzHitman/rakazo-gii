@@ -1,4 +1,4 @@
-import { darkTokens, lightTokens } from "@rakazo/ui-tokens";
+import { mobileDarkTokens, mobileLightTokens } from "@rakazo/ui-tokens";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const appearance = vi.hoisted(() => ({
@@ -17,8 +17,8 @@ vi.mock("../appearance/appearance", () => ({
   mobileTokens: () =>
     appearance.realTokens
       ? appearance.resolved === "dark"
-        ? darkTokens
-        : lightTokens
+        ? mobileDarkTokens
+        : mobileLightTokens
       : {
           background: "token-background",
           border: "token-border",
@@ -95,7 +95,7 @@ it.each([
   ["system", "light"],
   ["light", "light"],
 ] as const)(
-  "keeps tertiary labels above 3:1 on grouped surfaces in %s / %s",
+  "keeps tertiary labels above 4.5:1 on grouped surfaces in %s / %s",
   (preference, resolved) => {
     appearance.preference = preference;
     appearance.resolved = resolved;
@@ -106,7 +106,7 @@ it.each([
         const fg = String(native.tertiaryLabel);
         const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
         const backdrop = rgb(bg);
-        const alpha = Number.parseInt(fg.slice(7, 9), 16) / 255;
+        const alpha = fg.length === 9 ? Number.parseInt(fg.slice(7, 9), 16) / 255 : 1;
         const composite = rgb(fg).map((value, i) => value * alpha + backdrop[i]! * (1 - alpha));
         const luminance = (channels: number[]) =>
           channels.reduce((sum, value, i) => {
@@ -121,7 +121,7 @@ it.each([
         const background = luminance(backdrop);
         const ratio =
           (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05);
-        expect(ratio).toBeGreaterThanOrEqual(3);
+        expect(ratio).toBeGreaterThanOrEqual(4.5);
       }
     } finally {
       appearance.realTokens = false;

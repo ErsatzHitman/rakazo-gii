@@ -26,7 +26,7 @@ import {
   Smartphone,
   SquareKanban,
   UserRound,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useSidebarUpdate } from "../../../components/DesktopUpdates";
 import { IconTooltip } from "../../../components/IconTooltip";
@@ -148,11 +148,11 @@ export function SidebarFooter({
             side="top"
             sideOffset={8}
             align="start"
-            className="max-h-(--available-height) w-[295px] max-w-[calc(100vw-69px)] gap-0 overflow-y-auto p-1 *:shrink-0 data-closed:animate-none"
+            className="max-h-(--available-height) w-[295px] max-w-[calc(100vw-69px)] gap-1 overflow-y-auto p-2 *:shrink-0"
           >
             <div
               data-testid="account-menu-header"
-              className="mb-1 min-w-0 border-b border-border px-2.5 py-2.5"
+              className="mb-1 min-w-0 border-b border-border px-3 py-3"
             >
               <p className="truncate text-body font-medium">{name}</p>
               {email && email !== name ? (
@@ -169,7 +169,7 @@ export function SidebarFooter({
               <Button
                 variant="ghost"
                 size="lg"
-                className="w-full justify-start gap-2.5 font-normal"
+                className="w-full justify-start gap-3 font-normal"
                 onClick={onIntegrations}
               >
                 <Plug className="text-muted-foreground" strokeWidth={1.75} />
@@ -180,7 +180,7 @@ export function SidebarFooter({
               <Button
                 variant="ghost"
                 size="lg"
-                className="w-full justify-start gap-2.5 font-normal"
+                className="w-full justify-start gap-3 font-normal"
                 onClick={onUsage}
               >
                 <Gauge className="text-muted-foreground" strokeWidth={1.75} />
@@ -193,7 +193,7 @@ export function SidebarFooter({
             <Button
               variant="ghost"
               size="lg"
-              className="w-full justify-start gap-2.5 font-normal"
+              className="w-full justify-start gap-3 font-normal"
               aria-label={t`Settings`}
               onClick={onSettings}
             >
@@ -203,7 +203,7 @@ export function SidebarFooter({
             <Button
               variant="ghost"
               size="lg"
-              className="w-full justify-start gap-2.5 font-normal"
+              className="w-full justify-start gap-3 font-normal"
               onClick={onSkills}
             >
               <ScrollText className="text-muted-foreground" strokeWidth={1.75} />
@@ -212,7 +212,7 @@ export function SidebarFooter({
             <Button
               variant="ghost"
               size="lg"
-              className="w-full justify-start gap-2.5 font-normal"
+              className="w-full justify-start gap-3 font-normal"
               onClick={onArtifacts}
             >
               <FolderOpen className="text-muted-foreground" strokeWidth={1.75} />
@@ -222,7 +222,7 @@ export function SidebarFooter({
               <Button
                 variant="ghost"
                 size="lg"
-                className="w-full justify-start gap-2.5 font-normal"
+                className="w-full justify-start gap-3 font-normal"
                 onClick={onSharedPages}
               >
                 <BookOpen className="text-muted-foreground" strokeWidth={1.75} />
@@ -234,7 +234,7 @@ export function SidebarFooter({
               <Button
                 variant="ghost"
                 size="lg"
-                className="w-full justify-start gap-2.5 font-normal md:hidden"
+                className="w-full justify-start gap-3 font-normal md:hidden"
                 onClick={onBoard}
               >
                 <SquareKanban className="text-muted-foreground" strokeWidth={1.75} />
@@ -246,7 +246,7 @@ export function SidebarFooter({
                 key={link.id}
                 variant="ghost"
                 size="lg"
-                className="w-full justify-start gap-2.5 font-normal"
+                className="w-full justify-start gap-3 font-normal"
                 onClick={() => onLink?.(link)}
               >
                 <Link2 className="text-muted-foreground" strokeWidth={1.75} />
@@ -255,7 +255,7 @@ export function SidebarFooter({
             ))}
             <div className="my-1 border-t border-border" />
             <a
-              className={`${buttonVariants({ variant: "ghost", size: "lg" })} w-full justify-start gap-2.5 font-normal`}
+              className={`${buttonVariants({ variant: "ghost", size: "lg" })} w-full justify-start gap-3 font-normal`}
               href={
                 /Android/i.test(navigator.userAgent) ? ANDROID_APP_STORE_URL : IOS_APP_STORE_URL
               }
@@ -266,7 +266,7 @@ export function SidebarFooter({
               <Trans>Get the mobile app</Trans>
             </a>
             <a
-              className={`${buttonVariants({ variant: "ghost", size: "lg" })} w-full justify-start gap-2.5 font-normal`}
+              className={`${buttonVariants({ variant: "ghost", size: "lg" })} w-full justify-start gap-3 font-normal`}
               href="https://github.com/elie222/rakazo/blob/main/docs/self-host.md"
               target="_blank"
               rel="noreferrer"
@@ -278,7 +278,7 @@ export function SidebarFooter({
             <Button
               variant="ghost"
               size="lg"
-              className="w-full justify-start gap-2.5 font-normal"
+              className="w-full justify-start gap-3 font-normal"
               disabled={signingOut}
               onClick={onLogOut}
             >
@@ -353,11 +353,7 @@ function OrganizationRow({
           delay={100}
           data-testid="organization-menu-trigger"
           render={
-            <Button
-              variant="ghost"
-              size="lg"
-              className="w-full justify-start gap-2.5 font-normal"
-            />
+            <Button variant="ghost" size="lg" className="w-full justify-start gap-3 font-normal" />
           }
         >
           <Building2 className="text-muted-foreground" strokeWidth={1.75} />
@@ -378,7 +374,7 @@ function OrganizationRow({
                 variant="ghost"
                 aria-current={current ? "true" : undefined}
                 size="lg"
-                className="w-full justify-between gap-2.5 font-normal"
+                className="w-full justify-between gap-3 font-normal"
                 onClick={() => onSwitch?.(organization)}
               >
                 <span className="min-w-0 truncate">{organization.name}</span>
@@ -392,7 +388,7 @@ function OrganizationRow({
               <Button
                 variant="ghost"
                 size="lg"
-                className="w-full justify-start gap-2.5 font-normal"
+                className="w-full justify-start gap-3 font-normal"
                 onClick={onCreate}
               >
                 <Plus className="text-muted-foreground" strokeWidth={1.75} />

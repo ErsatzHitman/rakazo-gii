@@ -94,9 +94,11 @@ vi.mock("../navigation/screen-header", () => ({
 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("../api/user-error", () => ({ errorText: (error: Error) => error.message }));
-vi.mock("../../components/ui/load-failure", () => ({
-  LoadFailure: ({ message, onRetry }: { message: string; onRetry: () => void }) =>
-    createElement("button", { type: "button", onClick: onRetry }, message),
+vi.mock("../i18n/i18n", () => ({ useDateLocale: () => "en-US" }));
+vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../../components/native/native-action-button", () => ({
+  NativeActionButton: ({ label, onPress }: { label: string; onPress: () => void }) =>
+    createElement("button", { type: "button", onClick: onPress }, label),
 }));
 vi.mock("../api/roster-signals", () => ({
   useSpaceChanges: (kind: string, onChange: () => unknown, enabled: boolean) => {
@@ -278,12 +280,14 @@ describe("specialists list", () => {
     mocks.rpc.mockRejectedValueOnce(new Error("Offline"));
     await signal("specialists");
 
-    expect(text()).toContain("OfflineRetry");
+    expect(text()).toContain("May be out of date");
+    expect(text()).toContain("Last sync");
+    expect(text()).toContain("Offline");
     const row = container.querySelector('button[aria-label^="Researcher"]');
     expect(row?.getAttribute("aria-label")).toContain("Reading the second quote");
     await act(async () =>
       [...container.querySelectorAll("button")]
-        .find((button) => button.textContent === "Retry")
+        .find((button) => button.textContent === "Retry sync")
         ?.click(),
     );
     expect(text()).not.toContain("Offline");
@@ -426,5 +430,8 @@ describe("specialist detail", () => {
     const action = mocks.header.current?.action as { onPress: () => void };
     await act(async () => action.onPress());
     expect(text()).toContain("Could not stop");
+    expect(text()).not.toContain("May be out of date");
+    act(() => container.querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]')?.click());
+    expect(text()).not.toContain("Could not stop");
   });
 });

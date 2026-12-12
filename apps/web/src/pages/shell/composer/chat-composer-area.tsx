@@ -20,7 +20,6 @@ export function ChatComposerArea({
   recordingSkill,
   running,
   enterToSend,
-  sendColors,
   modelPicker,
   onBotSaved,
   phoneCallsEnabled,
@@ -40,7 +39,6 @@ export function ChatComposerArea({
   recordingSkill: boolean;
   running: boolean;
   enterToSend: boolean;
-  sendColors: ComposerProps["sendColors"];
   /** The model picker's keyboard state, or null when the composer shows no model. */
   modelPicker: Omit<
     ComponentProps<typeof ComposerModelPicker>,
@@ -79,7 +77,6 @@ export function ChatComposerArea({
         key={chatKey}
         draftKey={chatKey}
         enterToSend={enterToSend}
-        sendColors={sendColors}
         modelPicker={
           modelPicker ? (
             <ComposerModelPicker
@@ -97,6 +94,7 @@ export function ChatComposerArea({
         pendingAttachments={composer.activePendingAttachments}
         attachmentNotice={composer.attachmentNotice}
         sendError={composer.sendError}
+        canResend={composer.canResend}
         imageConfirmation={composer.imageConfirmation}
         onDraftEdited={composer.clearImageConfirmation}
         onOpenModels={() => {

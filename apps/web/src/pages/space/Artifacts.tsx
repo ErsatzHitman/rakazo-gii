@@ -27,7 +27,6 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@rakazo/ui-web";
-import { skipToken, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Check,
   ChevronLeft,
@@ -44,11 +43,13 @@ import {
   Search,
   SearchX,
   Trash2,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
+import { skipToken, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
+import { QueryFailure } from "../../components/ErrorNotice";
 import { IconTooltip } from "../../components/IconTooltip";
 import { VideoPreview } from "../../components/messages/ArtifactFileCard";
 import { PdfViewer } from "../../components/messages/PdfViewer";
@@ -155,13 +156,9 @@ export function ArtifactsPage() {
   );
   const nextCursor = listing.data?.pages.at(-1)?.nextCursor ?? null;
   const loadingMore = listing.isFetchingNextPage;
-  const loadError =
-    listing.error && !listing.data ? errorText(listing.error, t`Could not load artifacts.`) : null;
-  // A failed refresh over the cached list is still said; a failed next page keeps Load more.
-  const refreshError =
-    listing.data && listing.isRefetchError
-      ? errorText(listing.error, t`Could not load artifacts.`)
-      : null;
+  const failure = listing.error ? (
+    <QueryFailure query={listing} fallback={t`Could not load artifacts.`} />
+  ) : null;
 
   function loadMore() {
     // A failed page keeps what is shown so Load more can be retried.
@@ -251,13 +248,13 @@ export function ArtifactsPage() {
   );
 
   return (
-    <div className="flex h-full min-w-0 flex-col bg-background text-foreground/90">
+    <div className="flex h-full min-w-0 flex-col bg-background text-foreground">
       <header className="app-drag flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-4 py-3">
         {desktopBridge() ? <WindowChrome /> : null}
         <div className="flex min-w-fit flex-1 items-center gap-1">
           <IconTooltip label={t`Back`}>
             <Link
-              to="/app"
+              to={artifactId ? "/app/artifacts" : "/app"}
               aria-label={t`Back`}
               className={buttonVariants({
                 variant: "ghost",
@@ -268,12 +265,14 @@ export function ArtifactsPage() {
               <ChevronLeft />
             </Link>
           </IconTooltip>
-          <h1 className="font-medium text-foreground">
+          <h1 className="min-w-0 truncate font-title text-heading2 font-semibold text-foreground">
             <Trans>Artifacts</Trans>
           </h1>
         </div>
         {showFilters ? (
-          <div className="app-no-drag flex flex-wrap items-center gap-2">
+          <div
+            className={`app-no-drag flex flex-wrap items-center gap-2 ${artifactId ? "max-md:hidden" : ""}`}
+          >
             <SearchToggle query={searchQuery} onQueryChange={setSearchQuery} />
             {bots.length > 1 ? (
               <BotFilter bots={bots} value={activeBotId} onValueChange={setActiveBotId} />
@@ -307,13 +306,13 @@ export function ArtifactsPage() {
                   if (next) viewModePreference.set(next as ViewMode);
                 }}
                 spacing={1}
-                className="h-8 rounded-lg border border-input p-0.5"
+                variant="segmented"
               >
                 <IconTooltip label={t`Card view`}>
                   <ToggleGroupItem
                     value="grid"
                     aria-label={t`Card view`}
-                    className="aspect-square h-full w-auto min-w-0 rounded-md px-0 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+                    className="aspect-square w-auto min-w-0 px-0"
                   >
                     <LayoutGrid className="size-3.5" />
                   </ToggleGroupItem>
@@ -322,7 +321,7 @@ export function ArtifactsPage() {
                   <ToggleGroupItem
                     value="list"
                     aria-label={t`List view`}
-                    className="aspect-square h-full w-auto min-w-0 rounded-md px-0 text-muted-foreground aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+                    className="aspect-square w-auto min-w-0 px-0"
                   >
                     <List className="size-3.5" />
                   </ToggleGroupItem>
@@ -333,18 +332,14 @@ export function ArtifactsPage() {
         ) : null}
       </header>
 
-      {refreshError ? (
-        <p role="alert" className="px-6 py-2 text-body text-destructive">
-          {refreshError}
-        </p>
-      ) : null}
+      {listing.isRefetchError ? <div className="px-4 pt-4">{failure}</div> : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {artifactId ? (
           <>
             {!maximized ? (
               <IndexPane
                 items={filteredItems}
-                loadError={loadError}
+                loadError={failure}
                 botsById={botsById}
                 selectedId={artifactId}
                 onRequestDelete={setPendingDelete}
@@ -364,7 +359,7 @@ export function ArtifactsPage() {
         ) : (
           <BrowsingPane
             items={filteredItems}
-            loadError={loadError}
+            loadError={failure}
             viewMode={viewMode}
             botsById={botsById}
             onRequestDelete={setPendingDelete}
@@ -415,7 +410,7 @@ function BrowsingPane({
   empty,
 }: {
   items: ArtifactSummary[] | null;
-  loadError: string | null;
+  loadError: ReactNode;
   viewMode: ViewMode;
   botsById: Map<string, Bot>;
   onRequestDelete: (artifact: ArtifactSummary) => void;
@@ -426,7 +421,7 @@ function BrowsingPane({
 }) {
   if (items === null) {
     return (
-      <div className="grid flex-1 place-items-center text-body text-muted-foreground/80">
+      <div className="grid flex-1 place-items-center p-4 text-body text-muted-foreground">
         {loadError ?? <Spinner aria-label={t`Loading…`} />}
       </div>
     );
@@ -435,7 +430,7 @@ function BrowsingPane({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
       {viewMode === "grid" ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))] gap-4">
           {items.map((item) => (
             <ArtifactCard
               key={item.id}
@@ -471,8 +466,8 @@ function LoadMoreButton({ loading, onClick }: { loading: boolean; onClick: () =>
         disabled={loading}
         onClick={onClick}
         aria-label={t`Load more`}
+        pendingLabel={loading ? t`Loading…` : undefined}
       >
-        {loading ? <Spinner aria-label={t`Loading…`} /> : null}
         <Trans>Load more</Trans>
       </Button>
     </div>
@@ -495,9 +490,7 @@ function EmptyArtifacts({
   if (nextCursor) {
     return (
       <Empty>
-        {loadingMore ? (
-          <Spinner aria-label={t`Loading…`} />
-        ) : (
+        {loadingMore ? null : (
           <EmptyDescription>
             <Trans>No matching artifacts on this page.</Trans>
           </EmptyDescription>
@@ -556,7 +549,7 @@ function ArtifactStackArt() {
         <FileCode2 className="size-5" strokeWidth={1.6} />
       </div>
       <div className={`${sheet} inset-x-0 mx-auto h-22 w-17 gap-1.5 p-2.5 shadow-md`}>
-        <FileText className="mb-1 size-4 text-foreground/80" strokeWidth={1.8} />
+        <FileText className="mb-1 size-4 text-foreground" strokeWidth={1.8} />
         <span className="h-1 w-full rounded-full bg-muted-foreground/25" />
         <span className="h-1 w-4/5 rounded-full bg-muted-foreground/25" />
         <span className="h-1 w-full rounded-full bg-muted-foreground/25" />
@@ -690,7 +683,7 @@ function IndexPane({
   empty,
 }: {
   items: ArtifactSummary[] | null;
-  loadError: string | null;
+  loadError: ReactNode;
   botsById: Map<string, Bot>;
   selectedId: string;
   onRequestDelete: (artifact: ArtifactSummary) => void;
@@ -700,9 +693,9 @@ function IndexPane({
   empty: ReactNode;
 }) {
   return (
-    <aside className="flex w-[320px] shrink-0 flex-col overflow-y-auto border-e border-border">
+    <aside className="hidden w-[320px] shrink-0 flex-col overflow-y-auto md:flex border-e border-border">
       {items === null ? (
-        <div className="grid flex-1 place-items-center p-6 text-center text-body text-muted-foreground/80">
+        <div className="grid flex-1 place-items-center p-6 text-center text-body text-muted-foreground">
           {loadError ?? <Spinner aria-label={t`Loading…`} />}
         </div>
       ) : items.length === 0 ? (
@@ -743,7 +736,7 @@ function ArtifactCard({
     <div className="group relative">
       <Link
         to={`/app/artifacts/${artifact.id}`}
-        className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 text-foreground hover:bg-accent/40"
+        className="flex h-full flex-col gap-4 rounded-xl bg-card p-4 text-foreground shadow-card transition-colors hover:bg-accent/40"
       >
         <div className="flex items-start justify-between">
           <span className="grid h-9 w-9 place-items-center rounded-md bg-accent text-accent-foreground">
@@ -751,11 +744,11 @@ function ArtifactCard({
           </span>
           <div className="flex items-center gap-1.5">
             {artifact.versionCount > 1 ? (
-              <span className="rounded-md bg-muted px-2 py-1 text-caption font-semibold text-muted-foreground">
+              <span className="rounded-full bg-muted px-2 py-1 text-caption font-medium text-muted-foreground">
                 {`v${artifact.version}`}
               </span>
             ) : null}
-            <span className="rounded-md bg-muted px-2 py-1 text-caption font-semibold text-muted-foreground">
+            <span className="rounded-full bg-muted px-2 py-1 text-caption font-medium text-muted-foreground">
               {artifactTypeLabel(artifact.mimeType)}
             </span>
           </div>
@@ -768,7 +761,7 @@ function ArtifactCard({
             </div>
           ) : null}
         </div>
-        <div className="mt-auto flex items-center gap-2 text-label text-muted-foreground">
+        <div className="mt-auto flex items-center gap-2 pe-10 text-label text-muted-foreground">
           {bot ? (
             <>
               <BotAvatar
@@ -796,7 +789,7 @@ function ArtifactCard({
             event.stopPropagation();
             onRequestDelete(artifact);
           }}
-          className="absolute bottom-3 end-3 bg-card text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100"
+          className="absolute bottom-3 end-3 bg-card text-muted-foreground opacity-0 pointer-coarse:opacity-100 hover:bg-danger-bg hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100"
         >
           <Trash2 strokeWidth={1.9} />
         </Button>
@@ -819,14 +812,14 @@ function ArtifactRow({
   const { t } = useLingui();
   return (
     <div className={`group relative ${active ? "bg-accent/60" : "hover:bg-accent/40"}`}>
-      <Link to={`/app/artifacts/${artifact.id}`} className="flex flex-col gap-1 px-4 py-3 pe-10">
+      <Link to={`/app/artifacts/${artifact.id}`} className="flex flex-col gap-1 px-4 py-3 pe-12">
         <div className="flex items-center gap-2">
-          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-[7px] bg-accent text-accent-foreground">
+          <span className="grid size-6 shrink-0 place-items-center rounded-sm bg-accent text-accent-foreground">
             <ArtifactMimeIcon mimeType={artifact.mimeType} small />
           </span>
           <span className="min-w-0 flex-1 truncate text-body font-medium">{artifact.name}</span>
           {artifact.versionCount > 1 ? (
-            <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-caption font-semibold text-muted-foreground">
+            <span className="shrink-0 rounded-full bg-muted px-2 py-1 text-caption font-medium text-muted-foreground">
               {`v${artifact.version}`}
             </span>
           ) : null}
@@ -862,7 +855,7 @@ function ArtifactRow({
             event.stopPropagation();
             onRequestDelete(artifact);
           }}
-          className="absolute inset-y-0 end-2 my-auto text-muted-foreground opacity-0 hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100"
+          className="absolute inset-y-0 end-2 my-auto text-muted-foreground opacity-0 pointer-coarse:opacity-100 hover:bg-danger-bg hover:text-destructive group-hover:opacity-100 group-focus-within:opacity-100"
         >
           <Trash2 strokeWidth={1.9} />
         </Button>
@@ -954,9 +947,9 @@ function PreviewPane({
       }
       className="flex min-w-0 flex-1 flex-col"
     >
-      <header className="flex items-center gap-3 border-b border-border px-6 py-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-body-lg font-semibold">
+      <header className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3 md:px-6">
+        <div className="min-w-0 flex-1 basis-40">
+          <h2 className="truncate font-title text-heading3 font-semibold">
             {state.status === "ready" ? state.artifact.name : null}
           </h2>
           {state.status === "ready" && state.artifact.description ? (
@@ -968,7 +961,7 @@ function PreviewPane({
         {versions && versions.length > 1 && selectedVersionId ? (
           <OptionSelect
             aria-label={t`Version`}
-            className="w-auto shrink-0 text-body-sm"
+            className="w-auto max-w-full text-body-sm"
             value={selectedVersionId}
             options={versions.map((entry) => ({
               value: entry.id,
@@ -1018,7 +1011,7 @@ function PreviewPane({
                 size="icon"
                 aria-label={maximized ? t`Show list` : t`Maximize`}
                 onClick={onToggleMaximize}
-                className="text-muted-foreground"
+                className="hidden text-muted-foreground md:inline-flex"
               >
                 {maximized ? (
                   <Minimize2 size={15} strokeWidth={1.9} />
@@ -1031,18 +1024,18 @@ function PreviewPane({
         ) : null}
       </header>
 
-      <div className="min-h-0 flex-1 p-5">
+      <div className="min-h-0 flex-1 p-3 md:p-5">
         {state.status === "loading" ? (
-          <div className="grid h-full place-items-center text-body text-muted-foreground/80">
+          <div className="grid h-full place-items-center text-body text-muted-foreground">
             <Spinner aria-label={t`Loading…`} />
           </div>
         ) : state.status === "error" ? (
           <Notice tone="error">{state.message}</Notice>
         ) : (
-          <div className="relative h-full overflow-hidden rounded-2xl border border-border">
+          <div className="relative h-full overflow-hidden rounded-xl border border-border">
             <ArtifactPreview artifact={state.artifact} bytes={state.bytes} />
             {state.artifact.mimeType === "text/html" ? (
-              <div className="absolute bottom-3 end-3 flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1.5 text-caption text-white">
+              <div className="absolute bottom-3 end-3 flex items-center gap-1.5 rounded-lg bg-popover px-3 py-2 text-caption text-popover-foreground shadow-overlay">
                 <Lock size={12} strokeWidth={2} />
                 <span>
                   <Trans>Isolated preview: no access to your account</Trans>
@@ -1096,7 +1089,7 @@ function ArtifactPreview({ artifact, bytes }: { artifact: Artifact; bytes: Uint8
       return <ImagePreview bytes={bytes} mimeType={artifact.mimeType} name={artifact.name} />;
     case "none":
       return (
-        <div className="grid h-full place-items-center px-6 text-center text-body text-muted-foreground/80">
+        <div className="grid h-full place-items-center px-6 text-center text-body text-muted-foreground">
           <Trans>Preview isn't available for this file type. Download it to view it.</Trans>
         </div>
       );

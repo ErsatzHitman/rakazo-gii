@@ -20,6 +20,7 @@ vi.mock("../../lib/query/rpc", () => {
   return { rpc, rpcForSpace: () => rpc, createSpaceRpc: () => rpc, selectedSpaceId: () => null };
 });
 vi.mock("@rakazo/ui-web", () => ({
+  SectionHeading: "h3",
   Button: ({
     size: _size,
     variant: _variant,

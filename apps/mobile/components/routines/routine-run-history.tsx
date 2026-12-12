@@ -101,7 +101,7 @@ function RunRow({
         run.status === "failed" ? (
           <RowIcon ios="exclamationmark.circle" android="alert-circle-outline" destructive />
         ) : run.status === "completed" ? (
-          <RowIcon ios="checkmark.circle" android="checkmark-circle-outline" />
+          <RowIcon ios="checkmark.circle" android="checkmark-circle-outline" confirmed />
         ) : (
           <RowIcon ios="clock" android="time-outline" />
         )

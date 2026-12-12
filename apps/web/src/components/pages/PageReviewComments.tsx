@@ -19,8 +19,8 @@ import {
   Spinner,
   Textarea,
 } from "@rakazo/ui-web";
+import { CircleCheck, Ellipsis, Eye, PencilLine, RotateCcw } from "@rakazo/ui-web/icons";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { CircleCheck, Ellipsis, Eye, PencilLine, RotateCcw } from "lucide-react";
 import { useRef, useState } from "react";
 import { promptDataConsent } from "../../lib/calls/voice-consent";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
@@ -253,6 +253,7 @@ export function PageReviewComments({
           variant="outline"
           disabled={comments.isFetchingNextPage}
           onClick={() => void comments.fetchNextPage()}
+          pendingLabel={comments.isFetchingNextPage ? <Trans>Loading…</Trans> : undefined}
         >
           <Trans>Older comments</Trans>
         </Button>

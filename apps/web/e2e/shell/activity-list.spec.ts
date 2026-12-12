@@ -61,7 +61,7 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   const composer = page.getByPlaceholder(/Message/);
   await composer.fill("keep working until I stop you");
   await page.keyboard.press("Enter");
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible({
+  await expect(page.getByRole("button", { name: "Stop response", exact: true })).toBeVisible({
     timeout: 30_000,
   });
 
@@ -75,7 +75,7 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   await page.reload();
   await expect(activityToggle).toHaveAttribute("aria-pressed", "true");
   await expect(activityToggle).toHaveAttribute("data-activity-mode", "on");
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible({
+  await expect(page.getByRole("button", { name: "Stop response", exact: true })).toBeVisible({
     timeout: 30_000,
   });
   await expect(page.getByRole("status", { name: "Loading activity…" })).toBeHidden({
@@ -147,8 +147,10 @@ test("sidebar Working and Recent surface active and terminal runs", async ({ pag
   await expect(filtersButton).toHaveAttribute("aria-expanded", "false");
   await expect(activityRow(page, "Chief of Staff")).toBeVisible();
 
-  await page.getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Send" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Stop response", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Send message", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 
   await page.reload();
   await expect(activityToggle).toHaveAttribute("aria-pressed", "true");

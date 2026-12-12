@@ -1,4 +1,4 @@
-import { Trans } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { ThreadMessage } from "@rakazo/contracts";
 import { helperCardState } from "@rakazo/core";
@@ -8,8 +8,9 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@rakazo/ui-web/components/ui/collapsible";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@rakazo/ui-web/icons";
 import { useState } from "react";
+import { ActivityGlyph, activityTone } from "../ai/Activity";
 
 type SubagentBlock = Extract<ThreadMessage["blocks"][number], { kind: "subagent" }>;
 
@@ -33,10 +34,12 @@ export function SubagentCard({
   /** Opens the specialist's own panel; absent when it has none. */
   onOpen?: () => void;
 }) {
+  const { t } = useLingui();
   const [open, setOpen] = useState(() => openHelpers.has(block.agentId));
   const [stopping, setStopping] = useState(false);
   const running = block.status === "running";
   const { stopped, failed, body } = helperCardState(block);
+  const status = running ? "running" : failed ? "failed" : stopped ? "stopped" : "done";
   return (
     <Collapsible
       open={open}
@@ -46,9 +49,9 @@ export function SubagentCard({
         setOpen(next);
       }}
       data-testid="subagent-card"
-      className="w-[420px] max-w-full rounded-[18px] border border-border bg-muted px-[18px] py-4"
+      className={`w-md max-w-full rounded-xl border bg-card p-4 ${failed ? "border-danger-edge" : "border-border"}`}
     >
-      <CollapsibleTrigger className="block w-full min-w-0 cursor-pointer rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-muted">
+      <CollapsibleTrigger className="block w-full min-w-0 cursor-pointer rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card">
         <span className="flex items-center justify-between gap-3">
           <span className="flex min-w-0 flex-1 items-center text-body-lg font-medium text-foreground">
             <span className="truncate" dir="auto">
@@ -56,16 +59,9 @@ export function SubagentCard({
             </span>
           </span>
           <span
-            className={`${running ? "motion-safe:animate-[rkPulse_1.2s_ease-in-out_infinite]" : ""} shrink-0 rounded-full px-[11px] py-1 text-body-sm ${
-              failed
-                ? "bg-destructive/15 text-destructive"
-                : running
-                  ? "bg-warning/15 text-warning"
-                  : stopped
-                    ? "bg-muted-foreground/15 text-muted-foreground"
-                    : "bg-success/15 text-success"
-            }`}
+            className={`inline-flex shrink-0 items-center gap-1 text-body-sm font-medium ${activityTone(status)}`}
           >
+            <ActivityGlyph status={status} />
             {running ? (
               <Trans>Running</Trans>
             ) : stopped ? (
@@ -100,6 +96,7 @@ export function SubagentCard({
             <Button
               variant="outline"
               size="sm"
+              pendingLabel={stopping ? t`Stopping…` : undefined}
               disabled={stopping}
               onClick={() => {
                 setStopping(true);
@@ -121,7 +118,7 @@ export function SubagentCard({
         <CollapsibleContent>
           <div
             data-testid="subagent-body"
-            className="mt-2.5 text-body-lg leading-[1.5] text-foreground/75"
+            className="mt-3 border-t border-border pt-3 text-body text-foreground"
           >
             <ChatMarkdown streaming={running}>{body}</ChatMarkdown>
           </div>

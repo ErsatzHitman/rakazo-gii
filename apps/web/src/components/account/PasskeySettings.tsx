@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button, Input } from "@rakazo/ui-web";
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "@rakazo/ui-web/icons";
 import { useEffect, useState } from "react";
 import { authClient } from "../../lib/auth/auth";
 import {

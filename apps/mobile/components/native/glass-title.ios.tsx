@@ -76,6 +76,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   sizer: {
+    fontFamily: "System",
     opacity: 0,
     fontWeight: "600",
   },

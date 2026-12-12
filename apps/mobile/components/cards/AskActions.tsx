@@ -76,9 +76,9 @@ export function AskActions({
     ? displayActions.filter((action) => action.id !== "always")
     : displayActions;
 
-  async function submit(answer: string) {
+  async function submit(answer: string, actionId = answer) {
     if (disabled || submitting) return;
-    setPendingAction(answer);
+    setPendingAction(actionId);
     try {
       await onAnswer(answer);
     } catch (error) {
@@ -89,7 +89,7 @@ export function AskActions({
   }
 
   return (
-    <View style={{ marginTop: 14, gap: 8 }}>
+    <View style={{ marginTop: 16, gap: 8 }}>
       {editing ? (
         <TextInput
           accessibilityLabel={t`Instructions`}
@@ -112,7 +112,7 @@ export function AskActions({
         }}
       >
         {inlineActions.map((action) => {
-          const emphasized = action.id === "allow" || action.id === "always";
+          const emphasized = action.id === "allow";
           if (instructions !== undefined)
             return (
               <NativeActionButton
@@ -129,7 +129,7 @@ export function AskActions({
                 prominence={emphasized ? "primary" : "secondary"}
                 fill={false}
                 disabled={disabled || submitting}
-                busy={pendingAction === action.id || (action.id === "allow" && submitting)}
+                busy={pendingAction === action.id}
                 onPress={() =>
                   action.id === "edit"
                     ? setEditing((value) => !value)
@@ -137,6 +137,7 @@ export function AskActions({
                         editing && action.id === "allow"
                           ? JSON.stringify({ instructions: draft })
                           : action.id,
+                        action.id,
                       )
                 }
               />

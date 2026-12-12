@@ -19,6 +19,7 @@ vi.mock("electron", () => ({
   },
   app: { quit: vi.fn(), isPackaged: true },
   BrowserWindow: vi.fn(),
+  nativeTheme: { shouldUseDarkColors: false },
   screen: { getPrimaryDisplay: () => ({ workAreaSize: { width: 1200, height: 800 } }) },
   shell: { openExternal: vi.fn() },
 }));

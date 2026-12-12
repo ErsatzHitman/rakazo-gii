@@ -7,8 +7,8 @@ import { useKitLabels } from "@rakazo/ui-web/components/ui/kit-labels";
 import { cn } from "@rakazo/ui-web/lib/utils";
 import type { VariantProps } from "class-variance-authority";
 import { cva } from "class-variance-authority";
-import { XIcon } from "lucide-react";
 import type * as React from "react";
+import { XIcon } from "../../icons";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -32,10 +32,7 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
   return (
     <DialogPrimitive.Backdrop
       data-slot="dialog-overlay"
-      className={cn(
-        "fixed inset-0 isolate z-50 bg-overlay duration-100 supports-backdrop-filter:backdrop-blur-xs data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards",
-        className,
-      )}
+      className={cn("fixed inset-0 isolate z-50 bg-overlay", className)}
       {...props}
     />
   );
@@ -45,14 +42,14 @@ function DialogOverlay({ className, ...props }: DialogPrimitive.Backdrop.Props) 
 // their own panes. The width cap holds at every breakpoint, so a narrow or zoomed window
 // never pushes the panel (and its close button) off-screen.
 const largeDialog =
-  "flex max-h-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[calc(100%-2rem)]";
+  "flex max-h-[calc(100%-2rem)] flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-screen max-sm:max-w-full max-sm:rounded-none sm:max-w-[calc(100%-2rem)]";
 
 const dialogContentVariants = cva(
-  "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-dialog p-6 text-body text-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+  "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-dialog p-6 text-body text-foreground shadow-overlay outline-none sm:max-w-sm",
   {
     variants: {
       size: {
-        default: "",
+        default: "max-h-[calc(100%-2rem)] overflow-y-auto",
         md: `${largeDialog} w-[600px]`,
         lg: `${largeDialog} h-[680px] w-[760px]`,
         xl: `${largeDialog} h-[680px] w-[920px]`,
@@ -89,9 +86,7 @@ function DialogContent({
           <DialogPrimitive.Close
             data-slot="dialog-close"
             // Centered on the title's first line, with the icon on the content's right edge.
-            render={
-              <Button variant="ghost" className="absolute top-4.5 right-4.5" size="icon-sm" />
-            }
+            render={<Button variant="ghost" className="absolute top-5 end-4" size="icon-sm" />}
           >
             <XIcon />
             <span className="sr-only">{labels.close}</span>
@@ -140,7 +135,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-heading3 font-medium", className)}
+      className={cn("text-heading3 font-semibold", className)}
       {...props}
     />
   );

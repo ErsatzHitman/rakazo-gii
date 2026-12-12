@@ -16,7 +16,7 @@ import {
   PopoverTrigger,
   SectionHeading,
 } from "@rakazo/ui-web";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { useRef, useState } from "react";
 import type { ModelCredential } from "../../lib/models/model-auth";
@@ -140,8 +140,9 @@ export function ConnectionNameField({
           variant="secondary"
           size="lg"
           disabled={saving || disabled || !trimmed}
+          pendingLabel={saving ? <Trans>Saving…</Trans> : undefined}
         >
-          {saving ? <Trans>Saving…</Trans> : <Trans>Save</Trans>}
+          <Trans>Save</Trans>
         </Button>
       </div>
       {rename.error ? (

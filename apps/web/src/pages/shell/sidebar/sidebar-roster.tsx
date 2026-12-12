@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpaceBot } from "@rakazo/contracts";
 import { BotAvatar, Button, Tooltip, TooltipContent, TooltipTrigger } from "@rakazo/ui-web";
-import { CircleAlert, Globe, Lock, Settings, Users } from "lucide-react";
+import { CircleAlert, Globe, Lock, Settings, Users } from "@rakazo/ui-web/icons";
 import { IconTooltip } from "../../../components/IconTooltip";
 import {
   rosterHasUndismissedRunError,
@@ -135,7 +135,7 @@ function ChiefRow({
       aria-describedby={mini && bot?.unread ? miniUnreadId : undefined}
       onClick={onOpen}
       className={`flex items-center text-start ${
-        mini ? "size-12 justify-center rounded-xl" : "w-full gap-3 rounded-xl px-2.5 py-[10px]"
+        mini ? "size-12 justify-center rounded-full" : "w-full gap-3 rounded-xl px-3 py-3"
       } ${selected ? "bg-sidebar-accent" : "hover:bg-accent"}`}
     >
       <span className="relative shrink-0">
@@ -143,7 +143,7 @@ function ChiefRow({
           avatarSet={bot?.avatarSet}
           color={bot?.color ?? FALLBACK_BOT_COLOR}
           identity={bot?.id ?? space.id}
-          size={mini ? 40 : 38}
+          size={40}
           status={bot?.status}
         />
         {mini && bot?.unread ? (
@@ -192,7 +192,7 @@ function ChiefRow({
                   : working
                     ? "font-semibold text-status-working"
                     : bot?.unread
-                      ? "font-medium text-foreground/75"
+                      ? "font-medium text-foreground"
                       : "text-muted-foreground"
               }`}
             >

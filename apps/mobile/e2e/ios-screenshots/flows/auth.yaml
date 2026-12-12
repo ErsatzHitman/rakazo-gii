@@ -4,18 +4,18 @@ name: Auth
 - runFlow: ../subflows/launch-app.yaml
 - runFlow:
     when:
-      visible: "Sign in to Rakazo"
+      visible: "Sign in to GII Atlas"
     commands:
       - tapOn: "Sign up"
 - extendedWaitUntil:
-    visible: "Sign up for Rakazo"
+    visible: "Sign up for GII Atlas"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 01-welcome
 - tapOn: "Sign in"
 - extendedWaitUntil:
-    visible: "Sign in to Rakazo"
+    visible: "Sign in to GII Atlas"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 3000
@@ -46,7 +46,7 @@ name: Auth
       - takeScreenshot: 02-reset-password
       - tapOn: "Back"
       - extendedWaitUntil:
-          visible: "Sign in to Rakazo|Welcome back"
+          visible: "Sign in to GII Atlas|Welcome back"
           timeout: 10000
 - tapOn: "Email"
 - inputText: ${RAKAZO_SCREENSHOT_EMAIL}

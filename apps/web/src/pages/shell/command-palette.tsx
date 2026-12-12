@@ -11,7 +11,7 @@ import {
   CommandItem,
   CommandList,
 } from "@rakazo/ui-web";
-import { Check } from "lucide-react";
+import { Check } from "@rakazo/ui-web/icons";
 import type { ComponentType } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { formatRelativeTime } from "../../lib/locale/relative-time";

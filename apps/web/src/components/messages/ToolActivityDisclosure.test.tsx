@@ -20,33 +20,36 @@ const visibleText = (html: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
+import { LIVE_TOOL_STEP_WINDOW } from "@rakazo/chat-ui/tool-activity";
 import {
-  LIVE_TOOL_STEP_WINDOW,
   StandaloneToolActivity,
   ToolActivityDisclosure,
   ToolOnlyNarration,
   ToolSteps,
 } from "./ToolActivityDisclosure";
 
-function markup(props: {
-  live: boolean;
-  stepCount: number;
-  durationMs?: number;
-  steps?: Array<{ label: string; count: number }>;
-}) {
+function markup(props: { live: boolean; stepCount: number; durationMs?: number }) {
   return renderToStaticMarkup(
     <ToolActivityDisclosure
       live={props.live}
-      stepCount={props.stepCount}
       durationMs={props.durationMs}
-    >
-      <ToolSteps steps={props.steps ?? [{ label: "Shell", count: props.stepCount }]} />
-    </ToolActivityDisclosure>,
+      steps={[
+        {
+          label: "Shell",
+          count: props.stepCount,
+          outcomes: props.live ? undefined : { succeeded: props.stepCount },
+        },
+      ]}
+    />,
   );
 }
 
-function stepsOf(n: number) {
-  return Array.from({ length: n }, (_, i) => ({ label: `step-${i}`, count: 1 }));
+function stepsOf(n: number, done = true) {
+  return Array.from({ length: n }, (_, i) => ({
+    label: `step-${i}`,
+    count: 1,
+    outcomes: done ? { succeeded: 1 } : undefined,
+  }));
 }
 
 const OPEN_TRIGGER = /aria-expanded="true"/;
@@ -56,11 +59,7 @@ function mountCard() {
   const root = createRoot(container);
   const render = (live: boolean, stepCount = 2) =>
     flushSync(() =>
-      root.render(
-        <ToolActivityDisclosure live={live} stepCount={stepCount}>
-          <ToolSteps steps={stepsOf(stepCount)} />
-        </ToolActivityDisclosure>,
-      ),
+      root.render(<ToolActivityDisclosure live={live} steps={stepsOf(stepCount, !live)} />),
     );
   const details = () => container.querySelector("button[aria-expanded]");
   const summary = () => container.querySelector<HTMLButtonElement>("button[aria-expanded]");
@@ -77,7 +76,7 @@ describe("ToolActivityDisclosure", () => {
     expect(visibleText(markup({ live: false, stepCount: 1, durationMs: 850 }))).toContain(
       "Done 1 tool 850ms",
     );
-    expect(visibleText(markup({ live: true, stepCount: 1 }))).toContain("Working… 1 tool");
+    expect(visibleText(markup({ live: true, stepCount: 1 }))).toContain("Activity 1 tool");
   });
 
   it("omits the duration when it is not usable", () => {
@@ -86,10 +85,11 @@ describe("ToolActivityDisclosure", () => {
     expect(visibleText(html)).not.toMatch(/Done 3 tools \d/);
   });
 
-  it("shows the live label while working", () => {
+  it("shows each active status once in the open panel", () => {
     const html = markup({ live: true, stepCount: 2 });
-    expect(visibleText(html)).toContain("Working… 2 tools");
+    expect(visibleText(html)).toContain("Activity 2 tools");
     expect(html).toContain('data-live="true"');
+    expect(html.match(/motion-safe:animate-spin/g)).toHaveLength(1);
   });
 
   it("starts open while working", () => {
@@ -143,16 +143,15 @@ describe("ToolActivityDisclosure", () => {
 
 describe("ToolSteps", () => {
   it("lists only the last steps and counts the earlier ones when limited", () => {
-    const steps = stepsOf(LIVE_TOOL_STEP_WINDOW + 3);
+    const steps = stepsOf(LIVE_TOOL_STEP_WINDOW + 3, false);
     const html = renderToStaticMarkup(
       <ToolSteps steps={steps} currentIndex={steps.length - 1} limit={LIVE_TOOL_STEP_WINDOW} />,
     );
     expect(html).toContain("+3 earlier steps");
     for (const hidden of ["step-0<", "step-1<", "step-2<"]) expect(html).not.toContain(hidden);
     for (let i = 3; i < steps.length; i++) expect(html).toContain(`step-${i}<`);
-    // The pulsing marker stays on the latest step after the window shifts the indexes.
-    expect(html).toMatch(/◷<\/span><span[^>]*>step-8</);
-    expect(html.match(/◷/g)).toHaveLength(1);
+    expect(html).toMatch(/step-8<\/span><span data-status="running"/);
+    expect(html.match(/data-status="running"/g)).toHaveLength(1);
   });
 
   it("uses the singular for one hidden step", () => {
@@ -178,7 +177,7 @@ describe("ToolSteps", () => {
     for (let i = 0; i < 9; i++) expect(all).toContain(`step-${i}<`);
   });
 
-  it("shows what the bot wrote before a step above it", () => {
+  it("keeps the assistant note inside its own expandable step", () => {
     const html = renderToStaticMarkup(
       <ToolSteps
         steps={[
@@ -187,15 +186,15 @@ describe("ToolSteps", () => {
         ]}
       />,
     );
-    expect(visibleText(html)).toBe("✓ Read calendar The meeting is with Anna . ✓ Save event");
+    expect(visibleText(html)).toBe("Read calendar Save event The meeting is with Anna .");
     expect(html).toContain("<strong>Anna</strong>");
   });
 });
 
 describe("StandaloneToolActivity", () => {
-  it("renders as a plain line, not a chat bubble", () => {
+  it("keeps a standalone card outside the chat bubble", () => {
     const html = renderToStaticMarkup(
-      <StandaloneToolActivity live={false} steps={stepsOf(2)} stepCount={2} durationMs={4000} />,
+      <StandaloneToolActivity live={false} steps={stepsOf(2)} durationMs={4000} />,
     );
     expect(html).toContain('data-testid="tool-activity-line"');
     expect(visibleText(html)).toContain("Done 2 tools 4s");
@@ -205,13 +204,11 @@ describe("StandaloneToolActivity", () => {
 
   it("is open with a windowed list while live, and lists every step once done", () => {
     const steps = stepsOf(9);
-    const live = renderToStaticMarkup(<StandaloneToolActivity live steps={steps} stepCount={9} />);
+    const live = renderToStaticMarkup(<StandaloneToolActivity live steps={steps} />);
     expect(live).toMatch(OPEN_TRIGGER);
     expect(live).toContain("+3 earlier steps");
 
-    const done = renderToStaticMarkup(
-      <StandaloneToolActivity live={false} steps={steps} stepCount={9} />,
-    );
+    const done = renderToStaticMarkup(<StandaloneToolActivity live={false} steps={steps} />);
     expect(done).not.toMatch(OPEN_TRIGGER);
     expect(done).not.toContain("earlier");
     for (let i = 0; i < 9; i++) expect(done).toContain(`step-${i}<`);
@@ -219,12 +216,12 @@ describe("StandaloneToolActivity", () => {
 });
 
 describe("ToolOnlyNarration", () => {
-  it("renders a live tools-only message as an open slim line, not a bubble", () => {
+  it("renders a live tools-only message as an open card", () => {
     const html = renderToStaticMarkup(
       <ToolOnlyNarration live blocks={[{ kind: "steps", steps: stepsOf(2) }]} />,
     );
     expect(html).toContain('data-testid="tool-activity-line"');
-    expect(visibleText(html)).toContain("Working… 2 tools");
+    expect(visibleText(html)).toContain("Activity 2 tools");
     expect(html).toMatch(OPEN_TRIGGER);
     expect(html).not.toContain("bg-muted");
   });

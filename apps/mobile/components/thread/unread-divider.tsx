@@ -34,7 +34,5 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     ...typeScale.footnote,
     fontWeight: fontWeight.semibold,
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
   },
 });

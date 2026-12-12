@@ -1,5 +1,5 @@
 import type { ModelMark } from "@rakazo/core";
-import { CpuIcon } from "lucide-react";
+import { CpuIcon } from "@rakazo/ui-web/icons";
 
 /** A model maker's mark in its brand color (or the text color), or a generic chip when it has none. */
 export function ModelMarkIcon({ mark, className }: { mark?: ModelMark; className?: string }) {

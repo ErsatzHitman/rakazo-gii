@@ -3,8 +3,8 @@ import type { ScratchpadItem } from "@rakazo/contracts";
 import { shownOpenWork } from "@rakazo/core";
 import { writeSaved } from "@rakazo/core/query";
 import { Button, Checkbox, Input, SectionHeading } from "@rakazo/ui-web";
+import { Plus, Undo2, X } from "@rakazo/ui-web/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Undo2, X } from "lucide-react";
 import { useState } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 
@@ -107,13 +107,13 @@ export function ScratchpadSection({ botId }: { botId: string }) {
             />
             <div className="min-w-0 flex-1 break-words">
               <div
-                className={`text-start text-body-lg ${item.status === "done" ? "text-muted-foreground/80 line-through" : item.status === "parked" ? "text-muted-foreground" : "text-foreground"}`}
+                className={`text-start text-body-lg ${item.status === "done" ? "text-muted-foreground line-through" : item.status === "parked" ? "text-muted-foreground" : "text-foreground"}`}
                 dir="auto"
               >
                 {item.title}
               </div>
               {item.notes ? (
-                <div className="mt-0.5 text-body-sm text-muted-foreground/80" dir="auto">
+                <div className="mt-0.5 text-body-sm text-muted-foreground" dir="auto">
                   {item.notes}
                 </div>
               ) : null}
@@ -137,7 +137,7 @@ export function ScratchpadSection({ botId }: { botId: string }) {
               aria-label={t`Remove`}
               disabled={busy}
               onClick={() => run({ remove: true, item })}
-              className="-mt-0.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
+              className="-mt-0.5 shrink-0 text-muted-foreground opacity-0 pointer-coarse:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(pointer:coarse)]:opacity-100"
             >
               <X />
             </Button>

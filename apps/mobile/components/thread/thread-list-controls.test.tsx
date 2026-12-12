@@ -11,6 +11,7 @@ vi.mock("../../lib/appearance/appearance", () => ({
   mobileTokens: () => ({ mutedForeground: "#777" }),
 }));
 vi.mock("../bots/activity-mark", () => ({ ActivityMark: () => null }));
+vi.mock("./tool-activity", () => ({ ToolSymbol: () => null, ActivitySymbol: () => null }));
 vi.mock("./scroll-to-bottom-button", () => ({ ScrollToBottomButton: () => null }));
 vi.mock("react-native-reanimated", () => ({
   default: { View: "div" },

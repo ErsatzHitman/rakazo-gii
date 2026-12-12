@@ -4,8 +4,8 @@ import { MORNING_BRIEFING_UNAVAILABLE } from "@rakazo/contracts";
 import { localizedClock, localTimezone, ROUTINE_SCHEDULE_TIMES } from "@rakazo/core";
 import { cronLabels } from "@rakazo/i18n/cron";
 import { OptionSelect, Switch } from "@rakazo/ui-web";
+import { Sunrise } from "@rakazo/ui-web/icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { Sunrise } from "lucide-react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { errorCode, errorText } from "../../lib/query/user-error";
 import { routineTriggerSummary } from "./RoutineList";
@@ -78,7 +78,7 @@ export function MorningBriefingRow({
           />
         ) : null}
         {briefing.enabled && !briefing.time && routine ? (
-          <span className="shrink-0 text-body-sm text-muted-foreground/80">
+          <span className="shrink-0 text-body-sm text-muted-foreground">
             {routineTriggerSummary(routine, cronLabels(i18n.locale), i18n.locale)}
           </span>
         ) : null}

@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useNow } from "@rakazo/chat-ui/hooks";
 import type { TaughtSkill } from "@rakazo/contracts";
 import { Button, Input } from "@rakazo/ui-web";
-import { CornerDownLeft } from "lucide-react";
+import { CornerDownLeft } from "@rakazo/ui-web/icons";
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { rpc } from "../../lib/query/rpc";

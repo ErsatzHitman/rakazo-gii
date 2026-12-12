@@ -22,12 +22,12 @@ import {
   DropdownMenuTrigger,
   Textarea,
 } from "@rakazo/ui-web";
-import { Check, MoreHorizontal, ShieldCheck } from "lucide-react";
-import { useState } from "react";
+import { Check, MoreHorizontal, ShieldCheck } from "@rakazo/ui-web/icons";
+import { useId, useState } from "react";
 import type { RpcClient } from "../../lib/query/rpc";
 import { rpc as selectedSpaceRpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
-import { BuiCard } from "../ai/primitives";
+import { BuiCard, SuccessPop } from "../ai/primitives";
 import { OptionRow } from "./OptionRow";
 import { RoutineApprovalDetail } from "./RoutineApprovalDetail";
 import { SecretAskCard } from "./SecretAskCard";
@@ -130,6 +130,42 @@ function approvalActionLabel(
   return fallback;
 }
 
+function AskDetail({ text, prose, approval }: { text: string; prose: boolean; approval: boolean }) {
+  const { t } = useLingui();
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  // Commands, receipts and scope disclosures must stay visible in full.
+  const excerpt = approval && prose && (text.length > 160 || text.split("\n", 3).length === 3);
+  return (
+    <>
+      <pre
+        id={id}
+        data-testid="ask-detail"
+        className={cn(
+          "mt-3 whitespace-pre-wrap wrap-anywhere text-foreground",
+          prose
+            ? "font-sans text-body"
+            : "max-h-72 overflow-auto rounded-lg bg-background p-3 font-mono text-body-sm",
+          excerpt && !expanded && "line-clamp-2",
+        )}
+      >
+        {text}
+      </pre>
+      {excerpt ? (
+        <Button
+          variant="link"
+          size="sm"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? t`Show less` : t`Show full text`}
+        </Button>
+      ) : null}
+    </>
+  );
+}
+
 export type AskCardProps = {
   block: AskBlock;
   canAnswer: boolean;
@@ -211,6 +247,10 @@ function PromptAskCard({
   const inlineActions = always
     ? displayActions?.filter((action) => action !== always)
     : displayActions;
+  const approval = Boolean(approvalActions || instructionUpdate || routineUpdate);
+  const waiting = approval && !answered && canAnswer;
+  const outcome = approvalActions?.find((action) => action.id === displayedAnswer)?.outcome;
+  const denied = displayedAnswer === "deny" || outcome === "cancelled";
   const undo = instructionUpdate?.undoVersionId
     ? {
         label: t`Instructions updated`,
@@ -261,8 +301,18 @@ function PromptAskCard({
       </BuiCard>
     );
 
+  const decision = !answered
+    ? ""
+    : block.expired
+      ? t`Expired`
+      : instructionUpdate
+        ? denied
+          ? t`Dismissed`
+          : t`Allowed once`
+        : formatAnsweredState(displayedAnswer, Boolean(approvalActions), outcome, askActions);
   return (
     <BuiCard
+      aria-busy={submitting || undefined}
       data-testid={
         routineUpdate
           ? "routine-approval-card"
@@ -273,17 +323,19 @@ function PromptAskCard({
               : undefined
       }
       className={cn(
-        "w-full min-w-0 px-5 py-4",
+        "w-full min-w-0 p-4",
+        waiting && "border-2 border-approval-edge bg-approval-bg",
         routineUpdate ? "max-w-md" : "max-w-xl",
         answeredQuestion && "opacity-50 [&_button:disabled]:opacity-100",
       )}
     >
-      <div
-        className={cn(
-          "text-body-lg leading-[1.5] text-foreground",
-          routineUpdate && "font-semibold",
-        )}
-      >
+      {waiting ? (
+        <div className="mb-2 flex items-center gap-2 text-body-sm font-medium text-link">
+          <ShieldCheck aria-hidden className="size-4" />
+          <Trans>Approval needed</Trans>
+        </div>
+      ) : null}
+      <div className={cn("text-body text-foreground", routineUpdate && "font-semibold")}>
         {block.instructionUpdate ? (
           <Trans>Update instructions?</Trans>
         ) : (
@@ -295,16 +347,7 @@ function PromptAskCard({
       ) : block.receipt ? (
         <AskReceiptView receipt={block.receipt} />
       ) : block.detail ? (
-        <pre
-          data-testid="ask-detail"
-          className={
-            block.detailFormat === "text"
-              ? "mt-3 max-h-72 overflow-auto whitespace-pre-wrap break-words font-sans text-body-lg leading-[1.5] text-foreground"
-              : "mt-2.5 max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-background px-3 py-2 font-mono text-body-sm leading-[1.6] text-foreground"
-          }
-        >
-          {block.detail}
-        </pre>
+        <AskDetail text={block.detail} prose={block.detailFormat === "text"} approval={approval} />
       ) : null}
       {block.instructionUpdate && editing && canAnswer && !answered ? (
         <form
@@ -320,10 +363,19 @@ function PromptAskCard({
             value={answer}
             onChange={(event) => setAnswer(event.target.value)}
           />
-          <Button type="submit" disabled={submitting}>
+          <Button
+            type="submit"
+            disabled={submitting}
+            pendingLabel={submitting ? t`Sending…` : undefined}
+          >
             <Trans>Apply</Trans>
           </Button>
-          <Button type="button" variant="outline" onClick={() => setEditing(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={submitting}
+            onClick={() => setEditing(false)}
+          >
             <Trans>Cancel</Trans>
           </Button>
         </form>
@@ -356,24 +408,17 @@ function PromptAskCard({
           </blockquote>
         )
       ) : answered ? (
-        <div className="mt-3.5 flex items-center gap-1.5 text-body font-medium text-muted-foreground">
-          {displayedAnswer === "deny" ||
-          approvalActions?.find((action) => action.id === displayedAnswer)?.outcome ===
-            "cancelled" ? null : (
-            <Check aria-hidden className="size-4" />
+        <div className="mt-3 flex items-center gap-2 text-body-sm font-medium text-muted-foreground">
+          {denied || block.expired ? (
+            <span role="status">{decision}</span>
+          ) : approval && acceptedAnswer ? (
+            <SuccessPop label={decision} />
+          ) : (
+            <span className={cn("inline-flex items-center gap-2", approval && "text-success")}>
+              <Check aria-hidden className="size-4" />
+              {decision}
+            </span>
           )}
-          {block.expired
-            ? t`Expired`
-            : block.instructionUpdate
-              ? displayedAnswer === "deny"
-                ? t`Dismissed`
-                : t`Allowed once`
-              : formatAnsweredState(
-                  displayedAnswer,
-                  Boolean(approvalActions),
-                  approvalActions?.find((action) => action.id === displayedAnswer)?.outcome,
-                  askActions,
-                )}
         </div>
       ) : !canAnswer ? (
         <div className="mt-3.5 text-body font-medium text-muted-foreground">
@@ -387,11 +432,8 @@ function PromptAskCard({
               variant={action.id === "allow" ? "default" : "outline"}
               // Wraps long site names like the other cards' buttons.
               size={routineUpdate ? "sm" : undefined}
-              className={
-                routineUpdate
-                  ? undefined
-                  : "h-auto min-h-8 min-w-0 whitespace-normal py-1 text-start"
-              }
+              data-gii-shape={block.site && action.id === "always" ? "card" : undefined}
+              pendingLabel={pendingAction === action.id ? t`Sending…` : undefined}
               disabled={submitting}
               onClick={() =>
                 action.id === "edit" && block.instructionUpdate
@@ -399,20 +441,14 @@ function PromptAskCard({
                   : void submitAnswer(action.id)
               }
             >
-              {pendingAction === action.id ? (
-                <Trans>Sending…</Trans>
-              ) : action.id === "edit" ? (
-                action.label
-              ) : block.instructionUpdate ? (
-                action.id === "allow" ? (
-                  t`Apply`
-                ) : (
-                  t`Dismiss`
-                )
-              ) : (
-                (routineUpdate && routineApprovalActionLabel(action.id)) ||
-                approvalActionLabel(action.id, action.label, action.outcome, block.site)
-              )}
+              {action.id === "edit"
+                ? action.label
+                : block.instructionUpdate
+                  ? action.id === "allow"
+                    ? t`Apply`
+                    : t`Dismiss`
+                  : (routineUpdate && routineApprovalActionLabel(action.id)) ||
+                    approvalActionLabel(action.id, action.label, action.outcome, block.site)}
             </Button>
           ))}
           {always ? (
@@ -441,7 +477,11 @@ function PromptAskCard({
         </div>
       ) : null}
 
-      {error ? <p className="mt-3 text-body-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="mt-3 rounded-lg bg-danger-bg p-3 text-body-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
     </BuiCard>
   );
 }

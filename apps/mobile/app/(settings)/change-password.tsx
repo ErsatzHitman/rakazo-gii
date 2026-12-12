@@ -145,6 +145,7 @@ export default function ChangePassword() {
         <View style={styles.footer}>
           <NativeActionButton
             busy={pending}
+            busyLabel={t`Saving…`}
             disabled={!ready}
             label={t`Change password`}
             onPress={() => void save()}

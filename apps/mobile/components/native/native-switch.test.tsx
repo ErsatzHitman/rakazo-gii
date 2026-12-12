@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { tokensForAppearance } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,7 +58,7 @@ beforeEach(async () => {
 });
 
 describe("iOS switch tint", () => {
-  it.each(["light", "dark"] as const)("leaves the system tint unset in %s", (scheme) => {
+  it.each(["light", "dark"] as const)("uses the action tint in %s", (scheme) => {
     system.scheme = scheme;
     renderToStaticMarkup(<IosSwitch {...props} />);
     expect(swiftHost.mock.lastCall?.[0].colorScheme).toBe(scheme);
@@ -65,7 +66,7 @@ describe("iOS switch tint", () => {
       swiftToggle.mock.lastCall?.[0].modifiers.filter(
         (modifier: { name: string }) => modifier.name === "tint",
       ),
-    ).toEqual([]);
+    ).toEqual([{ name: "tint", value: tokensForAppearance(scheme).primary }]);
   });
 
   it.each([
@@ -80,7 +81,7 @@ describe("iOS switch tint", () => {
       swiftToggle.mock.lastCall?.[0].modifiers.filter(
         (modifier: { name: string }) => modifier.name === "tint",
       ),
-    ).toEqual([]);
+    ).toEqual([{ name: "tint", value: tokensForAppearance(preference).primary }]);
   });
 
   it.each(["light", "dark"] as const)("respects an explicit tint in %s", (scheme) => {
@@ -94,16 +95,15 @@ describe("iOS switch tint", () => {
 });
 
 describe("Android switch colors", () => {
-  it.each([
-    ["light", "#34C759"],
-    ["dark", "#30D158"],
-  ] as const)(
-    "defaults to green on and platform off/thumb in app %s",
-    async (preference, green) => {
+  it.each(["light", "dark"] as const)(
+    "defaults to the action tint in app %s",
+    async (preference) => {
       system.scheme = preference === "light" ? "dark" : "light";
       await setAppearancePreference(preference);
       renderToStaticMarkup(<AndroidSwitch {...props} />);
-      expect(androidSwitch.mock.lastCall?.[0].trackColor).toEqual({ true: green });
+      expect(androidSwitch.mock.lastCall?.[0].trackColor).toEqual({
+        true: tokensForAppearance(preference).primary,
+      });
       expect(androidSwitch.mock.lastCall?.[0].thumbColor).toBeUndefined();
     },
   );

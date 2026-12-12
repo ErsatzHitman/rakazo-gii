@@ -4,8 +4,8 @@ import {
   CollapsibleTrigger,
 } from "@rakazo/ui-web/components/ui/collapsible";
 import { cn } from "@rakazo/ui-web/lib/utils";
-import { ChevronDown } from "lucide-react";
 import type * as React from "react";
+import { ChevronDown } from "../../icons";
 
 /** A shared animated fold-out that preserves its children's state while closed. */
 function Disclosure({
