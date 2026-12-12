@@ -3,6 +3,7 @@ import {
   appendNewerThreadPage,
   forwardProbeAfterPage,
   leaveThreadWindow,
+  mergeThreadHistory,
   openThreadWindow,
   prependThreadHistoryPage,
   threadWindowMessages,
@@ -27,6 +28,22 @@ const latest = () => ({
   ...page(200, 299),
   cursor: 7,
   messages: [...range(200, 299), { id: "progress:run" }],
+});
+
+describe("refreshing expanded history", () => {
+  it("keeps backward paging available when a refresh skips messages", () => {
+    const previous = { ...page(0, 3), messages: [...range(0, 3), { id: "progress:run", seq: 9 }] };
+    const refreshed = mergeThreadHistory(previous, page(5, 7), true);
+    expect(refreshed).toEqual(page(5, 7));
+    expect(prependThreadHistoryPage(refreshed, page(0, 4))).toEqual(page(0, 7));
+  });
+
+  it("keeps loaded messages when the new page begins with a filtered row", () => {
+    const recent = { ...page(4, 6), messages: range(5, 6) };
+    const refreshed = mergeThreadHistory(page(0, 3), recent, true);
+    expect(refreshed.messages).toEqual([...range(0, 3), ...range(5, 6)]);
+    expect(refreshed.olderCursor).toBeNull();
+  });
 });
 
 describe("thread windows", () => {
