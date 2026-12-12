@@ -33,3 +33,23 @@ export const radius = {
   /** A panel floating over the page, such as the sign-in card. */
   sheet: 28,
 } as const;
+
+/** Native surfaces use larger corners and minimum heights so text can grow. */
+export const mobileLayout = {
+  inset: 16,
+  rowHeight: 56,
+  fieldHeight: 52,
+  compactCircle: 36,
+  stateMark: 72,
+  tile: 40,
+  radius: {
+    tile: 10,
+    option: 12,
+    field: 16,
+    card: 22,
+    bubble: 22,
+    composer: 26,
+    dialog: 28,
+    sheet: 32,
+  },
+} as const;

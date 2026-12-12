@@ -1,7 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { StyleSheet, Text, View } from "react-native";
-import { NativeActionButton } from "../../components/native/native-action-button";
-import { useMobileTokens } from "../native/native";
+import { EmptyState } from "../../components/ui/screen-state";
 import { pageLoadProblem } from "./pages";
 
 /**
@@ -22,7 +20,6 @@ export function PageLoadFailure({
   retrying?: boolean;
 }) {
   const { t } = useLingui();
-  const tokens = useMobileTokens();
   const problem = pageLoadProblem(error);
   const message =
     problem === "gone" && gone
@@ -31,23 +28,18 @@ export function PageLoadFailure({
         ? t`Could not reach the server`
         : fallback;
   return (
-    <View style={styles.failure}>
-      <Text accessibilityRole="alert" style={[styles.message, { color: tokens.mutedForeground }]}>
-        {message}
-      </Text>
-      {message === gone ? null : (
-        <NativeActionButton
-          label={t`Try again`}
-          prominence="secondary"
-          busy={retrying}
-          onPress={onRetry}
-        />
-      )}
-    </View>
+    <EmptyState
+      alert
+      inline
+      title={message}
+      symbol={
+        problem === "offline"
+          ? { ios: "wifi.slash", android: "cloud-offline-outline" }
+          : { ios: "doc", android: "document-outline" }
+      }
+      action={
+        message === gone ? undefined : { label: t`Try again`, busy: retrying, onPress: onRetry }
+      }
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  failure: { alignItems: "center", gap: 12 },
-  message: { fontSize: 15, textAlign: "center" },
-});

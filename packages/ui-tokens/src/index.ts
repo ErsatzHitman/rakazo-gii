@@ -55,7 +55,7 @@ export type ColorTokens = {
   success: string;
   warning: string;
   statusWorking: string;
-  /** Unread dot. The one blue in the inbox, in both themes. */
+  /** Unread dots and dividers. */
   unread: string;
   /** Working dot on a busy bot's avatar. The one green, in both themes. */
   workingDot: string;
@@ -188,31 +188,45 @@ export const lightTokens = {
  * `tokensForAppearance` (in the app, `mobileTokens()` or `useMobileTokens()`).
  */
 export const mobileDarkOverrides = {
-  mutedForeground: "#ACACB1",
-  faintForeground: "#8E8E93",
-  background: "#0B0B0C",
-  dialog: "#141416",
-  card: "#19191B",
-  muted: "#19191B",
-  popover: "#1F1F22",
-  glassFill: "#222225",
-  glassStroke: "#FFFFFF14",
-  chatUser: "#27272A",
-  sidebar: "#121214",
-  sidebarAccent: "#222225",
+  background: "#0A0A0A",
+  sidebar: "#111111",
+  dialog: "#151515",
+  card: "#1C1C1C",
+  muted: "#222222",
+  popover: "#262626",
+  glassFill: "#323232",
+  glassStroke: "#FFFFFF19",
+  chatUser: "#2C2C2C",
+  sidebarAccent: "#292929",
+  mutedForeground: "#B8B8B8",
+  faintForeground: "#9C9C9C",
+  secondary: "#FFFFFF17",
+  accent: "#FFFFFF20",
+  ring: "#B8B8B8",
+  success: "#46AF71",
+  destructiveFill: "#C32B32",
+  link: "#DEDEDE",
+  statusWorking: "#DEDEDE",
+  unread: "#DEDEDE",
   overlay: "rgba(0, 0, 0, 0.48)",
 } as const satisfies Partial<ColorTokens>;
 
 export const mobileLightOverrides = {
-  mutedForeground: "#55555B",
-  faintForeground: "#68686D",
   background: "#FFFFFF",
-  card: "#F1F1F2",
-  muted: "#F1F1F2",
-  chatUser: "#EDEDEE",
+  card: "#F1F1F1",
+  muted: "#E9E9E9",
+  chatUser: "#E7E7E7",
   chatUserForeground: "#000000",
-  sidebar: "#F7F7F8",
-  sidebarAccent: "#EBEBED",
+  sidebarAccent: "#E6E6E6",
+  mutedForeground: "#505050",
+  faintForeground: "#656565",
+  secondary: "#0000000F",
+  accent: "#0000001A",
+  destructive: "#BF272D",
+  destructiveFill: "#C32B32",
+  link: "#333333",
+  statusWorking: "#333333",
+  unread: "#333333",
 } as const satisfies Partial<ColorTokens>;
 
 export const mobileDarkTokens: ColorTokens = { ...darkTokens, ...mobileDarkOverrides };

@@ -53,14 +53,14 @@ export function CatalogGroup({
 }
 
 /**
- * One row of a `CatalogGroup`: its tile, a title, an optional detail (one line, or `detailLines`),
+ * One row of a `CatalogGroup`: its tile, a title, an optional detail (two lines, or `detailLines`),
  * and what it ends with. With `onPress` the whole row is the button and highlights under the finger.
  */
 export function CatalogRow({
   leading,
   title,
   detail,
-  detailLines = 1,
+  detailLines = 2,
   trailing,
   onPress,
   testID,
@@ -81,17 +81,17 @@ export function CatalogRow({
   const content = (
     <>
       {leading}
-      <View style={styles.grow}>
-        <Text numberOfLines={1} style={styles.title}>
-          {title}
-        </Text>
-        {detail ? (
-          <Text numberOfLines={detailLines} style={styles.secondary}>
-            {detail}
-          </Text>
-        ) : null}
+      <View style={styles.columns}>
+        <View style={styles.columnTitle}>
+          <Text style={styles.title}>{title}</Text>
+          {detail ? (
+            <Text numberOfLines={detailLines} style={styles.secondary}>
+              {detail}
+            </Text>
+          ) : null}
+        </View>
+        {trailing}
       </View>
-      {trailing}
     </>
   );
   if (!onPress) {

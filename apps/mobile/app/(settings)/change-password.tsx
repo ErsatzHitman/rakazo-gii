@@ -4,20 +4,14 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import type { ComponentRef } from "react";
 import { useContext, useEffect, useRef, useState } from "react";
-import {
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import type { TextInput } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
+import { FormField } from "../../components/settings/form-field";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
-import { fieldFocusRing, shape } from "../../lib/appearance/shape";
+import { shape } from "../../lib/appearance/shape";
 import { changePassword } from "../../lib/auth/api-auth";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { endCallBeforeSessionEnd } from "../../lib/calls/call-session";
@@ -45,8 +39,6 @@ export default function ChangePassword() {
     };
   }, []);
   const [error, setError] = useState<string | null>(null);
-  // The field being typed in draws the ink ring.
-  const [focused, setFocused] = useState<string | null>(null);
   const inputs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
   const ready = !!currentPassword && !!newPassword && !!confirmation;
 
@@ -92,10 +84,9 @@ export default function ChangePassword() {
       <KeyboardAvoidingView
         enabled={!call}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        style={styles.screen}
+        style={[styles.screen, sideInsets]}
       >
         <ScrollView
-          style={sideInsets}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.content}
@@ -122,38 +113,27 @@ export default function ChangePassword() {
           ].map((field, index, fields) => {
             const last = index === fields.length - 1;
             return (
-              <View key={field.label} style={styles.field}>
-                <Text
-                  accessibilityElementsHidden
-                  importantForAccessibility="no"
-                  onPress={() => inputs.current[index]?.focus()}
-                  style={styles.label}
-                >
-                  {field.label}
-                </Text>
-                <TextInput
-                  ref={(node) => {
-                    inputs.current[index] = node;
-                  }}
-                  accessibilityLabel={field.label}
-                  autoCapitalize="none"
-                  autoComplete={field.current ? "current-password" : "new-password"}
-                  textContentType={field.current ? "password" : "newPassword"}
-                  passwordRules={field.current ? undefined : PASSWORD_RULES}
-                  maxLength={MAX_PASSWORD_LENGTH}
-                  autoCorrect={false}
-                  editable={!pending}
-                  onChangeText={field.onChange}
-                  onFocus={() => setFocused(field.label)}
-                  onBlur={() => setFocused((current) => (current === field.label ? null : current))}
-                  onSubmitEditing={() => (last ? void save() : inputs.current[index + 1]?.focus())}
-                  returnKeyType={last ? "done" : "next"}
-                  secureTextEntry
-                  style={[styles.input, focused === field.label && styles.inputFocused]}
-                  submitBehavior={last ? "blurAndSubmit" : "submit"}
-                  value={field.value}
-                />
-              </View>
+              <FormField
+                key={field.label}
+                label={field.label}
+                onLabelPress={() => inputs.current[index]?.focus()}
+                ref={(node) => {
+                  inputs.current[index] = node;
+                }}
+                autoCapitalize="none"
+                autoComplete={field.current ? "current-password" : "new-password"}
+                textContentType={field.current ? "password" : "newPassword"}
+                passwordRules={field.current ? undefined : PASSWORD_RULES}
+                maxLength={MAX_PASSWORD_LENGTH}
+                autoCorrect={false}
+                editable={!pending}
+                onChangeText={field.onChange}
+                onSubmitEditing={() => (last ? void save() : inputs.current[index + 1]?.focus())}
+                returnKeyType={last ? "done" : "next"}
+                secureTextEntry
+                submitBehavior={last ? "blurAndSubmit" : "submit"}
+                value={field.value}
+              />
             );
           })}
           {error ? (
@@ -179,23 +159,8 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 16, gap: 16 },
-    field: { gap: 6 },
-    label: { ...typeScale.caption, color: tokens.mutedForeground, paddingHorizontal: 4 },
-    input: {
-      ...shape.field,
-      // The ring's width is always held, so focusing never shifts the text.
-      borderWidth: fieldFocusRing,
-      borderColor: "transparent",
-      backgroundColor: native.groupedCell,
-      color: native.label,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      // No line height: Android draws a single-line field's text off centre with one.
-      fontSize: typeScale.body.fontSize,
-    },
-    inputFocused: { borderColor: tokens.foreground },
+    content: { padding: shape.row.paddingHorizontal, gap: 20 },
     error: { ...typeScale.secondary, color: tokens.destructive, paddingHorizontal: 4 },
-    footer: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 },
+    footer: { paddingHorizontal: shape.row.paddingHorizontal, paddingTop: 12, paddingBottom: 16 },
   });
 }

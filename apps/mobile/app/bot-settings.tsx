@@ -22,7 +22,7 @@ import type { Voice } from "expo-speech";
 import type { Dispatch, SetStateAction } from "react";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ScrollViewInstance } from "react-native";
-import { Alert, Modal, Pressable, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Alert, Modal, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { BotAvatar } from "../components/bots/bot-avatar";
 import { BotContextCards } from "../components/bots/bot-context-cards";
 import { BotHalo } from "../components/bots/bot-halo";
@@ -45,12 +45,10 @@ import { GrowingTextInput } from "../components/ui/growing-text-input";
 import type { MenuPickerChoice } from "../components/ui/menu-picker";
 import { MenuPicker, MenuPickerMenu } from "../components/ui/menu-picker";
 import { PressableScale } from "../components/ui/pressable-scale";
-import { Chevron } from "../components/ui/row-accessories";
 import { Reveal } from "../components/ui/screen-state";
 import type { MobileModel, MobileModelCredential } from "../lib/api/mobile-types";
 import { errorText } from "../lib/api/user-error";
 import { floatingShadow } from "../lib/appearance/elevation";
-import { dimOnPress } from "../lib/appearance/press";
 import { shape } from "../lib/appearance/shape";
 import { botReadsIn, useBotSetting, useNotifyOnFinish } from "../lib/bots/bot-setting";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
@@ -409,11 +407,10 @@ function BotSettings() {
       onPress={voiceError ? () => void retryDeviceVoices() : undefined}
       title={t`Device voice`}
       value={voiceError ? undefined : currentVoiceLabel}
+      fixedTrailing={hasVoiceMenu}
       trailing={
         voiceError ? (
-          <Text numberOfLines={1} style={[styles.voiceError, { color: tokens.destructive }]}>
-            {voiceError}
-          </Text>
+          <Text style={[styles.voiceError, { color: tokens.destructive }]}>{voiceError}</Text>
         ) : hasVoiceMenu ? (
           <NativeSymbol
             android="chevron-expand"
@@ -507,27 +504,21 @@ function BotSettings() {
         </View>
         {botId ? <BotContextCards key={`${botId}-work`} botId={botId} section="work" /> : null}
         {botId ? <BotUpcomingCard key={`${botId}-upcoming`} botId={botId} /> : null}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t`Advanced`}
-          accessibilityState={{ expanded: advancedOpen }}
-          onPress={() => {
-            setAdvancedToggled(true);
-            setAdvancedOpen((open) => !open);
-          }}
-          style={dimOnPress({
-            marginTop: 24,
-            minHeight: 44,
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
-          })}
-        >
-          <Text style={{ color: native.secondaryLabel, ...typeScale.label, paddingStart: 16 }}>
-            {t`Advanced`}
-          </Text>
-          <Chevron expanded={advancedOpen} />
-        </Pressable>
+        <View style={{ marginTop: 24 }}>
+          <SettingsGroup>
+            <SettingsRow
+              title={t`Advanced`}
+              accessibilityLabel={t`Advanced`}
+              chevron={advancedOpen ? "down" : "right"}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: advancedOpen }}
+              onPress={() => {
+                setAdvancedToggled(true);
+                setAdvancedOpen((open) => !open);
+              }}
+            />
+          </SettingsGroup>
+        </View>
         {advancedOpen ? (
           <Reveal
             when={advancedToggled}
@@ -693,6 +684,7 @@ function BotSettings() {
               <SettingsRow
                 accessibilityRole="button"
                 title={t`Export`}
+                fixedTrailing
                 trailing={
                   <NativeSymbol
                     ios="square.and.arrow.down"
@@ -798,7 +790,7 @@ const BADGE_SIZE = 30;
 
 const styles = StyleSheet.create({
   voiceError: { flexShrink: 1, ...typeScale.body },
-  content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40 },
+  content: { paddingHorizontal: shape.row.paddingHorizontal, paddingTop: 12, paddingBottom: 40 },
   hero: { alignItems: "center" },
   avatarSpace: { width: AVATAR_SIZE, height: AVATAR_SIZE },
   editBadge: {

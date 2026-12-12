@@ -30,7 +30,7 @@ vi.mock("react-native", () => ({
   StyleSheet: { create: <T,>(styles: T) => styles },
   Text: ({ accessibilityRole, children }: { accessibilityRole?: string; children?: ReactNode }) =>
     accessibilityRole === "header" ? <h1>{children}</h1> : <span>{children}</span>,
-  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  ScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 
 let shouldThrow = true;

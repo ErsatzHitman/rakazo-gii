@@ -2,7 +2,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { shape } from "../../lib/appearance/shape";
 import { native, useThemedStyles } from "../../lib/native/native";
-import { SettingsRow } from "../settings/settings-group";
+import { SettingsRow, useStackedSettings } from "../settings/settings-group";
 import { createModelsStyles } from "./model-connection-styles";
 
 /** A row that shows or hides the section below it. */
@@ -30,8 +30,7 @@ export function DisclosureRow({
 }
 
 /**
- * A whole-number limit, such as maximum output tokens, as a row of a `SettingsGroup`: its name on
- * the left and the number on the right, with the value that applies while empty as placeholder.
+ * A whole-number limit. Its placeholder shows the value that applies while empty.
  */
 export function LimitField({
   label,
@@ -50,9 +49,10 @@ export function LimitField({
   placeholder?: string;
 }) {
   const styles = useThemedStyles(createLimitStyles);
+  const stacked = useStackedSettings();
   return (
-    <View style={styles.row}>
-      <Text style={styles.label}>{label}</Text>
+    <View style={[styles.row, stacked && styles.stacked]}>
+      <Text style={[styles.label, !stacked && styles.inlineLabel]}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         editable={!busy}
@@ -61,7 +61,7 @@ export function LimitField({
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={native.tertiaryLabel}
-        style={styles.input}
+        style={[styles.input, !stacked && styles.inlineInput]}
         value={value}
       />
     </View>
@@ -75,16 +75,22 @@ function createLimitStyles() {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
+      paddingVertical: 6,
     },
-    label: { flex: 1, color: native.label, ...typeScale.body },
+    stacked: { flexDirection: "column", alignItems: "stretch", gap: 6, paddingVertical: 12 },
+    inlineLabel: { flex: 1 },
+    label: { color: native.label, ...typeScale.body },
     input: {
-      minWidth: 96,
-      alignSelf: "stretch",
+      ...shape.option,
+      minHeight: 44,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      backgroundColor: native.page,
       color: native.label,
       // No line height: Android draws a single-line field's text off centre with one.
       fontSize: typeScale.body.fontSize,
-      textAlign: "right",
       fontVariant: ["tabular-nums"],
     },
+    inlineInput: { minWidth: 96, maxWidth: "45%", textAlign: "right" },
   });
 }

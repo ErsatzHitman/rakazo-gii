@@ -41,12 +41,8 @@ function InstalledPluginRow({
     >
       <PluginIcon logo={params.logo} name={params.name} site={params.site} size={LOGO_SIZE} />
       <View style={styles.grow}>
-        <Text numberOfLines={1} style={styles.title}>
-          {params.name}
-        </Text>
-        <Text numberOfLines={1} style={styles.secondary}>
-          {summary}
-        </Text>
+        <Text style={styles.title}>{params.name}</Text>
+        <Text style={styles.secondary}>{summary}</Text>
       </View>
       {signIn ? (
         <NativeActionButton
@@ -107,8 +103,11 @@ export function ConnectionStatus({ state }: { state: McpServerConnection }) {
         </View>
       ) : null}
       <Text
-        numberOfLines={1}
-        style={[styles.secondary, state === "not_working" && { color: tokens.destructive }]}
+        style={[
+          styles.secondary,
+          styles.statusText,
+          state === "not_working" && { color: tokens.destructive },
+        ]}
       >
         {mcpServerStatusLabel(state)}
       </Text>
@@ -135,7 +134,7 @@ export function SavedServerRow({
   const state = mcpServerConnection(server);
   return (
     // Connect sits beside the row's button, not inside it, so VoiceOver reaches both.
-    <View testID="registered-mcp-server" style={styles.row}>
+    <View testID="registered-mcp-server" style={[styles.row, styles.serverRow]}>
       <Pressable
         accessibilityRole="button"
         onPress={() => router.push({ pathname: "/mcp-server", params: { id: server.id } })}
@@ -143,16 +142,10 @@ export function SavedServerRow({
       >
         <ConnectorIcon name={server.name} size={LOGO_SIZE} />
         <View style={styles.grow}>
-          <Text numberOfLines={1} style={styles.title}>
-            {server.name}
-          </Text>
-          {server.organization ? (
-            <Text numberOfLines={1} style={styles.secondary}>
-              {t`Organization`}
-            </Text>
-          ) : null}
+          <Text style={styles.title}>{server.name}</Text>
+          {server.organization ? <Text style={styles.secondary}>{t`Organization`}</Text> : null}
+          <ConnectionStatus state={state} />
         </View>
-        <ConnectionStatus state={state} />
         <RowChevron />
       </Pressable>
       {server.manageable !== false &&
@@ -270,12 +263,8 @@ export function ConnectedApps({
           >
             <ConnectorIcon name={source.name} size={LOGO_SIZE} />
             <View style={styles.grow}>
-              <Text numberOfLines={1} style={styles.title}>
-                {source.name}
-              </Text>
-              <Text numberOfLines={1} style={styles.secondary}>
-                {sourceKindLabel(source)}
-              </Text>
+              <Text style={styles.title}>{source.name}</Text>
+              <Text style={styles.secondary}>{sourceKindLabel(source)}</Text>
             </View>
             <RowChevron />
           </Pressable>

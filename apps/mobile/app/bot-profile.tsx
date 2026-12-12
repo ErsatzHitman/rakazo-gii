@@ -27,6 +27,7 @@ import { useScreenHeader } from "../lib/navigation/screen-header";
 import { rpcQuery } from "../lib/query/query";
 import { useScreenQuery } from "../lib/query/screen-query";
 import { useBotRoutines } from "../lib/routines/routine-store";
+import { settingsPageContent } from "../lib/settings/settings-page-layout";
 
 /** The avatar at the top of the profile, staged on its halo. */
 const AVATAR_SIZE = 104;
@@ -105,7 +106,7 @@ function BotProfileScreen() {
             {name}
           </Text>
           {bot ? (
-            <Text numberOfLines={2} style={styles.status}>
+            <Text numberOfLines={stacked ? undefined : 3} style={styles.status}>
               {description}
             </Text>
           ) : null}
@@ -189,11 +190,11 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40, gap: 24 },
-    compactContent: { paddingHorizontal: 8 },
+    content: { flexGrow: 1, ...settingsPageContent },
+    compactContent: { paddingHorizontal: 12 },
     hero: { alignItems: "center", paddingBottom: 8 },
     avatarSpace: { width: AVATAR_SIZE, height: AVATAR_SIZE },
-    identity: { alignItems: "center", gap: 6, marginTop: 8, paddingHorizontal: 24 },
+    identity: { alignItems: "center", gap: 6, marginTop: 12, paddingHorizontal: 12 },
     name: { ...typeScale.title, color: tokens.foreground, textAlign: "center" },
     status: {
       ...typeScale.secondary,

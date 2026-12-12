@@ -20,6 +20,7 @@ import { formatActivityRelativeTime } from "../../lib/i18n/relative-time";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { queryClient, rpcQuery } from "../../lib/query/query";
+import { settingsPageContent } from "../../lib/settings/settings-page-layout";
 
 /** The notes every bot in this space shares. A bot's own notes live in its chat settings. */
 export default function MemoryScreen() {
@@ -97,6 +98,6 @@ export default function MemoryScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
+    content: settingsPageContent,
   });
 }

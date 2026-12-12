@@ -19,6 +19,7 @@ import { rpc } from "../api/api";
 import type * as ApiServer from "../api/api-server";
 import type * as Session from "../api/session";
 import { currentSessionGeneration } from "../api/session";
+import { setAppearancePreference } from "../appearance/appearance";
 import type * as ApiAuth from "../auth/api-auth";
 import {
   deleteAccount,
@@ -52,6 +53,7 @@ const { element, account } = vi.hoisted(() => ({
         children,
       ),
   account: {
+    stacked: false,
     me: { userId: "user-1", name: "Tester", email: "tester@example.test" } as Record<
       string,
       unknown
@@ -266,7 +268,7 @@ vi.mock("../../components/settings/settings-group", () => ({
       },
       label,
     ),
-  useStackedSettings: () => false,
+  useStackedSettings: () => account.stacked,
 }));
 vi.mock("../api/api-server", async (importOriginal) => ({
   ...(await importOriginal<typeof ApiServer>()),
@@ -420,6 +422,7 @@ notifyManager.setScheduler((callback) => callback());
 beforeEach(() => {
   vi.clearAllMocks();
   queryClient.clear();
+  account.stacked = false;
   account.me = {
     userId: "user-1",
     name: "Tester",
@@ -460,6 +463,14 @@ it("keeps bot style visible when the account has no saved style", async () => {
   expect(container.textContent).not.toContain("Avatars");
   expect(container.textContent).not.toContain("Robot");
   expect(container.textContent).not.toContain("Organic");
+});
+
+it("lets a narrow pane change appearance from the native menu", async () => {
+  account.stacked = true;
+  const { screen } = await renderAccount(General);
+  const dark = screen.querySelector<HTMLButtonElement>('[data-menu-action="choice:dark"]')!;
+  await act(async () => dark.click());
+  expect(setAppearancePreference).toHaveBeenCalledWith("dark");
 });
 
 it("reads and saves the account's model picker preference", async () => {

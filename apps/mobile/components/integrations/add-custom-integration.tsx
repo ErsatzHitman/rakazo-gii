@@ -3,13 +3,14 @@ import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { McpSourcePreset } from "@rakazo/contracts";
 import type { ConnectionOwnerChoice } from "@rakazo/core";
-import { Text, TextInput, View } from "react-native";
+import { Text, View } from "react-native";
 import { iconSize } from "../../lib/appearance/shape";
 import { native, useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
 import type { ScreenHeaderMenuProps } from "../../lib/navigation/screen-header";
 import { openExternalUrl } from "../../lib/platform/open-url";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
+import { FormField } from "../settings/form-field";
 import { SettingsGroup } from "../settings/settings-group";
 import { MenuPicker } from "../ui/menu-picker";
 import { BackPill } from "./back-pill";
@@ -103,20 +104,15 @@ export function AddCustomForm({
 }) {
   const styles = useThemedStyles(createIntegrationsStyles);
   const { t } = useLingui();
-  const fieldProps = {
-    placeholderTextColor: native.tertiaryLabel,
-    style: styles.input,
-  } as const;
   return (
     <View style={styles.detail}>
       <BackPill onPress={onClose} />
       {adding === "github" ? (
         <View testID="plugin-git-import" style={styles.stack}>
-          <TextInput
-            {...fieldProps}
+          <FormField
             value={gitUrl}
             onChangeText={setGitUrl}
-            accessibilityLabel={t`Plugin GitHub URL`}
+            label={t`Plugin GitHub URL`}
             placeholder="https://github.com/owner/plugin"
             autoCapitalize="none"
             autoCorrect={false}
@@ -143,16 +139,11 @@ export function AddCustomForm({
                   : t`OpenAPI JSON`}
           </Text>
           {!sourcePreset?.featured ? (
-            <TextInput
-              {...fieldProps}
-              value={name}
-              onChangeText={setName}
-              placeholder={t`Display name`}
-            />
+            <FormField value={name} onChangeText={setName} label={t`Display name`} />
           ) : null}
           {!sourcePreset?.url ? (
-            <TextInput
-              {...fieldProps}
+            <FormField
+              label={t`Server URL`}
               value={url}
               onChangeText={setUrl}
               autoCapitalize="none"
@@ -194,25 +185,23 @@ export function AddCustomForm({
             </SettingsGroup>
           ) : null}
           {sourceAuth === "header" ? (
-            <TextInput
-              {...fieldProps}
+            <FormField
               value={authHeader}
               onChangeText={setAuthHeader}
               autoCapitalize="none"
               autoCorrect={false}
-              accessibilityLabel={t`API key header name`}
+              label={t`API key header name`}
               placeholder="x-api-key"
             />
           ) : null}
           {sourceAuth === "bearer" || sourceAuth === "header" ? (
-            <TextInput
-              {...fieldProps}
+            <FormField
               value={credential}
               onChangeText={setCredential}
               secureTextEntry
               autoCapitalize="none"
               autoCorrect={false}
-              placeholder={
+              label={
                 sourcePreset?.credentialHelpUrl
                   ? t`Personal access token`
                   : sourceAuth === "header"

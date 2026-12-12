@@ -115,6 +115,7 @@ export function useBotEmailRows({
         accessibilityLabel={copied ? t`Copied` : t`Copy ${address}`}
         title={address}
         leading={<RowIcon ios="envelope" android="mail-outline" />}
+        fixedTrailing
         trailing={
           <NativeSymbol
             ios={copied ? "checkmark" : "doc.on.doc"}
@@ -190,6 +191,7 @@ export function BotEmailAddressesGroup() {
           }
           title={row.botName}
           detail={row.address}
+          fixedTrailing
           trailing={
             <NativeSymbol
               ios={copiedKey === row.botId ? "checkmark" : "doc.on.doc"}

@@ -86,15 +86,7 @@ export default function MeetingTranscriptScreen() {
         // Nothing to say leaves no header, so the first turn starts at the top of the page.
         loading || transcript.error || removal.error ? (
           <View style={styles.actions}>
-            {loading ? (
-              <View
-                accessible
-                accessibilityLabel={t`Loading transcript…`}
-                accessibilityRole="progressbar"
-              >
-                <LoadingState inline />
-              </View>
-            ) : null}
+            {loading ? <LoadingState inline accessibilityLabel={t`Loading transcript…`} /> : null}
             {transcript.error ? (
               <ErrorState
                 inline

@@ -66,6 +66,7 @@ export function useComputerHomeVersionRows(botId: string | undefined): ReactElem
           accessibilityState={{ disabled: restore.pending }}
           dimmed={restore.pending}
           title={restore.pending ? t`Restoring…` : t`Restore earlier version`}
+          fixedTrailing
           trailing={
             <NativeSymbol
               android="chevron-expand"

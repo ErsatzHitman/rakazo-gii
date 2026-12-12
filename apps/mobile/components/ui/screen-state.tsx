@@ -1,64 +1,70 @@
 import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useState } from "react";
 import type { LayoutChangeEvent, StyleProp, ViewStyle } from "react-native";
 import { ActivityIndicator, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, useReducedMotion } from "react-native-reanimated";
-import { mobileTokens } from "../../lib/appearance/appearance";
 import { motion, riseIn } from "../../lib/appearance/motion";
-import { shape } from "../../lib/appearance/shape";
+import { iconSize, shape } from "../../lib/appearance/shape";
+import { usePaneWidth } from "../../lib/layout/pane-layout";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
-
-type Symbol = Pick<ComponentProps<typeof NativeSymbol>, "ios" | "android">;
+import type { RowSymbol } from "./row-accessories";
 
 type StateAction = { label: string; onPress: () => void; busy?: boolean };
 
 type StateProps = {
   /** The mark above the title. Leave it out for a state that sits inside a busy screen. */
-  symbol?: Symbol;
+  symbol?: RowSymbol;
   title: string;
   /** One more line, only when the title cannot say what to do next. */
   detail?: string;
   action?: StateAction;
   /** Sits in the flow of a list instead of filling and centring in the screen. */
   inline?: boolean;
+  alert?: boolean;
   style?: StyleProp<ViewStyle>;
-  children?: ReactNode;
 };
 
-/**
- * What a screen shows when it has nothing to list: a quiet mark in a muted circle, what belongs
- * here, and the one ink pill that adds it. Every screen uses this, so an empty list looks the
- * same everywhere.
- */
-export function EmptyState({ symbol, title, detail, action, inline, style, children }: StateProps) {
+/** Give an empty screen a title and one next step. A section leaves room for its neighbours. */
+export function EmptyState({ symbol, title, detail, action, inline, alert, style }: StateProps) {
   const styles = useThemedStyles(createStyles);
   const reducedMotion = useReducedMotion();
-  const fill = useFillStyle();
+  const { frame, compact } = useStateLayout(inline);
   return (
-    <Animated.View entering={riseIn(reducedMotion)} style={[inline ? styles.inline : fill, style]}>
+    <Animated.View entering={riseIn(reducedMotion)} style={[frame, style]}>
       {symbol ? (
-        <View style={styles.mark}>
-          <View style={styles.markGlyph}>
-            <NativeSymbol {...symbol} size={30} color={native.label} weight="light" />
-          </View>
+        <View style={compact ? undefined : styles.mark}>
+          <NativeSymbol
+            {...symbol}
+            size={compact ? iconSize.row : 34}
+            color={compact ? native.secondaryLabel : native.label}
+            weight="regular"
+          />
         </View>
       ) : null}
       <View style={styles.copy}>
-        <Text style={styles.title}>{title}</Text>
+        <Text
+          accessibilityRole={alert ? "alert" : inline ? undefined : "header"}
+          style={[
+            styles.title,
+            inline ? typeScale.cardTitle : compact || alert ? typeScale.headline : typeScale.title,
+          ]}
+        >
+          {title}
+        </Text>
         {detail ? <Text style={styles.detail}>{detail}</Text> : null}
       </View>
-      {children}
       {action ? (
         <NativeActionButton
           busy={action.busy}
           fill={false}
           label={action.label}
           onPress={action.onPress}
-          prominence="primary"
+          prominence={inline ? "secondary" : "primary"}
+          size={compact ? "bar" : "default"}
           style={styles.action}
         />
       ) : null}
@@ -80,15 +86,14 @@ export function ErrorState({
 }) {
   const { t } = useLingui();
   return (
-    <View accessibilityRole="alert">
-      <EmptyState
-        symbol={{ ios: "exclamationmark.triangle", android: "alert-circle-outline" }}
-        title={message}
-        action={onRetry ? { label: t`Retry`, onPress: onRetry } : undefined}
-        inline={inline}
-        style={style}
-      />
-    </View>
+    <EmptyState
+      alert
+      symbol={{ ios: "exclamationmark.triangle", android: "alert-circle-outline" }}
+      title={message}
+      action={onRetry ? { label: t`Retry`, onPress: onRetry } : undefined}
+      inline={inline}
+      style={style}
+    />
   );
 }
 
@@ -97,26 +102,45 @@ export function ErrorState({
  * fast load never flashes one.
  */
 export function LoadingState({
+  accessibilityLabel,
   inline,
   style,
 }: {
+  accessibilityLabel?: string;
   inline?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const themed = useThemedStyles(createStyles);
-  const fill = useFillStyle();
+  const { t } = useLingui();
+  const styles = useThemedStyles(createStyles);
+  const { frame } = useStateLayout(inline);
+  const reducedMotion = useReducedMotion();
+  const label = accessibilityLabel ?? t`Loading`;
   return (
-    <View style={[inline ? themed.inline : fill, style]}>
-      <Animated.View entering={FadeIn.delay(250).duration(motion.duration.enter)}>
-        <ActivityIndicator color={native.secondaryLabel} />
+    <View style={[frame, style]}>
+      <Animated.View
+        accessible
+        accessibilityRole="progressbar"
+        accessibilityLabel={label}
+        entering={
+          reducedMotion
+            ? undefined
+            : FadeIn.delay(motion.duration.enter).duration(motion.duration.quick)
+        }
+      >
+        {reducedMotion ? (
+          <Text accessible={false} style={styles.detail}>
+            {label}
+          </Text>
+        ) : (
+          <ActivityIndicator accessible={false} color={native.secondaryLabel} />
+        )}
       </Animated.View>
     </View>
   );
 }
 
 /**
- * Content arriving on a screen: it rises a little and fades in, or only fades with Reduce
- * Motion. Pass `when={false}` for content that was already there, which should not move.
+ * Pass `when={false}` for cached content, which should not move.
  */
 export function Reveal({
   when = true,
@@ -155,35 +179,37 @@ export function useLoadedLate(ready: boolean): boolean {
 // A screen takes its loading rows from here too, so its test replaces one module.
 export { SkeletonList } from "./skeleton";
 
-/**
- * A state that is the whole screen sits in the upper half of the window, at the same height
- * whether its parent is a plain view or a scroll view, which gives its content no height to
- * centre in.
- */
-function useFillStyle() {
-  const themed = useThemedStyles(createStyles);
+// Scroll views offer no height to centre in. Bound the space above the message on a tall tablet,
+// and leave the action in reach in landscape or when the keyboard shortens the window.
+function useStateLayout(inline?: boolean) {
   const { height } = useWindowDimensions();
-  return [themed.fill, { minHeight: height / 2 }];
+  const compact = inline || height < 480;
+  const narrow = usePaneWidth() < 360;
+  const frame: ViewStyle = {
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: inline ? undefined : Math.min(540, height * 0.62),
+    gap: compact ? 10 : 20,
+    paddingHorizontal: narrow || inline ? shape.row.paddingHorizontal : 24,
+    paddingVertical: compact ? 16 : 24,
+  };
+  return { compact, frame };
 }
 
 function createStyles() {
-  const column = { alignItems: "center", gap: 16, paddingHorizontal: 32 } as const;
   return StyleSheet.create({
-    fill: { ...column, justifyContent: "center" },
-    inline: { ...column, paddingVertical: 48 },
     mark: {
-      ...shape.circleLarge,
-      marginBottom: 4,
+      ...shape.card,
+      width: shape.circleLarge.width,
+      height: shape.circleLarge.height,
       alignItems: "center",
       justifyContent: "center",
-      backgroundColor: mobileTokens().glassFill,
+      backgroundColor: native.groupedCell,
     },
-    // Ink at 70% reads as a quiet mark; the platform label colour cannot take an alpha.
-    markGlyph: { opacity: 0.7 },
-    copy: { alignItems: "center", gap: 6, maxWidth: 320 },
-    title: { color: native.label, ...typeScale.headline, textAlign: "center" },
+    copy: { alignItems: "center", gap: 8, maxWidth: 360 },
+    title: { color: native.label, textAlign: "center" },
     detail: { color: native.secondaryLabel, ...typeScale.secondary, textAlign: "center" },
     // The button aligns itself to the start by default.
-    action: { alignSelf: "center", marginTop: 8 },
+    action: { alignSelf: "center", maxWidth: "100%" },
   });
 }

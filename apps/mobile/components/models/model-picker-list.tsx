@@ -8,7 +8,6 @@ import {
   modelChoiceSearchText,
   modelMark,
 } from "@rakazo/core";
-import { typeScale } from "@rakazo/ui-tokens";
 import { useNavigation } from "expo-router";
 import type { ReactElement } from "react";
 import {
@@ -21,15 +20,7 @@ import {
   useState,
 } from "react";
 import type { ListViewToken } from "react-native";
-import {
-  AccessibilityInfo,
-  ActivityIndicator,
-  Platform,
-  SectionList,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { AccessibilityInfo, Platform, SectionList, StyleSheet, View } from "react-native";
 import { shape } from "../../lib/appearance/shape";
 import { CallKeyboardContext } from "../../lib/calls/call-keyboard-context";
 import { useContentBottomInset } from "../../lib/layout/content-bottom-inset";
@@ -39,6 +30,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { SettingsLabel, SettingsRow } from "../settings/settings-group";
 import { ListSearchInput } from "../ui/list-search-input";
 import { Checkmark } from "../ui/row-accessories";
+import { EmptyState, SkeletonList } from "../ui/screen-state";
 import { TextOnlyMark } from "../ui/text-only-mark";
 import { ModelMarkIcon } from "./model-mark";
 import { ModelTile } from "./model-row-marks";
@@ -311,9 +303,17 @@ export function ModelPickerList({
       }
       ListEmptyComponent={
         listMessage ? (
-          <Text style={styles.empty}>{listMessage}</Text>
+          <EmptyState
+            title={listMessage}
+            inline
+            symbol={
+              error
+                ? { ios: "exclamationmark.triangle", android: "alert-circle-outline" }
+                : { ios: "magnifyingglass", android: "search-outline" }
+            }
+          />
         ) : (
-          <ActivityIndicator color={native.secondaryLabel} />
+          <SkeletonList rows={5} />
         )
       }
       renderItem={({ item, index, section }) => {
@@ -384,13 +384,6 @@ function createStyles() {
     },
     // Past the provider tile, so the line starts at the row's text.
     separatorBesideTile: { marginStart: shape.row.paddingHorizontal + shape.tile.width + 12 },
-    empty: {
-      color: native.secondaryLabel,
-      ...typeScale.secondary,
-      paddingHorizontal: 16,
-      paddingVertical: 24,
-      textAlign: "center",
-    },
   });
 }
 

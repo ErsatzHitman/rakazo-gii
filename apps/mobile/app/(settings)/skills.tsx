@@ -5,13 +5,14 @@ import { pluginSite } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CatalogGroup, CatalogRow } from "../../components/integrations/catalog-group";
 import { LOGO_SIZE } from "../../components/integrations/integrations-styles";
 import { PluginIcon } from "../../components/integrations/plugin-icon";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
+import { FormField } from "../../components/settings/form-field";
 import { SettingsLabel } from "../../components/settings/settings-group";
 import { ListSearchInput } from "../../components/ui/list-search-input";
 import type { RowSymbol } from "../../components/ui/row-accessories";
@@ -22,7 +23,7 @@ import {
   LoadingState,
   SkeletonList,
 } from "../../components/ui/screen-state";
-import { fieldFocusRing, iconSize, shape } from "../../lib/appearance/shape";
+import { iconSize, shape } from "../../lib/appearance/shape";
 import type { PluginParams } from "../../lib/integrations/plugin-marketplace";
 import {
   gitImportParams,
@@ -36,6 +37,7 @@ import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { rpcQuery } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
+import { settingsPageContent, useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 
 /** Skills share one document mark, so they never read as apps. */
 const SKILL_SYMBOL: RowSymbol = { ios: "doc.text", android: "document-text-outline" };
@@ -43,6 +45,7 @@ const SKILL_SYMBOL: RowSymbol = { ios: "doc.text", android: "document-text-outli
 /** Your skills in this space, the skills plugins added, and skill packs to browse. */
 export default function SkillsScreen() {
   const router = useRouter();
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const { t } = useLingui();
@@ -52,7 +55,6 @@ export default function SkillsScreen() {
   const [query, setQuery] = useState("");
   const [importing, setImporting] = useState(false);
   const [gitUrl, setGitUrl] = useState("");
-  const [urlFocused, setUrlFocused] = useState(false);
 
   // Plugin skills are listed by their plugin, not one by one.
   const ownSkills = (skills.data ?? []).filter((skill) => skill.source !== "plugin");
@@ -103,24 +105,20 @@ export default function SkillsScreen() {
         style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
+        {...keyboard}
       >
         {importing ? (
           <View testID="plugin-git-import" style={styles.importForm}>
-            <TextInput
+            <FormField
               value={gitUrl}
               onChangeText={setGitUrl}
-              accessibilityLabel={t`Plugin GitHub URL`}
+              label={t`Plugin GitHub URL`}
               placeholder="https://github.com/owner/plugin"
-              placeholderTextColor={native.tertiaryLabel}
               autoCapitalize="none"
               autoCorrect={false}
               autoFocus
               keyboardType="url"
               maxLength={2048}
-              onFocus={() => setUrlFocused(true)}
-              onBlur={() => setUrlFocused(false)}
-              style={[styles.input, urlFocused ? styles.inputFocused : styles.inputIdle]}
             />
             <NativeActionButton
               disabled={!gitUrl.trim()}
@@ -132,7 +130,7 @@ export default function SkillsScreen() {
         <View testID="your-skills" style={styles.section}>
           <SettingsLabel>{t`Your skills`}</SettingsLabel>
           {skills.data ? null : skills.isFetching ? (
-            <SkeletonList rows={3} leading detail />
+            <SkeletonList rows={3} tile detail />
           ) : skills.error ? (
             <ErrorState
               message={t`Could not load your skills`}
@@ -222,7 +220,7 @@ export default function SkillsScreen() {
             // Reading again with packs already listed: placeholder rows would sit among them.
             <LoadingState inline style={styles.sectionState} />
           ) : (
-            <SkeletonList rows={3} leading detail />
+            <SkeletonList rows={3} tile detail />
           )}
           <View testID="skill-packs">
             <CatalogGroup>
@@ -270,22 +268,12 @@ export default function SkillsScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 28 },
+    content: settingsPageContent,
     importForm: { gap: 12 },
     /** A label and the card under it. */
     section: { gap: 8 },
     // A state between a label and the rows under it takes less room than one alone on a screen.
     sectionState: { paddingVertical: 12 },
-    input: {
-      ...shape.field,
-      backgroundColor: native.groupedCell,
-      color: native.label,
-      paddingHorizontal: 16,
-      fontSize: typeScale.body.fontSize,
-    },
-    // Both states carry the ring's width so focusing does not move the field.
-    inputIdle: { borderWidth: fieldFocusRing, borderColor: "transparent" },
-    inputFocused: { borderWidth: fieldFocusRing, borderColor: native.label },
     /** Muted like the skills' tiles, so the plus alone marks the create row. */
     newTile: {
       ...shape.tile,
@@ -293,12 +281,13 @@ function createStyles() {
       justifyContent: "center",
       backgroundColor: native.fillPressed,
     },
-    trailingRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+    trailingRow: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1 },
     added: {
       ...typeScale.label,
       color: native.secondaryLabel,
       backgroundColor: native.fillPressed,
-      borderRadius: 999,
+      ...shape.pill,
+      flexShrink: 1,
       paddingHorizontal: 10,
       paddingVertical: 4,
       overflow: "hidden",

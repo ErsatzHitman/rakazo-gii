@@ -16,6 +16,7 @@ import { announceToScreenReader } from "../../lib/native/announce";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
 import { formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
+import { settingsPageContent, useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 
 /** One specialist the Chief of Staff keeps: its name, description and instructions, and retiring it. */
 export default function SpecialistProfileScreen() {
@@ -27,6 +28,7 @@ export default function SpecialistProfileScreen() {
 type Draft = { name?: string; description?: string; instructions?: string };
 
 function ProfileEditor({ id }: { id: string }) {
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const styles = useThemedStyles(createStyles);
   const { t } = useLingui();
@@ -105,7 +107,7 @@ function ProfileEditor({ id }: { id: string }) {
         style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
+        {...keyboard}
       >
         {profile ? null : query.isFetching ? (
           <LoadingState />
@@ -127,6 +129,8 @@ function ProfileEditor({ id }: { id: string }) {
               <SettingsInputRow
                 accessibilityLabel={t`Description`}
                 editable={editable}
+                multiline
+                scrollEnabled={false}
                 maxLength={300}
                 onChangeText={(description) => setEdited((now) => ({ ...now, description }))}
                 value={draft.description}
@@ -174,7 +178,7 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
     // Grows to the screen so the first load centres in it.
-    content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { flexGrow: 1, ...settingsPageContent },
     editor: {
       minHeight: 240,
       color: native.label,

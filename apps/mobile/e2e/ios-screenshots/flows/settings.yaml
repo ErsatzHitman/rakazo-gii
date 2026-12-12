@@ -33,10 +33,20 @@ name: Settings
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 02-general
+- runFlow:
+    when:
+      notVisible: "Dark"
+    commands:
+      - tapOn: "Appearance"
 - tapOn: "Dark"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 03-general-dark
+- runFlow:
+    when:
+      notVisible: "System"
+    commands:
+      - tapOn: "Appearance"
 - tapOn: "System"
 - openLink: "rakazo:///profile"
 - extendedWaitUntil:

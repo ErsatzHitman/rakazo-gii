@@ -24,11 +24,16 @@ import { MenuPickerMenu } from "../../../components/ui/menu-picker";
 import { EmptyState, ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { errorText } from "../../../lib/api/user-error";
 import { mobileTokens } from "../../../lib/appearance/appearance";
+import { shape } from "../../../lib/appearance/shape";
 import { useSideInsets } from "../../../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../../../lib/native/native";
 import { useScreenHeader } from "../../../lib/navigation/screen-header";
 import { rpcQuery, useSave } from "../../../lib/query/query";
 import { useScreenQuery } from "../../../lib/query/screen-query";
+import {
+  settingsPageContent,
+  useSettingsKeyboard,
+} from "../../../lib/settings/settings-page-layout";
 import { activeOrganization, useOrganizations } from "../../../lib/spaces/organizations";
 
 type Draft = { label: string; modelId: string; apiKey: string; baseUrl: string };
@@ -89,6 +94,7 @@ function Unavailable({
 function OrganizationModels({ spaceId }: { spaceId: string }) {
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
+  const keyboard = useSettingsKeyboard();
   const sideInsets = useSideInsets();
   const read = rpcQuery("models/organizationConnections/available", undefined, spaceId);
   const query = useScreenQuery(read);
@@ -158,7 +164,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
+      {...keyboard}
       style={[styles.screen, sideInsets]}
       contentContainerStyle={styles.content}
     >
@@ -168,7 +174,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
         // The list is still on screen, so a failed refresh stays a line above it.
         <LoadFailure message={errorText(loadFailure)} onRetry={retryLoad} />
       ) : null}
-      {!view && !loadFailure ? <SkeletonList rows={3} leading /> : null}
+      {!view && !loadFailure ? <SkeletonList rows={3} tile /> : null}
       {view && view.connections.length === 0 && !view.canManage ? (
         <EmptyState
           inline
@@ -177,7 +183,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
         />
       ) : null}
       {view ? (
-        <SettingsGroup accessibilityLabel={t`Models`}>
+        <SettingsGroup accessibilityLabel={t`Models`} leadingWidth={shape.tile.width}>
           {view.connections.map((connection) => (
             <ConnectionRow
               key={connection.id}
@@ -224,8 +230,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
           {fields.map(({ key, label }) => (
             <SettingsInputRow
               key={key}
-              accessibilityLabel={label}
-              placeholder={label}
+              label={label}
               value={draft[key]}
               secureTextEntry={key === "apiKey"}
               autoCapitalize="none"
@@ -297,7 +302,7 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { width: "100%", paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 28 },
+    content: { width: "100%", ...settingsPageContent },
     error: { color: tokens.destructive, ...typeScale.secondary, paddingHorizontal: 16 },
   });
 }
