@@ -14,10 +14,14 @@ export function mergeThreadHistory<
   TSnapshot extends ThreadHistory<TMessage>,
 >(previous: TSnapshot | null, recent: TSnapshot, preserveLoadedHistory = false): TSnapshot {
   if (!previous || previous.threadId !== recent.threadId || !preserveLoadedHistory) return recent;
+  const first = oldestSeq(recent.messages);
+  // With no durable message to join on, keep the refreshed page and its cursor together.
+  if (first === null) return recent;
   if (recent.olderCursor !== null) {
-    // The cursor includes filtered rows. If the pages don't meet, keep the cursor that can fetch the gap.
+    // A filtered row can put the page boundary before the first visible message.
+    const start = Math.min(first, recent.olderCursor);
     const through = newestSeq(previous.messages);
-    if (through === null || recent.olderCursor > through + 1) return recent;
+    if (through === null || start > through + 1) return recent;
   }
   return {
     ...recent,
@@ -231,10 +235,7 @@ export function mergeMessagePages<T extends MessageIdentity>(
   previous: readonly T[],
   recent: readonly T[],
 ): T[] {
-  const firstRecentSeq = recent.reduce<number | null>((first, message) => {
-    if (!isDurableMessage(message) || typeof message.seq !== "number") return first;
-    return Math.min(first ?? message.seq, message.seq);
-  }, null);
+  const firstRecentSeq = oldestSeq(recent);
   const retained =
     firstRecentSeq === null
       ? []
