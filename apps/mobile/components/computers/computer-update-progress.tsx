@@ -9,8 +9,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
-  I18nManager,
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -27,14 +27,11 @@ import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 import { PressableScale } from "../ui/pressable-scale";
 
-const sheetPadding = 24;
-
 export function ComputerUpdateProgress() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const insets = useSafeAreaInsets();
   const sides = useSheetPadding();
-  const { isRTL } = I18nManager;
   const pathname = usePathname();
   const { updates, openId } = useSyncExternalStore(
     computerUpdates.subscribe,
@@ -88,8 +85,8 @@ export function ComputerUpdateProgress() {
               {!computerUpdateNeedsAttention(update) ? (
                 <ActivityIndicator color={tokens.foreground} />
               ) : null}
-              <View>
-                <Text style={[styles.pillTitle, { color: tokens.foreground }]}>
+              <View style={styles.summary}>
+                <Text numberOfLines={2} style={[styles.pillTitle, { color: tokens.foreground }]}>
                   {title(update)}
                 </Text>
                 <Text style={[styles.secondary, { color: tokens.mutedForeground }]}>
@@ -107,16 +104,18 @@ export function ComputerUpdateProgress() {
         onRequestClose={() => computerUpdates.open(null)}
       >
         {selected ? (
-          <View
-            style={[
+          <ScrollView
+            accessibilityViewIsModal
+            contentContainerStyle={[
               styles.sheet,
               {
-                backgroundColor: tokens.background,
-                // Insets are physical, but the sheet's padding follows layout direction.
-                paddingStart: sheetPadding + (isRTL ? sides.paddingRight : sides.paddingLeft),
-                paddingEnd: sheetPadding + (isRTL ? sides.paddingLeft : sides.paddingRight),
+                paddingTop: sides.paddingTop + 12,
+                paddingBottom: sides.paddingBottom + 24,
+                paddingStart: shape.row.paddingHorizontal + sides.paddingStart,
+                paddingEnd: shape.row.paddingHorizontal + sides.paddingEnd,
               },
             ]}
+            style={{ flex: 1, backgroundColor: tokens.dialog }}
           >
             <Text accessibilityRole="header" style={[styles.title, { color: tokens.foreground }]}>
               {title(selected)}
@@ -184,7 +183,7 @@ export function ComputerUpdateProgress() {
                 else computerUpdates.open(null);
               }}
             />
-          </View>
+          </ScrollView>
         ) : null}
       </Modal>
     </>
@@ -193,17 +192,18 @@ export function ComputerUpdateProgress() {
 const styles = StyleSheet.create({
   pills: { position: "absolute", left: 16, right: 16, zIndex: 100, alignItems: "center", gap: 8 },
   pill: {
-    ...shape.pill,
+    ...shape.dialog,
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     paddingVertical: 10,
     paddingHorizontal: 18,
   },
+  summary: { flexShrink: 1 },
   pillTitle: { ...typeScale.label, textAlign: "center" },
   secondary: { ...typeScale.footnote, textAlign: "center", marginTop: 2 },
-  sheet: { flex: 1, padding: sheetPadding, gap: 24 },
+  sheet: { gap: 16 },
   title: { ...typeScale.title },
-  body: { ...typeScale.body },
+  body: { flexShrink: 1, ...typeScale.body },
   step: { flexDirection: "row", alignItems: "center", gap: 16, minHeight: 28 },
 });

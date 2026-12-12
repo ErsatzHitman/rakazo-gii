@@ -2,6 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Modal, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { useThemedStyles } from "../../lib/native/native";
 import { SheetBar, SheetBarClose } from "../native/sheet-bar";
@@ -46,8 +47,8 @@ export function SelectTextSheet({ text, onClose }: { text: string | null; onClos
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    sheet: { flex: 1, backgroundColor: tokens.background },
-    content: { paddingHorizontal: 20, paddingBottom: 40 },
+    sheet: { flex: 1, backgroundColor: tokens.dialog },
+    content: { paddingHorizontal: shape.row.paddingHorizontal, paddingTop: 8, paddingBottom: 40 },
     text: { color: tokens.foreground, ...typeScale.body },
     iosTextInput: { paddingTop: 0, paddingBottom: 0 },
   });

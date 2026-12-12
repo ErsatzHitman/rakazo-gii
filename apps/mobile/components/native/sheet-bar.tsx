@@ -1,15 +1,15 @@
-import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { shape } from "../../lib/appearance/shape";
 import { HEADER_TITLE_MAX_FONT_SCALE } from "../../lib/native/native-controls";
-import { PressableScale } from "../ui/pressable-scale";
 import { GLASS_BUTTON_SIZE, GlassIconButton } from "./glass-icon-button";
-import { GlassSurface } from "./glass-surface";
+import { NativeActionButton } from "./native-action-button";
 
 /**
  * The top bar of a modal sheet drawn in React Native, laid out like a native sheet's bar: a round
- * glass close on the leading edge, an optional centred title, and the sheet's action on the
+ * glass close on the leading edge, an optional title, and the sheet's action on the
  * trailing edge. Route sheets use native header items instead; this is for sheets opened in place
  * over a screen, which hold that screen's state (a text selection, an unsaved draft) and have no
  * navigation header.
@@ -26,11 +26,12 @@ export function SheetBar({
   const tokens = mobileTokens();
   return (
     <View style={styles.bar}>
+      {leading}
       {title ? (
-        <View pointerEvents="none" style={styles.titleFrame}>
+        <View style={styles.titleFrame}>
           <Text
             accessibilityRole="header"
-            numberOfLines={1}
+            numberOfLines={2}
             maxFontSizeMultiplier={HEADER_TITLE_MAX_FONT_SCALE}
             style={[styles.title, { color: tokens.foreground }]}
           >
@@ -38,8 +39,7 @@ export function SheetBar({
           </Text>
         </View>
       ) : null}
-      {leading ?? <View />}
-      {trailing}
+      {trailing ? <View style={styles.action}>{trailing}</View> : null}
     </View>
   );
 }
@@ -90,42 +90,19 @@ export function SheetBarConfirm({
   label: string;
   onPress: () => void;
   disabled?: boolean;
-  /** Shows progress in place of the label, keeping the button's width. */
+  /** Shows progress in place of the label. */
   busy?: boolean;
 }) {
-  const tokens = mobileTokens();
-  // While busy it keeps the primary fill, so the spinner shows even when the draft it saves
-  // has already been cleared.
-  const dimmed = disabled && !busy;
   return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={disabled || busy ? { disabled: true, busy } : undefined}
-      disabled={disabled || busy}
+    <NativeActionButton
+      label={label}
+      disabled={disabled}
+      busy={busy}
       onPress={onPress}
-      style={styles.confirm}
-    >
-      <GlassSurface
-        tint={dimmed ? undefined : tokens.primary}
-        style={styles.confirmFace}
-        fallbackStyle={{ backgroundColor: dimmed ? tokens.muted : tokens.primary }}
-      >
-        <Text
-          maxFontSizeMultiplier={HEADER_TITLE_MAX_FONT_SCALE}
-          style={[
-            styles.confirmLabel,
-            { color: dimmed ? tokens.mutedForeground : tokens.primaryForeground },
-            busy && styles.hidden,
-          ]}
-        >
-          {label}
-        </Text>
-        {busy ? (
-          <ActivityIndicator color={tokens.primaryForeground} style={styles.spinner} />
-        ) : null}
-      </GlassSurface>
-    </PressableScale>
+      size="bar"
+      fill={false}
+      style={{ alignSelf: "center", maxWidth: "100%" }}
+    />
   );
 }
 
@@ -135,28 +112,12 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
     minHeight: GLASS_BUTTON_SIZE + 20,
-    paddingHorizontal: 16,
+    gap: 12,
+    paddingHorizontal: shape.row.paddingHorizontal,
     paddingTop: 12,
     paddingBottom: 8,
   },
-  titleFrame: {
-    position: "absolute",
-    top: 12,
-    bottom: 8,
-    start: 16 + GLASS_BUTTON_SIZE + 12,
-    end: 16 + GLASS_BUTTON_SIZE + 12,
-    alignItems: "center",
-    justifyContent: "center",
-  },
+  titleFrame: { flex: 1 },
   title: { ...typeScale.cardTitle },
-  confirm: { height: GLASS_BUTTON_SIZE },
-  confirmFace: {
-    flex: 1,
-    borderRadius: GLASS_BUTTON_SIZE / 2,
-    paddingHorizontal: 18,
-    justifyContent: "center",
-  },
-  confirmLabel: { ...typeScale.body, fontWeight: fontWeight.semibold },
-  hidden: { opacity: 0 },
-  spinner: { position: "absolute", start: 0, end: 0 },
+  action: { flexShrink: 1, justifyContent: "center", minHeight: GLASS_BUTTON_SIZE },
 });

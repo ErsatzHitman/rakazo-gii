@@ -516,10 +516,10 @@ function LayoutContent() {
                   </KeyboardAvoidingView>
                   <ComputerUpdateProgress />
                   <IncomingCall />
+                  <MessageMenuHost />
+                  <MessageActionSheetHost />
                 </DrawerHost>
               </CallKeyboardContext.Provider>
-              <MessageMenuHost />
-              <MessageActionSheetHost />
             </ThemeProvider>
           </ChatContentProviders>
         ) : (

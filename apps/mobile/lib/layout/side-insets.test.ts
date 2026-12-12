@@ -6,10 +6,11 @@ import { afterEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   insets: { top: 0, bottom: 0, left: 12, right: 72 },
   platform: { OS: "ios" },
+  direction: { isRTL: false },
 }));
 
 vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => mocks.insets }));
-vi.mock("react-native", () => ({ Platform: mocks.platform }));
+vi.mock("react-native", () => ({ Platform: mocks.platform, I18nManager: mocks.direction }));
 
 const { useSheetPadding, useSideInsets } = await import("./side-insets");
 const { PaneLayoutContext } = await import("./pane-layout");
@@ -17,6 +18,7 @@ const { PaneLayoutContext } = await import("./pane-layout");
 afterEach(() => {
   mocks.insets = { top: 0, bottom: 0, left: 12, right: 72 };
   mocks.platform.OS = "ios";
+  mocks.direction.isRTL = false;
 });
 
 async function hookValue<T>(
@@ -57,8 +59,8 @@ it("keeps a page sheet clear of a side status bar", async () => {
   expect(await hookValue(useSheetPadding)).toEqual({
     paddingTop: 12,
     paddingBottom: 0,
-    paddingLeft: 12,
-    paddingRight: 72,
+    paddingStart: 12,
+    paddingEnd: 72,
   });
 });
 
@@ -69,8 +71,8 @@ it("pads a full-screen Android modal below the status bar and above the navigati
   expect(await hookValue(useSheetPadding)).toEqual({
     paddingTop: 44,
     paddingBottom: 24,
-    paddingLeft: 0,
-    paddingRight: 0,
+    paddingStart: 0,
+    paddingEnd: 0,
   });
 });
 
@@ -110,14 +112,22 @@ it("keeps an Android modal inside the sides the pane layout gives it", async () 
 
   expect(
     await hookValue(useSheetPadding, { width: 1280, sheet: { left: 320, right: 320 } }),
-  ).toEqual({ paddingTop: 44, paddingBottom: 24, paddingLeft: 320, paddingRight: 320 });
+  ).toEqual({ paddingTop: 44, paddingBottom: 24, paddingStart: 320, paddingEnd: 320 });
   expect(
     await hookValue(useSheetPadding, { width: 829, sheet: { left: 94.5, right: 94.5 } }),
-  ).toMatchObject({ paddingLeft: 94.5, paddingRight: 94.5 });
+  ).toMatchObject({ paddingStart: 94.5, paddingEnd: 94.5 });
+});
+
+it("keeps an Android modal on the left half of a book in RTL", async () => {
+  mocks.platform.OS = "android";
+  mocks.direction.isRTL = true;
+  expect(
+    await hookValue(useSheetPadding, { width: 462, sheet: { left: 0, right: 489 } }),
+  ).toMatchObject({ paddingStart: 489, paddingEnd: 0 });
 });
 
 it("leaves a page sheet on iOS on the raw insets in a wide pane", async () => {
   expect(
     await hookValue(useSheetPadding, { width: 1280, sheet: { left: 320, right: 320 } }),
-  ).toEqual({ paddingTop: 12, paddingBottom: 0, paddingLeft: 12, paddingRight: 72 });
+  ).toEqual({ paddingTop: 12, paddingBottom: 0, paddingStart: 12, paddingEnd: 72 });
 });

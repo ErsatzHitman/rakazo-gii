@@ -64,10 +64,14 @@ vi.mock("../../lib/native/native", () => ({
 const details =
   '403: {"message":"OpenRouter weekly key limit exceeded; resets 2026-10-21T00:00:00Z"}';
 const roots: ReturnType<typeof createRoot>[] = [];
-function mount(element: ReactNode) {
+function setup() {
   const node = document.createElement("div");
   const root = createRoot(node);
   roots.push(root);
+  return { node, root };
+}
+function mount(element: ReactNode) {
+  const { node, root } = setup();
   act(() => root.render(element));
   return node;
 }
@@ -76,6 +80,7 @@ afterEach(() => {
     for (const root of roots.splice(0)) root.unmount();
   });
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe("run error recovery", () => {
@@ -122,6 +127,23 @@ describe("run error recovery", () => {
     expect(node.textContent).not.toContain("403:");
     act(() => node.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click());
     expect(onClose).toHaveBeenCalledOnce();
+  });
+  it("keeps copy confirmation with the diagnostic that was copied", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(true);
+    const { node, root } = setup();
+    const show = (details: string | null) =>
+      act(() => root.render(createElement(RunErrorSheet, { details, onClose: vi.fn() })));
+    const click = (label: string) =>
+      act(() => node.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)?.click());
+    show(details);
+    click("Technical details");
+    await click("Copy");
+    expect(node.textContent).toContain("Copied");
+    show(null);
+    show("500: Internal server error");
+    click("Technical details");
+    expect(node.textContent).toContain("Copy");
   });
   it.each([
     '404: {"message":"Model unavailable"}',

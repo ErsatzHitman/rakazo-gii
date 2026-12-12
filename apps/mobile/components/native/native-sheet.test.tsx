@@ -85,6 +85,7 @@ vi.mock("react-native-keyboard-controller", () => ({
   },
 }));
 vi.mock("react-native", () => ({
+  I18nManager: { isRTL: false },
   findNodeHandle: () => 1,
   StyleSheet: { create: (styles: unknown) => styles },
   Text: ({ children }: { children: ReactNode }) => createElement("span", null, children),

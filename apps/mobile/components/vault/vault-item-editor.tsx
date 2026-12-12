@@ -22,12 +22,14 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 import type { MobileBot } from "../../lib/api/mobile-types";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { shape } from "../../lib/appearance/shape";
+import { stacksAtTextScale } from "../../lib/appearance/text-scale";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { useThemedStyles } from "../../lib/native/native";
 import { useSecretSheetClose } from "../../lib/vault/secret-sheet-close";
@@ -105,6 +107,9 @@ export function VaultItemEditor({
   const { t } = useLingui();
   const styles = useThemedStyles(createStyles);
   const sheetPadding = useSheetPadding();
+  const { fontScale } = useWindowDimensions();
+  const [narrow, setNarrow] = useState(false);
+  const stack = narrow || stacksAtTextScale(fontScale);
   const inputs = useRef<(TextInputInstance | null)[]>([]);
   const [draft, setDraft] = useState<VaultDraft>(() => {
     const fields: LoginFieldRow[] = [
@@ -285,9 +290,10 @@ export function VaultItemEditor({
     );
 
   const pair = (left: ReactNode, right: ReactNode) => (
-    <View style={styles.pair}>
-      <View style={styles.half}>{left}</View>
-      <View style={[styles.half, styles.pairEnd]}>{right}</View>
+    <View style={!stack && styles.pair}>
+      <View style={!stack && styles.half}>{left}</View>
+      <View style={stack ? styles.separator : styles.pairEnd} />
+      <View style={!stack && styles.half}>{right}</View>
     </View>
   );
 
@@ -315,11 +321,12 @@ export function VaultItemEditor({
           }
         />
         <ScrollView
+          onLayout={({ nativeEvent }) => setNarrow(nativeEvent.layout.width < 360)}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
         >
-          <Text accessibilityRole="header" style={styles.title} numberOfLines={2}>
+          <Text accessibilityRole="header" style={styles.title}>
             {heading}
           </Text>
 
@@ -694,30 +701,34 @@ function createStyles() {
   // Doubled: iOS draws sheets scaled down slightly, where a one-pixel line can vanish.
   const hairline = StyleSheet.hairlineWidth * 2;
   return StyleSheet.create({
-    sheet: { flex: 1, backgroundColor: tokens.background },
+    sheet: { flex: 1, backgroundColor: tokens.dialog },
     content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40, gap: 16 },
     title: { ...typeScale.title, color: tokens.foreground, paddingHorizontal: 4, paddingBottom: 4 },
     group: { ...shape.card, backgroundColor: tokens.card, overflow: "hidden" },
-    row: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 8, gap: 2 },
+    row: {
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingTop: 10,
+      paddingBottom: 4,
+      gap: 2,
+    },
     label: { ...typeScale.caption, color: tokens.mutedForeground },
     // No line height: Android draws a single-line field's text off centre with one.
     input: {
       color: tokens.foreground,
       fontSize: typeScale.body.fontSize,
       paddingVertical: 4,
-      minHeight: 30,
+      minHeight: shape.circle.height,
     },
     brand: {
-      position: "absolute",
-      right: 16,
-      top: 34,
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingBottom: 10,
       ...typeScale.caption,
       color: tokens.mutedForeground,
     },
     separator: { height: hairline, backgroundColor: tokens.border, marginStart: 16 },
     pair: { flexDirection: "row" },
     half: { flex: 1 },
-    pairEnd: { borderStartWidth: hairline, borderColor: tokens.border },
+    pairEnd: { width: hairline, backgroundColor: tokens.border },
     placeholder: { color: tokens.faintForeground },
     section: { gap: 10, paddingTop: 8 },
     sectionLabel: { ...typeScale.label, color: tokens.mutedForeground, paddingStart: 16 },

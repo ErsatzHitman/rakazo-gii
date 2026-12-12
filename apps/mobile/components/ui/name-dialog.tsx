@@ -1,26 +1,27 @@
 import { useLingui } from "@lingui/react/macro";
+import type { ColorTokens } from "@rakazo/ui-tokens";
 import { typeScale } from "@rakazo/ui-tokens";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import type { TextInputProps } from "react-native";
 import {
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
-import { mobileTokens } from "../../lib/appearance/appearance";
 import { dimOnPress } from "../../lib/appearance/press";
 import { fieldFocusRing, shape } from "../../lib/appearance/shape";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { isNameDialogAvailable } from "../../lib/native/name-dialog-available";
-import { useResolvedAppearance, useThemedStyles } from "../../lib/native/native";
-import { PressableScale } from "./pressable-scale";
+import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
+import { NativeActionButton } from "../native/native-action-button";
 
-const DIALOG_MARGIN = 24;
+const DIALOG_MARGIN = shape.row.paddingHorizontal;
 
 const ComposeNameDialog = lazy(() => import("./name-dialog-compose"));
 
@@ -66,6 +67,7 @@ export function TextFieldDialog({
   title,
   label,
   submitLabel,
+  allowEmpty = false,
   value,
   error,
   saving,
@@ -78,6 +80,8 @@ export function TextFieldDialog({
   title: string;
   label: string;
   submitLabel: string;
+  /** Clearing an optional profile value is a valid edit. */
+  allowEmpty?: boolean;
   value: string;
   error: string | null;
   saving: boolean;
@@ -89,19 +93,23 @@ export function TextFieldDialog({
   onClose: () => void;
 }) {
   const { t } = useLingui();
-  const styles = useThemedStyles(createStyles);
+  const tokens = useMobileTokens();
+  const styles = useMemo(() => createStyles(tokens), [tokens]);
   const appearance = useResolvedAppearance();
   const sides = useSheetPadding();
   const [focused, setFocused] = useState(false);
-  const disabled = saving || !value.trim();
+  const disabled = saving || (!allowEmpty && !value.trim());
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={[
           styles.overlay,
           {
-            paddingLeft: DIALOG_MARGIN + sides.paddingLeft,
-            paddingRight: DIALOG_MARGIN + sides.paddingRight,
+            paddingTop: Math.max(sides.paddingTop, DIALOG_MARGIN),
+            paddingBottom: Math.max(sides.paddingBottom, DIALOG_MARGIN),
+            paddingStart: DIALOG_MARGIN + sides.paddingStart,
+            paddingEnd: DIALOG_MARGIN + sides.paddingEnd,
           },
         ]}
       >
@@ -110,89 +118,85 @@ export function TextFieldDialog({
           importantForAccessibility="no"
           style={StyleSheet.absoluteFill}
           onPress={onClose}
+          disabled={saving}
         />
         <View accessibilityViewIsModal style={styles.dialog}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
-          <View style={styles.fieldGroup}>
-            <Text style={styles.label}>{label}</Text>
-            <View
-              style={[styles.field, focused && styles.fieldFocused, !!error && styles.fieldError]}
-            >
-              <TextInput
-                accessibilityLabel={label}
-                autoFocus
-                editable={!saving}
-                returnKeyType="done"
-                keyboardAppearance={appearance}
-                cursorColor={mobileTokens().foreground}
-                {...input}
-                onFocus={(event) => {
-                  setFocused(true);
-                  input?.onFocus?.(event);
-                }}
-                onBlur={(event) => {
-                  setFocused(false);
-                  input?.onBlur?.(event);
-                }}
-                onChangeText={onChange}
-                onSubmitEditing={() => {
-                  if (!disabled) onSubmit(value);
-                }}
-                style={styles.input}
-                value={value}
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+            <Text accessibilityRole="header" style={styles.title}>
+              {title}
+            </Text>
+            <View style={styles.fieldGroup}>
+              {label !== title ? <Text style={styles.label}>{label}</Text> : null}
+              <View
+                style={[styles.field, focused && styles.fieldFocused, !!error && styles.fieldError]}
+              >
+                <TextInput
+                  accessibilityLabel={label}
+                  autoFocus
+                  editable={!saving}
+                  returnKeyType="done"
+                  keyboardAppearance={appearance}
+                  cursorColor={tokens.foreground}
+                  {...input}
+                  onFocus={(event) => {
+                    setFocused(true);
+                    input?.onFocus?.(event);
+                  }}
+                  onBlur={(event) => {
+                    setFocused(false);
+                    input?.onBlur?.(event);
+                  }}
+                  onChangeText={onChange}
+                  onSubmitEditing={() => {
+                    if (!disabled) onSubmit(value);
+                  }}
+                  style={styles.input}
+                  value={value}
+                />
+              </View>
+              {error ? (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {error}
+                </Text>
+              ) : null}
+              {extraAction ? (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={saving}
+                  hitSlop={8}
+                  onPress={extraAction.onPress}
+                  style={dimOnPress(styles.link)}
+                >
+                  <Text style={[styles.linkText, saving && styles.disabled]}>
+                    {extraAction.label}
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <View style={styles.actions}>
+              <NativeActionButton
+                label={submitLabel}
+                disabled={disabled}
+                busy={saving}
+                onPress={() => onSubmit(value)}
+              />
+              <NativeActionButton
+                label={t`Cancel`}
+                prominence="quiet"
+                disabled={saving}
+                onPress={onClose}
+                fill
+                style={styles.cancel}
               />
             </View>
-            {error ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-            ) : null}
-            {extraAction ? (
-              <Pressable
-                accessibilityRole="button"
-                disabled={saving}
-                hitSlop={8}
-                onPress={extraAction.onPress}
-                style={dimOnPress(styles.link)}
-              >
-                <Text style={[styles.linkText, saving && styles.disabled]}>
-                  {extraAction.label}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-          <View style={styles.actions}>
-            <PressableScale
-              accessibilityRole="button"
-              disabled={saving}
-              onPress={onClose}
-              style={[styles.action, styles.cancel, saving && styles.disabled]}
-            >
-              <Text numberOfLines={1} style={styles.cancelText}>
-                {t`Cancel`}
-              </Text>
-            </PressableScale>
-            <PressableScale
-              accessibilityRole="button"
-              disabled={disabled}
-              onPress={() => onSubmit(value)}
-              style={[styles.action, styles.submit, disabled && styles.disabled]}
-            >
-              <Text numberOfLines={1} style={styles.submitText}>
-                {submitLabel}
-              </Text>
-            </PressableScale>
-          </View>
+          </ScrollView>
         </View>
       </KeyboardAvoidingView>
     </Modal>
   );
 }
 
-function createStyles() {
-  const tokens = mobileTokens();
+function createStyles(tokens: ColorTokens) {
   return StyleSheet.create({
     overlay: {
       flex: 1,
@@ -205,12 +209,13 @@ function createStyles() {
       ...shape.dialog,
       width: "100%",
       maxWidth: 420,
-      padding: 24,
-      gap: 20,
+      flexShrink: 1,
+      overflow: "hidden",
       backgroundColor: tokens.dialog,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: tokens.glassStroke,
     },
+    content: { padding: 20, gap: 16 },
     title: { ...typeScale.headline, color: tokens.foreground },
     fieldGroup: { gap: 8 },
     label: { ...typeScale.label, color: tokens.mutedForeground, paddingStart: 4 },
@@ -232,21 +237,15 @@ function createStyles() {
       color: tokens.foreground,
     },
     error: { ...typeScale.caption, color: tokens.destructive, paddingStart: 4 },
-    link: { alignSelf: "flex-start", minHeight: 32, justifyContent: "center", paddingStart: 4 },
-    linkText: { ...typeScale.secondary, fontWeight: "500", color: tokens.foreground },
-    actions: { flexDirection: "row", gap: 10 },
-    action: {
-      ...shape.pill,
-      flex: 1,
-      minHeight: 48,
-      paddingHorizontal: 16,
-      alignItems: "center",
+    link: {
+      alignSelf: "flex-start",
+      minHeight: shape.circle.height,
       justifyContent: "center",
+      paddingStart: 4,
     },
-    cancel: { backgroundColor: tokens.secondary },
-    submit: { backgroundColor: tokens.primary },
-    cancelText: { ...typeScale.body, fontWeight: "600", color: tokens.foreground },
-    submitText: { ...typeScale.body, fontWeight: "600", color: tokens.primaryForeground },
+    linkText: { ...typeScale.secondary, fontWeight: "500", color: tokens.foreground },
+    actions: { gap: 4 },
+    cancel: { minHeight: shape.circle.height, justifyContent: "center" },
     disabled: { opacity: 0.4 },
   });
 }

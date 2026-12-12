@@ -13,6 +13,10 @@ import {
 } from "@expo/ui/jetpack-compose/modifiers";
 import { tokensForAppearance } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useSyncExternalStore } from "react";
+import { I18nManager, useWindowDimensions } from "react-native";
+import { shape } from "../../lib/appearance/shape";
+import { nativeSheetInsets } from "../../lib/layout/adaptive-layout";
+import { usePaneLayout } from "../../lib/layout/pane-layout";
 import {
   dismissMessageActionSheet,
   getMessageActionSheet,
@@ -29,6 +33,8 @@ export default function AndroidMessageActionSheetHost() {
   );
   const ref = useRef<ModalBottomSheetRef>(null);
   useEffect(mountMessageActionSheetHost, []);
+  const { width } = useWindowDimensions();
+  const sides = nativeSheetInsets(width, usePaneLayout()?.sheet, I18nManager.isRTL);
   if (!sheet) return null;
   const tokens = tokensForAppearance(sheet.colorScheme);
   return (
@@ -41,7 +47,7 @@ export default function AndroidMessageActionSheetHost() {
       <ModalBottomSheet
         ref={ref}
         skipPartiallyExpanded
-        containerColor={tokens.card}
+        containerColor={tokens.dialog}
         contentColor={tokens.foreground}
         scrimColor={tokens.overlay}
         onDismissRequest={() => dismissMessageActionSheet(sheet)}
@@ -57,12 +63,12 @@ export default function AndroidMessageActionSheetHost() {
             />
           </Box>
         </ModalBottomSheet.DragHandle>
-        <LazyColumn modifiers={[fillMaxWidth()]} contentPadding={{ bottom: 24 }}>
+        <LazyColumn modifiers={[fillMaxWidth()]} contentPadding={{ ...sides, bottom: 24 }}>
           {sheet.title ? (
             <Text
               color={tokens.foreground}
-              style={{ typography: "titleMedium" }}
-              modifiers={[padding(16, 8, 16, 20)]}
+              style={{ typography: "titleLarge" }}
+              modifiers={[padding(shape.row.paddingHorizontal, 4, shape.row.paddingHorizontal, 12)]}
             >
               {sheet.title}
             </Text>
@@ -76,10 +82,13 @@ export default function AndroidMessageActionSheetHost() {
             return (
               <ListItem
                 key={`${index}-${action.text}`}
-                colors={{ containerColor: tokens.card, contentColor: tokens.foreground }}
+                colors={{
+                  containerColor: sheet.selected === index ? tokens.card : tokens.dialog,
+                  contentColor: tokens.foreground,
+                }}
                 modifiers={[
                   fillMaxWidth(),
-                  defaultMinSize({ minHeight: 56 }),
+                  defaultMinSize({ minHeight: shape.row.minHeight }),
                   sheet.selected === undefined
                     ? clickable(onPress)
                     : selectable(sheet.selected === index, onPress),

@@ -22,6 +22,8 @@ const native = vi.hoisted(() => ({
 }));
 vi.mock("react-native", () => ({
   Platform: { OS: "android" },
+  I18nManager: { isRTL: false },
+  useWindowDimensions: () => ({ width: 400 }),
   ActionSheetIOS: { showActionSheetWithOptions: vi.fn() },
   Alert: { alert: vi.fn() },
 }));
@@ -149,7 +151,7 @@ it.each(["light", "dark"] as const)(
       seedColor: tokens.primary,
     });
     expect(native.sheet.mock.lastCall?.[0]).toMatchObject({
-      containerColor: tokens.card,
+      containerColor: tokens.dialog,
       contentColor: tokens.foreground,
       scrimColor: tokens.overlay,
     });
@@ -182,8 +184,8 @@ it.each(["light", "dark"] as const)(
     expect(
       native.text.mock.calls.find(([props]) => props.children === "Models")?.[0],
     ).toMatchObject({
-      style: { typography: "titleMedium" },
-      modifiers: [{ padding: { start: 16, top: 8, end: 16, bottom: 20 } }],
+      style: { typography: "titleLarge" },
+      modifiers: [{ padding: { start: 16, top: 4, end: 16, bottom: 12 } }],
     });
     expect(
       native.text.mock.calls.find(([props]) => props.children === "Model 42")?.[0],

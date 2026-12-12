@@ -30,6 +30,8 @@ vi.mock("../i18n/relative-time", () => ({ formatActivityRelativeTime: () => "2h 
 vi.mock("react-native", () => ({
   Modal: element("div"),
   Platform: { OS: "ios" },
+  I18nManager: { isRTL: false },
+  useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
   ScrollView: element("div"),
   StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
   Text: element("span"),

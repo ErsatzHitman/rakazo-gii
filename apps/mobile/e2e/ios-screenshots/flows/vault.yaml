@@ -68,5 +68,17 @@ name: Vault logins
     timeout: 3000
 - takeScreenshot: 07-login-new
 - tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "New item"
+    timeout: 10000
+- tapOn: "New item"
+- tapOn: "Card"
+- extendedWaitUntil:
+    visible: "Card number"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 08-card-new
+- tapOn: "Cancel"
 # Import CSV opens the system file picker, which the fixtures put no export in, so the review and
 # its result are not captured.

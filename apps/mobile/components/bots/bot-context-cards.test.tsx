@@ -44,7 +44,11 @@ vi.mock("expo-router", () => ({
 vi.mock("react-native-safe-area-context", () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
-vi.mock("../../lib/native/native", () => ({ native: {}, useMobileTokens: () => ({}) }));
+vi.mock("../../lib/native/native", () => ({
+  native: {},
+  useMobileTokens: () => ({}),
+  useResolvedAppearance: () => "light",
+}));
 vi.mock("../../lib/api/user-error", () => ({ errorText: (error: Error) => error.message }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../native/native-action-button", () => ({
@@ -75,12 +79,15 @@ vi.mock("react-native", () => {
     );
   return {
     Pressable,
-    StyleSheet: { hairlineWidth: 1 },
+    StyleSheet: { hairlineWidth: 1, create: (styles: unknown) => styles },
+    I18nManager: { isRTL: false },
     Text: view,
     View: view,
     Platform: { OS: "android" },
     Alert: {},
     Modal: view,
+    ScrollView: view,
+    KeyboardAvoidingView: view,
     TextInput: ({
       value,
       onChangeText,

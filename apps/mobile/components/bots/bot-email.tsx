@@ -1,23 +1,20 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { useTimeout } from "@rakazo/chat-ui/hooks";
 import type { BotEmailAddress } from "@rakazo/contracts";
 import { parseBotEmailName, suggestedEmailName } from "@rakazo/contracts";
 import { writeSaved } from "@rakazo/core/query";
 import { typeScale } from "@rakazo/ui-tokens";
-import * as Clipboard from "expo-clipboard";
 import type { ReactElement } from "react";
 import { useEffect, useState } from "react";
 import { Text } from "react-native";
 import { errorText } from "../../lib/api/user-error";
 import { native, useMobileTokens } from "../../lib/native/native";
+import { useCopyFeedback } from "../../lib/native/use-copy-feedback";
 import { accountRpcQuery, queryClient, rpcQuery, useSave } from "../../lib/query/query";
 import { useScreenQuery } from "../../lib/query/screen-query";
 import { NativeSymbol } from "../native/native-symbol";
 import { SettingsGroup, SettingsInputRow, SettingsRow } from "../settings/settings-group";
 import { RowIcon } from "../ui/row-accessories";
-
-const COPY_CONFIRMATION_MS = 1500;
 
 export type BotEmail = {
   /** Null when this server receives no email, or until it answers. */
@@ -86,8 +83,8 @@ export function useBotEmailRows({
   });
   const claimError =
     problem ?? (claiming.error ? errorText(claiming.error, t`That address isn't available`) : null);
-  const [copied, setCopied] = useState<object | null>(null);
-  useTimeout(() => setCopied(null), copied ? COPY_CONFIRMATION_MS : null, copied);
+  const { copiedKey, copy } = useCopyFeedback();
+  const copied = copiedKey === botId;
   const domain = email.address?.domain;
   const address = email.address?.address ?? null;
 
@@ -127,11 +124,7 @@ export function useBotEmailRows({
             size={15}
           />
         }
-        onPress={() =>
-          void Clipboard.setStringAsync(address).then(() => {
-            setCopied({});
-          })
-        }
+        onPress={() => void copy(botId, address)}
       />,
     ];
   }
@@ -185,8 +178,7 @@ export function BotEmailAddressesGroup() {
   const read = useScreenQuery(rpcQuery("bots/emailAddresses"), { onForeground: false });
   // The list read before may be another Space's, so a failed read hides it.
   const email = read.error ? null : read.data;
-  const [copied, setCopied] = useState<{ address: string } | null>(null);
-  useTimeout(() => setCopied(null), copied ? COPY_CONFIRMATION_MS : null, copied);
+  const { copiedKey, copy } = useCopyFeedback();
   if (!email?.addresses.length) return null;
   return (
     <SettingsGroup label={t`Bot email addresses`}>
@@ -195,24 +187,20 @@ export function BotEmailAddressesGroup() {
           key={row.botId}
           accessibilityRole="button"
           accessibilityLabel={
-            copied?.address === row.address ? t`Copied` : t`Copy ${ph({ address: row.address })}`
+            copiedKey === row.botId ? t`Copied` : t`Copy ${ph({ address: row.address })}`
           }
           title={row.botName}
           detail={row.address}
           fixedTrailing
           trailing={
             <NativeSymbol
-              ios={copied?.address === row.address ? "checkmark" : "doc.on.doc"}
-              android={copied?.address === row.address ? "checkmark" : "copy-outline"}
+              ios={copiedKey === row.botId ? "checkmark" : "doc.on.doc"}
+              android={copiedKey === row.botId ? "checkmark" : "copy-outline"}
               color={native.tertiaryLabel}
               size={15}
             />
           }
-          onPress={() =>
-            void Clipboard.setStringAsync(row.address).then(() => {
-              setCopied({ address: row.address });
-            })
-          }
+          onPress={() => void copy(row.botId, row.address)}
         />
       ))}
     </SettingsGroup>

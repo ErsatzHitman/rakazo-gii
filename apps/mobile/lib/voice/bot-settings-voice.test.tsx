@@ -60,7 +60,7 @@ const offered = [
 
 vi.mock("../layout/side-insets", () => ({
   useSideInsets: () => ({}),
-  useSheetPadding: () => ({ paddingLeft: 0, paddingRight: 0 }),
+  useSheetPadding: () => ({ paddingStart: 0, paddingEnd: 0, paddingTop: 0, paddingBottom: 0 }),
 }));
 vi.mock("./bot-voices", () => ({
   voiceLabel: (voice: { language: string; name: string }) => `${voice.name} (${voice.language})`,
@@ -196,6 +196,7 @@ vi.mock("react-native", () => {
     useWindowDimensions: () => ({ fontScale: 1 }),
     StyleSheet: { create: (styles: unknown) => styles },
     Modal: view,
+    KeyboardAvoidingView: view,
     ScrollView: view,
     View: view,
     Text: ({
