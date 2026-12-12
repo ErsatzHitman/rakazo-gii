@@ -377,10 +377,10 @@ describe("routine failure notifications", () => {
       instructions: string;
     };
     expect(request.tools.map((tool) => tool.name)).toEqual([
+      "find_specialist",
+      "run_subagent",
       "ask_user",
       "scratchpad_list",
-      "run_subagent",
-      "find_specialist",
     ]);
     expect(request.instructions).toContain("exactly NO_RESPONSE");
     expect(request.instructions).toContain("Never wait for one");
