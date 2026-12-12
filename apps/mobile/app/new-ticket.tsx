@@ -2,12 +2,14 @@ import { useLingui } from "@lingui/react/macro";
 import { TICKET_TITLE_MAX_LENGTH } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { FormField } from "../components/settings/form-field";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
+import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { announceToScreenReader } from "../lib/native/announce";
 import { native, useThemedStyles } from "../lib/native/native";
@@ -20,6 +22,7 @@ export default function NewTicketScreen() {
   const { t } = useLingui();
   const router = useRouter();
   const sideInsets = useSideInsets();
+  const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const styles = useThemedStyles(createStyles);
   const [title, setTitle] = useState("");
   const bots = useScreenQuery(rpcQuery("bots/list"));
@@ -59,6 +62,7 @@ export default function NewTicketScreen() {
         style={sideInsets}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
         keyboardShouldPersistTaps="handled"
       >
         <FormField
@@ -85,7 +89,13 @@ export default function NewTicketScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { padding: 16, gap: 10 },
+    content: {
+      alignSelf: "center",
+      width: "100%",
+      maxWidth: FORM_COLUMN_WIDTH,
+      padding: 16,
+      gap: 8,
+    },
     error: { ...typeScale.secondary, color: mobileTokens().destructive, paddingHorizontal: 16 },
   });
 }

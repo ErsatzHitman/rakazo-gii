@@ -9,6 +9,7 @@ import { routineRunDestination, useRoutineRuns } from "../../lib/routines/routin
 import { RunErrorSheet, useRunError } from "../cards/run-error-sheet";
 import { NativeActionButton } from "../native/native-action-button";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
+import { RowIcon } from "../ui/row-accessories";
 import { EmptyState, SkeletonList } from "../ui/screen-state";
 
 export function RoutineRunHistory({ routineId }: { routineId: string }) {
@@ -17,7 +18,7 @@ export function RoutineRunHistory({ routineId }: { routineId: string }) {
   const history = useRoutineRuns(routineId);
   const [errorDetails, setErrorDetails] = useState<string | null>(null);
   if (!history.runs) {
-    if (!history.failed) return <SkeletonList rows={5} detail />;
+    if (!history.failed) return <SkeletonList rows={5} leading detail />;
     return (
       <EmptyState
         alert
@@ -46,6 +47,7 @@ export function RoutineRunHistory({ routineId }: { routineId: string }) {
           return (
             <RunRow
               key={run.id}
+              marked
               run={run}
               error={error}
               onPress={
@@ -81,6 +83,8 @@ function RunRow({
   error,
   onPress,
 }: {
+  /** SettingsGroup sees this wrapper, not the icon on its inner row. */
+  marked: true;
   run: RoutineRun;
   error: string | null;
   onPress: (() => void) | undefined;
@@ -93,6 +97,16 @@ function RunRow({
   return (
     <SettingsRow
       accessibilityRole={onPress ? "button" : undefined}
+      leading={
+        run.status === "failed" ? (
+          <RowIcon ios="exclamationmark.circle" android="alert-circle-outline" destructive />
+        ) : run.status === "completed" ? (
+          <RowIcon ios="checkmark.circle" android="checkmark-circle-outline" />
+        ) : (
+          <RowIcon ios="clock" android="time-outline" />
+        )
+      }
+      prominent={outcome !== undefined}
       title={outcome ?? time}
       detail={failure?.summary ?? routineRunLateLabel(run)}
       value={outcome ? time : run.messageId ? undefined : t`No reply`}

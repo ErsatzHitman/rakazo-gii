@@ -3,7 +3,6 @@ import type { ComputerMode } from "@rakazo/contracts";
 import { BOT_COMPUTER_MODES } from "@rakazo/contracts";
 import { typeScale } from "@rakazo/ui-tokens";
 import { Text, View } from "react-native";
-import { shape } from "../../lib/appearance/shape";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeSegmentedControl } from "../native/native-segmented-control";
 
@@ -35,18 +34,17 @@ export function ComputerModePicker({
   if (plain) return <View style={{ gap: 8 }}>{picker}</View>;
   // A labelled group on the page, like a settings section.
   return (
-    <View style={{ marginTop: 24, gap: 7 }}>
+    <View style={{ marginTop: 24, gap: 8 }}>
       <Text
         accessibilityRole="header"
         style={{
           ...typeScale.label,
           color: tokens.mutedForeground,
-          paddingStart: shape.row.paddingHorizontal,
         }}
       >
         {t`Computer`}
       </Text>
-      <View style={{ ...shape.card, padding: 12, backgroundColor: tokens.card }}>{picker}</View>
+      {picker}
     </View>
   );
 }

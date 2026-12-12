@@ -94,7 +94,7 @@ export function BoardList({
               <NativeSymbol
                 ios={TICKET_STATUS_SYMBOLS[section.status].ios}
                 android={TICKET_STATUS_SYMBOLS[section.status].android}
-                color={native.tertiaryLabel}
+                color={native.secondaryLabel}
                 size={16}
               />
               <Text style={styles.sectionLabel}>{ticketStatusLabel(section.status)}</Text>
@@ -145,12 +145,8 @@ function TicketCard({
       style={[styles.card, dimmed && styles.dimmed]}
     >
       <View style={styles.ticketCopy}>
-        <Text numberOfLines={2} style={[styles.title, muted && styles.mutedTitle]}>
-          {ticket.title}
-        </Text>
-        <Text numberOfLines={1} style={styles.ref}>
-          {ticket.ref}
-        </Text>
+        <Text style={[styles.title, muted && styles.mutedTitle]}>{ticket.title}</Text>
+        <Text style={styles.ref}>{ticket.ref}</Text>
       </View>
       <View
         accessibilityElementsHidden
@@ -160,7 +156,7 @@ function TicketCard({
         <NativeSymbol
           ios="chevron.up.chevron.down"
           android="chevron-expand"
-          color={native.tertiaryLabel}
+          color={native.secondaryLabel}
           size={18}
         />
       </View>
@@ -218,17 +214,17 @@ function createStyles() {
   const inset = shape.row.paddingHorizontal;
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: { paddingHorizontal: inset, paddingTop: inset, paddingBottom: 32, gap: 24 },
     compactContent: { paddingHorizontal: 8 },
     error: { color: native.secondaryLabel, ...typeScale.secondary, paddingHorizontal: inset },
-    sections: { gap: 28 },
+    sections: { gap: 24 },
     section: { gap: 10 },
     sectionHeader: {
       flexDirection: "row",
       flexWrap: "wrap",
       alignItems: "center",
-      gap: 6,
-      paddingHorizontal: inset,
+      gap: 8,
+      paddingHorizontal: 4,
     },
     sectionLabel: {
       flexShrink: 1,
@@ -237,11 +233,8 @@ function createStyles() {
       fontWeight: "600",
     },
     sectionCount: {
-      ...shape.pill,
-      paddingHorizontal: 8,
-      backgroundColor: native.groupedCell,
       color: native.secondaryLabel,
-      ...typeScale.footnote,
+      ...typeScale.label,
       fontVariant: ["tabular-nums"],
     },
     card: {
@@ -256,7 +249,7 @@ function createStyles() {
     ticketCopy: { flex: 1, gap: 4 },
     title: { color: native.label, ...typeScale.cardTitle },
     mutedTitle: { color: native.secondaryLabel },
-    moveMark: { width: 36, height: 36, alignItems: "center", justifyContent: "center" },
+    moveMark: { width: 20, height: 20, alignItems: "center", justifyContent: "center" },
     ref: { color: native.secondaryLabel, ...typeScale.caption, fontVariant: ["tabular-nums"] },
     dimmed: { opacity: 0.6 },
   });

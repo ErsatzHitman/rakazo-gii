@@ -16,6 +16,7 @@ import { LongPressMenu } from "../components/ui/long-press-menu";
 import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, Reveal, SkeletonList, useLoadedLate } from "../components/ui/screen-state";
 import { rpc } from "../lib/api/api";
+import { dimOnPress } from "../lib/appearance/press";
 import { iconSize, shape } from "../lib/appearance/shape";
 import { formatActivityRelativeTime } from "../lib/i18n/relative-time";
 import { useSideInsets } from "../lib/layout/side-insets";
@@ -146,6 +147,7 @@ export default function PagesScreen() {
             accessibilityRole="button"
             // Android has no hint that a long press opens the menu, so the row offers it.
             chevron={onLongPress ? undefined : "right"}
+            prominent
             title={page.title}
             detail={updated}
             value={sharing}
@@ -157,7 +159,7 @@ export default function PagesScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={t`Page actions`}
                   onPress={onLongPress}
-                  style={styles.actions}
+                  style={dimOnPress(styles.actions)}
                 >
                   <NativeSymbol
                     ios="ellipsis"

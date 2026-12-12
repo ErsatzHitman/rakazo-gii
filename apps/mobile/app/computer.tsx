@@ -17,6 +17,7 @@ import {
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
 import { translateRunError } from "@rakazo/i18n/run-error";
+import { bestEffort } from "@rakazo/logging/best-effort";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { RefObject } from "react";
@@ -25,6 +26,7 @@ import {
   ActivityIndicator,
   AppState,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -71,6 +73,7 @@ import {
 import { useComputerBoot } from "../lib/computers/use-computer-boot";
 import { computerPreviewHeight, tabletopLayout } from "../lib/layout/fold-layout";
 import { useFoldRegions } from "../lib/layout/fold-regions";
+import { useContentWidth } from "../lib/layout/pane-layout";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
 import { useScreenHeader } from "../lib/navigation/screen-header";
@@ -95,7 +98,8 @@ function ComputerScreen({ botId }: { botId: string }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const windowSize = useWindowDimensions();
-  const stacked = stacksAtTextScale(windowSize.fontScale);
+  const contentWidth = useContentWidth() ?? windowSize.width;
+  const stacked = contentWidth < 360 || stacksAtTextScale(windowSize.fontScale);
   const folds = useFoldRegions();
   const { name: nameParam } = useLocalSearchParams<{ name?: string }>();
   const name = displayName(nameParam, t`Bot`);
@@ -188,6 +192,8 @@ function ComputerScreen({ botId }: { botId: string }) {
   }
 
   const label = computerLabel(computer?.mode, name);
+  const status = controlLabel(computer, name);
+  const stackActions = stacked || status === label;
 
   useScreenHeader({ title: label });
 
@@ -453,11 +459,11 @@ function ComputerScreen({ botId }: { botId: string }) {
       }}
     />
   ) : null;
-  const placeholder =
+  const screenProblem =
     (computer?.state === "running" || !screenOriginError ? screenError : null) ??
     (unreachableScreen
       ? t`Could not load the desktop. This device cannot reach the screen URL.`
-      : computerPreviewPlaceholder(computer?.state, booting, "takeControl"));
+      : null);
   // Booting shows in the preview; the header and Back stay, and leaving lets the boot finish.
   const bootPending = booting || computer?.state === "booting";
   // Retrying cannot help while the computer allowance is exhausted.
@@ -465,6 +471,49 @@ function ComputerScreen({ botId }: { botId: string }) {
   const canRetry = !allowanceUsed && !bootPending && (bootFailed || computer?.state === "error");
   const errorMessage =
     allowanceUsed && error ? normalizeRunError(error, translateRunError).summary : error;
+  const failureMessage =
+    errorMessage ??
+    (canRetry ? t`Something went wrong while it was starting. Try again in a moment.` : null);
+  const failureTitle =
+    canRetry && computer?.state !== "running"
+      ? computer?.state === "error"
+        ? computerPreviewPlaceholder(computer.state, false)
+        : t`Couldn't start the computer`
+      : null;
+  const failure = failureMessage ? (
+    <View accessibilityRole="alert" style={{ gap: 8 }}>
+      {failureTitle ? (
+        <Text style={{ ...typeScale.cardTitle, color: tokens.destructive }}>{failureTitle}</Text>
+      ) : null}
+      {failureMessage !== failureTitle ? (
+        <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }}>
+          {failureMessage}
+        </Text>
+      ) : null}
+    </View>
+  ) : null;
+  // A running status can outlive the screen. Keep a live preview, otherwise replace its placeholder.
+  const failedPreview =
+    failure &&
+    !bootPending &&
+    !screenProblem &&
+    !(computer?.state === "running" && embeddedScreenUrl);
+  const placeholder =
+    screenProblem ?? computerPreviewPlaceholder(computer?.state, booting, "takeControl");
+  const retryBootAction = canRetry ? (
+    <NativeActionButton
+      label={t`Try again`}
+      prominence="primary"
+      size="default"
+      style={failedPreview ? { marginTop: 16 } : { marginBottom: 16 }}
+      onPress={() =>
+        void bestEffort(
+          "Retry computer startup",
+          bootComputer({ takeControl: false, showProgress: true, force: true }),
+        )
+      }
+    />
+  ) : null;
   const screenRetry =
     unreachableScreen ||
     (computer?.state === "running" && screenOriginError && Boolean(screenError));
@@ -491,41 +540,15 @@ function ComputerScreen({ botId }: { botId: string }) {
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="always"
     >
-      {canRetry && computer?.state !== "running" ? (
-        <View style={{ gap: 8, marginBottom: 16 }}>
-          <Text style={{ ...typeScale.cardTitle, color: tokens.destructive }}>
-            {t`Couldn't start the computer`}
-          </Text>
-          <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground }}>
-            {t`Something went wrong while it was starting. Try again in a moment.`}
-          </Text>
-          {error ? (
-            <Text style={{ ...typeScale.caption, color: tokens.mutedForeground }}>{error}</Text>
-          ) : null}
-        </View>
-      ) : error || canRetry ? (
-        <Text style={{ ...typeScale.secondary, color: tokens.mutedForeground, marginBottom: 12 }}>
-          {errorMessage ?? t`Something went wrong while it was starting. Try again in a moment.`}
-        </Text>
-      ) : null}
+      {failure && !failedPreview ? <View style={{ marginBottom: 16 }}>{failure}</View> : null}
       {retryScreenAction}
-      {canRetry ? (
-        <NativeActionButton
-          label={t`Try again`}
-          prominence="primary"
-          size="default"
-          style={{ marginBottom: 16 }}
-          onPress={() =>
-            void bootComputer({ takeControl: false, showProgress: true, force: true }).catch(
-              () => undefined,
-            )
-          }
-        />
-      ) : null}
+      {failedPreview ? null : retryBootAction}
       <View
         style={{
           ...shape.card,
-          height: computerPreviewHeight(windowSize.height),
+          ...(failedPreview
+            ? { padding: 16 }
+            : { height: computerPreviewHeight(windowSize.height) }),
           overflow: "hidden",
           backgroundColor: tokens.card,
         }}
@@ -536,6 +559,8 @@ function ComputerScreen({ botId }: { botId: string }) {
               {t`Open in full window`}
             </Text>
           </View>
+        ) : failedPreview ? (
+          failure
         ) : foreground && computer?.state === "running" && embeddedScreenUrl && !screenError ? (
           <ScreenWebView
             key={screenReload}
@@ -579,24 +604,27 @@ function ComputerScreen({ botId }: { botId: string }) {
           style={dimOnPress({ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 })}
         />
       </View>
+      {failedPreview ? retryBootAction : null}
       <View
         style={{
           marginTop: 16,
-          flexDirection: stacked ? "column" : "row",
+          flexDirection: stackActions ? "column" : "row",
           alignItems: stacked ? "flex-start" : "center",
           justifyContent: "space-between",
           gap: 12,
         }}
       >
-        <Text
-          style={{
-            ...typeScale.secondary,
-            color: tokens.mutedForeground,
-            ...(stacked ? { alignSelf: "stretch" } : { flex: 1 }),
-          }}
-        >
-          {controlLabel(computer, name)}
-        </Text>
+        {status !== label ? (
+          <Text
+            style={{
+              ...typeScale.secondary,
+              color: tokens.mutedForeground,
+              ...(stacked ? { alignSelf: "stretch" } : { flex: 1 }),
+            }}
+          >
+            {status}
+          </Text>
+        ) : null}
         {hasControl ? (
           <ComputerReleaseActions
             takeoverRequested={computer?.takeoverRequested ?? false}
@@ -606,8 +634,8 @@ function ComputerScreen({ botId }: { botId: string }) {
           <NativeActionButton
             label={t`Take control`}
             prominence="secondary"
+            fill={stackActions}
             disabled={bootPending}
-            style={{ alignSelf: "center" }}
             onPress={() => void openComputer({ takeControl: true })}
           />
         )}
@@ -715,8 +743,7 @@ function ComputerScreen({ botId }: { botId: string }) {
                   onPress={() => setComputerOpen(false)}
                   ios="xmark"
                   android="close"
-                  size={36}
-                  iconSize={16}
+                  iconSize={18}
                 />
               </View>
             </SafeAreaView>
@@ -757,15 +784,20 @@ function ComputerScreen({ botId }: { botId: string }) {
                 <View
                   style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}
                 >
-                  <Text
-                    style={{
-                      ...typeScale.secondary,
-                      color: tokens.mutedForeground,
-                      textAlign: "center",
-                    }}
-                  >
-                    {placeholder}
-                  </Text>
+                  {failedPreview ? (
+                    failure
+                  ) : (
+                    <Text
+                      style={{
+                        ...typeScale.secondary,
+                        color: tokens.mutedForeground,
+                        textAlign: "center",
+                      }}
+                    >
+                      {placeholder}
+                    </Text>
+                  )}
+                  {failedPreview ? retryBootAction : null}
                   {retryScreenAction}
                 </View>
               )}
@@ -821,6 +853,8 @@ function ComputerReleaseActions({
   );
 }
 
+const PAGE_LOADED = "rakazo-computer-page-loaded";
+
 function ScreenWebView({
   url,
   interactive,
@@ -855,66 +889,92 @@ function ScreenWebView({
   useEffect(() => {
     reportStarted.current = false;
   }, [loadedSource, nativeKeyboard]);
-  // Only proxy pages report their state; one that never starts shows as failed.
+  // Android emits a synthetic load finish before an error. Its injected script runs only
+  // on successful page completion, including direct desktops that send no stream reports.
   const pageLoad = useMemo(() => ({}), [loadedSource, nativeKeyboard]);
+  const [visiblePage, setVisiblePage] = useState<typeof pageLoad | null>(null);
+  const hidden = Platform.OS === "android" && visiblePage !== pageLoad;
+  const proxy = isProxiedScreenPage(loadedSource);
+  const keyboardProbe =
+    nativeKeyboard && keyboardSession ? computerKeyboardReadyProbe(keyboardSession) : undefined;
   useTimeout(
     () => {
-      if (!reportStarted.current) reportCallback.current?.("failed");
+      if (!proxy) onError();
+      else if (!reportStarted.current) reportCallback.current?.("failed");
     },
-    isProxiedScreenPage(loadedSource) ? 15_000 : null,
+    proxy || hidden ? 15_000 : null,
     pageLoad,
   );
   return (
-    <WebView
-      ref={webViewRef}
-      // Reload when control enables the native keyboard. The boot script only
-      // runs on load, and a view-only page never attaches the key bridge.
-      key={`${nativeKeyboard ? "keys" : "view"}:${sourceUrl.current}`}
-      source={{ uri: sourceUrl.current }}
-      injectedJavaScriptBeforeContentLoaded={
-        nativeKeyboard ? NATIVE_COMPUTER_KEYBOARD_BOOT : undefined
-      }
-      injectedJavaScript={
-        nativeKeyboard && keyboardSession ? computerKeyboardReadyProbe(keyboardSession) : undefined
-      }
-      onMessage={(event) => {
-        const state = fromScreenPage(
-          event.nativeEvent.url,
-          sourceUrl.current,
-          loadedPageUrl.current,
-        )
-          ? screenPageState(event.nativeEvent.data)
-          : null;
-        if (state) {
-          if (state !== "loading") reportStarted.current = true;
-          onScreenState?.(state);
-        } else if (nativeKeyboard) onKeyboardMessage?.(event.nativeEvent.data);
-      }}
-      onLoadStart={(event) => {
-        loadedPageUrl.current = event?.nativeEvent?.url ?? null;
-        onLoadStart?.();
-      }}
-      style={{ flex: 1, backgroundColor: tokens.background }}
-      pointerEvents={interactive ? "auto" : "none"}
-      // A view-only screen is a picture: keep its page, including the hidden keyboard field,
-      // out of VoiceOver and TalkBack.
-      accessibilityElementsHidden={!interactive}
-      importantForAccessibility={interactive ? "auto" : "no-hide-descendants"}
-      javaScriptEnabled
-      domStorageEnabled
-      keyboardDisplayRequiresUserAction={false}
-      allowsInlineMediaPlayback
-      mediaPlaybackRequiresUserAction={false}
-      originWhitelist={["*"]}
-      mixedContentMode="always"
-      setSupportMultipleWindows={false}
-      scrollEnabled={false}
-      overScrollMode="never"
-      onError={onError}
-      onHttpError={onError}
-      onRenderProcessGone={onRendererLost}
-      onContentProcessDidTerminate={onRendererLost}
-    />
+    <>
+      <WebView
+        ref={webViewRef}
+        // Reload when control enables the native keyboard. The boot script only
+        // runs on load, and a view-only page never attaches the key bridge.
+        key={`${nativeKeyboard ? "keys" : "view"}:${sourceUrl.current}`}
+        source={{ uri: sourceUrl.current }}
+        injectedJavaScriptBeforeContentLoaded={
+          nativeKeyboard ? NATIVE_COMPUTER_KEYBOARD_BOOT : undefined
+        }
+        injectedJavaScript={
+          Platform.OS === "android"
+            ? `window.ReactNativeWebView?.postMessage(${JSON.stringify(PAGE_LOADED)});${keyboardProbe ?? "true;"}`
+            : keyboardProbe
+        }
+        onMessage={(event) => {
+          if (event.nativeEvent.data === PAGE_LOADED) {
+            setVisiblePage(pageLoad);
+            return;
+          }
+          const state = fromScreenPage(
+            event.nativeEvent.url,
+            sourceUrl.current,
+            loadedPageUrl.current,
+          )
+            ? screenPageState(event.nativeEvent.data)
+            : null;
+          if (state) {
+            if (state === "connected") setVisiblePage(pageLoad);
+            if (state !== "loading") reportStarted.current = true;
+            onScreenState?.(state);
+          } else if (nativeKeyboard) onKeyboardMessage?.(event.nativeEvent.data);
+        }}
+        onLoadStart={(event) => {
+          loadedPageUrl.current = event?.nativeEvent?.url ?? null;
+          onLoadStart?.();
+        }}
+        style={{ flex: 1, backgroundColor: tokens.background }}
+        containerStyle={hidden ? { opacity: 0 } : undefined}
+        renderError={() => <View />}
+        pointerEvents={interactive && !hidden ? "auto" : "none"}
+        // A view-only screen is a picture: keep its page, including the hidden keyboard field,
+        // out of VoiceOver and TalkBack.
+        accessibilityElementsHidden={hidden || !interactive}
+        importantForAccessibility={interactive && !hidden ? "auto" : "no-hide-descendants"}
+        javaScriptEnabled
+        domStorageEnabled
+        keyboardDisplayRequiresUserAction={false}
+        allowsInlineMediaPlayback
+        mediaPlaybackRequiresUserAction={false}
+        originWhitelist={["*"]}
+        mixedContentMode="always"
+        setSupportMultipleWindows={false}
+        scrollEnabled={false}
+        overScrollMode="never"
+        onError={onError}
+        onHttpError={onError}
+        onRenderProcessGone={onRendererLost}
+        onContentProcessDidTerminate={onRendererLost}
+      />
+      {hidden ? (
+        <ActivityIndicator
+          accessibilityLabel={computerPreviewPlaceholder("running", false)}
+          color={tokens.mutedForeground}
+          style={StyleSheet.absoluteFill}
+          pointerEvents="none"
+        />
+      ) : null}
+    </>
   );
 }
 

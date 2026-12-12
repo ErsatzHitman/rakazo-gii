@@ -51,6 +51,9 @@ name: Files
 - extendedWaitUntil:
     visible: '.*launch-demo\.mp4.*'
     timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 06b-artifacts
 - tapOn: '.*launch-demo\.mp4.*'
 - extendedWaitUntil:
     visible: "More"

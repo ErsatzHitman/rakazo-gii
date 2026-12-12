@@ -242,7 +242,15 @@ function RoutineView({
               }),
         }}
       />
-      <SettingsGroup>
+      <View style={styles.block}>
+        <SettingsLabel>{t`Instruction`}</SettingsLabel>
+        <View style={styles.instruction}>
+          <Text selectable style={styles.instructionText}>
+            {routine.prompt}
+          </Text>
+        </View>
+      </View>
+      <SettingsGroup label={t`When to run`}>
         <SettingsSwitch
           key="active"
           label={t`Active`}
@@ -256,16 +264,6 @@ function RoutineView({
         {routine.runsAs && !routine.runsAs.isViewer ? (
           <SettingsRow key="owner" title={t`Owner`} value={routine.runsAs.name} />
         ) : null}
-      </SettingsGroup>
-      <View style={styles.block}>
-        <SettingsLabel>{t`Instruction`}</SettingsLabel>
-        <View style={styles.instruction}>
-          <Text selectable style={styles.instructionText}>
-            {routine.prompt}
-          </Text>
-        </View>
-      </View>
-      <SettingsGroup label={t`When to run`}>
         {triggers.map((trigger) => (
           <SettingsRow
             key={trigger}
@@ -662,9 +660,9 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 28 },
+    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 40, gap: 24 },
     // A label and the one card it names read as a pair.
-    block: { gap: 7 },
+    block: { gap: 8 },
     triggers: { gap: 10 },
     instruction: {
       ...shape.card,
