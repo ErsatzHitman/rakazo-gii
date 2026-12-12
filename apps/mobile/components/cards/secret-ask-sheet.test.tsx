@@ -2,10 +2,11 @@
 
 import { BLOCKED_ITEM_ANSWER, UNCHOSEN_ITEM_ANSWER } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
-import type { CSSProperties, ReactNode, Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { act } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
+import type { ViewStyle } from "react-native";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const modal = vi.hoisted(() => ({ show: undefined as (() => void) | undefined }));
@@ -24,16 +25,17 @@ vi.mock("react-native", async () => {
     accessibilityViewIsModal,
   }: {
     children?: ReactNode;
-    style?: CSSProperties[];
+    style?: ViewStyle[];
     accessibilityViewIsModal?: boolean;
-  }) =>
-    accessibilityViewIsModal ? (
-      <div data-sheet style={Object.assign({}, ...style)}>
+  }) => {
+    if (!accessibilityViewIsModal) return <div>{children}</div>;
+    const { paddingStart, paddingEnd }: ViewStyle = Object.assign({}, ...style);
+    return (
+      <div data-sheet data-padding-start={paddingStart} data-padding-end={paddingEnd}>
         {children}
       </div>
-    ) : (
-      <div>{children}</div>
     );
+  };
   return {
     Modal: ({
       children,
@@ -48,6 +50,7 @@ vi.mock("react-native", async () => {
       return <div data-presentation={presentationStyle}>{children}</div>;
     },
     Platform: { OS: "ios" },
+    I18nManager: { isRTL: false },
     View,
     ScrollView: ({
       children,
@@ -141,13 +144,7 @@ vi.mock("../native/native-action-button", () => ({
     </button>
   ),
 }));
-vi.mock("../native/sheet-close-button", () => ({
-  SheetCloseButton: ({ onPress }: { onPress: () => void }) => (
-    <button type="button" onClick={onPress}>
-      Close
-    </button>
-  ),
-}));
+vi.mock("../native/sheet-bar", () => import("../native/sheet-bar.test-support"));
 
 vi.mock("../native/native-switch", () => ({
   NativeSwitch: ({
@@ -292,8 +289,8 @@ it.each([
   await render();
 
   const sheet = container.querySelector<HTMLElement>("[data-sheet]")!;
-  expect(sheet.style.paddingLeft).toBe(`${left}px`);
-  expect(sheet.style.paddingRight).toBe(`${right}px`);
+  expect(sheet.dataset.paddingStart).toBe(String(left));
+  expect(sheet.dataset.paddingEnd).toBe(String(right));
   expect(sheet.contains(button("Save"))).toBe(true);
   expect(sheet.contains(field("Password"))).toBe(true);
 });

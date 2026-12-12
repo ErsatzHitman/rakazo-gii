@@ -87,8 +87,15 @@ vi.mock("react-native", () => ({
   Text: ({ children, accessibilityRole }: { children?: ReactNode; accessibilityRole?: string }) => (
     <span role={accessibilityRole}>{children}</span>
   ),
-  View: ({ children, style }: { children?: ReactNode; style?: ViewStyle | ViewStyle[] }) => {
-    const flat: ViewStyle = Object.assign({}, ...[style].flat());
+  View: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  ScrollView: ({
+    children,
+    contentContainerStyle,
+  }: {
+    children?: ReactNode;
+    contentContainerStyle: ViewStyle[];
+  }) => {
+    const flat: ViewStyle = Object.assign({}, ...contentContainerStyle);
     // Native layout maps start and end to the physical edges of this direction.
     const start = flat.paddingStart ?? flat.paddingLeft;
     const end = flat.paddingEnd ?? flat.paddingRight;
@@ -157,9 +164,9 @@ describe("computer update progress", () => {
       act(() => root.render(<ComputerUpdateProgress />));
 
       const sheet = container.querySelector<HTMLElement>('[data-presentation="pageSheet"] > div');
-      expect(sheet?.dataset.paddingLeft).toBe(`${24 + left}`);
-      expect(sheet?.dataset.paddingRight).toBe(`${24 + right}`);
-      expect(sheet?.dataset.paddingTop).toBe("24");
+      expect(sheet?.dataset.paddingLeft).toBe(`${16 + left}`);
+      expect(sheet?.dataset.paddingRight).toBe(`${16 + right}`);
+      expect(sheet?.dataset.paddingTop).toBe("44");
     },
   );
 

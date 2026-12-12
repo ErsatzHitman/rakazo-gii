@@ -11,7 +11,6 @@ import {
 import { siteHost } from "@rakazo/core";
 import { vaultBotsLine } from "@rakazo/i18n/vault";
 import { typeScale } from "@rakazo/ui-tokens";
-import * as Clipboard from "expo-clipboard";
 import { useState } from "react";
 import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -19,6 +18,7 @@ import { iconSize, shape } from "../../lib/appearance/shape";
 import { formatActivityRelativeTime } from "../../lib/i18n/relative-time";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { native, useThemedStyles } from "../../lib/native/native";
+import { useCopyFeedback } from "../../lib/native/use-copy-feedback";
 import { readableItem, vaultKindLabel, vaultKindSymbol } from "../../lib/vault/vault";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
@@ -64,7 +64,7 @@ export function VaultItemSheet({
   const kind = readable ? vaultKind(readable.auth.type) : undefined;
   const symbol = kind ? vaultKindSymbol(kind) : { ios: "questionmark", android: "help" };
   const rows = readable ? detailRows(readable, billingTitle) : [];
-  const copy = (text: string) => void Clipboard.setStringAsync(text).catch(() => undefined);
+  const { copiedKey, copy } = useCopyFeedback();
   const [usesOpen, setUsesOpen] = useState(false);
   const latest = uses[0];
 
@@ -129,7 +129,12 @@ export function VaultItemSheet({
   }
 
   return (
-    <Modal visible animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal
+      visible
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={usesOpen ? () => setUsesOpen(false) : onClose}
+    >
       <View accessibilityViewIsModal style={[styles.sheet, sheetPadding]}>
         <SheetBar
           leading={
@@ -153,7 +158,7 @@ export function VaultItemSheet({
             ) : null
           }
         />
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView key={usesOpen ? "activity" : "item"} contentContainerStyle={styles.content}>
           <View style={styles.hero}>
             <VaultTile origin={kind === "login" ? item.origin : undefined} style={styles.tile}>
               <NativeSymbol
@@ -163,7 +168,7 @@ export function VaultItemSheet({
                 size={28}
               />
             </VaultTile>
-            <Text accessibilityRole="header" style={styles.title} numberOfLines={2}>
+            <Text accessibilityRole="header" style={styles.title}>
               {item.title}
             </Text>
             {kind && !usesOpen ? <Text style={styles.kind}>{vaultKindLabel(kind)}</Text> : null}
@@ -198,16 +203,26 @@ export function VaultItemSheet({
                   <SettingsRow
                     key={row.label}
                     accessibilityRole="button"
-                    accessibilityHint={row.hidden ? t`Show` : t`Copy`}
+                    accessibilityHint={
+                      row.hidden ? t`Show` : copiedKey === row.label ? t`Copied` : t`Copy`
+                    }
                     disabled={busy}
                     title={row.label}
                     value={row.value}
-                    onPress={row.hidden ? onShow : () => copy(row.value)}
+                    onPress={row.hidden ? onShow : () => void copy(row.label, row.value)}
                     trailing={
                       <NativeSymbol
-                        ios={row.hidden ? "eye" : "doc.on.doc"}
-                        android={row.hidden ? "eye-outline" : "copy-outline"}
-                        color={native.tertiaryLabel}
+                        ios={
+                          row.hidden ? "eye" : copiedKey === row.label ? "checkmark" : "doc.on.doc"
+                        }
+                        android={
+                          row.hidden
+                            ? "eye-outline"
+                            : copiedKey === row.label
+                              ? "checkmark"
+                              : "copy-outline"
+                        }
+                        color={copiedKey === row.label ? styles.glyph.color : native.secondaryLabel}
                         size={17}
                       />
                     }
@@ -236,13 +251,12 @@ export function VaultItemSheet({
                 <SettingsRow
                   key="remove"
                   accessibilityRole="button"
-                  destructive
                   disabled={busy}
                   leading={
                     <NativeSymbol
                       ios="trash"
                       android="trash-outline"
-                      color={styles.destructiveGlyph.color}
+                      color={native.secondaryLabel}
                       size={iconSize.row}
                     />
                   }
@@ -261,8 +275,13 @@ export function VaultItemSheet({
 function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
-    sheet: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 40, gap: 24 },
+    sheet: { flex: 1, backgroundColor: tokens.dialog },
+    content: {
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingTop: 8,
+      paddingBottom: 40,
+      gap: 20,
+    },
     hero: { alignItems: "center", gap: 6, paddingHorizontal: 8, paddingBottom: 4 },
     tile: {
       width: 64,
@@ -272,11 +291,10 @@ function createStyles() {
       alignItems: "center",
       justifyContent: "center",
       overflow: "hidden",
-      backgroundColor: native.groupedCell,
+      backgroundColor: tokens.card,
       marginBottom: 6,
     },
     glyph: { color: tokens.foreground },
-    destructiveGlyph: { color: tokens.destructive },
     title: { ...typeScale.title, color: native.label, textAlign: "center" },
     kind: { ...typeScale.secondary, color: native.secondaryLabel, textAlign: "center" },
     notice: { ...typeScale.secondary, color: native.secondaryLabel, paddingHorizontal: 4 },

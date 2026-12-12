@@ -42,6 +42,7 @@ export function NativeActionButton({
   const tokens = useMobileTokens();
   const inactive = disabled || busy;
   const press = actionPressHandler(inactive, onPress);
+  const state = actionAccessibilityState(inactive, selected);
   const stretches = actionFills(prominence, fill);
   const small = size === "compact";
   const bar = size === "bar";
@@ -109,7 +110,7 @@ export function NativeActionButton({
       onAccessibilityAction={onAccessibilityAction}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={actionAccessibilityState(inactive, selected)}
+      accessibilityState={busy ? { ...state, busy } : state}
       disabled={inactive}
       hitSlop={compact || small ? 8 : undefined}
       android_ripple={androidRipple(withAlpha(look.label, 0.2))}

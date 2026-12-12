@@ -27,7 +27,7 @@ import { replaceWithSignIn } from "../../lib/auth/auth-routing";
 import { forgetSignedIn } from "../../lib/auth/returning-user";
 import { continueWithSso } from "../../lib/auth/sso";
 import { useSheetPadding } from "../../lib/layout/side-insets";
-import { native, useThemedStyles } from "../../lib/native/native";
+import { useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 
 /**
@@ -167,13 +167,16 @@ export function useAccountDeletion({
       onRequestClose={close}
     >
       <View
+        accessibilityViewIsModal
         style={
           Platform.OS === "ios"
-            ? styles.sheet
+            ? { ...styles.sheet, paddingStart: sides.paddingStart, paddingEnd: sides.paddingEnd }
             : {
                 ...styles.dialogOverlay,
-                paddingLeft: DIALOG_MARGIN + sides.paddingLeft,
-                paddingRight: DIALOG_MARGIN + sides.paddingRight,
+                paddingTop: Math.max(sides.paddingTop, DIALOG_MARGIN),
+                paddingBottom: Math.max(sides.paddingBottom, DIALOG_MARGIN),
+                paddingStart: DIALOG_MARGIN + sides.paddingStart,
+                paddingEnd: DIALOG_MARGIN + sides.paddingEnd,
               }
         }
       >
@@ -232,25 +235,28 @@ export function useAccountDeletion({
             </>
           ) : null}
           {security?.hasPassword || codeSent ? (
-            <TextInput
-              accessibilityLabel={security?.hasPassword ? t`Current password` : t`Deletion code`}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoFocus
-              editable={!pending}
-              onFocus={() => setFieldFocused(true)}
-              onBlur={() => setFieldFocused(false)}
-              onChangeText={(next) => {
-                setPassword(next);
-                setError(null);
-              }}
-              placeholder={security?.hasPassword ? t`Current password` : t`Deletion code`}
-              placeholderTextColor={native.tertiaryLabel}
-              secureTextEntry={security?.hasPassword}
-              style={[styles.dialogInput, fieldFocused && styles.dialogInputFocused]}
-              textContentType={security?.hasPassword ? "password" : "oneTimeCode"}
-              value={password}
-            />
+            <View style={styles.field}>
+              <Text accessibilityElementsHidden importantForAccessibility="no" style={styles.label}>
+                {security?.hasPassword ? t`Current password` : t`Deletion code`}
+              </Text>
+              <TextInput
+                accessibilityLabel={security?.hasPassword ? t`Current password` : t`Deletion code`}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoFocus
+                editable={!pending}
+                onFocus={() => setFieldFocused(true)}
+                onBlur={() => setFieldFocused(false)}
+                onChangeText={(next) => {
+                  setPassword(next);
+                  setError(null);
+                }}
+                secureTextEntry={security?.hasPassword}
+                style={[styles.dialogInput, fieldFocused && styles.dialogInputFocused]}
+                textContentType={security?.hasPassword ? "password" : "oneTimeCode"}
+                value={password}
+              />
+            </View>
           ) : null}
           {error ? (
             <Text accessibilityRole="alert" style={styles.dialogError}>
@@ -263,15 +269,14 @@ export function useAccountDeletion({
               disabled={pending}
               onPress={close}
               prominence="secondary"
-              style={styles.dialogAction}
+              fill
             />
             <NativeActionButton
               label={t`Delete`}
               disabled={disabled}
               onPress={() => void submit(password)}
               prominence="destructive"
-              fill={false}
-              style={styles.dialogAction}
+              fill
             />
           </View>
         </ScrollView>
@@ -283,7 +288,7 @@ export function useAccountDeletion({
 }
 
 const DIALOG_PADDING = 24;
-const DIALOG_MARGIN = 24;
+const DIALOG_MARGIN = shape.row.paddingHorizontal;
 
 function createStyles() {
   const tokens = mobileTokens();
@@ -324,6 +329,8 @@ function createStyles() {
       ...typeScale.secondary,
       color: tokens.mutedForeground,
     },
+    field: { gap: 8 },
+    label: { ...typeScale.label, color: tokens.mutedForeground },
     dialogInput: {
       ...shape.field,
       // The ring's width is always held, so focusing never shifts the text.
@@ -343,10 +350,8 @@ function createStyles() {
       color: tokens.destructive,
     },
     dialogActions: {
-      flexDirection: "row",
-      gap: 12,
+      gap: 10,
       marginTop: 4,
     },
-    dialogAction: { flex: 1, alignSelf: "stretch" },
   });
 }

@@ -14,6 +14,7 @@ vi.mock("react-native", () => {
     Modal: ({ children, visible }: { children?: ReactNode; visible: boolean }) =>
       visible ? <div>{children}</div> : null,
     Platform: platform,
+    I18nManager: { isRTL: false },
     View,
     ScrollView: ({ children }: { children?: ReactNode }) => (
       <div data-scroll-view="true">{children}</div>

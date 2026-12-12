@@ -3,7 +3,6 @@ import { useTimeout } from "@rakazo/chat-ui/hooks";
 import { normalizeRunError } from "@rakazo/core";
 import { translateRunError } from "@rakazo/i18n/run-error";
 import { typeScale } from "@rakazo/ui-tokens";
-import * as Clipboard from "expo-clipboard";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import { Platform, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +10,7 @@ import { iconSize, shape } from "../../lib/appearance/shape";
 import { runErrorDiagnostic, runErrorWhatHappened } from "../../lib/cards/run-error-presentation";
 import { useDateLocale } from "../../lib/i18n/i18n";
 import { useMobileTokens } from "../../lib/native/native";
+import { useCopyFeedback } from "../../lib/native/use-copy-feedback";
 import { NativeSymbol } from "../native/native-symbol";
 import { SheetCloseButton } from "../native/sheet-close-button";
 import { RunErrorAction, RunErrorTextAction } from "./run-error-actions";
@@ -65,6 +65,7 @@ export function RunErrorSheet({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const error = useRunError(details, false);
+  const { copiedKey, copy } = useCopyFeedback();
   const [technical, setTechnical] = useState(false);
   useEffect(() => setTechnical(false), [details]);
   if (!error) return null;
@@ -85,7 +86,11 @@ export function RunErrorSheet({
         <ScrollView
           nestedScrollEnabled
           style={{ flexGrow: 0, maxHeight: height * 0.9 - 28 }}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24, gap: 16 }}
+          contentContainerStyle={{
+            paddingHorizontal: shape.row.paddingHorizontal,
+            paddingBottom: 24,
+            gap: 16,
+          }}
         >
           <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12 }}>
             <View
@@ -107,7 +112,10 @@ export function RunErrorSheet({
             <SheetCloseButton onPress={onClose} />
           </View>
           <View style={{ gap: 8 }}>
-            <Text style={{ ...typeScale.headline, color: tokens.foreground }}>
+            <Text
+              accessibilityRole="header"
+              style={{ ...typeScale.headline, color: tokens.foreground }}
+            >
               {summary ?? error.summary}
             </Text>
             {whatHappened ? (
@@ -151,10 +159,8 @@ export function RunErrorSheet({
                 )}
               </View>
               <RunErrorTextAction
-                label={t`Copy`}
-                onPress={() => {
-                  void Clipboard.setStringAsync(details ?? "");
-                }}
+                label={copiedKey ? t`Copied` : t`Copy`}
+                onPress={() => void copy("diagnostic", details ?? "")}
               />
             </>
           ) : null}

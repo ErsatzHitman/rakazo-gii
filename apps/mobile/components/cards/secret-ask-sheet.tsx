@@ -14,7 +14,7 @@ import { useThemedStyles } from "../../lib/native/native";
 import { useSecretSheetClose } from "../../lib/vault/secret-sheet-close";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSwitch } from "../native/native-switch";
-import { SheetCloseButton } from "../native/sheet-close-button";
+import { SheetBar, SheetBarClose, SheetBarConfirm } from "../native/sheet-bar";
 import type { LoginFieldRow } from "../vault/login-fields-editor";
 import { LoginFieldsEditor } from "../vault/login-fields-editor";
 
@@ -113,19 +113,19 @@ export function SecretAskSheet({
       onShow={() => inputs.current[0]?.focus()}
     >
       <View accessibilityViewIsModal style={[styles.sheet, sheetPadding]}>
-        <View style={styles.header}>
-          <SheetCloseButton onPress={cancel} />
-          <NativeActionButton
-            disabled={incomplete}
-            busy={submitting}
-            fill={false}
-            size="bar"
-            label={remember ? t`Save` : t`Continue`}
-            onPress={() => void save()}
-            // The button pins itself to the top of a row; this one centers with the close button.
-            style={styles.headerAction}
-          />
-        </View>
+        <SheetBar
+          leading={
+            <SheetBarClose label={t`Close`} disabled={submitting || closing} onPress={cancel} />
+          }
+          trailing={
+            <SheetBarConfirm
+              label={remember ? t`Save` : t`Continue`}
+              disabled={incomplete || closing}
+              busy={submitting}
+              onPress={() => void save()}
+            />
+          }
+        />
         <ScrollView
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
@@ -188,17 +188,12 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     sheet: { flex: 1, backgroundColor: tokens.dialog },
-    header: {
-      flexDirection: "row",
-      justifyContent: "space-between",
-      alignItems: "center",
-      minHeight: 64,
-      paddingHorizontal: 16,
-      paddingTop: 12,
-      paddingBottom: 8,
+    content: {
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingTop: 8,
+      paddingBottom: 40,
+      gap: 16,
     },
-    headerAction: { alignSelf: "center" },
-    content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 40, gap: 16 },
     heading: { gap: 6 },
     title: { ...typeScale.title, color: tokens.foreground },
     destination: { ...typeScale.secondary, color: tokens.mutedForeground },
@@ -206,6 +201,6 @@ function createStyles() {
     group: { ...shape.card, backgroundColor: tokens.card, overflow: "hidden" },
     row: { flexDirection: "row", alignItems: "center", gap: 12, ...shape.row },
     switchLabel: { ...typeScale.body, flex: 1, color: tokens.foreground },
-    error: { ...typeScale.caption, color: tokens.destructive },
+    error: { ...typeScale.secondary, color: tokens.destructive },
   });
 }

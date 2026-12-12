@@ -118,7 +118,14 @@ export function LoginFieldsEditor({
                 ) : null}
               </View>
             )}
-            <View style={[styles.row, hiddenFixed ? undefined : styles.separated]}>
+            {labels ? <Text style={styles.label}>{name}</Text> : null}
+            <View
+              style={[
+                styles.row,
+                hiddenFixed ? undefined : styles.separated,
+                labels && styles.labeledRow,
+              ]}
+            >
               <TextInput
                 ref={(node) => {
                   inputs.current[index] = node;
@@ -126,7 +133,7 @@ export function LoginFieldsEditor({
                 accessibilityLabel={name}
                 value={field.value}
                 onChangeText={(value) => change(field.id, { value })}
-                placeholder={name}
+                placeholder={labels ? undefined : name}
                 placeholderTextColor={styles.placeholder.color}
                 secureTextEntry={field.hidden && !isShown(field)}
                 {...loginFieldTraits(field.hidden)}
@@ -137,7 +144,7 @@ export function LoginFieldsEditor({
                 onSubmitEditing={() => (last ? onSubmit() : inputs.current[index + 1]?.focus())}
                 editable={editable}
                 onEndEditing={(event) => onEndEditing(event.nativeEvent.text)}
-                style={styles.input}
+                style={[styles.input, labels && styles.labeledInput]}
               />
               {hiddenFixed && field.hidden ? (
                 <NativeActionButton
@@ -188,7 +195,15 @@ function createStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     group: { ...shape.card, backgroundColor: tokens.card, overflow: "hidden" },
-    row: { flexDirection: "row", alignItems: "center", minHeight: 56, paddingHorizontal: 16 },
+    row: { ...shape.row, flexDirection: "row", alignItems: "center" },
+    label: {
+      ...typeScale.caption,
+      color: tokens.mutedForeground,
+      paddingTop: 10,
+      paddingHorizontal: shape.row.paddingHorizontal,
+    },
+    labeledRow: { minHeight: shape.circle.height },
+    labeledInput: { paddingVertical: 6, minHeight: shape.circle.height },
     separated: {
       // Doubled: iOS draws sheets scaled down slightly, where a one-pixel line can vanish.
       borderBottomWidth: StyleSheet.hairlineWidth * 2,
@@ -203,7 +218,12 @@ function createStyles() {
       fontSize: typeScale.body.fontSize,
     },
     remove: { minWidth: 44, minHeight: 44, marginRight: -8 },
-    reveal: { marginRight: -4, alignSelf: "center" },
+    reveal: {
+      marginEnd: -8,
+      minHeight: shape.circle.height,
+      minWidth: shape.circle.width,
+      alignSelf: "center",
+    },
     switchLabel: { flex: 1, ...typeScale.body, color: tokens.foreground },
     placeholder: { color: tokens.faintForeground },
   });

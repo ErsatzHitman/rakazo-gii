@@ -36,7 +36,7 @@ vi.mock("react-native", () => ({
   }: {
     children: ReactNode;
     android_ripple?: { color: string; foreground: boolean };
-    accessibilityState?: { selected?: boolean; disabled?: boolean };
+    accessibilityState?: { selected?: boolean; disabled?: boolean; busy?: boolean };
     accessibilityLabel?: string;
     onPress?: () => void;
     style: (state: { pressed: boolean }) => CSSProperties[];
@@ -47,6 +47,7 @@ vi.mock("react-native", () => ({
         type="button"
         aria-label={accessibilityLabel}
         aria-pressed={accessibilityState?.selected}
+        aria-busy={accessibilityState?.busy}
         disabled={accessibilityState?.disabled}
         onClick={onPress}
         style={Object.assign({}, ...style({ pressed: false }))}
@@ -159,6 +160,11 @@ describe("action haptics", () => {
     }
     expect(hapticImpact).not.toHaveBeenCalled();
     expect(onPress).not.toHaveBeenCalled();
+  });
+
+  it("reports progress while the action label is replaced by a spinner", () => {
+    const markup = renderToStaticMarkup(<FallbackButton label="Save" busy onPress={() => {}} />);
+    expect(markup).toContain('aria-busy="true"');
   });
 
   it("uses one impact for iOS accessibility activation and preserves custom menu actions", () => {

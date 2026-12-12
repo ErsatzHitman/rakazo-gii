@@ -1,8 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import Ionicons from "@react-native-vector-icons/ionicons";
 import type { ComponentProps } from "react";
 import { useState, useSyncExternalStore } from "react";
 import {
+  I18nManager,
   Modal,
   Pressable,
   ScrollView,
@@ -12,6 +14,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { iconSize, shape } from "../../lib/appearance/shape";
+import { usePaneLayout } from "../../lib/layout/pane-layout";
 import { messageMenuPlacement } from "../../lib/messages/message-menu-placement";
 import { hapticImpact } from "../../lib/native/haptics";
 import { useMobileTokens } from "../../lib/native/native";
@@ -59,6 +63,7 @@ export function MessageMenuHost() {
   const tokens = useMobileTokens();
   const { t } = useLingui();
   const insets = useSafeAreaInsets();
+  const pane = usePaneLayout();
   const { width, height } = useWindowDimensions();
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   if (!menu) return null;
@@ -73,7 +78,13 @@ export function MessageMenuHost() {
   const { left, top, menuWidth, maxHeight } = messageMenuPlacement({
     width,
     height,
-    insets,
+    insets: pane
+      ? {
+          ...insets,
+          left: pane.start + insets.left,
+          right: width - pane.start - pane.width + insets.right,
+        }
+      : insets,
     anchor: menu.anchor,
     measuredHeight: size?.height ?? 0,
     maxWidth: MENU_MAX_WIDTH,
@@ -90,7 +101,7 @@ export function MessageMenuHost() {
         onLayout={(event) => setSize(event.nativeEvent.layout)}
         style={{
           position: "absolute",
-          left,
+          start: I18nManager.isRTL ? width - left - menuWidth : left,
           top,
           width: menuWidth,
           opacity: size ? 1 : 0,
@@ -101,13 +112,13 @@ export function MessageMenuHost() {
           {menu.reactions.length > 0 ? (
             <View
               style={{
+                ...shape.card,
                 flexDirection: "row",
                 flexWrap: "wrap",
-                justifyContent: "space-between",
+                justifyContent: "space-evenly",
                 gap: 4,
                 padding: 8,
-                borderRadius: 28,
-                backgroundColor: tokens.card,
+                backgroundColor: tokens.popover,
               }}
             >
               {menu.reactions.map((reaction) => (
@@ -117,15 +128,15 @@ export function MessageMenuHost() {
                   accessibilityLabel={reaction.emoji}
                   onPress={() => run(reaction.onPress)}
                   style={({ pressed }) => ({
-                    width: 44,
-                    height: 44,
-                    borderRadius: 22,
+                    ...shape.circle,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: pressed ? tokens.accent : tokens.muted,
+                    backgroundColor: pressed ? tokens.accent : undefined,
                   })}
                 >
-                  <Text style={{ fontSize: 24 }}>{reaction.emoji}</Text>
+                  <Text maxFontSizeMultiplier={1.3} style={{ fontSize: 24 }}>
+                    {reaction.emoji}
+                  </Text>
                 </Pressable>
               ))}
             </View>
@@ -135,26 +146,42 @@ export function MessageMenuHost() {
             .map((group, groupIndex) => (
               <View
                 key={`${groupIndex}-${group[0]?.name}`}
-                style={{ borderRadius: 18, overflow: "hidden", backgroundColor: tokens.card }}
+                style={{ ...shape.card, overflow: "hidden", backgroundColor: tokens.popover }}
               >
                 {group.map((item, index) => (
                   <Pressable
                     key={item.name}
                     accessibilityRole="menuitem"
+                    accessibilityLabel={item.text}
                     onPress={() => run(item.onPress)}
                     style={({ pressed }) => ({
                       flexDirection: "row",
                       alignItems: "center",
-                      gap: 14,
-                      paddingHorizontal: 18,
-                      paddingVertical: 14,
-                      backgroundColor: pressed ? tokens.muted : undefined,
-                      borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
-                      borderTopColor: tokens.border,
+                      gap: 12,
+                      paddingStart: shape.row.paddingHorizontal,
+                      backgroundColor: pressed ? tokens.accent : undefined,
                     })}
                   >
-                    <Ionicons name={item.icon} size={20} color={tokens.foreground} />
-                    <Text style={{ color: tokens.foreground, fontSize: 16 }}>{item.text}</Text>
+                    <Ionicons
+                      name={item.icon}
+                      size={iconSize.circle}
+                      color={tokens.mutedForeground}
+                    />
+                    <View
+                      style={{
+                        flex: 1,
+                        minHeight: shape.row.minHeight,
+                        justifyContent: "center",
+                        paddingEnd: shape.row.paddingHorizontal,
+                        paddingVertical: 10,
+                        borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
+                        borderTopColor: tokens.border,
+                      }}
+                    >
+                      <Text style={{ ...typeScale.body, color: tokens.foreground }}>
+                        {item.text}
+                      </Text>
+                    </View>
                   </Pressable>
                 ))}
               </View>

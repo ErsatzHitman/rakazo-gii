@@ -3,6 +3,7 @@
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred } from "@rakazo/core/test-async";
 import { notifyManager } from "@tanstack/react-query";
+import * as Clipboard from "expo-clipboard";
 import type { ReactNode } from "react";
 import { act, useEffect } from "react";
 import type { Root } from "react-dom/client";
@@ -214,6 +215,16 @@ it("moves the list checkmark and waits a full interval after copying a second ad
   expect(showsCopied("Chief")).toBe(true);
   await advance(1);
   expect(showsCopied("Chief")).toBe(false);
+});
+
+it("does not confirm a failed clipboard write", async () => {
+  rpc.mockResolvedValueOnce({
+    addresses: [{ botId: "bot-1", botName: "Scout", address: "scout@mail.test" }],
+  });
+  vi.mocked(Clipboard.setStringAsync).mockResolvedValueOnce(false);
+  await act(async () => root.render(<BotEmailAddressesGroup />));
+  await act(async () => button("Scout")!.click());
+  expect(labelOf("Scout")).toBe("Copy scout@mail.test");
 });
 
 it("names only the copied list row Copied while its checkmark shows", async () => {

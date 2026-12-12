@@ -32,6 +32,8 @@ vi.mock("react-native", () => ({
     return createElement("div", null, children);
   },
   Platform: { OS: "ios" },
+  I18nManager: { isRTL: false },
+  useWindowDimensions: () => ({ width: 390, fontScale: 1 }),
   ScrollView: element("div"),
   StyleSheet: { create: <T,>(styles: T) => styles, hairlineWidth: 1 },
   Text: element("span"),

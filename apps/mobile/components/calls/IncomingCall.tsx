@@ -82,8 +82,8 @@ export function IncomingCall() {
           styles.screen,
           {
             backgroundColor: tokens.background,
-            paddingLeft: SCREEN_PADDING + sides.paddingLeft,
-            paddingRight: SCREEN_PADDING + sides.paddingRight,
+            paddingStart: SCREEN_PADDING + sides.paddingStart,
+            paddingEnd: SCREEN_PADDING + sides.paddingEnd,
           },
         ]}
         accessibilityViewIsModal

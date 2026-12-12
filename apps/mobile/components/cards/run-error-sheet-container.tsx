@@ -1,7 +1,8 @@
 import type { ReactElement, ReactNode } from "react";
 import { cloneElement, isValidElement } from "react";
 import type { ViewProps } from "react-native";
-import { Modal, View } from "react-native";
+import { I18nManager, Modal, View } from "react-native";
+import { usePaneLayout } from "../../lib/layout/pane-layout";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeSheet, useNativeSheet } from "../native/native-sheet";
 
@@ -18,6 +19,7 @@ export function RunErrorSheetContainer({
 }) {
   const tokens = useMobileTokens();
   const Sheet = useNativeSheet();
+  const sides = usePaneLayout()?.sheet;
   if (Sheet === undefined) return null;
   if (Sheet) {
     return (
@@ -35,7 +37,16 @@ export function RunErrorSheetContainer({
   }
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: tokens.dialog }}>{children}</View>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: tokens.dialog,
+          paddingStart: sides && (I18nManager.isRTL ? sides.right : sides.left),
+          paddingEnd: sides && (I18nManager.isRTL ? sides.left : sides.right),
+        }}
+      >
+        {children}
+      </View>
     </Modal>
   );
 }

@@ -2,16 +2,12 @@ import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Alert, Modal, Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Alert, Platform, Pressable, Text } from "react-native";
 import { dimOnPress } from "../../lib/appearance/press";
-import { shape } from "../../lib/appearance/shape";
 import { lengthLimitMessage, promptText } from "../../lib/dialogs/text-prompt";
-import { useSheetPadding } from "../../lib/layout/side-insets";
 import { useMobileTokens } from "../../lib/native/native";
-import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
-
-const DIALOG_MARGIN = 24;
+import { TextFieldDialog } from "../ui/name-dialog";
 
 /**
  * Edits one line of text: the system prompt on iOS (Alert.prompt is iOS-only), a small dialog
@@ -25,8 +21,6 @@ export function useTextEditDialog(
   dialog: ReactNode;
 } {
   const { t } = useLingui();
-  const tokens = useMobileTokens();
-  const sides = useSheetPadding();
   const [asked, setAsked] = useState<{
     draft: string;
     onCommit: (next: string) => void;
@@ -54,66 +48,19 @@ export function useTextEditDialog(
   }
   const dialog =
     Platform.OS !== "ios" && asked ? (
-      <Modal transparent animationType="fade" onRequestClose={() => setAsked(null)}>
-        <View
-          style={{
-            flex: 1,
-            justifyContent: "center",
-            alignItems: "center",
-            padding: DIALOG_MARGIN,
-            paddingLeft: DIALOG_MARGIN + sides.paddingLeft,
-            paddingRight: DIALOG_MARGIN + sides.paddingRight,
-            backgroundColor: tokens.overlay,
-          }}
-        >
-          <View
-            accessibilityViewIsModal
-            style={{
-              ...shape.dialog,
-              width: "100%",
-              maxWidth: 420,
-              padding: 24,
-              gap: 20,
-              backgroundColor: tokens.dialog,
-            }}
-          >
-            <Text
-              accessibilityRole="header"
-              style={{ ...typeScale.headline, color: tokens.foreground }}
-            >
-              {label}
-            </Text>
-            <TextInput
-              autoFocus
-              accessibilityLabel={label}
-              value={asked.draft}
-              onChangeText={(draft) => setAsked({ ...asked, draft })}
-              maxLength={maxLength}
-              onSubmitEditing={() => commit(asked.draft, asked.onCommit)}
-              placeholderTextColor={tokens.faintForeground}
-              cursorColor={tokens.foreground}
-              style={{
-                ...shape.field,
-                paddingHorizontal: 16,
-                fontSize: typeScale.body.fontSize,
-                color: tokens.foreground,
-                backgroundColor: tokens.card,
-              }}
-            />
-            <View style={{ gap: 8 }}>
-              <NativeActionButton
-                label={t`Save`}
-                onPress={() => commit(asked.draft, asked.onCommit)}
-              />
-              <NativeActionButton
-                label={t`Cancel`}
-                prominence="plain"
-                onPress={() => setAsked(null)}
-              />
-            </View>
-          </View>
-        </View>
-      </Modal>
+      <TextFieldDialog
+        title={label}
+        label={label}
+        submitLabel={t`Save`}
+        allowEmpty
+        input={{ maxLength }}
+        value={asked.draft}
+        error={null}
+        saving={false}
+        onChange={(draft) => setAsked({ ...asked, draft })}
+        onSubmit={(draft) => commit(draft, asked.onCommit)}
+        onClose={() => setAsked(null)}
+      />
     ) : null;
   return { ask, dialog };
 }

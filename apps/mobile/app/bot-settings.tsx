@@ -726,14 +726,8 @@ function BotSettings() {
           onRequestClose={() => setAvatarOpen(false)}
         >
           <View
-            style={[
-              styles.sheet,
-              {
-                backgroundColor: tokens.dialog,
-                paddingLeft: sheetSides.paddingLeft,
-                paddingRight: sheetSides.paddingRight,
-              },
-            ]}
+            accessibilityViewIsModal
+            style={[styles.sheet, { backgroundColor: tokens.dialog }, sheetSides]}
           >
             <SheetBar
               title={t`Edit avatar`}

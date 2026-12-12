@@ -4,6 +4,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useMemo, useState } from "react";
 import { Modal, ScrollView, TextInput, View } from "react-native";
 import type { MobileMessage } from "../../lib/api/mobile-types";
+import { shape } from "../../lib/appearance/shape";
 import { useSheetPadding } from "../../lib/layout/side-insets";
 import { quotableMessageSegments } from "../../lib/messages/message-presentation";
 import { useMobileTokens } from "../../lib/native/native";
@@ -39,7 +40,7 @@ export function QuoteSheet({
         accessibilityViewIsModal
         style={{
           flex: 1,
-          backgroundColor: tokens.background,
+          backgroundColor: tokens.dialog,
           ...sheetPadding,
         }}
       >
@@ -53,7 +54,15 @@ export function QuoteSheet({
             />
           }
         />
-        <ScrollView style={{ flex: 1, paddingHorizontal: 20 }}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{
+            paddingHorizontal: shape.row.paddingHorizontal,
+            paddingTop: 8,
+            paddingBottom: 40,
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
           {segments.map((text, index) => (
             <TextInput
               key={`${index}:${revision}`}

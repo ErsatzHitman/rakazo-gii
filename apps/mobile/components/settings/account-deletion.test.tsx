@@ -32,6 +32,7 @@ vi.mock("react-native", () => {
   const view = ({ children, style }: Props) => createElement("div", { style }, children);
   return {
     Platform: { OS: "ios" },
+    I18nManager: { isRTL: false },
     StyleSheet: { create: (styles: unknown) => styles, absoluteFill: {} },
     View: view,
     ScrollView: ({

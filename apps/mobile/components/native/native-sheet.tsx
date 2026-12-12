@@ -1,8 +1,16 @@
 import type { BottomSheetProps } from "@expo/ui/community/bottom-sheet";
 import type { ComponentType, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Keyboard, Platform, ScrollView, useWindowDimensions, View } from "react-native";
-import { SHEET_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
+import {
+  I18nManager,
+  Keyboard,
+  Platform,
+  ScrollView,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { nativeSheetInsets, SHEET_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
+import { usePaneLayout } from "../../lib/layout/pane-layout";
 import { isComposeViewAvailable } from "../../lib/native/compose-available";
 import { useMobileTokens } from "../../lib/native/native";
 
@@ -51,6 +59,7 @@ export function NativeSheet({
 }) {
   const tokens = useMobileTokens();
   const { width, height } = useWindowDimensions();
+  const sides = nativeSheetInsets(width, usePaneLayout()?.sheet, I18nManager.isRTL);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const closed = useRef(false);
   useEffect(() => {
@@ -80,7 +89,14 @@ export function NativeSheet({
     >
       {/* The adapter lays content out at the window width, so a wide window needs this cap or
           the content overflows the centred sheet and is clipped. */}
-      <View style={{ width: Math.min(width, SHEET_COLUMN_WIDTH), alignSelf: "center" }}>
+      <View
+        style={{
+          width: Math.min(width, SHEET_COLUMN_WIDTH),
+          alignSelf: "center",
+          paddingStart: sides.start,
+          paddingEnd: sides.end,
+        }}
+      >
         {/* The community adapter only supports hiding its stock handle. */}
         <View
           accessible={false}

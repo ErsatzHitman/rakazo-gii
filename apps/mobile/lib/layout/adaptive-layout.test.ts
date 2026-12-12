@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  nativeSheetInsets,
   READABLE_COLUMN_WIDTH,
   readableGutter,
   readableGutters,
@@ -29,6 +30,10 @@ it("preserves asymmetric safe edges and centres within the usable window", () =>
 it("centres a phone held in landscape in the window beside its cutout", () => {
   // Phone landscape may change only deliberately.
   expect(readableGutters(915, { left: 32, right: 0 })).toEqual({ left: 113.5, right: 81.5 });
+});
+
+it("keeps a centred native sheet on the available half of a book in RTL", () => {
+  expect(nativeSheetInsets(840, { left: 434, right: 0 }, true)).toEqual({ start: 0, end: 334 });
 });
 
 it("centres a sheet column of a given width", () => {
