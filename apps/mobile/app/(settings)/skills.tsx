@@ -132,7 +132,7 @@ export default function SkillsScreen() {
         <View testID="your-skills" style={styles.section}>
           <SettingsLabel>{t`Your skills`}</SettingsLabel>
           {skills.data ? null : skills.isFetching ? (
-            <SkeletonList rows={3} leading detail />
+            <SkeletonList rows={3} tile detail />
           ) : skills.error ? (
             <ErrorState
               message={t`Could not load your skills`}
@@ -222,7 +222,7 @@ export default function SkillsScreen() {
             // Reading again with packs already listed: placeholder rows would sit among them.
             <LoadingState inline style={styles.sectionState} />
           ) : (
-            <SkeletonList rows={3} leading detail />
+            <SkeletonList rows={3} tile detail />
           )}
           <View testID="skill-packs">
             <CatalogGroup>

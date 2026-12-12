@@ -24,6 +24,7 @@ import { MenuPickerMenu } from "../../../components/ui/menu-picker";
 import { EmptyState, ErrorState, SkeletonList } from "../../../components/ui/screen-state";
 import { errorText } from "../../../lib/api/user-error";
 import { mobileTokens } from "../../../lib/appearance/appearance";
+import { shape } from "../../../lib/appearance/shape";
 import { useSideInsets } from "../../../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../../../lib/native/native";
 import { useScreenHeader } from "../../../lib/navigation/screen-header";
@@ -168,7 +169,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
         // The list is still on screen, so a failed refresh stays a line above it.
         <LoadFailure message={errorText(loadFailure)} onRetry={retryLoad} />
       ) : null}
-      {!view && !loadFailure ? <SkeletonList rows={3} leading /> : null}
+      {!view && !loadFailure ? <SkeletonList rows={3} tile /> : null}
       {view && view.connections.length === 0 && !view.canManage ? (
         <EmptyState
           inline
@@ -177,7 +178,7 @@ function OrganizationModels({ spaceId }: { spaceId: string }) {
         />
       ) : null}
       {view ? (
-        <SettingsGroup accessibilityLabel={t`Models`}>
+        <SettingsGroup accessibilityLabel={t`Models`} leadingWidth={shape.tile.width}>
           {view.connections.map((connection) => (
             <ConnectionRow
               key={connection.id}

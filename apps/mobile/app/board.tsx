@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Ticket, TicketStatus } from "@rakazo/contracts";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, View } from "react-native";
+import { Alert, ScrollView, StyleSheet } from "react-native";
 import { EmptyState, ErrorState, Reveal, useLoadedLate } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { boardSections } from "../lib/board/board";
@@ -74,7 +74,7 @@ export default function BoardScreen() {
       );
     }
     return (
-      <View style={[styles.screen, sideInsets]}>
+      <ScrollView style={[styles.screen, sideInsets]} contentInsetAdjustmentBehavior="automatic">
         {error ? (
           <ErrorState message={error} onRetry={() => void list.refetch()} />
         ) : (
@@ -88,7 +88,7 @@ export default function BoardScreen() {
             }}
           />
         )}
-      </View>
+      </ScrollView>
     );
   }
   return (
