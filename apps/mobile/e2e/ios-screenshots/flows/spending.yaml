@@ -7,7 +7,7 @@ name: Spending
       RAKAZO_ACTIVE_EMAIL: ${RAKAZO_SCREENSHOT_EMAIL}
 - openLink: "rakazo:///wallet"
 - extendedWaitUntil:
-    visible: "Disconnect"
+    visible: "Disconnect.*"
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 3000

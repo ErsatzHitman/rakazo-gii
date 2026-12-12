@@ -208,12 +208,13 @@ function McpServerScreen({ id }: { id: string }) {
       {!server && servers.isFetching ? <SkeletonList rows={3} /> : null}
       {server && state ? (
         <>
-          <SettingsGroup>
+          <SettingsGroup
+            footer={state === "not_working" ? (server.health.message ?? undefined) : undefined}
+          >
             <SettingsRow
               key="status"
               title={t`Status`}
               value={test.pending ? t`Checking…` : mcpServerStatusLabel(state)}
-              detail={state === "not_working" ? (server.health.message ?? undefined) : undefined}
             />
             {toolCount ? (
               <SettingsRow

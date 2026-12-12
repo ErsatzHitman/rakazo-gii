@@ -139,9 +139,11 @@ export default function WalletSettings() {
             <SettingsGroup>
               <SettingsRow
                 accessibilityRole="button"
-                destructive
+                accessibilityLabel={t`Disconnect ${ph({ name: provider.name })}`}
                 disabled={pending}
-                leading={<RowIcon destructive ios="trash" android="trash-outline" />}
+                leading={
+                  <RowIcon ios="powerplug" android={{ material: "power-plug-off-outline" }} />
+                }
                 onPress={() =>
                   Alert.alert(t`Disconnect ${ph({ name: provider.name })}?`, undefined, [
                     { text: t`Cancel`, style: "cancel" },

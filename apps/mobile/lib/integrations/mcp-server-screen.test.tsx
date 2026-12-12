@@ -99,7 +99,12 @@ vi.mock("../../components/native/native-segmented-control", () => ({
 vi.mock("../../components/settings/settings-group", async (importOriginal) => ({
   SettingsInputRow: (await importOriginal<typeof SettingsComponents>()).SettingsInputRow,
   SettingsFooter: ({ children }: { children: string }) => <p>{children}</p>,
-  SettingsGroup: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
+  SettingsGroup: ({ children, footer }: { children?: ReactNode; footer?: string }) => (
+    <section>
+      {children}
+      {footer ? <p>{footer}</p> : null}
+    </section>
+  ),
   SettingsSwitch: ({
     label,
     value,
@@ -284,6 +289,17 @@ it("keeps a server field label visible when the input has a saved value", async 
   const endpoint = container.querySelector<HTMLInputElement>('input[aria-label="Server URL"]');
   expect(endpoint?.value).toBe("https://tracker.example.test/mcp");
   expect(endpoint?.parentElement?.textContent).toContain("Server URL");
+});
+
+it("keeps a failed connection's full reason below its controls", async () => {
+  const message =
+    "Could not reach tracker.example.test. The server closed the connection before returning a response.";
+  server = { ...remote, health: { ...remote.health, status: "error", message } };
+  await render();
+  const test = [...container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Test connection",
+  );
+  expect(test?.closest("section")?.querySelector("p")?.textContent).toBe(message);
 });
 
 it("saves a new name and token while keeping the stored header", async () => {
