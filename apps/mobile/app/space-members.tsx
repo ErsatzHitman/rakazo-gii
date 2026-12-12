@@ -3,7 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { SpaceMember } from "@rakazo/contracts";
 import { accountDisplay, spaceInvitee } from "@rakazo/core";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { Alert, Platform, ScrollView, Share, StyleSheet } from "react-native";
 import { cancelHeaderOptions } from "../components/native/sheet-header";
 import { InitialAvatar } from "../components/settings/initial-avatar";
@@ -19,6 +19,8 @@ import { ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { selectedSpaceId } from "../lib/api/api";
 import { selectSpace } from "../lib/api/api-server";
 import { errorText } from "../lib/api/user-error";
+import { shape } from "../lib/appearance/shape";
+import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useResolvedAppearance, useThemedStyles } from "../lib/native/native";
 import { targetRpcQuery, useSave } from "../lib/query/query";
@@ -37,6 +39,7 @@ export default function SpaceMembersScreen() {
   const appearance = useResolvedAppearance();
   const router = useRouter();
   const sideInsets = useSideInsets();
+  const rootAvoidsKeyboard = useContext(CallKeyboardContext);
   const { spaceId, name } = useLocalSearchParams<{ spaceId: string; name?: string }>();
   const target = useMemo(() => settingsTarget(spaceId), [spaceId]);
   const membersRead = targetRpcQuery(target, "spaces/members/list", { spaceId });
@@ -159,6 +162,8 @@ export default function SpaceMembersScreen() {
       <Stack.Screen options={cancelHeaderOptions(t`Close`, () => router.back())} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets={!rootAvoidsKeyboard}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         style={[styles.screen, sideInsets]}
         contentContainerStyle={styles.content}
@@ -171,9 +176,13 @@ export default function SpaceMembersScreen() {
             <ErrorState inline message={error} onRetry={() => void membersQuery.refetch()} />
           )
         ) : null}
-        {!members && !error ? <SkeletonList rows={4} detail /> : null}
+        {!members && !error ? <SkeletonList rows={4} leading detail /> : null}
         {members ? (
-          <SettingsGroup accessibilityLabel={t`Members`}>
+          <SettingsGroup
+            label={members.spaceName}
+            accessibilityLabel={t`Members`}
+            leadingWidth={shape.tile.width}
+          >
             {members.members.map((member) => {
               const display = accountDisplay(member, member.email);
               const row = (
@@ -215,7 +224,7 @@ export default function SpaceMembersScreen() {
                 row
               );
             })}
-            {canManage ? (
+            {canManage && email === null ? (
               // People already in the organization come first; an email or a link is for anyone
               // else.
               <RowMenu
@@ -277,6 +286,13 @@ export default function SpaceMembersScreen() {
               accessibilityRole="button"
               onPress={inviteByEmail}
             />
+            <SettingsRow
+              key="cancel"
+              title={t`Cancel`}
+              leading={<RowIcon ios="xmark" android="close" />}
+              disabled={pending}
+              onPress={() => setEmail(null)}
+            />
           </SettingsGroup>
         ) : null}
         {canManage && members?.openInvites ? (
@@ -298,13 +314,8 @@ export default function SpaceMembersScreen() {
             <SettingsRow
               key="leave"
               title={t`Leave space`}
-              destructive
               leading={
-                <RowIcon
-                  destructive
-                  ios="rectangle.portrait.and.arrow.right"
-                  android="log-out-outline"
-                />
+                <RowIcon ios="rectangle.portrait.and.arrow.right" android="log-out-outline" />
               }
               disabled={pending}
               accessibilityRole="button"
@@ -320,6 +331,11 @@ export default function SpaceMembersScreen() {
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.groupedPage },
-    content: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 32, gap: 28 },
+    content: {
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingTop: 16,
+      paddingBottom: 32,
+      gap: 20,
+    },
   });
 }

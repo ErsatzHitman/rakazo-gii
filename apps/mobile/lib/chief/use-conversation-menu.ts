@@ -24,7 +24,7 @@ const SPACE_PREFIX = "space:";
  * several, as one native menu. Empty `actions` means there is nothing to switch between.
  */
 export type ConversationMenu = {
-  /** The selected Space, or the organization or server when it is the only choice. */
+  /** The selected Space, falling back to the organization or server while Spaces load. */
   title: string;
   /** The organization and server around the selected Space, when either can be switched. */
   detail: readonly string[];
@@ -83,11 +83,14 @@ export function useConversationMenu({
     ...connection,
   ];
 
-  const [title = "", ...around] = [
-    spaces && spaces.length > 1 ? spaces.find((space) => space.id === selected)?.name : undefined,
-    organizationActions.length > 0 ? activeOrganization(organizations)?.name : undefined,
-    hasServerMenu ? displaySavedServer(apiBase) : undefined,
-  ].filter((part): part is string => Boolean(part));
+  // A new organization's default Space can share its name. Only the heading drops repeats.
+  const [title = "", ...around] = new Set(
+    [
+      spaces?.find((space) => space.id === selected)?.name,
+      organizationActions.length > 0 ? activeOrganization(organizations)?.name : undefined,
+      hasServerMenu ? displaySavedServer(apiBase) : undefined,
+    ].filter((part): part is string => Boolean(part)),
+  );
 
   const handle = (id: string) => {
     if (!navigation.isFocused()) return;

@@ -7,8 +7,16 @@ import type { Href } from "expo-router";
 import { usePathname, useRouter } from "expo-router";
 import type { ComponentProps } from "react";
 import { useEffect, useRef } from "react";
-import type { PressableInstance, ViewStyle } from "react-native";
-import { AccessibilityInfo, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import type { PressableInstance } from "react-native";
+import {
+  AccessibilityInfo,
+  I18nManager,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import { iconSize, shape } from "../../lib/appearance/shape";
@@ -20,8 +28,9 @@ import { openFromSidebar } from "../../lib/navigation/sidebar-navigation";
 import { accountRpcQuery, queryClient, rpcQuery } from "../../lib/query/query";
 import { MenuView } from "../menus/menu-view";
 import { GlassIconButton } from "../native/glass-icon-button";
-import { glassFallbackStyle } from "../native/glass-surface-style";
+import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
+import { AccountAvatar } from "../settings/account-avatar";
 import { PressableScale } from "../ui/pressable-scale";
 import type { DrawerDestinationId } from "./drawer-destinations";
 import { destinationForPathname, drawerDestinations } from "./drawer-destinations";
@@ -39,16 +48,10 @@ const glyphs: Record<DrawerDestinationId, Glyph> = {
   integrations: { ios: "puzzlepiece.extension", android: "extension-puzzle-outline" },
 };
 
-/** The floating row at the drawer's foot: its height, so the list scrolls clear of it. */
-const FOOTER_HEIGHT = shape.circle.height + 24;
-
-/** The drawer's outer margin: identity, switcher and rows all sit in the same band. */
 const OUTER_MARGIN = 12;
+const HEADER_GAP = 8;
 
-/**
- * What the navigation drawer holds: who is signed in, where the conversation is
- * (Space, organization, server), the places to go, and Settings and Search at its foot.
- */
+/** The same destinations and Space switcher in the slide-over menu and the permanent sidebar. */
 export function DrawerContent({
   home,
   persistent,
@@ -82,7 +85,8 @@ export function DrawerContent({
     queryClient,
   ).data;
   const account = accountDisplay(me ?? {}, t`Your account`);
-  const accountDetail = me?.email && me.email !== account.label ? me.email : undefined;
+  const switcherWidth =
+    width - startInset - OUTER_MARGIN * 2 - (persistent ? 0 : shape.circle.width + HEADER_GAP);
 
   const open = (href: Href | null) => openFromSidebar(router, { href, persistent, pathname });
   const selectedId = persistent ? destinationForPathname(pathname, Platform.OS) : "chat";
@@ -107,49 +111,21 @@ export function DrawerContent({
     <View style={styles.panel}>
       <ScrollView
         style={{ paddingStart: startInset }}
-        contentContainerStyle={{
-          paddingTop: insets.top + 8,
-          paddingBottom: insets.bottom + FOOTER_HEIGHT + 16,
-        }}
+        contentContainerStyle={[styles.list, { paddingTop: insets.top + 8 }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.identity}>
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel={account.label}
-            testID="drawer-account"
-            onPress={() => open("/account")}
-            style={styles.identityButton}
-          >
-            <View
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-              style={styles.avatar}
-            >
-              {account.initial ? (
-                <Text allowFontScaling={false} style={styles.initial}>
-                  {account.initial}
-                </Text>
-              ) : (
-                <NativeSymbol
-                  ios="person"
-                  android="person-circle-outline"
-                  size={iconSize.circle}
-                  color={tokens.sidebarForeground}
-                />
-              )}
-            </View>
-            <View style={styles.identityText}>
-              <Text numberOfLines={1} style={styles.name}>
-                {account.label}
-              </Text>
-              {accountDetail ? (
-                <Text numberOfLines={1} ellipsizeMode="middle" style={styles.detail}>
-                  {accountDetail}
-                </Text>
-              ) : null}
-            </View>
-          </PressableScale>
+        <View style={styles.header}>
+          {home.menu.actions.length > 0 ? (
+            <Switcher
+              menu={home.menu}
+              width={switcherWidth}
+              returnToChat={persistent && pathname !== "/" ? () => open(null) : undefined}
+            />
+          ) : (
+            <Text accessibilityRole="header" numberOfLines={2} style={styles.heading}>
+              {home.menu.title || home.chief?.name || t`Chat`}
+            </Text>
+          )}
           {persistent ? null : (
             <GlassIconButton
               ref={closeButton}
@@ -161,10 +137,6 @@ export function DrawerContent({
             />
           )}
         </View>
-
-        {home.menu.actions.length > 0 ? (
-          <Switcher menu={home.menu} width={width - startInset - OUTER_MARGIN * 2} />
-        ) : null}
 
         <View style={styles.destinations}>
           {destinations.map(({ id, href }) => {
@@ -183,14 +155,11 @@ export function DrawerContent({
                   <NativeSymbol
                     {...glyphs[id]}
                     size={iconSize.row}
-                    weight="regular"
-                    color={tokens.sidebarForeground}
+                    weight={selected ? "semibold" : "regular"}
+                    color={selected ? tokens.sidebarForeground : tokens.mutedForeground}
                   />
                 </View>
-                <Text
-                  numberOfLines={1}
-                  style={[styles.rowLabel, selected && styles.rowLabelSelected]}
-                >
+                <Text style={[styles.rowLabel, selected && styles.rowLabelSelected]}>
                   {labels[id]}
                 </Text>
               </PressableScale>
@@ -198,55 +167,120 @@ export function DrawerContent({
           })}
         </View>
       </ScrollView>
-
       <View
         style={[
           styles.footer,
           { paddingBottom: insets.bottom + 12, paddingStart: OUTER_MARGIN + startInset },
         ]}
       >
-        <GlassIconButton
+        <PressableScale
+          accessibilityRole="button"
           accessibilityLabel={t`Settings`}
+          accessibilityValue={{ text: account.label }}
           testID="drawer-settings"
-          ios="gearshape"
-          android="settings-outline"
           onPress={() => open("/account")}
-        />
+          style={styles.account}
+        >
+          <View testID="drawer-account">
+            <AccountAvatar label={account.label} size={shape.circleCompact.width} />
+          </View>
+          <Text numberOfLines={1} ellipsizeMode="middle" style={styles.accountName}>
+            {account.label}
+          </Text>
+          <NativeSymbol
+            ios="gearshape"
+            android="settings-outline"
+            size={iconSize.circle}
+            color={tokens.mutedForeground}
+          />
+        </PressableScale>
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={t`Search`}
           testID="drawer-search"
           onPress={() => open("/search")}
-          style={styles.search}
         >
-          <NativeSymbol
-            ios="magnifyingglass"
-            android="search"
-            size={iconSize.circle}
-            color={tokens.mutedForeground}
-          />
-          <Text numberOfLines={1} style={styles.searchLabel}>
-            {t`Search`}
-          </Text>
+          <GlassSurface style={styles.search}>
+            <NativeSymbol
+              ios="magnifyingglass"
+              android="search"
+              size={iconSize.circle}
+              color={tokens.mutedForeground}
+            />
+            <Text style={styles.searchLabel}>{t`Search`}</Text>
+          </GlassSurface>
         </PressableScale>
       </View>
     </View>
   );
 }
 
-/**
- * The Space the conversation is in, with the organization and server around it, as one native
- * menu: the same choices the conversation header used to offer.
- */
-function Switcher({ menu, width }: { menu: ConversationMenu; width: number }) {
+function Switcher({
+  menu,
+  width,
+  returnToChat,
+}: {
+  menu: ConversationMenu;
+  width: number;
+  returnToChat?: () => void;
+}) {
   const { t } = useLingui();
   const appearance = useResolvedAppearance();
   const styles = useThemedStyles(createDrawerStyles);
   const tokens = useMobileTokens();
+  const label = [menu.title, ...menu.detail].join(", ");
+  const identity = (
+    <>
+      <View style={styles.switcherTop}>
+        <Text numberOfLines={2} style={styles.switcherTitle}>
+          {menu.title}
+        </Text>
+        {returnToChat ? null : (
+          <NativeSymbol
+            ios="chevron.up.chevron.down"
+            android="chevron-expand"
+            size={16}
+            weight="regular"
+            color={tokens.mutedForeground}
+          />
+        )}
+      </View>
+      {menu.detail.map((detail) => (
+        <Text key={detail} numberOfLines={1} ellipsizeMode="middle" style={styles.detail}>
+          {detail.replace(/^https?:\/\//, "")}
+        </Text>
+      ))}
+    </>
+  );
+  // Switches belong to the focused conversation. A cancelled return must leave no switch pending.
+  if (returnToChat) {
+    const back = t`Back to chat to switch`;
+    return (
+      <PressableScale
+        testID="drawer-switch-from-chat"
+        accessibilityRole="button"
+        accessibilityLabel={back}
+        accessibilityValue={{ text: label }}
+        onPress={returnToChat}
+        style={[styles.switcher, { width }]}
+      >
+        {identity}
+        <View style={styles.back}>
+          <NativeSymbol
+            ios="chevron.backward"
+            android={I18nManager.isRTL ? "chevron-forward" : "chevron-back"}
+            size={14}
+            color={tokens.sidebarForeground}
+          />
+          <Text style={styles.backLabel}>{back}</Text>
+        </View>
+      </PressableScale>
+    );
+  }
   return (
     <MenuView
       align="start"
-      style={styles.switcherHost}
+      style={{ width }}
       actions={[...menu.actions]}
       colorScheme={appearance}
       onPressAction={({ nativeEvent }) => {
@@ -257,130 +291,77 @@ function Switcher({ menu, width }: { menu: ConversationMenu; width: number }) {
       <View
         accessible
         accessibilityRole="button"
-        accessibilityLabel={[menu.title, ...menu.detail].join(", ")}
+        accessibilityLabel={label}
         accessibilityHint={t`Opens a menu to switch`}
         testID="organization-menu"
         style={[styles.switcher, { width }]}
       >
-        <View style={styles.iconSlot}>
-          <NativeSymbol
-            ios="square.stack"
-            android="layers-outline"
-            size={iconSize.row}
-            weight="regular"
-            color={tokens.sidebarForeground}
-          />
-        </View>
-        <View style={styles.identityText}>
-          <Text numberOfLines={1} style={styles.switcherTitle}>
-            {menu.title}
-          </Text>
-          {menu.detail.map((detail, index) => (
-            <Text
-              key={`${index}:${detail}`}
-              numberOfLines={1}
-              ellipsizeMode="middle"
-              style={styles.detail}
-            >
-              {detail.replace(/^https?:\/\//, "")}
-            </Text>
-          ))}
-        </View>
-        <NativeSymbol
-          ios="chevron.up.chevron.down"
-          android="chevron-expand"
-          size={16}
-          weight="regular"
-          color={tokens.mutedForeground}
-        />
+        {identity}
       </View>
     </MenuView>
   );
-}
-
-/** The glass fill and, in light mode, its soft shadow, without the hairline stroke. */
-function borderlessGlass(tokens: ReturnType<typeof mobileTokens>): ViewStyle {
-  return { ...glassFallbackStyle(tokens), borderWidth: 0 };
 }
 
 function createDrawerStyles() {
   const tokens = mobileTokens();
   return StyleSheet.create({
     panel: { flex: 1, backgroundColor: tokens.sidebar },
-    identity: {
+    list: { paddingHorizontal: OUTER_MARGIN, gap: 16 },
+    header: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
-      minHeight: 64,
-      marginHorizontal: OUTER_MARGIN,
-      paddingHorizontal: 12,
+      gap: HEADER_GAP,
+      minHeight: shape.row.minHeight,
     },
-    identityButton: {
-      flex: 1,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      minWidth: 0,
-    },
-    avatar: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      alignItems: "center",
-      justifyContent: "center",
-      backgroundColor: tokens.sidebarAccent,
-    },
-    initial: { ...typeScale.cardTitle, color: tokens.sidebarForeground },
-    identityText: { flex: 1, minWidth: 0 },
-    name: { ...typeScale.cardTitle, color: tokens.sidebarForeground },
-    detail: { ...typeScale.secondary, color: tokens.mutedForeground },
-    iconSlot: { width: 40, alignItems: "center" },
-    switcherHost: { alignSelf: "stretch", marginHorizontal: OUTER_MARGIN, marginTop: 8 },
+    heading: { flex: 1, ...typeScale.title, paddingStart: 12, color: tokens.sidebarForeground },
     switcher: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      minHeight: shape.field.minHeight,
-      paddingHorizontal: 12,
+      minHeight: shape.row.minHeight,
+      justifyContent: "center",
+      gap: 2,
+      paddingStart: 12,
       paddingVertical: 8,
-      borderRadius: 24,
-      borderCurve: "continuous",
     },
-    switcherTitle: { ...typeScale.body, color: tokens.sidebarForeground },
-    destinations: { marginTop: 20, paddingHorizontal: OUTER_MARGIN, gap: 4 },
+    switcherTop: { flexDirection: "row", alignItems: "center", gap: 8 },
+    switcherTitle: { flexShrink: 1, ...typeScale.title, color: tokens.sidebarForeground },
+    back: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
+    backLabel: { flexShrink: 1, ...typeScale.label, color: tokens.sidebarForeground },
+    detail: { ...typeScale.caption, color: tokens.mutedForeground },
+    destinations: { gap: 2, marginBottom: 8 },
     row: {
+      ...shape.field,
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
-      minHeight: 48,
       paddingHorizontal: 12,
-      borderRadius: 24,
-      borderCurve: "continuous",
+      paddingVertical: 10,
     },
+    iconSlot: { width: 24, alignItems: "center" },
     rowSelected: { backgroundColor: tokens.sidebarAccent },
     rowLabel: { flex: 1, ...typeScale.body, color: tokens.sidebarForeground },
-    rowLabelSelected: { fontWeight: fontWeight.medium },
-    footer: {
-      position: "absolute",
-      start: 0,
-      end: 0,
-      bottom: 0,
+    rowLabelSelected: { fontWeight: fontWeight.semibold },
+    account: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
-      paddingHorizontal: OUTER_MARGIN,
-      paddingTop: 12,
-      backgroundColor: tokens.sidebar,
+      minHeight: shape.row.minHeight,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 12,
     },
-    search: {
+    accountName: {
       flex: 1,
+      ...typeScale.secondary,
+      fontWeight: fontWeight.medium,
+      color: tokens.sidebarForeground,
+    },
+    footer: { paddingEnd: OUTER_MARGIN, paddingTop: 4, gap: 8 },
+    search: {
+      ...shape.pill,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
-      height: shape.circle.height,
-      paddingHorizontal: 16,
-      ...shape.pill,
-      ...borderlessGlass(tokens),
+      minHeight: shape.circle.height,
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingVertical: 8,
     },
     searchLabel: { flex: 1, ...typeScale.body, color: tokens.mutedForeground },
   });
