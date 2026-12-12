@@ -56,8 +56,11 @@ export class TranscriptBook {
     const item: Item = { role, text: "", final: false };
     this.items.set(itemId, item);
     if (this.items.size > MAX_REMEMBERED_ITEMS) {
-      const oldest = this.items.keys().next().value;
-      if (oldest !== undefined && oldest !== this.lastFinalUser) this.items.delete(oldest);
+      for (const id of this.items.keys()) {
+        if (id === this.lastFinalUser) continue;
+        this.items.delete(id);
+        break;
+      }
     }
     return item;
   }
