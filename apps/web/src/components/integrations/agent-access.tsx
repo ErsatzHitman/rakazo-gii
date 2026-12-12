@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rakazo/ui-web";
-import { ChevronDown } from "lucide-react";
+import { Bot, ChevronDown } from "lucide-react";
 
 export type AgentAccess = { allBots: boolean; botIds: string[] };
 
@@ -89,6 +89,7 @@ export function AgentAccessControl({
             checked={access.allBots}
             onCheckedChange={(allBots) => onChange({ ...access, allBots })}
           >
+            <Bot />
             <Trans>All bots</Trans>
           </DropdownMenuCheckboxItem>
           <DropdownMenuSeparator />
@@ -99,7 +100,7 @@ export function AgentAccessControl({
               checked={chosen.includes(bot.id)}
               onCheckedChange={() => toggle(bot.id)}
             >
-              <BotAvatar color={bot.color} avatarSet={bot.avatarSet} identity={bot.id} size={18} />
+              <BotAvatar color={bot.color} avatarSet={bot.avatarSet} identity={bot.id} size={16} />
               {bot.name}
             </DropdownMenuCheckboxItem>
           ))}

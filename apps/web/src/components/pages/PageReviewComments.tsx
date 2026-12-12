@@ -20,7 +20,7 @@ import {
   Textarea,
 } from "@rakazo/ui-web";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Ellipsis } from "lucide-react";
+import { CircleCheck, Ellipsis, Eye, PencilLine, RotateCcw } from "lucide-react";
 import { useRef, useState } from "react";
 import { promptDataConsent } from "../../lib/calls/voice-consent";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
@@ -184,9 +184,10 @@ export function PageReviewComments({
                       >
                         <Ellipsis className="size-4" />
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end" className="w-max">
+                      <DropdownMenuContent align="end">
                         {draftId ? (
                           <DropdownMenuItem onClick={() => onDraft(draftId)}>
+                            <Eye />
                             <Trans>Preview draft</Trans>
                           </DropdownMenuItem>
                         ) : null}
@@ -200,6 +201,7 @@ export function PageReviewComments({
                               })
                             }
                           >
+                            <PencilLine />
                             <Trans>Ask bot to revise</Trans>
                           </DropdownMenuItem>
                         ) : null}
@@ -213,6 +215,7 @@ export function PageReviewComments({
                               })
                             }
                           >
+                            {comment.resolvedAt ? <RotateCcw /> : <CircleCheck />}
                             {comment.resolvedAt ? <Trans>Reopen</Trans> : <Trans>Resolve</Trans>}
                           </DropdownMenuItem>
                         ) : null}

@@ -18,7 +18,7 @@ import {
   toast,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { MoreHorizontal } from "lucide-react";
+import { Link, MailX, MoreHorizontal, ShieldCheck, UserRound, UserRoundMinus } from "lucide-react";
 import { useState } from "react";
 import { useQueryUserId, useSave } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
@@ -147,6 +147,7 @@ export function OrganizationMembersSettings({
                               })
                             }
                           >
+                            {member.role === "admin" ? <UserRound /> : <ShieldCheck />}
                             {member.role === "admin" ? (
                               <Trans>Make member</Trans>
                             ) : (
@@ -163,6 +164,7 @@ export function OrganizationMembersSettings({
                           setRemoving(member);
                         }}
                       >
+                        <UserRoundMinus />
                         <Trans>Remove</Trans>
                       </DropdownMenuItem>
                     </RowMenu>
@@ -182,13 +184,16 @@ export function OrganizationMembersSettings({
                 trailing={
                   <RowMenu label={invitation.email}>
                     <DropdownMenuItem onClick={() => void copyLink(invitation.url)}>
+                      <Link />
                       <Trans>Copy invite link</Trans>
                     </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <DropdownMenuItem
                       variant="destructive"
                       disabled={change.pending}
                       onClick={() => change.run({ kind: "cancel", invitation })}
                     >
+                      <MailX />
                       <Trans>Cancel invitation</Trans>
                     </DropdownMenuItem>
                   </RowMenu>
@@ -253,9 +258,7 @@ function RowMenu({ label, children }: { label: string; children: React.ReactNode
       >
         <MoreHorizontal />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto min-w-40">
-        {children}
-      </DropdownMenuContent>
+      <DropdownMenuContent align="end">{children}</DropdownMenuContent>
     </DropdownMenu>
   );
 }

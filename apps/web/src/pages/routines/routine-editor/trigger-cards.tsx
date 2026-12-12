@@ -410,7 +410,7 @@ export function InboundTriggerCard({
             >
               <MoreHorizontal />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-auto">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={onRotate}>
                 <RefreshCw />
                 <Trans>Rotate key</Trans>

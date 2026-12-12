@@ -43,6 +43,7 @@ vi.mock("@rakazo/ui-web", async (importActual) => ({
   ...(await importActual<object>()),
   DropdownMenu: ({ children }: { children: ReactNode }) => children,
   DropdownMenuTrigger: () => null,
+  DropdownMenuSeparator: () => null,
   DropdownMenuContent: ({ children }: { children: ReactNode }) => children,
   DropdownMenuItem: ({ children, onClick }: { children: ReactNode; onClick: () => void }) => (
     <button type="button" onClick={onClick}>
