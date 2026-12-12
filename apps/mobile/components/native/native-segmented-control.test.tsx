@@ -10,13 +10,16 @@ import { NativeSegmentedControl as IosSegmentedControl } from "./native-segmente
 
 beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
 
-const state = vi.hoisted(() => ({ missing: "", os: "android", imports: 0 }));
+const state = vi.hoisted(() => ({ stacked: false, missing: "", os: "android", imports: 0 }));
 const hapticSelection = vi.hoisted(() => vi.fn());
 const fallbackControl = vi.hoisted(() => vi.fn());
 const composeControl = vi.hoisted(() => vi.fn());
 const swiftPicker = vi.hoisted(() => vi.fn());
 vi.mock("../../lib/native/haptics", () => ({ hapticSelection }));
-vi.mock("../../lib/native/native", () => ({ useResolvedAppearance: () => "light" }));
+vi.mock("../../lib/native/native", () => ({
+  useResolvedAppearance: () => "light",
+  useMobileTokens: () => ({ foreground: "ink" }),
+}));
 vi.mock("@expo/ui/swift-ui", () => ({
   Host: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   Picker: (props: { children: ReactNode }) => {
@@ -27,8 +30,15 @@ vi.mock("@expo/ui/swift-ui", () => ({
 }));
 vi.mock("@expo/ui/swift-ui/modifiers", () => {
   const modifier = (value: unknown) => value;
-  return { disabled: modifier, labelsHidden: modifier, pickerStyle: modifier, tag: modifier };
+  return {
+    disabled: modifier,
+    labelsHidden: modifier,
+    pickerStyle: modifier,
+    tag: modifier,
+    tint: modifier,
+  };
 });
+vi.mock("../settings/leading-width", () => ({ useStackedSettings: () => state.stacked }));
 const loading = deferred();
 vi.mock("react-native", () => ({
   Platform: {
@@ -70,6 +80,7 @@ const props = {
 };
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  state.stacked = false;
   hapticSelection.mockClear();
   fallbackControl.mockClear();
   composeControl.mockClear();
@@ -134,6 +145,23 @@ describe("Compose availability guard", () => {
     expect(container.querySelector("[data-fallback]")).toBeNull();
     expect(container.textContent).toBe("Appearance");
   });
+});
+
+it("keeps all choices visible when the pane calls for stacked labels", async () => {
+  state.stacked = true;
+  state.missing = "";
+  await render(<NativeSegmentedControl {...props} disabled={false} />);
+  expect(fallbackControl.mock.lastCall?.[0]).toMatchObject({
+    stacked: true,
+    options: props.options,
+    value: props.value,
+  });
+});
+
+it("uses a native menu on iOS when segmented labels would clip", async () => {
+  state.stacked = true;
+  await render(<IosSegmentedControl {...props} />);
+  expect(swiftPicker.mock.lastCall?.[0].modifiers).toContain("menu");
 });
 
 describe("segmented selection haptics", () => {

@@ -1,4 +1,4 @@
-import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
+import type { SegmentedPillsProps } from "./segmented-track";
 import { SegmentedTrack } from "./segmented-track";
 
 /**
@@ -6,6 +6,6 @@ import { SegmentedTrack } from "./segmented-track";
  * On iOS and Android `segmented-pills.native.tsx` slides the selected pill between segments;
  * here (web, and Vitest, which cannot load Reanimated) the selected segment carries it.
  */
-export function SegmentedPills<T extends string>(props: NativeSegmentedControlProps<T>) {
+export function SegmentedPills<T extends string>(props: SegmentedPillsProps<T>) {
   return <SegmentedTrack {...props} />;
 }
