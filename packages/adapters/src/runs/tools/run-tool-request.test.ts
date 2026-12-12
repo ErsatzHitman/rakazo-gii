@@ -1250,6 +1250,46 @@ describe("a schedule_update that needs an approval preview", () => {
     });
   });
 
+  it("refuses to give work to a different specialist that took the approved name", async () => {
+    const { ctx, request, updateMany } = updateCall({
+      routineId: "routine-1",
+      specialist: "Planner",
+    });
+    const profile = { id: "first", userId: owner, name: "Planner", skills: [], toolScope: null };
+    Object.assign(ctx.deps.prisma, { specialistProfile: { findMany: async () => [profile] } });
+    await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
+    profile.id = "second";
+    const replay = {
+      name: "schedule_update",
+      args: request.effectRequest,
+      finish: async (result: unknown) => result,
+    } as never;
+    await expect(taskTools.schedule_update!(ctx as never, replay)).resolves.toMatchObject({
+      error: expect.stringContaining("specialist changed"),
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("keeps a new assignment if a previously approved removal arrives late", async () => {
+    let specialistProfileId = "first";
+    const { ctx, request, updateMany } = updateCall(
+      { routineId: "routine-1", clearSpecialist: true },
+      () => ({ ...weekly, specialistProfileId }),
+    );
+    Object.assign(ctx.deps.prisma, { specialistProfile: { findMany: async () => [] } });
+    await expect(prepareScheduleUpdateApproval(ctx as never, request)).resolves.toBeUndefined();
+    specialistProfileId = "second";
+    const replay = {
+      name: "schedule_update",
+      args: request.effectRequest,
+      finish: async (result: unknown) => result,
+    } as never;
+    await expect(taskTools.schedule_update!(ctx as never, replay)).resolves.toMatchObject({
+      error: expect.stringContaining("schedule changed"),
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
   it("answers a routine that moved after its plain card too, instead of overwriting it", async () => {
     let prompt = "Order the usual groceries";
     const { ctx, request, updateMany } = updateCall(

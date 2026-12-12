@@ -35,13 +35,17 @@ export function helperPrompt(input: {
   specialist?: HelperSpecialist;
   /** Started by a scheduled run: it only reads and nobody can answer it. */
   scheduled?: boolean;
+  nested?: boolean;
 }) {
   const { specialist } = input;
   return [
     `${BACKGROUND_HELPER_TASK_CUE} named "${input.name}": a temporary specialist working for the Chief of Staff on this one delegated task.`,
     input.scheduled
       ? "Complete the task using only the read-only tools you have. Nobody can answer questions or approve actions while you work, so do not ask. You cannot delegate further, change anything or change the Chief of Staff's settings. Do not address the user directly. Your final reply is your report to the Chief of Staff, so make it complete: the facts you learned, and anything that failed and why."
-      : "Complete the task using the available tools and applicable permission and approval rules. Questions and approval requests appear in the Chief of Staff's conversation. Ask through those tools when input is needed. You cannot delegate further or change the Chief of Staff's settings. Do not address the user directly. Your final reply is your report to the Chief of Staff, so make it complete: what you delivered with every file or artifact named, the facts you learned, and anything that failed and why.",
+      : "Complete the task using the available tools and applicable permission and approval rules. Questions and approval requests appear in the Chief of Staff's conversation. Ask through those tools when input is needed. Never change the Chief of Staff's settings or address the user directly. Your final reply is your report to the Chief of Staff. Include the facts, any files or artifacts delivered and anything that failed and why.",
+    !input.scheduled && specialist && !input.nested
+      ? "If run_subagent is available, you may assign an independent part to a different saved specialist. Finish your own part without waiting. Each report goes directly to the Chief of Staff."
+      : "",
     ...(specialist
       ? [
           `Your role is the saved specialist "${specialist.name}". Work by its instructions:
@@ -50,11 +54,11 @@ ${specialist.instructions}`,
         ]
       : []),
     input.scheduled
-      ? `Before your final reply, call ${HELPER_REPORT_TOOL} to record how the task ended. Nobody can answer you, so use blocked, not needs_input, when something stops you.`
+      ? `Before your final reply, call ${HELPER_REPORT_TOOL} to record how the task ended. Nobody can answer you. Use blocked when something stops you, or dropped if the task explicitly calls for silence and there is nothing to report.`
       : `Before your final reply, call ${HELPER_REPORT_TOOL} to record how the task ended. Use needs_input only when you cannot continue without the owner, and give exactly one question.`,
     input.instructions,
     ownerRequestBlock(input.ownerRequest ?? ""),
-    `Task from the Chief of Staff (not from the user):\n${input.task || "Complete the delegated task."}`,
+    `Task from ${input.nested ? "another specialist" : "the Chief of Staff"} (not from the user):\n${input.task || "Complete the delegated task."}`,
   ]
     .filter(Boolean)
     .join("\n\n");
@@ -66,9 +70,12 @@ export type HelperReportedState = { state: HelperReportState; question?: string 
 function resultInstruction(
   failed: boolean,
   scheduled: boolean,
+  assigned: boolean,
   report?: HelperReportedState,
 ): string {
   if (failed) return "Tell the user briefly that it could not finish and why.";
+  if (assigned)
+    return "Present the scheduled task's result to the user now. Include the useful findings, any blockers and what remains uncertain. No earlier reply covered this task.";
   if (scheduled)
     return `Your scheduled run already posted its own result. Add a short follow-up only if this report gives the owner something new; otherwise the entire reply is ${NO_RESPONSE}.`;
   if (report?.state === "needs_input")
@@ -84,7 +91,7 @@ export function resultPrompt(
   name: string,
   status: "completed" | "failed",
   result: string,
-  options: { scheduled?: boolean; report?: HelperReportedState } = {},
+  options: { scheduled?: boolean; assigned?: boolean; report?: HelperReportedState } = {},
 ) {
   const label = escapePromptData(name).replaceAll('"', "");
   const { report } = options;
@@ -107,19 +114,21 @@ export function resultPrompt(
     ...body,
     "</helper_result>",
     "",
-    resultInstruction(failed, Boolean(options.scheduled), report),
+    resultInstruction(failed, Boolean(options.scheduled), Boolean(options.assigned), report),
   ].join("\n");
 }
 
 export function startedNote(
   name: string,
   notes: readonly string[] = [],
-  options: { scheduled?: boolean } = {},
+  options: { scheduled?: boolean; nested?: boolean } = {},
 ) {
   return [
-    options.scheduled
-      ? `Specialist "${name}" started. It only reads, whatever its saved tools, and its report arrives later as a follow-up. Post your own result in this run and do not wait for it.`
-      : `Specialist "${name}" started. Its report returns later. End your turn when nothing else needs doing; wait for the results before giving a final answer, without blocking new conversation.`,
+    options.nested
+      ? `Specialist "${name}" started and will report directly to the Chief of Staff. Finish your own part without waiting.`
+      : options.scheduled
+        ? `Specialist "${name}" started. It only reads, whatever its saved tools, and its report arrives later as a follow-up. Post your own result in this run and do not wait for it.`
+        : `Specialist "${name}" started. Its report returns later. End your turn when nothing else needs doing; wait for the results before giving a final answer, without blocking new conversation.`,
     ...notes,
   ].join(" ");
 }
@@ -135,6 +144,9 @@ export const specialistModelFallbackNote = (reason: string) =>
 
 export const SUBAGENT_DELEGATION_UNAVAILABLE =
   "This run cannot delegate further. Complete the work yourself.";
+
+export const NESTED_SPECIALIST_REQUIRED =
+  "Delegate only an independent part to a different saved specialist within your permissions.";
 
 export const HELPER_MODEL_DECLINED =
   "The user declined sharing data with that model's provider in this Space. Choose another model.";

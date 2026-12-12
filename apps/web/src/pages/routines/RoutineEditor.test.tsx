@@ -135,6 +135,32 @@ async function typeName(value: string) {
   });
 }
 
+it("shows another member's assigned specialist without offering to run it", async () => {
+  root.queryClient.setDefaultOptions({ queries: { staleTime: Infinity, retry: false } });
+  root.queryClient.setQueryData(spaceQueries(null, null).specialistProfiles.list.queryKey(), [
+    {
+      id: "p1",
+      name: "Researcher",
+      description: "Reviews updates",
+      version: 1,
+      skills: [],
+      tools: null,
+      modelProvider: null,
+      modelId: null,
+      source: "chief",
+      useCount: 0,
+      lastUsedAt: null,
+      retiredAt: null,
+      canEdit: false,
+      createdAt: routine.createdAt,
+      updatedAt: routine.createdAt,
+    },
+  ]);
+  await render({ ...routine, editable: false, specialistProfileId: "p1" });
+  expect(host.textContent).toContain("SpecialistResearcher");
+  expect(button("Run now")).toBeUndefined();
+});
+
 it("asks before closing a draft with typed work and keeps it on Cancel", async () => {
   await render(null);
   await typeName("Morning digest");

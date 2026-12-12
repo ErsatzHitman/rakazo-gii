@@ -99,6 +99,7 @@ export async function routineRunUsesOwnerComputer(
   prisma: PrismaClient,
   run: {
     trigger: string;
+    specialistProfileId?: string | null;
     routineId: string | null;
     userId: string;
     botId: string;
@@ -106,7 +107,7 @@ export async function routineRunUsesOwnerComputer(
     threadId: string;
   },
 ): Promise<boolean> {
-  if (run.trigger !== "routine" || !run.routineId) return false;
+  if (run.trigger !== "routine" || !run.routineId || run.specialistProfileId) return false;
   const routine = await prisma.routine.findUnique({
     where: { id: run.routineId },
     select: {

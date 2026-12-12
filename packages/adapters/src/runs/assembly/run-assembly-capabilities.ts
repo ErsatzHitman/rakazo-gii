@@ -6,6 +6,7 @@ import {
   chatAppConnectNote,
   HELPER_RESULT_TRIGGER,
   isAppConnectionFollowUp,
+  isAssignedResultRun,
   isCallClientNonce,
   isOwnerStartedRun,
   isScheduledLineage,
@@ -45,7 +46,10 @@ import { modelAcceptsImageInput } from "../../models/model-vision.js";
 import { isBriefingRun } from "../../morning-briefing/briefing-run.js";
 import { officeNotesAccess } from "../../office-notes/office-notes-access.js";
 import { paymentWalletConnected } from "../../payments/payment-wallets.js";
-import { backOffRoutineAfterAccountError } from "../../routines/routine-backoff.js";
+import {
+  backOffRoutineAfterAccountError,
+  routineOutcomeRef,
+} from "../../routines/routine-backoff.js";
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
 import { hasOutsideRoutineNote } from "../../routines/routine-watch.prompt.js";
 import { filterStrategicInitiativeTools } from "../../routines/strategic-initiative.js";
@@ -65,7 +69,7 @@ import {
 import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
 import { scheduledToolRules } from "../../tasks/scheduled-helpers.js";
 import { TASK_CATALOG_GUIDANCE } from "../../tasks/task-catalog.prompt.js";
-import { agentConnectionTools, builtinAgentTools } from "../../tools/builtin.tool-definition.js";
+import { agentConnectionTools } from "../../tools/builtin.tool-definition.js";
 import {
   SPECIALIST_TOOL_NAMES,
   SPECIALIST_WRITE_TOOL_NAMES,
@@ -156,8 +160,8 @@ export async function startTurnModel(
       { attemptId: attempt.id, workerId, fence },
       message,
     );
-    if (failed && run.trigger === "routine" && run.routineId) {
-      const ref = { routineId: run.routineId, userId: run.userId };
+    const ref = failed && (await routineOutcomeRef(deps.prisma, run, "failed"));
+    if (ref) {
       if (accountFailure) await backOffRoutineAfterAccountError(deps, ref);
       // The model setup the user chose cannot start, which only they can change.
       await pauseRoutineAfterRepeatedFailures(deps, {
@@ -704,14 +708,15 @@ export async function selectRunTools(
     userComputerShell,
     voiceCall,
   } = parts.capabilities;
+  const source = parts.records.origin?.sourceMessage ?? sourceMessage;
   const myChatsAllowed = historyMyChatsAllowed(
     conversationRun,
-    parts.records.origin?.sourceMessage ?? sourceMessage,
+    source,
     nonOwnerChatRun ||
       Boolean(
         channelId ||
           conversationThread.externalConversationId ||
-          (sourceMessage && mayBeChannelMessage(sourceMessage)),
+          (source && mayBeChannelMessage(source)),
       ),
   );
   // In a group the members are the room's; a bot elsewhere messages the Space's other bots. A
@@ -747,6 +752,7 @@ export async function selectRunTools(
       });
   const officeNotes = await officeNotesAccess(deps, {
     run,
+    origin: parts.records.origin,
     bot,
     thread: conversationThread,
     botId: bot.id,
@@ -779,6 +785,7 @@ export async function selectRunTools(
       pageBrowserAllowed,
       groupId: conversationThread.groupId,
       trigger: run.trigger,
+      helperDelegation: backgroundHelpersAllowed(run) && !nonOwnerChatRun,
       semanticMemoryEnabled,
       semanticMemoryForgets: Boolean(semanticMemory?.forget),
       semanticMemoryReflects: Boolean(semanticMemory?.reflect),
@@ -829,25 +836,25 @@ export async function selectRunTools(
   // A specialist's saved tool scope only takes tools away from what this helper run would get.
   const toolScope = runToolScope(run);
   const { hidden, ...narrowing } = scheduledToolRules(run, toolScope);
+  // Keep the original scope on disk for private delivery, but the Chief only presents this
+  // report. Neither a webhook payload nor a specialist's output can trigger another action.
+  const presentOnly = isAssignedResultRun(run);
+  const visible = presentOnly ? [] : builtins.filter((tool) => !hidden.has(tool.name));
   const strategicBuiltins = narrowRunTools(
-    filterStrategicInitiativeTools(
-      builtins.filter((tool) => !hidden.has(tool.name)),
-      { trigger: run.trigger, clientNonce: run.clientNonce },
-    ),
+    filterStrategicInitiativeTools(visible, run),
     toolScope,
     narrowing,
   );
   // Connector and MCP results are other services' text, which a routine with its owner's computer
   // never reads (see selectBuiltinToolsForRun's ownPromptOnly).
-  const exposedConnectorTools = ownerComputerRoutine
-    ? []
-    : discovered.filter((tool) => !builtinAgentTools.some((builtin) => builtin.name === tool.name));
+  const exposedConnectorTools =
+    ownerComputerRoutine || presentOnly
+      ? []
+      : discovered.filter((tool) => !BUILTIN_AGENT_TOOL_NAMES.has(tool.name));
   const strategicConnectorTools = narrowRunTools(
-    filterStrategicInitiativeTools(exposedConnectorTools, {
-      trigger: run.trigger,
-      clientNonce: run.clientNonce,
-    }),
+    filterStrategicInitiativeTools(exposedConnectorTools, run),
     toolScope,
+    narrowing,
   );
   const connectorTools = new Map(strategicConnectorTools.map((tool) => [tool.name, tool] as const));
   const trustLoaders = createRunTrustLoaders(deps, {

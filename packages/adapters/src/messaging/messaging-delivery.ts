@@ -47,7 +47,7 @@ import {
 } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { z } from "zod";
-import { loadRunOrigin } from "../runs/lifecycle/run-origin.js";
+import { loadRunLineage } from "../runs/lifecycle/run-origin.js";
 import { isUserProgressClientNonce } from "../runs/lifecycle/user-progress.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 import { loadBotMessageContext } from "./bot-messages.js";
@@ -324,16 +324,17 @@ export class MessagingDelivery {
       const terminal = TERMINAL_RUN.includes(run.status);
       const lanes: OutboundLane[] = [];
       if (run.trigger === "helper_result") {
-        const origin = await loadRunOrigin(this.deps.prisma, run);
+        const lineage = await loadRunLineage(this.deps.prisma, run);
         // Consumed steering rows may already be deleted after the reply. Older claim events
         // carry no privacy provenance, so a result influenced by them stays in the app.
-        const steering = origin
+        const steering = lineage
           ? await this.deps.prisma.event.findMany({
-              where: { runId: run.id, type: "run.steering.claimed" },
+              where: { runId: { in: lineage.runIds }, type: "run.steering.claimed" },
               select: { id: true, payload: true },
             })
           : [];
-        if (origin && !options.progress && steering.every(steeringAllowsExternalDelivery)) {
+        if (lineage && !options.progress && steering.every(steeringAllowsExternalDelivery)) {
+          const { origin } = lineage;
           if (origin.thread.externalConversationId) {
             if (terminal) {
               const external = await this.deps.prisma.externalMessage.findUnique({
@@ -359,7 +360,7 @@ export class MessagingDelivery {
             if (source?.intact !== false) {
               const privateMessages = channel
                 ? await this.deps.prisma.message.findMany({
-                    where: { runId: { in: [origin.id, run.delegatedFromRunId!] } },
+                    where: { runId: { in: lineage.runIds } },
                     select: { id: true, blocks: true },
                   })
                 : [];

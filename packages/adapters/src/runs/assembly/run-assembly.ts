@@ -38,10 +38,15 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     model,
     computer,
   });
-  const meetingChat = isMeetingChat(hold.run, records.thread, capabilities.sourceMessage);
+  const meetingChat = isMeetingChat(hold.run, records.thread, capabilities.sourceMessage, {
+    ownerId: records.bot.userId,
+    origin: records.origin,
+    ownerComputerRoutine: records.ownerComputerRoutine,
+    nonOwnerChatRun: records.nonOwnerChatRun,
+  });
   const meetings = meetingChat
     ? ((await bestEffort(
-        "load recent meetings for direct chat",
+        "load recent meetings for the run",
         recentChatMeetings(hold.deps.prisma, hold.run),
       )) ?? [])
     : [];
@@ -87,6 +92,7 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     meetingChat,
     media,
   });
+  const canReadTranscript = tools.tools.some(({ name }) => name === READ_MEETING_TRANSCRIPT);
   const prompt = await buildTurnPrompt(hold, {
     saved,
     records,
@@ -98,10 +104,11 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     capabilities,
     tools,
     ctx,
-    meetingContext: recentMeetingContext(
-      meetings,
-      tools.tools.some(({ name }) => name === READ_MEETING_TRANSCRIPT),
-    ),
+    // A narrowed specialist must not see meeting metadata from a tool it cannot use.
+    meetingContext:
+      canReadTranscript || (!records.origin && hold.run.trigger !== "routine")
+        ? recentMeetingContext(meetings, canReadTranscript)
+        : undefined,
   });
   if (!(await turnMayStillStart(hold, { connected }))) return;
   const fallbacks = await loadModelFallbacks(hold, { records, model, capabilities });

@@ -1,7 +1,8 @@
 import {
-  connectorToolRequiresApproval,
+  BACKGROUND_HELPER_TRIGGER,
   isScheduledHelperRun,
   isScheduledResultRun,
+  NESTED_HELPER_NONCE_PREFIX,
 } from "@rakazo/core";
 import { JsonColumnMismatchError, STRATEGIC_INITIATIVE_NONCE_PREFIX } from "@rakazo/db";
 import {
@@ -9,11 +10,30 @@ import {
   READ_ONLY_AGENT_TOOLS,
   SUBAGENT_HIDDEN_TOOLS,
 } from "../runs/tools/run-tool-selection.js";
+import type { RunToolRules } from "../specialists/specialist-run-tools.js";
 import { narrowRunTools, runToolScope } from "../specialists/specialist-run-tools.js";
+import type { SpecialistTool } from "../tools/builtin-tool-bridge.js";
+import { isConnectorRead } from "../tools/builtin-tool-bridge.js";
 import { ROUTINE_RUN_HIDDEN_TOOLS } from "../tools/schedule-tools.js";
 
 /** The delegation tools a scheduled run keeps beyond its stored tool scope, when it was offered them. */
 export const SCHEDULED_DELEGATION_TOOLS: readonly string[] = ["run_subagent", "find_specialist"];
+
+/** A second hop keeps built-in approvals but leaves connected app changes to the
+ * first specialist. A rediscovered connector name must still designate a read. */
+export function nestedToolAllowed(tool: SpecialistTool) {
+  return BUILTIN_AGENT_TOOL_NAMES.has(tool.name)
+    ? !SCHEDULED_DELEGATION_TOOLS.includes(tool.name)
+    : isConnectorRead(tool);
+}
+
+function scheduledRead(tool: SpecialistTool) {
+  if (SUBAGENT_HIDDEN_TOOLS.has(tool.name) || SCHEDULED_DELEGATION_TOOLS.includes(tool.name))
+    return false;
+  return BUILTIN_AGENT_TOOL_NAMES.has(tool.name)
+    ? READ_ONLY_AGENT_TOOLS.has(tool.name)
+    : isConnectorRead(tool);
+}
 
 /**
  * The tools a helper started by a scheduled run may use, decided in code from what its parent was
@@ -23,16 +43,12 @@ export const SCHEDULED_DELEGATION_TOOLS: readonly string[] = ["run_subagent", "f
  * specialist's own scope allows it. Nobody can answer a helper, so it never keeps the question tool.
  */
 export function scheduledHelperToolScope(
-  parentOffered: readonly { name: string; readOnly?: boolean }[],
+  parentOffered: readonly SpecialistTool[],
   specialistScope: readonly string[] | null,
 ): string[] {
-  const readOnly = parentOffered.filter((tool) => {
-    if (tool.name === "ask_user" || SUBAGENT_HIDDEN_TOOLS.has(tool.name)) return false;
-    return BUILTIN_AGENT_TOOL_NAMES.has(tool.name)
-      ? READ_ONLY_AGENT_TOOLS.has(tool.name)
-      : tool.readOnly === true && !connectorToolRequiresApproval(tool.name, true);
-  });
-  return narrowRunTools(readOnly, specialistScope).map((tool) => tool.name);
+  return narrowRunTools(parentOffered, specialistScope, { allowed: scheduledRead }).map(
+    (tool) => tool.name,
+  );
 }
 
 /**
@@ -63,15 +79,22 @@ export function scheduledResultToolScope(parent: {
 export function scheduledToolRules(
   run: { trigger: string; clientNonce?: string | null },
   toolScope: readonly string[] | null,
-): { hidden: ReadonlySet<string>; unattended: boolean; alwaysKeep?: readonly string[] } {
+): RunToolRules & { hidden: ReadonlySet<string> } {
+  const scheduled = isScheduledHelperRun(run);
+  const nested =
+    run.trigger === BACKGROUND_HELPER_TRIGGER &&
+    run.clientNonce?.startsWith(NESTED_HELPER_NONCE_PREFIX);
   return {
+    // A connector's declared effect can change between delegation and execution or retry.
+    exact: scheduled || Boolean(nested),
+    ...(scheduled ? { allowed: scheduledRead } : nested ? { allowed: nestedToolAllowed } : {}),
     // A report's follow-up may not change routines, like the routine run itself.
     hidden: isScheduledResultRun(run) ? ROUTINE_RUN_HIDDEN_TOOLS : new Set(),
     // A scoped routine, a helper it started, and the follow-up of a scoped one have nobody to
     // answer, so they never get the question tool a scope keeps.
     unattended:
       (run.trigger === "routine" && toolScope !== null) ||
-      isScheduledHelperRun(run) ||
+      scheduled ||
       (isScheduledResultRun(run) && Boolean(toolScope?.length)),
     ...(run.trigger === "routine" ? { alwaysKeep: SCHEDULED_DELEGATION_TOOLS } : {}),
   };

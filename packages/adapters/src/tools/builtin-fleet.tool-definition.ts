@@ -56,6 +56,44 @@ export const HelperReportInputSchema = z
 /** Skill, helper, bot, group, preference and feedback tools. */
 export const fleetTools: ConnectorTool[] = [
   {
+    name: "run_subagent",
+    description:
+      "Delegate now. Prefer a saved specialist. A specialist may assign an independent part only to a different saved specialist. Reports go to the Chief. Returns immediately.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        name: {
+          type: "string",
+          description:
+            "The specialist's role, short, e.g. Researcher or Deck builder. Defaults to the saved specialist's name.",
+        },
+        specialist: {
+          type: "string",
+          description:
+            "Name of a saved specialist from find_specialist: its instructions, skills, tools and model apply.",
+        },
+        task: {
+          type: "string",
+          description:
+            "Self-contained brief: the goal, needed context and the expected deliverable.",
+        },
+        instructions: {
+          type: "string",
+          description: "Optional extra system instructions for the helper.",
+        },
+        model_provider: {
+          type: "string",
+          description: "Provider id (e.g. opencode-go). Set together with model_id.",
+        },
+        model_id: {
+          type: "string",
+          description: "Model id or provider/id. Set together with model_provider.",
+        },
+      },
+      required: ["task"],
+    },
+  },
+  {
     name: "skill_read",
     description:
       "Load a skill (a reusable how-to recipe) by exact name. Call this when a catalog skill matches the user's request, then follow it immediately. When the result lists files, read one by calling again with its path in file.",
@@ -121,44 +159,6 @@ export const fleetTools: ConnectorTool[] = [
         name: { type: "string" },
         skillId: { type: "string" },
       },
-    },
-  },
-  {
-    name: "run_subagent",
-    description:
-      "Start a temporary specialist for one self-contained task. Returns immediately; its report comes back later as its final reply, naming deliverables and what failed. You remain available to the user.",
-    inputSchema: {
-      type: "object",
-      properties: {
-        name: {
-          type: "string",
-          description:
-            "The specialist's role, short, e.g. Researcher or Deck builder. Defaults to the saved specialist's name.",
-        },
-        specialist: {
-          type: "string",
-          description:
-            "Name of a saved specialist from find_specialist: its instructions, skills, tools and model apply.",
-        },
-        task: {
-          type: "string",
-          description:
-            "Self-contained brief: the goal, needed context and the expected deliverable.",
-        },
-        instructions: {
-          type: "string",
-          description: "Optional extra system instructions for the helper.",
-        },
-        model_provider: {
-          type: "string",
-          description: "Provider id (e.g. opencode-go). Set together with model_id.",
-        },
-        model_id: {
-          type: "string",
-          description: "Model id or provider/id. Set together with model_provider.",
-        },
-      },
-      required: ["task"],
     },
   },
   {

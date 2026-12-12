@@ -967,6 +967,7 @@ export async function wakeMessageRoutines(
       id: true,
       name: true,
       prompt: true,
+      specialistProfileId: true,
       modelProvider: true,
       modelId: true,
       thinkingLevel: true,
@@ -1005,7 +1006,7 @@ export async function wakeMessageRoutines(
   const externalMessageId = options?.externalMessageId;
   try {
     await deliverWebhookEvent(
-      { events: deps.events, jobs: deps.jobs },
+      deps,
       {
         bot: { id: target.botId, spaceId: target.spaceId, userId: target.userId },
         threadId: target.threadId,

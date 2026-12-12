@@ -89,6 +89,7 @@ export function mountWebhookHttpRoutes(app: Hono, deps: WebhookDeps) {
         id: true,
         name: true,
         prompt: true,
+        specialistProfileId: true,
         modelProvider: true,
         modelId: true,
         thinkingLevel: true,

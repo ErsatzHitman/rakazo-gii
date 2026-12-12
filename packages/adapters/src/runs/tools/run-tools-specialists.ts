@@ -1,4 +1,4 @@
-import { ClientError, redactSecrets } from "@rakazo/core";
+import { BACKGROUND_HELPER_TRIGGER, ClientError, redactSecrets } from "@rakazo/core";
 import type { z } from "zod";
 import {
   CreateSpecialistInput,
@@ -18,7 +18,7 @@ import { argsError } from "../turn/tool-args.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 import { withoutBlankFields } from "./run-tools-memory.js";
 
-/** The Chief's saved specialists: only a conversational turn, which may also delegate, reaches them. */
+/** Only the Chief can change its roster. */
 async function specialistTool<T extends object>(
   ctx: RunContext,
   call: ToolCall,
@@ -28,7 +28,10 @@ async function specialistTool<T extends object>(
 ) {
   // A scheduled run may look specialists up but never write one, whatever name its model emits:
   // a saved specialist outlives the run, and the run may have read outside text.
-  if (!backgroundHelpersAllowed(ctx.run) || (writes && ctx.run.trigger === "routine")) {
+  if (
+    !backgroundHelpersAllowed(ctx.run) ||
+    (writes && (ctx.run.trigger === "routine" || ctx.run.trigger === BACKGROUND_HELPER_TRIGGER))
+  ) {
     return call.finish({ error: SUBAGENT_DELEGATION_UNAVAILABLE });
   }
   const parsed = schema.safeParse(withoutBlankFields(call.args));

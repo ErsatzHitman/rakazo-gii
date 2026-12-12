@@ -159,6 +159,7 @@ describePostgres("waking a meeting preparation (PostgreSQL)", () => {
       include: { task: true },
     });
     expect(run.specialistToolScope).toEqual([...PREP_TOOL_SCOPE]);
+    expect(run.specialistProfileId).toBeTruthy();
     expect(run.task.prompt).toContain("Budget review");
     expect(queued.map((job) => job.name)).toContain("routine.prep-check");
   });

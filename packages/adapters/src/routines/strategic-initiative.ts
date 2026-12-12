@@ -11,6 +11,9 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import { modelCreditBillingEnabled } from "../runs/turn/run-model.js";
 import { wakeRun } from "../runs/wakeups/wake-run.js";
 import { initiativePrompt } from "./strategic-initiative.prompt.js";
+import { isStrategicInitiativeRun } from "./strategic-run.js";
+
+export { isStrategicInitiativeRun };
 
 const STRATEGIC_INITIATIVE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 // A failed check-in usually means the bot's model setup is broken; retrying daily only repeats it.
@@ -244,15 +247,6 @@ export async function reconcileStrategicInitiatives(deps: {
     }
   }
   return queued;
-}
-
-export function isStrategicInitiativeRun(input: {
-  trigger: string;
-  clientNonce?: string | null;
-}): boolean {
-  if (input.trigger !== "routine") return false;
-  const nonce = input.clientNonce?.trim();
-  return Boolean(nonce?.startsWith(`${STRATEGIC_INITIATIVE_NONCE_PREFIX}:`));
 }
 
 /** Strategic sweeps are read-mostly and user-facing: no autonomous side effects. */

@@ -102,6 +102,7 @@ function harness(
       findMany: vi.fn(async (_args: unknown): Promise<{ messageId: string }[]> => []),
     },
     message: {
+      findFirst: vi.fn(async (): Promise<{ id: string } | null> => ({ id: "parent-card" })),
       findMany: vi.fn(async (_args: unknown): Promise<{ id: string; blocks: unknown[] }[]> => []),
     },
     thread: { create: vi.fn(async () => ({ id: "helper-thread" })) },
@@ -115,7 +116,11 @@ function harness(
   };
   const prisma = {
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
-    specialistProfile: { findMany: vi.fn(async () => overrides.profiles ?? []) },
+    specialistProfile: {
+      findMany: vi.fn(async () => overrides.profiles ?? []),
+      findFirst: vi.fn(async () => overrides.profiles?.[0] ?? null),
+    },
+    thread: { findFirst: vi.fn(async () => ({ id: "chat", groupId: null })) },
     agentSkill: {
       findMany: vi.fn(async () => [
         {
@@ -170,6 +175,7 @@ function harness(
       clientNonce: overrides.clientNonce ?? null,
     },
     runId: "run-1",
+    source: { conversationThreadId: "chat" },
     tools: { offered: overrides.offered ?? [] },
     bot: { id: "bot" },
     secrets: [],
@@ -320,6 +326,133 @@ describe("starting a background helper", () => {
     const h = harness({ trigger: "helper_result" });
     await expect(startBackgroundHelper(h.ctx, START)).resolves.toMatchObject({ ok: true });
     expect(h.createRun).toHaveBeenCalled();
+  });
+
+  describe("a saved specialist handing off independent work", () => {
+    function nested() {
+      const h = harness({
+        trigger: "helper",
+        clientNonce: "background-helper:first",
+        offered: [{ name: "run_subagent" }, { name: "web_fetch" }, { name: "send_email" }],
+        profiles: [profileRow()],
+      });
+      h.ctx.thread.id = "parent-private";
+      h.ctx.run.sourceMessageId = "parent-card";
+      h.ctx.run.specialistProfileId = "profile-parent";
+      return h;
+    }
+    const request = { ...START, name: "", specialist: "Venue scout" };
+
+    it("shows the card in the Chief's conversation and keeps only common tools", async () => {
+      const h = nested();
+      await expect(startBackgroundHelper(h.ctx, request)).resolves.toMatchObject({ ok: true });
+      expect(createThreadMessageInTransaction).toHaveBeenLastCalledWith(
+        h.tx,
+        expect.objectContaining({ threadId: "chat" }),
+      );
+      expect(h.createRun.mock.calls[0]?.[0]).toMatchObject({
+        data: {
+          delegatedFromRunId: "run-1",
+          specialistProfileId: "profile-1",
+          clientNonce: "nested-helper:effect-1",
+          specialistToolScope: ["web_fetch"],
+        },
+      });
+    });
+
+    it("does not let a specialist ask itself again under another display name", async () => {
+      const h = nested();
+      h.ctx.run.specialistProfileId = "profile-1";
+      await expect(
+        startBackgroundHelper(h.ctx, { ...request, name: "Other" }),
+      ).resolves.toHaveProperty("error");
+      expect(h.createRun).not.toHaveBeenCalled();
+    });
+
+    it("blocks a third hop even if the runtime emits another delegation", async () => {
+      const h = nested();
+      h.ctx.run.clientNonce = "nested-helper:first";
+      await expect(startBackgroundHelper(h.ctx, request)).resolves.toHaveProperty("error");
+      expect(h.createRun).not.toHaveBeenCalled();
+    });
+
+    it("does not recreate a delegated card after the conversation was cleared", async () => {
+      const h = nested();
+      h.tx.message.findFirst.mockResolvedValue(null);
+      await expect(startBackgroundHelper(h.ctx, request)).resolves.toHaveProperty("error");
+      expect(h.createRun).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("an assigned routine", () => {
+    const assignment = {
+      ...START,
+      name: "",
+      specialistProfileId: "profile-1",
+      cardTask: "Review",
+      notify: false,
+      task: "Private context",
+    };
+
+    it("starts the assigned webhook specialist by id without exposing the payload or consuming optional helper slots", async () => {
+      const h = harness({
+        trigger: "webhook",
+        profiles: [profileRow({ name: "Renamed scout" })],
+        offered: [{ name: "read_file" }, { name: "send_email" }],
+      });
+      h.ctx.run.specialistProfileId = "profile-1";
+      h.ctx.run.routineId = "routine";
+      h.tx.run.count.mockResolvedValue(10);
+      await expect(startBackgroundHelper(h.ctx, assignment)).resolves.toMatchObject({
+        ok: true,
+        name: "Renamed scout",
+      });
+      expect(h.prisma.specialistProfile.findFirst).toHaveBeenCalledWith({
+        where: { id: "profile-1", spaceId: "space", userId: "user", retiredAt: null },
+      });
+      expect(createThreadMessageInTransaction).toHaveBeenLastCalledWith(
+        h.tx,
+        expect.objectContaining({ blocks: [expect.objectContaining({ task: "Review" })] }),
+      );
+      expect(h.createRun.mock.calls[0]?.[0]).toMatchObject({
+        data: {
+          clientNonce: "background-helper:scheduled:assigned:quiet:effect-1",
+          specialistToolScope: ["read_file"],
+        },
+      });
+    });
+
+    it("runs the assigned specialist on the model and effort selected by the routine", async () => {
+      const h = harness({
+        trigger: "routine",
+        profiles: [profileRow({ modelProvider: "fixture", modelId: "profile" })],
+      });
+      const pin = {
+        modelPinned: true,
+        modelProvider: "fixture",
+        modelId: "routine",
+        thinkingLevel: "high",
+      };
+      Object.assign(h.ctx.run, pin, { specialistProfileId: "profile-1" });
+      await startBackgroundHelper(h.ctx, assignment);
+      expect(h.createRun.mock.calls[0]?.[0]).toMatchObject({ data: pin });
+    });
+
+    it("never falls back to unrestricted execution for a missing profile", async () => {
+      const h = harness({ trigger: "routine" });
+      h.ctx.run.specialistProfileId = "profile-1";
+      await expect(startBackgroundHelper(h.ctx, assignment)).resolves.toHaveProperty("error");
+      expect(h.createRun).not.toHaveBeenCalled();
+    });
+
+    it("does not let a model override a server assignment by name", async () => {
+      const h = harness({ trigger: "routine", profiles: [profileRow()] });
+      h.ctx.run.specialistProfileId = "assigned";
+      await expect(
+        startBackgroundHelper(h.ctx, { ...START, specialist: "Venue scout" }),
+      ).resolves.toHaveProperty("error");
+      expect(h.createRun).not.toHaveBeenCalled();
+    });
   });
 
   it("signals the specialists list once the start commits", async () => {
@@ -686,7 +819,16 @@ describe("passing a helper's result back in a shared space", () => {
       attachments?: unknown[];
       botKind?: string | null;
       /** The scheduled run that started the helper. */
-      scheduledParent?: { clientNonce: string | null; specialistToolScope: unknown };
+      scheduledParent?: {
+        clientNonce: string | null;
+        specialistToolScope: unknown;
+        status?: string;
+        modelPinned?: boolean;
+        modelProvider?: string;
+        modelId?: string;
+        thinkingLevel?: string;
+      };
+      assigned?: boolean;
       parentGone?: boolean;
       status?: "completed" | "failed";
       report?: unknown;
@@ -702,7 +844,11 @@ describe("passing a helper's result back in a shared space", () => {
         findUnique: vi.fn(async ({ where }: { where: { id: string } }) =>
           where.id === "helper-run"
             ? {
-                clientNonce: overrides.scheduledParent ? SCHEDULED_HELPER : "background-helper:e",
+                clientNonce: overrides.assigned
+                  ? "background-helper:scheduled:assigned:quiet:run"
+                  : overrides.scheduledParent
+                    ? SCHEDULED_HELPER
+                    : "background-helper:e",
                 delegatedFromRunId: "parent-run",
               }
             : overrides.scheduledParent && overrides.parentGone !== true
@@ -905,6 +1051,50 @@ describe("passing a helper's result back in a shared space", () => {
       expect(h.tx.task.create.mock.calls[0]?.[0]).toMatchObject({
         data: { prompt: expect.stringContaining("NO_RESPONSE") },
       });
+    });
+
+    it("brings the assigned specialist's failure to the Chief when it is the only result", async () => {
+      const h = shared({
+        scheduledParent: { clientNonce: "routine:1", specialistToolScope: null },
+        assigned: true,
+        status: "failed",
+      });
+      await h.returned;
+      expect(h.createRun.mock.calls[0]?.[0]).toMatchObject({
+        data: {
+          trigger: "helper_result",
+          clientNonce: "helper-result:scheduled:assigned:quiet:helper-run",
+        },
+      });
+      expect(promptOf(h)).not.toContain("NO_RESPONSE");
+    });
+
+    it("uses the routine's selected model for presenting its specialist's report", async () => {
+      const pin = {
+        modelPinned: true,
+        modelProvider: "fixture",
+        modelId: "routine",
+        thinkingLevel: "high",
+      };
+      const h = shared({
+        scheduledParent: { clientNonce: "routine:1", specialistToolScope: null, ...pin },
+        assigned: true,
+      });
+      await h.returned;
+      expect(h.createRun.mock.calls[0]?.[0]).toMatchObject({ data: pin });
+    });
+
+    it("does not wake the Chief after a cancelled assignment", async () => {
+      const h = shared({
+        scheduledParent: {
+          clientNonce: "routine:1",
+          specialistToolScope: null,
+          status: "cancelled",
+        },
+        assigned: true,
+      });
+      await h.returned;
+      expect(h.createRun).not.toHaveBeenCalled();
     });
 
     it("leaves a plain routine's tools as they are", async () => {

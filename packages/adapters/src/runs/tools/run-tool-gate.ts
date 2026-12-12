@@ -257,7 +257,11 @@ export async function gateToolCall(
   const routineWrittenAfterOutside =
     (name === "schedule_create" ||
       name === "create_child_routine" ||
-      (name === "schedule_update" && (Boolean(args.prompt) || asksRoutineEvents(args.on)))) &&
+      (name === "schedule_update" &&
+        (Boolean(args.prompt) ||
+          Boolean(args.specialist) ||
+          args.clearSpecialist === true ||
+          asksRoutineEvents(args.on)))) &&
     (await isRunTainted(ctx));
   const savedContextWriteReviewed = await savedContextWriteNeedsReview(name, () =>
     isRunTainted(ctx),
@@ -455,7 +459,11 @@ export async function gateToolCall(
   const needsApprovalEarly = plan === "ask" || plan === "judge";
   // The save validates an allowed edit directly. A call that can produce a card
   // needs the same validation and its before-values before the effect is stored.
-  if (name === "schedule_update" && needsApprovalEarly && nextApprovedTool !== name) {
+  if (
+    (name === "schedule_update" || (name === "schedule_create" && args.specialist)) &&
+    needsApprovalEarly &&
+    nextApprovedTool !== name
+  ) {
     const refused = await prepareScheduleUpdateApproval(ctx, request);
     if (refused) return { result: refused };
     effectRequest = request.effectRequest;
@@ -549,7 +557,7 @@ export async function gateToolCall(
   const runAutoReview = async () => {
     const judged = await reviewToolCall(ctx, {
       name,
-      args,
+      args: request.assignmentReview ?? args,
       connectorKind,
       newSiteUrl: siteGate === "new" ? fetchUrl : newPageUrl,
       savedContextWrite: savedContextWriteReviewed,
@@ -619,6 +627,12 @@ export async function gateToolCall(
       !ctx.thread.groupId,
   };
 
+  const askOwner = () =>
+    requestApproval(
+      ctx,
+      request.assignmentReview ? { ...call, args: request.assignmentReview } : call,
+      card,
+    );
   if (applied?.duplicate) {
     const gate = resolveDuplicateEffectGate(applied.effect, name);
     if (gate.action === "return") {
@@ -673,7 +687,7 @@ export async function gateToolCall(
         if (current?.status === "waiting_input") {
           return { result: pauseForApproval(ctx) };
         }
-        return { result: await requestApproval(ctx, call, card) };
+        return { result: await askOwner() };
       }
     } else if (gate.action === "uncertain") {
       return {
@@ -685,7 +699,7 @@ export async function gateToolCall(
       if (early !== undefined) return { result: early, replayed: true };
     }
   } else if (needsApproval && applied) {
-    return { result: await requestApproval(ctx, call, card) };
+    return { result: await askOwner() };
   } else if (call.bypassApproval && applied) {
     const early = await call.claimOrReturn("intended");
     if (early !== undefined) return { result: early, replayed: true };

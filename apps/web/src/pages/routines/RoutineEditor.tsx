@@ -1,7 +1,13 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
 import { ROUTINE_NAME_MAX_LENGTH } from "@rakazo/contracts";
-import { cronFromPreset, isOneShotRoutineCrons, routineCanEnd, wallClock } from "@rakazo/core";
+import {
+  canRunRoutineNow,
+  cronFromPreset,
+  isOneShotRoutineCrons,
+  routineCanEnd,
+  wallClock,
+} from "@rakazo/core";
 import {
   Button,
   Field,
@@ -126,6 +132,14 @@ export function RoutineEditor({
   const canTest = Boolean(editing) && !saving && !running;
   // Only the owner changes another member's routine; anyone may still turn it on or off.
   const readOnly = editing?.editable === false;
+  // Advanced is disabled for viewers, but the assignment is still part of the routine.
+  const readOnlyAssignment = readOnly ? editing?.specialistProfileId : null;
+  const specialist = useQuery({
+    ...queries.specialistProfiles.list.queryOptions(),
+    enabled: Boolean(readOnlyAssignment),
+    select: (profiles) =>
+      profiles.find((item) => item.id === readOnlyAssignment && !item.retiredAt)?.name,
+  });
   const draftCrons = draft.schedules.map(cronFromPreset);
   const needsOneShotArm = editing != null && routineNeedsOneShotArm(editing, draftCrons);
   const repeats = routineCanEnd(
@@ -185,9 +199,11 @@ export function RoutineEditor({
               <Trans>Delete</Trans>
             </Button>
           ) : null}
-          <Button variant="secondary" disabled={!canTest} onClick={onTestRun}>
-            {running ? t`Running…` : t`Run now`}
-          </Button>
+          {!editing || canRunRoutineNow(editing) ? (
+            <Button variant="secondary" disabled={!canTest} onClick={onTestRun}>
+              {running ? t`Running…` : t`Run now`}
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -221,6 +237,17 @@ export function RoutineEditor({
             className="mt-2"
           />
         </label>
+
+        {readOnlyAssignment ? (
+          <dl className="mt-5 flex flex-wrap justify-between gap-2 text-body">
+            <dt className="text-muted-foreground">
+              <Trans>Specialist</Trans>
+            </dt>
+            <dd dir="auto" className="wrap-anywhere">
+              {specialist.isPending ? t`Loading…` : (specialist.data ?? t`Unavailable`)}
+            </dd>
+          </dl>
+        ) : null}
 
         <div className="mt-5 text-body text-muted-foreground">
           <div className="flex items-center gap-2">

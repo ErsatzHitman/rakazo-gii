@@ -1,4 +1,10 @@
 import { randomUUID } from "node:crypto";
+import {
+  ASSIGNED_HELPER_NONCE_PREFIX,
+  ASSIGNED_RESULT_NONCE_PREFIX,
+  BACKGROUND_HELPER_TRIGGER,
+  HELPER_RESULT_TRIGGER,
+} from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import {
   asSystem,
@@ -142,6 +148,58 @@ describePostgres("the delivery guarantee of a meeting preparation (PostgreSQL)",
     expect(queued).toHaveLength(1);
     expect(queued[0]!.name).toBe("routine.prep-check");
   });
+
+  it.each(["completed", "failed"] as const)(
+    "checks the specialist outcome before treating a reply as a briefing (%s)",
+    async (status) => {
+      const { routine, run } = await preparation(12);
+      const dispatch = await run("completed");
+      const { spaceId, botId, threadId, userId } = owner;
+      const scope = { spaceId, botId, threadId, userId };
+      await system.run.update({
+        where: { id: dispatch.id },
+        data: { specialistProfileId: "meeting-specialist" },
+      });
+      const task = await system.task.create({
+        data: { ...scope, prompt: routine.prompt, status: "running" },
+      });
+      const helper = await system.run.create({
+        data: {
+          ...scope,
+          taskId: task.id,
+          trigger: BACKGROUND_HELPER_TRIGGER,
+          status: "running",
+          delegatedFromRunId: dispatch.id,
+          clientNonce: ASSIGNED_HELPER_NONCE_PREFIX + dispatch.id,
+        },
+      });
+      await checkPrepDelivery(deps(), routine.id);
+      expect(await fallbacks(routine.id)).toBe(0);
+      expect((await system.task.findUniqueOrThrow({ where: { id: task.id } })).prompt).toBe(
+        routine.prompt,
+      );
+      await system.run.update({
+        where: { id: helper.id },
+        data: { status, botOutcomeReturnedAt: new Date() },
+      });
+      const result = await system.run.create({
+        data: {
+          ...scope,
+          taskId: task.id,
+          trigger: HELPER_RESULT_TRIGGER,
+          status: "completed",
+          delegatedFromRunId: helper.id,
+          clientNonce: ASSIGNED_RESULT_NONCE_PREFIX + helper.id,
+        },
+      });
+      await botMessage(result.id);
+      await checkPrepDelivery(deps(), routine.id);
+      expect(await fallbacks(routine.id)).toBe(status === "completed" ? 0 : 1);
+      expect(
+        (await system.task.findUniqueOrThrow({ where: { id: task.id } })).prompt,
+      ).not.toContain(PREP_NOTE_START);
+    },
+  );
 
   it("posts the reminder once when a run is still going in the last two minutes", async () => {
     const { routine, run } = await preparation(1.5);

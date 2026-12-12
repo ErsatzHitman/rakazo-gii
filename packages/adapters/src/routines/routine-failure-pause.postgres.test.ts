@@ -1,9 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { COMPUTER_START_FAILED_ERROR } from "@rakazo/contracts";
+import {
+  ASSIGNED_HELPER_NONCE_PREFIX,
+  ASSIGNED_RESULT_NONCE_PREFIX,
+  BACKGROUND_HELPER_TRIGGER,
+  HELPER_RESULT_TRIGGER,
+} from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
 import { asSystem, createDb, provisionMessagingIdentity, runAsSystem } from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { routineOutcomeRef } from "./routine-backoff.js";
 import {
+  failurePausedRunErrors,
   pauseRoutineAfterRepeatedFailures,
   ROUTINE_FAILURE_PAUSE_AFTER,
 } from "./routine-failure-pause.js";
@@ -57,22 +65,54 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
       events: { notify: vi.fn(async () => undefined), publishSpaceChange: vi.fn() },
     };
     let at = Date.now() - 60 * 60_000;
-    const record = async (status: "completed" | "failed" | "cancelled", error?: string) => {
+    const record = async (
+      status: "completed" | "failed" | "cancelled",
+      error?: string,
+      specialistProfileId?: string,
+    ) => {
       const task = await system.task.create({
         data: { ...identity, prompt: "fixture", status: "completed" },
       });
       at += 60_000;
-      await system.run.create({
+      return system.run.create({
         data: {
           ...identity,
           routineId: routine.id,
           taskId: task.id,
           trigger: "routine",
+          specialistProfileId,
           status,
           error: error ?? null,
           createdAt: new Date(at),
         },
       });
+    };
+    const assigned = async (helperError?: string, resultError?: string) => {
+      const dispatch = await record("completed", undefined, "reviewer");
+      const helper = await system.run.create({
+        data: {
+          ...identity,
+          taskId: dispatch.taskId,
+          delegatedFromRunId: dispatch.id,
+          trigger: BACKGROUND_HELPER_TRIGGER,
+          clientNonce: ASSIGNED_HELPER_NONCE_PREFIX + dispatch.id,
+          status: helperError ? "failed" : "completed",
+          error: helperError,
+          botOutcomeReturnedAt: new Date(),
+        },
+      });
+      const result = await system.run.create({
+        data: {
+          ...identity,
+          taskId: dispatch.taskId,
+          delegatedFromRunId: helper.id,
+          trigger: HELPER_RESULT_TRIGGER,
+          clientNonce: ASSIGNED_RESULT_NONCE_PREFIX + helper.id,
+          status: resultError ? "failed" : "completed",
+          error: resultError,
+        },
+      });
+      return { dispatch, helper, result };
     };
     const fail = async (error = TIMEOUT) => {
       await record("failed", error);
@@ -91,8 +131,39 @@ describePostgres("pausing a routine whose runs keep failing (PostgreSQL)", () =>
       system.message.count({ where: { threadId: identity.threadId, role: "bot" } });
     const before = await botMessages();
     const pauseMessages = async () => (await botMessages()) - before;
-    return { routine, deps, record, fail, read, pauseMessages };
+    return { routine, deps, record, assigned, fail, read, pauseMessages };
   }
+
+  it("counts a failed assignment once even when its reply fails too", async () => {
+    const { routine, deps, assigned, read } = await fixture();
+    const ref = { routineId: routine.id, userId: identity.userId };
+    for (let i = 1; i < ROUTINE_FAILURE_PAUSE_AFTER; i++) {
+      const { helper, result } = await assigned(TIMEOUT, TIMEOUT);
+      expect(await routineOutcomeRef(system, helper, "failed")).toEqual(ref);
+      expect(await routineOutcomeRef(system, result, "failed")).toBeUndefined();
+      await pauseRoutineAfterRepeatedFailures(deps, { ...identity, ...ref });
+    }
+    expect(await read()).toMatchObject({ active: true });
+    const { result } = await assigned(undefined, TIMEOUT);
+    expect(await routineOutcomeRef(system, result, "failed")).toEqual(ref);
+    await pauseRoutineAfterRepeatedFailures(deps, { ...identity, ...ref });
+    const paused = await system.routine.findUniqueOrThrow({ where: { id: routine.id } });
+    expect(paused.active).toBe(false);
+    expect((await failurePausedRunErrors(system, [paused])).has(routine.id)).toBe(true);
+  });
+
+  it("clears a hold only after the specialist and the reply both succeed", async () => {
+    const { assigned, routine } = await fixture();
+    const failed = await assigned(TIMEOUT);
+    expect(await routineOutcomeRef(system, failed.result, "completed")).toBeUndefined();
+    const { dispatch, helper, result } = await assigned();
+    expect(await routineOutcomeRef(system, dispatch, "completed")).toBeUndefined();
+    expect(await routineOutcomeRef(system, helper, "completed")).toBeUndefined();
+    expect(await routineOutcomeRef(system, result, "completed")).toEqual({
+      routineId: routine.id,
+      userId: identity.userId,
+    });
+  });
 
   it("pauses once after consecutive failures and says why", async () => {
     const { deps, fail, read, pauseMessages } = await fixture();

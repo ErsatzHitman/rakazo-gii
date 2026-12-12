@@ -1,5 +1,4 @@
 import {
-  SandboxDamagedError,
   SandboxDiskTooLargeError,
   SandboxRateLimitError,
   SandboxUnavailableError,
@@ -28,6 +27,7 @@ import {
   releaseComputerExecutionLease,
 } from "../../computers/computer-lifecycle.js";
 import { withComputerScreenAvailability } from "../../computers/screens/computer-screens.js";
+import { endPrepRun, isPrepRun } from "../../meeting-prep/prep-delivery.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
 import { VaultKeyUnavailableError } from "../../secrets/bot-secrets.js";
 import { returnHelperOutcome } from "../../tasks/background-helpers.js";
@@ -104,6 +104,9 @@ export async function failRunBeforeTurn(
     taskId: string;
     trigger: string;
     routineId?: string | null;
+    specialistToolScope?: unknown;
+    clientNonce?: string | null;
+    delegatedFromRunId?: string | null;
     sourceMessageId?: string | null;
   },
   botName: string,
@@ -123,6 +126,12 @@ export async function failRunBeforeTurn(
     error: message,
   });
   if (!failed) return false;
+  const prep = {
+    ...run,
+    routineId: run.routineId ?? null,
+    specialistToolScope: run.specialistToolScope ?? null,
+  };
+  await endPrepRun(deps, prep);
   await enqueueSteeringContinuation(deps, failed.continuationRunId);
   if (run.trigger === "bot_message") {
     await returnBotMessageOutcome(
@@ -139,7 +148,7 @@ export async function failRunBeforeTurn(
     await returnHelperOutcome(deps, run, { status: "failed", text: message }).catch((error) =>
       getLogger().error("background helper failure return", error),
     );
-  } else if (!failed.continuationRunId) {
+  } else if (!failed.continuationRunId && !isPrepRun(prep)) {
     await notifyRun(deps, run, {
       kind: "failure",
       title: `${displayName(botName, "Bot")} failed`,
@@ -412,6 +421,7 @@ export async function claimRun(
     spaceId: string;
     botId: string;
     trigger: string;
+    specialistProfileId?: string | null;
     clientNonce: string | null;
     status: string;
     checkpoint: string | null;

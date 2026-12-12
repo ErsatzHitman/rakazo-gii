@@ -1,6 +1,7 @@
 import type { MessageBlock, ReplyMode } from "@rakazo/contracts";
 import {
   BACKGROUND_HELPER_TRIGGER,
+  isAssignedResultRun,
   isBackgroundRunTrigger,
   isConversationalRun,
   isScheduledResultRun,
@@ -38,7 +39,7 @@ export function runAllowsSilentEmpty(
     trigger === "routine" ||
     trigger === "webhook" ||
     isBackgroundRunTrigger(trigger) ||
-    isScheduledResultRun(run)
+    (isScheduledResultRun(run) && !isAssignedResultRun(run))
   );
 }
 
@@ -75,6 +76,7 @@ export function runReplyMode(
     isConversationalRun(trigger) &&
     trigger !== "bot_message" &&
     trigger !== BACKGROUND_HELPER_TRIGGER &&
+    !isAssignedResultRun(run) &&
     !runAllowsSilentEmpty(trigger, run) &&
     !disabled?.has("message_user")
     ? "messages"
@@ -89,6 +91,8 @@ export function runReplyGuidance(
   if (replyMode === "messages") return messagesModeReplyGuidance();
   if (trigger === "reaction") return REACTION_SILENT_REPLY_GUIDANCE;
   if (isBackgroundRunTrigger(trigger)) return TICKET_SILENT_REPLY_GUIDANCE;
+  if (isAssignedResultRun(run))
+    return "Present the specialist's findings in your final answer. This is the only reply for this scheduled task.";
   if (isScheduledResultRun(run)) return SCHEDULED_RESULT_REPLY_GUIDANCE;
   return runAllowsSilentEmpty(trigger, run)
     ? ROUTINE_SILENT_REPLY_GUIDANCE

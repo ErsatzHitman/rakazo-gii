@@ -1,11 +1,15 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
-import { botMessageAllowsSilence, userTurnMessageForRun } from "@rakazo/core";
+import {
+  botMessageAllowsSilence,
+  isAssignedResultRun,
+  isScheduledLineage,
+  userTurnMessageForRun,
+} from "@rakazo/core";
 import {
   isPartialReplyClientNonce,
   loadCurrentRunImageMessages,
   storedMessageBlocks,
 } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
 import { loadAgentMemoryContext } from "../../memory/memory-context.js";
 import { latestEndedDate } from "../../memory/memory-expiry.js";
 import { reportRecallFailure } from "../../memory/memory-failures.js";
@@ -169,7 +173,10 @@ export async function loadTurnContext(
   } = parts.records;
   // Memory, the scratchpad and tickets hold text other runs and members wrote, which a routine
   // with its owner's computer never reads.
-  const savedContextHidden = nonOwnerChatRun || ownerComputerRoutine;
+  const savedContextHidden = nonOwnerChatRun || ownerComputerRoutine || isAssignedResultRun(run);
+  // Outside text in an assignment cannot pull in ticket details or saved context.
+  // The specialist can still request the specific reads that its scope permits.
+  const skipContext = nonOwnerChatRun || parts.records.skipAutomaticContext;
   const { context, discoveredPromise, memoryScope, semanticMemory } = parts.connected;
   const { compactedHistory, memory, threadContext } = parts.thread;
   let history: AgentRunRequest["history"] = [
@@ -247,6 +254,9 @@ export async function loadTurnContext(
   const compacted = thread.historyCompactedUpToSeq != null;
   const recallPromise =
     threadContext.includeSemanticRecall &&
+    // A scheduled specialist and its report inherit the routine's restriction on automatic
+    // recall across members. Explicit recall still goes through the scoped tool.
+    !isScheduledLineage(run) &&
     !ownerComputerRoutine &&
     semanticMemory &&
     memoryScope &&
@@ -268,18 +278,18 @@ export async function loadTurnContext(
     await Promise.all([
       discoveredPromise,
       loadCurrentTurnImages(deps, turnBlocks, context),
-      savedContextHidden
+      skipContext
         ? Promise.resolve("")
         : loadAgentMemoryContext(deps.memory, bot.id, context, {
             today: latestEndedDate(deps.now?.() ?? new Date()),
           }),
-      savedContextHidden
+      skipContext
         ? Promise.resolve("")
         : loadAgentScratchpadContext(deps, {
             spaceId: run.spaceId,
             botId: bot.id,
           }),
-      savedContextHidden || !ticketBoardEnabled
+      skipContext || !ticketBoardEnabled
         ? Promise.resolve(undefined)
         : loadAgentTicketContext(deps, {
             spaceId: run.spaceId,

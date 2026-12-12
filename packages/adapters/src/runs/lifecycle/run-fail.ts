@@ -10,6 +10,8 @@ import {
   BACKGROUND_HELPER_TRIGGER,
   containsSecret,
   displayName,
+  HELPER_RESULT_TRIGGER,
+  isAssignedResultRun,
   MISSING_TOOL_FINAL_RESPONSE_ERROR,
   normalizeRunError,
   redactSecrets,
@@ -24,6 +26,7 @@ import { endBriefingRun } from "../../morning-briefing/briefing-run.js";
 import {
   backOffRoutineAfterAccountError,
   modelAccountRefusal,
+  routineOutcomeRef,
 } from "../../routines/routine-backoff.js";
 import { deleteEndedRoutine } from "../../routines/routine-end.js";
 import { pauseRoutineAfterRepeatedFailures } from "../../routines/routine-failure-pause.js";
@@ -41,6 +44,7 @@ import { scheduleRoutineRetry } from "../assembly/run-routines.js";
 import {
   computerRetryDelay,
   enqueueSteeringContinuation,
+  providerOutageRetryDelay,
   requeueInterruptedRun,
 } from "./run-lifecycle.js";
 import { notifyRun, runSendsFinishNotification } from "./run-notifications.js";
@@ -156,6 +160,27 @@ export async function failRun(
       ? [{ kind: "text" as const, text: partialText }]
       : [];
   await ctx.settleRunningHelpers();
+  const beforeWork =
+    ctx.fence === 1 &&
+    error instanceof TransientModelError &&
+    !ctx.state.toolStarted &&
+    partialReply.length === 0;
+  if (
+    beforeWork &&
+    (run.trigger === BACKGROUND_HELPER_TRIGGER ||
+      (run.trigger === HELPER_RESULT_TRIGGER && isAssignedResultRun(run)))
+  ) {
+    // Keep the same task, effect keys and live card. The next attempt either completes
+    // that assignment or reports the failure through the normal terminal path.
+    ctx.state.lease.handedBack = await requeueInterruptedRun(
+      deps,
+      runId,
+      ctx.workerId,
+      ctx.fence,
+      new Date(Date.now() + providerOutageRetryDelay(0)),
+    );
+    return;
+  }
   const failed = await deps.events.finalizeRun({
     spaceId: run.spaceId,
     threadId: thread.id,
@@ -169,12 +194,7 @@ export async function failRun(
     error: message,
     // A fresh run has fresh tool effect keys. Only offer it when this was the first
     // attempt and its model failed before any tool could have done work.
-    retryable:
-      run.trigger === "user" &&
-      ctx.fence === 1 &&
-      error instanceof TransientModelError &&
-      !ctx.state.toolStarted &&
-      partialReply.length === 0,
+    retryable: run.trigger === "user" && beforeWork,
     ...(partialReply.length > 0 ? { partialReply } : {}),
   });
   if (!failed) return;
@@ -228,28 +248,22 @@ export async function failRun(
     );
   }
   // A refusal of the deployment's own key is the operator's problem, not the user's.
-  const refusal =
-    run.trigger === "routine" && model.ownCredential ? modelAccountRefusal(error) : undefined;
+  const ref = await routineOutcomeRef(deps.prisma, run, "failed");
+  const refusal = ref && model.ownCredential ? modelAccountRefusal(error) : undefined;
   // A spent computer allowance or an unusable provider account refuses every run that needs the
   // computer until someone fixes it.
   if (
-    run.trigger === "routine" &&
-    run.routineId &&
+    ref &&
     (refusal ||
       error instanceof SandboxAllowanceUsedError ||
       error instanceof SandboxProviderAccountError)
   ) {
-    await backOffRoutineAfterAccountError(
-      deps,
-      { routineId: run.routineId, userId: run.userId },
-      new Date(),
-      refusal?.resetAt,
-    );
+    await backOffRoutineAfterAccountError(deps, ref, new Date(), refusal?.resetAt);
   }
   const retrying = !failed.continuationRunId && (await scheduleRoutineRetry(deps, run, error));
   // A preparation that fails is covered by a short reminder instead of the generic failure notice.
   const prepRun = isPrepRun(run);
-  if (prepRun) await endPrepRun(deps, run);
+  await endPrepRun(deps, run);
   await endBriefingRun(deps, run);
   if (run.trigger === "routine" && !failed.continuationRunId && !retrying) {
     await deleteEndedRoutine(deps, run);
@@ -257,8 +271,7 @@ export async function failRun(
   // The user's own model connection failing, or a spent allowance, is theirs to fix; a retry
   // still due gets its chance first.
   if (
-    run.trigger === "routine" &&
-    run.routineId &&
+    ref &&
     !retrying &&
     ((model.ownCredential &&
       (error instanceof TransientModelError ||
@@ -267,8 +280,7 @@ export async function failRun(
       error instanceof SandboxAllowanceUsedError)
   ) {
     await pauseRoutineAfterRepeatedFailures(deps, {
-      routineId: run.routineId,
-      userId: run.userId,
+      ...ref,
       spaceId: run.spaceId,
       botId: bot.id,
     });

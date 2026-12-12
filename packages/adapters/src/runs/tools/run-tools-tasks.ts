@@ -1,4 +1,5 @@
 import { redactSecrets } from "@rakazo/core";
+import { JsonObject, readJsonColumn } from "@rakazo/db";
 import type { FleetCardSummary } from "../../approvals/approval-ask.js";
 import { approvalDetailLength, MAX_APPROVAL_SUMMARY_LENGTH } from "../../approvals/approval-ask.js";
 import {
@@ -6,6 +7,7 @@ import {
   desktopGuardRefusalMessage,
   protectedComputerLifecycleRefusal,
 } from "../../providers/computer/desktop/desktop-command-guard.js";
+import { assignmentFields } from "../../routines/routine-specialist.js";
 import { findRoutinesTarget } from "../../routines/routine-target.js";
 import {
   addScratchpadItemFromTool,
@@ -44,7 +46,7 @@ import {
   skillUpdateFromTool,
 } from "../../tools/skill-tools.js";
 import type { RunContext } from "../assembly/run-context.js";
-import type { ToolHandlers } from "./run-tool-gate.js";
+import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
 
 /** A command watch may not run what the desktop guard keeps the bot from running itself. */
 function commandWatchGuardError(ctx: RunContext, watch: unknown): string | undefined {
@@ -72,6 +74,21 @@ export async function scheduleCreateRefusal(
       ...scheduleCreateFields(args),
     }));
   return error ? { error } : undefined;
+}
+
+/** Auto may pass a call without a replay. Use the same pinned assignment as a manual approval. */
+function assignmentArguments({ args, applied }: ToolCall) {
+  if (!applied || (!args.specialist && args.clearSpecialist !== true)) return args;
+  return readJsonColumn(
+    JsonObject,
+    applied.effect.request,
+    {
+      table: "external_effects",
+      column: "request",
+      id: applied.effect.id,
+    },
+    "reject",
+  );
 }
 
 /** The task catalog, scratchpad, ticket board, schedules and skills. */
@@ -212,7 +229,7 @@ export const taskTools: ToolHandlers = {
   },
   async schedule_create(ctx, call) {
     const { deps, run, bot, thread } = ctx;
-    const { args } = call;
+    const args = assignmentArguments(call);
     const refusal = commandWatchGuardError(ctx, args.watch);
     if (refusal) return call.finish({ error: refusal });
     const created = await createScheduleFromTool(deps, {
@@ -226,7 +243,7 @@ export const taskTools: ToolHandlers = {
   },
   async schedule_update(ctx, call) {
     return call.finish(
-      await onScheduleUpdateCall(ctx, call.args, (deps, input) =>
+      await onScheduleUpdateCall(ctx, assignmentArguments(call), (deps, input) =>
         updateScheduleFromTool(deps, input),
       ),
     );
@@ -338,11 +355,19 @@ function routinesTarget(ctx: RunContext, name: string, args: Record<string, unkn
 
 /** A schedule_update call's fields, as its save and its preview both take them. */
 function scheduleUpdateInput(args: Record<string, unknown>) {
-  const expected = args.expected as { name?: unknown; prompt?: unknown } | undefined;
+  const expected = args.expected as
+    | { name?: unknown; prompt?: unknown; specialistProfileId?: unknown }
+    | undefined;
   const expectedName = typeof expected?.name === "string" ? expected.name : undefined;
   const expectedPrompt = typeof expected?.prompt === "string" ? expected.prompt : undefined;
+  const expectedProfile =
+    typeof expected?.specialistProfileId === "string" || expected?.specialistProfileId === null
+      ? expected.specialistProfileId
+      : undefined;
   return {
     routineId: String(args.routineId ?? ""),
+    ...assignmentFields(args),
+    clearSpecialist: args.clearSpecialist === true,
     name: isScheduleValueProvided(args.name) ? String(args.name) : undefined,
     prompt: isScheduleValueProvided(args.prompt) ? String(args.prompt) : undefined,
     inChat: typeof args.inChat === "boolean" ? args.inChat : undefined,
@@ -353,11 +378,12 @@ function scheduleUpdateInput(args: Record<string, unknown>) {
     on: isScheduleValueProvided(args.on) ? args.on : undefined,
     endAt: isScheduleValueProvided(args.endAt) ? String(args.endAt) : undefined,
     // The pinned before-values an approval was shown against, for the fields it writes.
-    ...(expectedName !== undefined || expectedPrompt !== undefined
+    ...(expectedName !== undefined || expectedPrompt !== undefined || expectedProfile !== undefined
       ? {
           expected: {
             ...(expectedName !== undefined ? { name: expectedName } : {}),
             ...(expectedPrompt !== undefined ? { prompt: expectedPrompt } : {}),
+            ...(expectedProfile !== undefined ? { specialistProfileId: expectedProfile } : {}),
           },
         }
       : {}),
@@ -390,10 +416,18 @@ async function onScheduleUpdateCall<T>(
 }
 
 /** Arguments the comparison cannot represent faithfully keep the generic approval card. */
-const PLAIN_CARD_FIELDS = ["delayMinutes", "delaySeconds", "on", "everyMinutes", "endAt"];
+const PLAIN_CARD_FIELDS = [
+  "delayMinutes",
+  "delaySeconds",
+  "on",
+  "everyMinutes",
+  "endAt",
+  "specialist",
+  "clearSpecialist",
+];
 
-/** The stored name and prompt an approval of a routine edit pins, each for a field the call writes. */
-type RoutineBaseline = { name?: string; prompt?: string };
+/** The values pinned by the approved change, only for the fields it writes. */
+type RoutineBaseline = NonNullable<Parameters<typeof updateScheduleFromTool>[1]["expected"]>;
 
 /**
  * The changes a card can show as they will be saved. The save takes the next run from its own
@@ -417,7 +451,7 @@ function cardChanges(
 /**
  * A schedule_update before the approval gate, answered by the save's own checks: the error that
  * ends the call with no card, or the baseline the approved call replays with and the card to show
- * beside the call's own arguments. The baseline is the routine's name and prompt as the preview
+ * beside the call's own arguments. The baseline is the routine's name, prompt and assignment as the preview
  * read them, for the fields the call writes, whatever the card: an edit that rewrites one is
  * answered, not saved over a newer one. The card shows a change as the save will make it. A
  * call it cannot show whole keeps the plain card: a delay is counted from the clock when the
@@ -437,7 +471,12 @@ export async function scheduleUpdatePreview(
   const { changes } = planned;
   const storedName = typeof changes.name?.before === "string" ? changes.name.before : planned.name;
   const pinned: RoutineBaseline = {
-    ...(isScheduleValueProvided(args.name) ? { name: storedName } : {}),
+    ...(planned.previousSpecialistId !== undefined
+      ? { specialistProfileId: planned.previousSpecialistId }
+      : {}),
+    ...(isScheduleValueProvided(args.name) || args.specialist || args.clearSpecialist === true
+      ? { name: storedName }
+      : {}),
     ...(isScheduleValueProvided(args.prompt)
       ? {
           prompt:

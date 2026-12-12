@@ -43,6 +43,26 @@ describe("a specialist's tool scope", () => {
     ]);
   });
 
+  it("limits connector_reads to declared reads with a matching operation, even under an alias", () => {
+    const tools = [
+      { name: "drive_search_files", readOnly: true },
+      { name: "read_file", readOnly: true },
+      { name: "mail_search", readOnly: false },
+      { name: "connector_reads", readOnly: false },
+      {
+        name: "mail_list",
+        readOnly: true,
+        route: { connectorId: "mail", connectionId: "account", toolName: "send_message" },
+      },
+      {
+        name: "events_list",
+        readOnly: true,
+        batch: { items: "jobs", action: "op", arguments: "args" },
+      },
+    ];
+    expect(names(narrowRunTools(tools, ["connector_reads"]))).toEqual(["drive_search_files"]);
+  });
+
   it("refuses a stored scope it cannot read instead of widening it", () => {
     expect(runToolScope({ id: "run", specialistToolScope: ["web"] })).toEqual(["web"]);
     expect(runToolScope({ id: "run", specialistToolScope: null })).toBeNull();

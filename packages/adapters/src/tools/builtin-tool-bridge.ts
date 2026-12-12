@@ -6,6 +6,7 @@ import type {
 } from "@rakazo/adapter-kit";
 import { FLEET_TOOL_NAMES, HELPER_REPORT_TOOL } from "@rakazo/contracts";
 import type { SpecialistToolArea } from "@rakazo/core";
+import { connectorToolApprovalIdentity, connectorToolRequiresApproval } from "@rakazo/core";
 import { READ_MEETING_TRANSCRIPT } from "../meetings/meeting-chat.tool-definition.js";
 import { BUILTIN_AGENT_TOOL_NAMES } from "../runs/tools/run-tool-selection.js";
 import { bridgeToolDefinitions } from "./builtin.tool-definition.js";
@@ -54,6 +55,7 @@ export const CORE_BUILTIN_TOOL_NAMES: ReadonlySet<string> = new Set([
   "connect_app",
   "run_subagent",
   HELPER_REPORT_TOOL,
+  "create_specialist",
   "find_specialist",
   "message_bot",
   "skill_read",
@@ -106,12 +108,31 @@ const AREAS: Array<[area: string, matches: (name: string) => boolean]> = [
   ["specialists", (name) => name.endsWith("_specialist")],
 ];
 
+export type SpecialistTool = Pick<
+  ConnectorTool,
+  "name" | "readOnly" | "batch" | "route" | "explicitApproval"
+>;
+
+/** Both the discovered name and the underlying connected action must describe a read.
+ * A batch or catalog dispatcher can name a different operation in its arguments. */
+export function isConnectorRead(tool: SpecialistTool): boolean {
+  return (
+    !BUILTIN_AGENT_TOOL_NAMES.has(tool.name) &&
+    tool.readOnly === true &&
+    !tool.batch &&
+    !tool.explicitApproval &&
+    !isLazyCatalogControlRoute(tool.route) &&
+    !connectorToolRequiresApproval(tool.name, true) &&
+    !connectorToolRequiresApproval(connectorToolApprovalIdentity(tool.name, tool.route).name, true)
+  );
+}
+
 /**
  * What a saved specialist's tool list may name besides single tools. The bridge's groups come
  * first, then areas for the everyday tools it lists directly. `apps` is every connector and MCP
  * tool, which no built-in name matches.
  */
-export const SPECIALIST_TOOL_AREAS: readonly SpecialistToolArea[] = [
+export const SPECIALIST_TOOL_AREAS: readonly SpecialistToolArea<SpecialistTool>[] = [
   ...AREAS.map(([name, includes]) => ({ name, includes })),
   {
     name: "files",
@@ -124,6 +145,7 @@ export const SPECIALIST_TOOL_AREAS: readonly SpecialistToolArea[] = [
       name === "shell" || name.startsWith("computer_") || name.startsWith("browser_"),
   },
   { name: "apps", includes: (name) => !BUILTIN_AGENT_TOOL_NAMES.has(name) },
+  { name: "connector_reads", includes: (_, tool) => isConnectorRead(tool) },
 ];
 
 export function isDeferredTool(name: string): boolean {

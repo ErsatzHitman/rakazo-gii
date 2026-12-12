@@ -15,6 +15,7 @@ import {
   prepKey,
   prepState,
 } from "../meeting-prep/prep-source.js";
+import { prepSpecialist } from "../meeting-prep/prep-specialist.js";
 
 /** What the Chief's own scheduled work needs: rows, their wake-up jobs, and the list signal. */
 export type TaskDeps = {
@@ -85,7 +86,7 @@ const noActiveRun = { runs: { none: { status: { in: [...ACTIVE_RUN_STATUSES] } }
  * on. Whatever exists, active, spent or skipped, is left alone. The row and its wake-up job commit together.
  */
 export async function createPrepRow(
-  deps: Pick<TaskDeps, "prisma" | "jobs">,
+  deps: TaskDeps,
   input: {
     spaceId: string;
     botId: string;
@@ -102,8 +103,9 @@ export async function createPrepRow(
   const taskKey = prepKey(input.source, input.source.eventId);
   const runAt = prepWakeTime(input.start, now);
   const { name, prompt } = prepContent(input.start, input.timeZone);
+  let createdSpecialist = false;
   try {
-    return await deps.prisma.$transaction(async (tx) => {
+    const result = await deps.prisma.$transaction(async (tx) => {
       await advisoryLock(tx, "wake_task", lockKey({ ...input, taskKey }));
       const existing = await tx.routine.findFirst({
         where: { userId: input.userId, botId: input.botId, taskKey },
@@ -120,8 +122,11 @@ export async function createPrepRow(
         where: { userId: input.userId, botId: input.botId, taskKey: { not: null }, active: true },
       });
       if (open >= MAX_OPEN_TASKS) return "full" as const;
+      const specialist = await prepSpecialist(tx, input);
+      createdSpecialist = specialist.created;
       const row = await tx.routine.create({
         data: {
+          specialistProfileId: specialist.id,
           name,
           prompt,
           crons: [ONCE_ROUTINE_CRON],
@@ -142,6 +147,13 @@ export async function createPrepRow(
       await deps.jobs.enqueueIn(tx, routineWakeupJob(row.id, runAt));
       return "created" as const;
     });
+    if (createdSpecialist) {
+      await bestEffort(
+        "publish meeting specialist",
+        deps.events.publishSpaceChange?.(input.spaceId, "specialists"),
+      );
+    }
+    return result;
   } catch (error) {
     // Another writer made the same row between the check and the insert.
     if (isUniqueViolation(error)) return "exists";

@@ -32,6 +32,7 @@ export async function findPendingRoutineTick(
     userId: string;
     threadId: string;
     prompt: string;
+    specialistProfileId?: string | null;
     modelProvider?: string;
     modelId?: string;
     thinkingLevel?: string | null;
@@ -50,6 +51,7 @@ export async function findPendingRoutineTick(
     trigger: "routine",
     status: "queued",
     retryOfRunId: null,
+    specialistProfileId: config.specialistProfileId ?? null,
     sourceMessageId: null,
     leaseOwner: null,
     leaseExpiresAt: null,

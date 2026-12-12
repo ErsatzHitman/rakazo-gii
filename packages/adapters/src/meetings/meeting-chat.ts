@@ -1,5 +1,7 @@
 import type { Message, Prisma, PrismaClient } from "@rakazo/db";
 import { mayBeChannelMessage } from "@rakazo/db";
+import type { SpecialistOrigin } from "../specialists/specialist-context.js";
+import { specialistReadOrigin } from "../specialists/specialist-context.js";
 import { meetingTranscriptText, readMeetingTurns } from "./meeting-transcript.js";
 
 type MeetingChat = { spaceId: string; botId: string };
@@ -23,15 +25,26 @@ type MeetingChatThread = {
 };
 
 export function isMeetingChat(
-  run: MeetingChat & { trigger: string },
+  run: MeetingChat & { trigger: string; userId: string; specialistProfileId: string | null },
   thread: MeetingChatThread,
   source: Pick<Message, "id" | "role" | "threadId" | "blocks"> | null,
+  access: {
+    ownerId: string;
+    origin: SpecialistOrigin | null;
+    ownerComputerRoutine: boolean;
+    nonOwnerChatRun: boolean;
+  },
 ) {
+  if (access.ownerComputerRoutine || access.nonOwnerChatRun) return false;
+  // Helpers have a separate work thread. Only their validated originating conversation can
+  // authorize shared transcripts. The run's tool scope still has the last word.
+  if (specialistReadOrigin(run.trigger, access.ownerId, access.origin)) return true;
   return (
     thread.botId === run.botId &&
     !thread.groupId &&
     !thread.externalConversationId &&
     (run.trigger === "user" ||
+      (run.trigger === "routine" && !!run.specialistProfileId && run.userId === access.ownerId) ||
       (run.trigger === "follow_up" &&
         source?.role === "user" &&
         source.threadId === thread.id &&

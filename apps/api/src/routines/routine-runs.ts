@@ -3,7 +3,7 @@ import type { Actor, RoutineHistory, RoutineRun, RoutineRunCursor } from "@rakaz
 import { ROUTINE_HISTORY_PAGE_SIZE } from "@rakazo/contracts";
 import { runFailureError } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { Prisma, USER_ROUTINES } from "@rakazo/db";
+import { assignedRoutineWork, Prisma, USER_ROUTINES } from "@rakazo/db";
 
 export async function listRoutineRuns(
   prisma: PrismaClient,
@@ -39,6 +39,7 @@ export async function listRoutineRuns(
     },
     select: {
       id: true,
+      specialistProfileId: true,
       botId: true,
       threadId: true,
       thread: { select: { groupId: true } },
@@ -56,6 +57,12 @@ export async function listRoutineRuns(
   const last = runs.at(-1);
   const nextCursor =
     rows.length > limit && last ? { id: last.id, createdAt: last.createdAt.toISOString() } : null;
+  const assignments = await assignedRoutineWork(
+    prisma,
+    { spaceId: actor.spaceId, botId: routine.botId },
+    runs,
+  );
+  const replyId = (id: string) => assignments.get(id)?.result?.id ?? id;
   // Routine runs can finish silently. A chat link opens the first message a run posted.
   const messages = runs.length
     ? await prisma.$queryRaw<Array<{ id: string; runId: string; threadId: string }>>(Prisma.sql`
@@ -63,7 +70,7 @@ export async function listRoutineRuns(
         FROM messages m
         INNER JOIN runs r ON r.id = m."runId" AND r."threadId" = m."threadId"
         INNER JOIN threads t ON t.id = m."threadId"
-        WHERE r.id IN (${Prisma.join(runs.map((run) => run.id))})
+        WHERE r.id IN (${Prisma.join(runs.map((run) => replyId(run.id)))})
           AND r."spaceId" = ${actor.spaceId}
           AND t."spaceId" = ${actor.spaceId}
           AND m.role = 'bot'
@@ -73,17 +80,33 @@ export async function listRoutineRuns(
   const replyByRun = new Map(messages.map((message) => [message.runId, message.id]));
   return {
     nextCursor,
-    runs: runs.map((run) => ({
-      id: run.id,
-      botId: run.botId,
-      groupId: run.thread.groupId,
-      status: run.status as RoutineRun["status"],
-      error: runFailureError({ type: `run.${run.status}`, payload: { error: run.error } }),
-      createdAt: run.createdAt.toISOString(),
-      startedAt: run.startedAt?.toISOString() ?? null,
-      lateSince: run.lateSince?.toISOString() ?? null,
-      completedAt: run.completedAt?.toISOString() ?? null,
-      messageId: replyByRun.get(run.id) ?? null,
-    })),
+    runs: runs.map((run) => {
+      const work = assignments.get(run.id);
+      const current =
+        work && work.helper.status === "completed"
+          ? (work.result ?? work.helper)
+          : (work?.helper ?? run);
+      const returning =
+        work?.helper.status === "completed" && !work.result && !work.helper.botOutcomeReturnedAt;
+      return {
+        id: run.id,
+        botId: run.botId,
+        groupId: run.thread.groupId,
+        status: work?.reportedFailure
+          ? "failed"
+          : returning
+            ? "running"
+            : (current.status as RoutineRun["status"]),
+        error: runFailureError({
+          type: `run.${current.status}`,
+          payload: { error: current.error },
+        }),
+        createdAt: run.createdAt.toISOString(),
+        startedAt: run.startedAt?.toISOString() ?? null,
+        lateSince: run.lateSince?.toISOString() ?? null,
+        completedAt: returning ? null : (current.completedAt?.toISOString() ?? null),
+        messageId: replyByRun.get(replyId(run.id)) ?? work?.helper.sourceMessageId ?? null,
+      };
+    }),
   };
 }

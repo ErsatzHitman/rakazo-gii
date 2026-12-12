@@ -872,6 +872,21 @@ describe("who may keep notes", () => {
     expect(await officeNotesAccess(deps(0), input())).toEqual({ allowed: false });
   });
 
+  it("uses the validated routine conversation for the helper's detached thread", async () => {
+    const request = input({
+      run: { ...run, trigger: "helper" },
+      thread: { botId: null, groupId: null, externalConversationId: null },
+      origin: {
+        ...run,
+        botId: "bot-1",
+        thread: { id: "chat", ...input().thread },
+        sourceMessage: null,
+      },
+    });
+    expect((await officeNotesAccess(deps(), request)).allowed).toBe(true);
+    expect((await officeNotesAccess(deps(0), request)).allowed).toBe(false);
+  });
+
   it.each([
     ["a group chat", { thread: { botId: "bot-1", groupId: "g", externalConversationId: null } }],
     [

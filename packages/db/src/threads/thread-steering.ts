@@ -4,6 +4,7 @@ import {
   BACKGROUND_RUN_TRIGGERS,
   blocksToAgentHistoryText,
   HELPER_RESULT_TRIGGER,
+  isAssignedResultRun,
   isConversationalRun,
   messagingChannelId,
   QUEUE_HOLDING_RUN_STATUSES,
@@ -68,12 +69,15 @@ async function claimSteeringOnce(
         spaceId: true,
         userId: true,
         trigger: true,
+        clientNonce: true,
         delegatedFromRunId: true,
         sourceMessage: { select: { id: true, blocks: true } },
       },
     });
     if (!run || run.trigger === "created") return [];
     const delegatedResult = run.trigger === HELPER_RESULT_TRIGGER;
+    // An assigned report presents only its specialist's work. Pending messages wait for chat.
+    if (delegatedResult && isAssignedResultRun(run)) return [];
     // Result turns answer in the originating conversation. Their own source is the helper's
     // card, which says nothing about whether pending steering came from a private app chat.
     let conversation: { trigger: string; sourceMessage: { id: string; blocks: unknown } | null } =
@@ -81,7 +85,9 @@ async function claimSteeringOnce(
     if (delegatedResult) {
       let originId = run.delegatedFromRunId;
       let found = false;
-      for (let depth = 0; originId && depth < 2; depth++) {
+      const visited = new Set([run.id]);
+      while (originId && !visited.has(originId)) {
+        visited.add(originId);
         const origin = await tx.run.findFirst({
           where: { id: originId, botId: input.botId, spaceId: run.spaceId, userId: run.userId },
           select: {

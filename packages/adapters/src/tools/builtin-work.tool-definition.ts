@@ -17,7 +17,7 @@ const scheduleCreateProperties = {
   prompt: {
     type: "string",
     description:
-      'Concrete steps for when the schedule fires: what to use, what to extract, and how to report. Name the connected plugin tools to call when one covers the data (e.g. GITHUB_LIST_RELEASES for owner/repo), preferring them over the computer browser or web search; for a website without one, describe the pages and actions to take in the computer\'s browser. Write the prompt so it makes sense without this chat. It runs in new circumstances: write the user\'s lasting request in full, keeping every standing item and preference, including their swap and skip rules. A decision that only fit this time, such as an item swapped or skipped because it was out of stock or anything the user said "this week" or "this time" about, becomes a condition, never a permanent change ("skip sourdough if it is out of stock", not "skip sourdough").',
+      'Self-contained steps, sources, information to extract and how to report. Name relevant connected plugin tools (e.g. GITHUB_LIST_RELEASES for owner/repo) and prefer them over browser or web search. For sites without a tool, specify pages and browser actions. Preserve the full standing request, items, preferences and swap/skip rules. Make one-off decisions ("this week", "this time", stock changes) conditional, never permanent ("skip sourdough if out of stock").',
   },
   timezone: { type: "string", description: "IANA timezone (default: the user's timezone)." },
   inChat: {
@@ -27,6 +27,13 @@ const scheduleCreateProperties = {
 };
 
 const scheduleTimingNames = [...SCHEDULE_TIMING_FIELDS, "watch"] as const;
+const assignment = {
+  specialist: {
+    type: "string",
+    description:
+      "Delegate future work by exact name of the owner's saved specialist. Set inChat false. Each run reports back independently.",
+  },
+};
 
 /**
  * Model serializers often emit unused optional fields as null or "". Those are
@@ -115,7 +122,7 @@ const endAtSpec = { type: "string", description: endAtDescription };
  */
 export function scheduleCreateBranch(
   active: readonly (keyof typeof scheduleTimingSpecs)[],
-  extraProperties: Record<string, unknown> = {},
+  extraProperties: Record<string, unknown> = assignment,
 ) {
   const activeNames = new Set<string>(active);
   const properties: Record<string, unknown> = { ...extraProperties, ...scheduleCreateProperties };
@@ -358,6 +365,11 @@ export const workTools: ConnectorTool[] = [
       properties: {
         routineId: { type: "string" },
         ...scheduleCreateProperties,
+        ...assignment,
+        clearSpecialist: {
+          type: "boolean",
+          description: "Remove the assignment and run as the assistant again.",
+        },
         active: { type: "boolean" },
         cron: scheduleTimingSpecs.cron,
         every: scheduleTimingSpecs.every,

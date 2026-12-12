@@ -33,6 +33,12 @@ import {
 } from "../routines/routine-end.js";
 import { failurePausedRunErrors } from "../routines/routine-failure-pause.js";
 import { postRoutineNotice, routineEditChange, routineEdited } from "../routines/routine-notice.js";
+import type { SpecialistAssignment } from "../routines/routine-specialist.js";
+import {
+  assignmentFields,
+  scheduleSpecialist,
+  scheduleSpecialistNames,
+} from "../routines/routine-specialist.js";
 import type { RoutineEvents } from "../routines/routine-triggers.js";
 import {
   hasRoutineEvents,
@@ -623,7 +629,7 @@ async function activeRoutineConflict(
 /** Persist and enqueue a bot routine that wakes in the originating thread. */
 export async function createScheduleFromTool(
   deps: ScheduleToolDeps,
-  input: {
+  input: SpecialistAssignment & {
     spaceId: string;
     botId: string;
     userId: string;
@@ -646,6 +652,9 @@ export async function createScheduleFromTool(
   const prompt = input.prompt.trim();
   if (!name) return { error: "name is required." };
   if (!prompt) return { error: "prompt is required." };
+  const assignment = await scheduleSpecialist(deps.prisma, input);
+  if ("error" in assignment) return { error: assignment.error };
+  const { profile } = assignment;
 
   const conflict = await activeRoutineConflict(deps.prisma, {
     spaceId: input.spaceId,
@@ -671,7 +680,7 @@ export async function createScheduleFromTool(
   if ("error" in resolvedEvents) return { error: resolvedEvents.error };
   const { events } = resolvedEvents;
   if (input.schedule.watch !== undefined) {
-    return createWatchFromTool(deps, { ...input, name, prompt, events });
+    return createWatchFromTool(deps, { ...input, name, prompt, events, profile });
   }
   // Only events start it: no timing, so nothing to wake.
   const eventsOnly = hasRoutineEvents(events) && !hasScheduleTiming(input.schedule);
@@ -724,6 +733,7 @@ export async function createScheduleFromTool(
         botId: routineBotId,
         userId: input.userId,
         threadId: routineThreadId,
+        ...(profile ? { specialistProfileId: profile.id } : {}),
         name,
         prompt,
         crons: eventsOnly ? [] : [resolved.cron],
@@ -786,6 +796,7 @@ export async function createScheduleFromTool(
     ok: true as const,
     routineId: row.id,
     name: row.name,
+    ...(profile ? { specialist: profile.name } : {}),
     cron: row.crons[0],
     nextRunAt: row.nextRunAt?.toISOString() ?? null,
     oneShot: isOneShotRoutineCrons(row.crons),
@@ -797,6 +808,7 @@ export async function createScheduleFromTool(
 /** `schedule_create` tool arguments as createScheduleFromTool takes them. */
 export function scheduleCreateFields(args: Record<string, unknown>) {
   return {
+    ...assignmentFields(args),
     name: String(args.name ?? ""),
     prompt: String(args.prompt ?? ""),
     inChat: args.inChat === true,
@@ -822,6 +834,8 @@ export async function scheduleCreateError(
   const name = input.name.trim();
   if (!name) return "name is required.";
   if (!input.prompt.trim()) return "prompt is required.";
+  const assignment = await scheduleSpecialist(prisma, input);
+  if ("error" in assignment) return assignment.error;
   const conflict = await activeRoutineConflict(prisma, { ...input, name });
   if (conflict) return conflict;
   if (input.timezone !== undefined) {
@@ -905,6 +919,7 @@ async function createWatchFromTool(
     timezone?: string;
     schedule: Record<string, unknown>;
     events: RoutineEvents;
+    profile?: { id: string; name: string };
     endAt?: string;
   },
 ) {
@@ -951,6 +966,7 @@ async function createWatchFromTool(
         userId: input.userId,
         threadId: input.threadId,
         name: input.name,
+        ...(input.profile ? { specialistProfileId: input.profile.id } : {}),
         prompt: input.prompt,
         crons: [],
         timezone,
@@ -1003,6 +1019,7 @@ async function createWatchFromTool(
     ok: true as const,
     routineId: row.id,
     name: row.name,
+    ...(input.profile ? { specialist: input.profile.name } : {}),
     watch: parsed.data,
     ...(row.endsAt ? { endAt: describeRoutineTiming(row).endAt } : {}),
     note: `Takes a first reading now, then checks every ${parsed.data.everyMinutes} minutes and runs only when it changes.`,
@@ -1023,10 +1040,20 @@ export async function listSchedulesFromTool(
     orderBy: { createdAt: "desc" },
   });
   const lastRunErrors = await failurePausedRunErrors(deps.prisma, rows);
+  const profiles = await scheduleSpecialistNames(deps.prisma, input.spaceId, rows);
   return {
     ...(input.groupThreadId ? { note: GROUP_LIST_NOTE } : {}),
     routines: rows.map((row) => ({
       routineId: row.id,
+      ...(row.specialistProfileId
+        ? {
+            specialist: profiles.get(row.specialistProfileId)?.name ?? null,
+            ...(!profiles.has(row.specialistProfileId) ||
+            profiles.get(row.specialistProfileId)?.retiredAt
+              ? { specialistUnavailable: true }
+              : {}),
+          }
+        : {}),
       name: row.name,
       prompt: row.prompt,
       crons: row.crons,
@@ -1101,7 +1128,8 @@ const WATCH_RETIME_ERROR =
  */
 export async function updateScheduleFromTool(
   deps: ScheduleToolDeps,
-  input: {
+  input: SpecialistAssignment & {
+    clearSpecialist?: boolean;
     spaceId: string;
     botId: string;
     userId: string;
@@ -1122,11 +1150,11 @@ export async function updateScheduleFromTool(
     on?: unknown;
     endAt?: string;
     /**
-     * The name and prompt an approval was shown against, each only when the call edits that
+     * The name, prompt and assignment an approval was shown against, only when the call edits that
      * field. A row that moved since then conflicts instead of being overwritten, like an
      * instruction change.
      */
-    expected?: { name?: string; prompt?: string };
+    expected?: { name?: string; prompt?: string; specialistProfileId?: string | null };
   },
   /** A preview answers what the save would change, or its error, and writes nothing. */
   options: { preview?: boolean } = {},
@@ -1161,10 +1189,12 @@ export async function updateScheduleFromTool(
   // An approval saw the row as it reads here; a field this call writes that moved since
   // conflicts rather than being overwritten, so the saved change is never different from the
   // one that was shown.
-  if (input.expected?.name !== undefined && input.expected.name !== existing.name) {
-    return { error: "The schedule changed while saving. Call schedule_list and try again." };
-  }
-  if (input.expected?.prompt !== undefined && input.expected.prompt !== existing.prompt) {
+  if (
+    (input.expected?.name !== undefined && input.expected.name !== existing.name) ||
+    (input.expected?.prompt !== undefined && input.expected.prompt !== existing.prompt) ||
+    (input.expected?.specialistProfileId !== undefined &&
+      input.expected.specialistProfileId !== existing.specialistProfileId)
+  ) {
     return { error: "The schedule changed while saving. Call schedule_list and try again." };
   }
   // A routine runs with its owner's accounts, so only they change what it does; anyone may pause
@@ -1172,6 +1202,8 @@ export async function updateScheduleFromTool(
   if (
     existing.userId !== input.userId &&
     (input.name !== undefined ||
+      input.specialist !== undefined ||
+      input.clearSpecialist ||
       input.prompt !== undefined ||
       input.inChat !== undefined ||
       input.timezone !== undefined ||
@@ -1207,6 +1239,25 @@ export async function updateScheduleFromTool(
   const retime =
     hasTiming || isScheduleValueProvided(input.schedule.startAt) || timezone !== existing.timezone;
   const inChat = input.inChat === existing.inChat ? undefined : input.inChat;
+  if (input.clearSpecialist && input.specialist)
+    return { error: "Choose a specialist or clear the assignment, not both." };
+  if (existing.builtin && input.specialist)
+    return { error: "A built-in routine manages its own work." };
+  const assignment = await scheduleSpecialist(deps.prisma, input);
+  if ("error" in assignment) return { error: assignment.error };
+  const assignmentEdited = Boolean(input.specialist || input.clearSpecialist);
+  const specialistProfileId = assignmentEdited
+    ? (assignment.profile?.id ?? null)
+    : existing.specialistProfileId;
+  if (specialistProfileId && (inChat ?? existing.inChat)) {
+    return { error: "A specialist runs independently. Set inChat to false." };
+  }
+  const previous =
+    assignmentEdited && existing.specialistProfileId
+      ? (await scheduleSpecialistNames(deps.prisma, input.spaceId, [existing])).get(
+          existing.specialistProfileId,
+        )
+      : undefined;
   const existingWatch = parseRoutineWatch(existing.watch);
   let watch = existingWatch;
   if (input.everyMinutes !== undefined) {
@@ -1218,6 +1269,7 @@ export async function updateScheduleFromTool(
   if (
     !retime &&
     !watchChanged &&
+    !assignmentEdited &&
     name === undefined &&
     prompt === undefined &&
     inChat === undefined &&
@@ -1320,6 +1372,9 @@ export async function updateScheduleFromTool(
   const result = {
     ok: true as const,
     routineId: existing.id,
+    ...(options.preview && assignmentEdited
+      ? { previousSpecialistId: existing.specialistProfileId }
+      : {}),
     name: name ?? existing.name,
     active,
     crons,
@@ -1332,6 +1387,7 @@ export async function updateScheduleFromTool(
     changes: routineChanges(
       {
         name: existing.name,
+        specialist: previous?.name,
         prompt: existing.prompt,
         inChat: existing.inChat,
         active: existing.active,
@@ -1341,6 +1397,7 @@ export async function updateScheduleFromTool(
       },
       {
         name: name ?? existing.name,
+        specialist: assignment.profile?.name,
         prompt: prompt ?? existing.prompt,
         inChat: inChat ?? existing.inChat,
         active,
@@ -1388,11 +1445,15 @@ export async function updateScheduleFromTool(
       // A watch added since the read keeps its routine alongside the chat; a new interval applies
       // only to the watch it was read with.
       ...(inChat ? { watch: { equals: Prisma.DbNull } } : {}),
+      ...(inChat || assignmentEdited
+        ? { specialistProfileId: existing.specialistProfileId, inChat: existing.inChat }
+        : {}),
       ...(watchChanged ? { watch: { equals: existing.watch as Prisma.InputJsonValue } } : {}),
       ...(input.expected?.name !== undefined ? { name: input.expected.name } : {}),
       ...(input.expected?.prompt !== undefined ? { prompt: input.expected.prompt } : {}),
     },
     data: {
+      ...(assignmentEdited ? { specialistProfileId } : {}),
       ...(name === undefined ? {} : { name }),
       ...(prompt === undefined ? {} : { prompt }),
       ...(inChat === undefined ? {} : { inChat }),
@@ -1429,6 +1490,7 @@ export async function updateScheduleFromTool(
   }
   const saved = {
     ...existing,
+    specialistProfileId,
     ...(name === undefined ? {} : { name }),
     ...(prompt === undefined ? {} : { prompt }),
     ...(inChat === undefined ? {} : { inChat }),

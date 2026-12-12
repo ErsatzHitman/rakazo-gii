@@ -77,6 +77,16 @@ beforeEach(() => {
 });
 
 describe("dispatchTool audit outcomes", () => {
+  it("refuses a connector outside a specialist's scope even if its runtime sends a name", async () => {
+    const ctx = dispatchContext(false);
+    Object.assign(ctx.run, { trigger: BACKGROUND_HELPER_TRIGGER });
+    vi.mocked(gateToolCall).mockClear();
+    await expect(applyTool(ctx as never, "mail_send", {}, "call-1")).resolves.toMatchObject({
+      error: expect.any(String),
+    });
+    expect(gateToolCall).not.toHaveBeenCalled();
+  });
+
   it.each(["reflect_memory", "recall_memory", "save_memory", "forget_memory", "read_history"])(
     "refuses an unoffered memory tool before approval or execution: %s",
     async (name) => {

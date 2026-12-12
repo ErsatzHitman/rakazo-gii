@@ -355,9 +355,9 @@ struct RoutineQuery: EntityQuery {
     guard !botIds.isEmpty else { return [] }
     let lists: [BotRoutines] = try await session.rpc(
       "routines/listForMentions", ["botIds": Array(botIds)], spaceId: navigation.current.id)
-    return lists.flatMap(\.routines).map {
-      RoutineEntity(routineId: $0.id, spaceId: navigation.current.id, name: $0.name)
-    }
+    return lists.flatMap(\.routines)
+      .filter { $0.editable != false || $0.specialistProfileId == nil }
+      .map { RoutineEntity(routineId: $0.id, spaceId: navigation.current.id, name: $0.name) }
   }
 }
 
@@ -626,6 +626,8 @@ private struct BotRoutines: Decodable {
   struct Routine: Decodable {
     let id: String
     let name: String
+    let editable: Bool?
+    let specialistProfileId: String?
   }
   let routines: [Routine]
 }

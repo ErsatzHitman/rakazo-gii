@@ -1,11 +1,16 @@
 import type { AgentRunRequest } from "@rakazo/adapter-kit";
 import { modelRoleConnectionId } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isAppConnectionFollowUp, redactSecrets } from "@rakazo/core";
+import {
+  BACKGROUND_HELPER_TRIGGER,
+  isAppConnectionFollowUp,
+  isAssignedDispatch,
+  redactSecrets,
+} from "@rakazo/core";
 import { isDatabaseUnavailable, recordUsage } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import { personSpeaker } from "../../runtime/context/history-speakers.js";
-import { backgroundHelpersAllowed } from "../../tasks/background-helpers.js";
+import { backgroundHelpersAllowed, startBackgroundHelper } from "../../tasks/background-helpers.js";
 import { builtinAgentTools } from "../../tools/builtin.tool-definition.js";
 import { FIND_SPECIALIST_TOOL } from "../../tools/builtin-specialists.tool-definition.js";
 import { promptVersion } from "../assembly/prompt-version.js";
@@ -17,7 +22,10 @@ import {
   runIdentityInstruction,
   userTurnInstructions,
 } from "../assembly/run-instructions.prompt.js";
-import { optchatIdentityInstruction } from "../assembly/run-optchat.prompt.js";
+import {
+  delegationInstruction,
+  optchatIdentityInstruction,
+} from "../assembly/run-optchat.prompt.js";
 import {
   GROUP_UNADDRESSED_REPLY_GUIDANCE,
   runReplyGuidance,
@@ -57,6 +65,31 @@ export async function runModelTurn(
   };
   try {
     if (checkpointLoadError) throw checkpointLoadError;
+    const { run } = hold;
+    // The scheduler owns the assignment. There is no Chief model turn, and the
+    // same durable run id identifies the handoff after a lost lease.
+    if (isAssignedDispatch(run)) {
+      if (turn.capabilities.disabledBuiltinTools.has("run_subagent")) {
+        throw new Error("Specialists are disabled for this assistant.");
+      }
+      const started = await startBackgroundHelper(ctx, {
+        specialistProfileId: run.specialistProfileId,
+        cardTask: run.routine?.name,
+        notify: run.routine?.notify,
+        task: redactSecrets(ctx.task.prompt, ctx.secrets),
+        name: "",
+        instructions: "",
+        modelProvider: "",
+        modelId: "",
+        executionId: run.id,
+        effectKey: run.id,
+      });
+      if ("error" in started) throw new Error(started.error);
+      if (await interruptedByShutdown()) return;
+      ctx.script = undefined;
+      await completeRun(ctx);
+      return;
+    }
     // Recorded only once setup is done, so a setup failure is not charged to the prompt.
     // A label for comparing releases: failing to record it never fails the run.
     await Promise.resolve()
@@ -167,6 +200,11 @@ function modelTurnRequest(
   // The optchat identity names delegation only for a run that was offered the tool.
   const delegates =
     backgroundHelpersAllowed(run) && tools.some((tool) => tool.name === "run_subagent");
+  const policy = {
+    specialists: tools.some((tool) => tool.name === FIND_SPECIALIST_TOOL),
+    manageSpecialists: tools.some((tool) => tool.name === "create_specialist"),
+    scheduling: tools.some((tool) => tool.name === "schedule_create"),
+  };
   // The scripted runtime interprets the prompt as fixture commands.
   const currentTurnDataInPrompt =
     !scripted && (run.trigger === "user" || run.trigger === "follow_up");
@@ -214,7 +252,7 @@ function modelTurnRequest(
           ? optchatIdentityInstruction({
               delegates,
               scheduled,
-              specialists: tools.some((tool) => tool.name === FIND_SPECIALIST_TOOL),
+              ...policy,
               ownInstructions: bot.instructions ?? "",
             })
           : runIdentityInstruction(bot, run.trigger),
@@ -264,9 +302,8 @@ function modelTurnRequest(
       offeredFleetTools: offeredFleetTools(strategicBuiltins),
       followUpsOffered: followUpsOffered(strategicBuiltins, ownerStartedRun, run.trigger),
       interactiveUiOffered: strategicBuiltins.some((tool) => tool.name === "show_ui"),
-      // A scheduled run is told of delegation only when it was offered the tool. A chat turn keeps
-      // the wording it always had, so its cached prefix does not change.
-      backgroundHelpersAllowed: scheduled ? delegates : backgroundHelpersAllowed(run),
+      backgroundHelpersAllowed: delegates,
+      delegation: run.trigger === BACKGROUND_HELPER_TRIGGER ? "" : delegationInstruction(policy),
       scheduledHelpers: scheduled,
       userComputer,
       ...(optchat ? { optchat: true } : {}),

@@ -4,7 +4,10 @@ import { HELPER_REPORT_TOOL } from "@rakazo/contracts";
 export const SPECIALIST_ALWAYS_KEPT_TOOLS: readonly string[] = ["ask_user", HELPER_REPORT_TOOL];
 
 /** A named group of tools a scope entry can stand for. */
-export type SpecialistToolArea = { name: string; includes: (toolName: string) => boolean };
+export type SpecialistToolArea<T extends { name: string } = { name: string }> = {
+  name: string;
+  includes: (toolName: string, tool: T) => boolean;
+};
 
 /**
  * The tools a specialist may use: those of `tools` its `scope` names, either by tool name or by
@@ -14,17 +17,19 @@ export type SpecialistToolArea = { name: string; includes: (toolName: string) =>
 export function narrowToolsToScope<T extends { name: string }>(
   tools: readonly T[],
   scope: readonly string[] | null,
-  areas: readonly SpecialistToolArea[] = [],
+  areas: readonly SpecialistToolArea<T>[] = [],
 ): T[] {
   if (scope === null) return [...tools];
   const entries = new Set(scope.map((entry) => entry.trim().toLowerCase()));
   const chosenAreas = areas.filter((area) => entries.has(area.name.toLowerCase()));
+  // An app tool named like an area must still pass that area's checks.
+  for (const area of chosenAreas) entries.delete(area.name.toLowerCase());
   return tools.filter((tool) => {
     const name = tool.name.toLowerCase();
     return (
       entries.has(name) ||
       SPECIALIST_ALWAYS_KEPT_TOOLS.includes(name) ||
-      chosenAreas.some((area) => area.includes(tool.name))
+      chosenAreas.some((area) => area.includes(tool.name, tool))
     );
   });
 }

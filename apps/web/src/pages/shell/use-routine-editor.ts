@@ -5,6 +5,7 @@ import { isIdentityConfirmationRequired } from "@rakazo/contracts";
 import {
   cronFromPreset,
   localTimezone,
+  routineAssignmentUpdate,
   routineCanEnd,
   routineComputerUpdate,
   routineCopy,
@@ -291,6 +292,7 @@ export function useRoutineEditor({
               const prompt = routineDraft.prompt || routineDefaults().prompt;
               saved = await rpc.routines.update({
                 routineId: targetRoutine.id,
+                ...routineAssignmentUpdate(routineDraft, targetRoutine),
                 name,
                 prompt,
                 crons,
@@ -326,6 +328,7 @@ export function useRoutineEditor({
               const createTimezone = routineDraft.timezone ?? timezone ?? localTimezone();
               saved = await rpc.routines.create({
                 botId: targetBotId,
+                ...routineAssignmentUpdate(routineDraft),
                 name: routineDraft.name || routineDefaults().name,
                 prompt: routineDraft.prompt || routineDefaults().prompt,
                 crons,

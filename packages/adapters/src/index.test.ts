@@ -188,7 +188,7 @@ describe("builtin tools", () => {
     for (const name of FLEET_TOOL_NAMES) expect(DELEGATION_TOOL_NAMES.has(name), name).toBe(true);
   });
 
-  it("offers subagents action tools without further delegation or parent configuration", () => {
+  it("offers one-off specialists action tools without scheduling, delegation or parent configuration", () => {
     const options = {
       graphicalToolsAllowed: true,
       pageBrowserAllowed: true,
@@ -213,7 +213,6 @@ describe("builtin tools", () => {
       "save_memory",
       "remember",
       "skill_create",
-      "schedule_create",
       "ask_user",
       "search_history",
       "read_history",
@@ -222,6 +221,7 @@ describe("builtin tools", () => {
       expect(helper, name).toContain(name);
     }
     for (const name of [
+      "schedule_create",
       "run_subagent",
       "find_specialist",
       "create_specialist",
@@ -234,7 +234,9 @@ describe("builtin tools", () => {
     ]) {
       expect(helper, name).not.toContain(name);
     }
-    expect(owner).toEqual(expect.arrayContaining(["find_specialist", "create_specialist"]));
+    expect(owner).toEqual(
+      expect.arrayContaining(["find_specialist", "create_specialist", "schedule_create"]),
+    );
   });
 
   it.each([false, true])(

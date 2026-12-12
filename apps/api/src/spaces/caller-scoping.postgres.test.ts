@@ -7,8 +7,10 @@ import {
   asSystem,
   createDb,
   createOrganizationForUser,
+  createSpecialistProfile,
   runAsSystem,
   runAsTenant,
+  sendUserMessage,
 } from "@rakazo/db";
 import { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -226,6 +228,78 @@ describePostgres("caller and tenant scoping (PostgreSQL)", () => {
     expect(sent[0].prompt).toContain("routine-of-target");
     expect(sent[0].prompt).not.toContain("routine-of-neighbor");
     expect(sent[0].prompt).not.toContain("routine-in-other-space");
+  });
+
+  it("fans a webhook out once to each assigned specialist with its own routine and model", async () => {
+    const key = await system.secret.create({
+      data: { userId: userA, spaceId: shared, kind: WEBHOOK_SECRET_KIND, ciphertext: "sealed" },
+    });
+    const target = await bot(shared, userA, { webhookSecretId: key.id });
+    const assignments = [];
+    for (const name of ["Forecast", "Inventory"]) {
+      const profile = await createSpecialistProfile(system, actorA, {
+        name,
+        description: "Analyst",
+        instructions: "Read the event and summarize.",
+      });
+      assignments.push(
+        await system.routine.create({
+          data: {
+            spaceId: shared,
+            botId: target.id,
+            userId: userA,
+            name,
+            prompt: `Review the ${name} report`,
+            specialistProfileId: profile.id,
+            modelProvider: "fixture",
+            modelId: `model-${name}`,
+            crons: [],
+            active: true,
+            webhookEnabled: true,
+          },
+        }),
+      );
+    }
+    const app = new Hono();
+    app.use("/api/v1/bots/*", (_c, next) => runAsSystem("bot webhook", next));
+    mountWebhookHttpRoutes(app, {
+      prisma: runtime.prisma,
+      secrets: { load: async () => WEBHOOK_TOKEN } as unknown as SecretStore,
+      events: { sendUserMessage: (input) => sendUserMessage(runtime.prisma, input) },
+      jobs: { enqueue: vi.fn() },
+    });
+    const deliver = () =>
+      app.request(`/api/v1/bots/${target.id}/webhook`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${WEBHOOK_TOKEN}`,
+          "content-type": "application/json",
+          "idempotency-key": "one-delivery",
+        },
+        body: JSON.stringify({ event: "report-ready" }),
+      });
+    expect((await deliver()).status).toBe(200);
+    expect((await deliver()).status).toBe(200);
+    const runs = await system.run.findMany({
+      where: { botId: target.id },
+      include: { task: true },
+    });
+    expect(runs).toHaveLength(2);
+    expect(runs[0]!.sourceMessageId).toBeTruthy();
+    expect(runs[0]!.sourceMessageId).toBe(runs[1]!.sourceMessageId);
+    for (const routine of assignments) {
+      const run = runs.find((row) => row.routineId === routine.id)!;
+      expect(run).toMatchObject({
+        trigger: "webhook",
+        specialistProfileId: routine.specialistProfileId,
+        modelId: routine.modelId,
+      });
+      expect(run.task.prompt).toContain(routine.prompt);
+      expect(run.task.prompt).toContain("report-ready");
+      expect(run.task.prompt).not.toContain(
+        assignments.find((row) => row.id !== routine.id)!.prompt,
+      );
+    }
   });
 
   it("does not continue an MCP approval in an archived group chat", async () => {

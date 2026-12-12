@@ -1,6 +1,13 @@
 import type { SemanticMemoryProvider } from "@rakazo/adapter-kit";
 import { hasLab, resolveLabs } from "@rakazo/contracts";
-import { BACKGROUND_HELPER_TRIGGER, isMessagingChannelRun, messagingChannelId } from "@rakazo/core";
+import {
+  ASSIGNED_HELPER_NONCE_PREFIX,
+  BACKGROUND_HELPER_TRIGGER,
+  isAssignedDispatch,
+  isAssignedResultRun,
+  isMessagingChannelRun,
+  messagingChannelId,
+} from "@rakazo/core";
 import {
   connectionIn,
   effectiveMemoryScope,
@@ -145,9 +152,13 @@ export const ROUTINE_EARLIER_RESULTS = 2;
  */
 export function runHistoryReach(run: {
   trigger: string;
+  clientNonce?: string | null;
+  specialistProfileId?: string | null;
   routine?: { inChat: boolean } | null;
 }): HistoryReach {
-  if (run.trigger === "created") return "none";
+  // A dispatch hands off the saved task. The final reply presents only the specialist's report.
+  if (run.trigger === "created" || isAssignedDispatch(run) || isAssignedResultRun(run))
+    return "none";
   if (run.trigger !== "routine") return "all";
   if (!run.routine) return "none";
   return run.routine.inChat ? "all" : "recent";
@@ -186,6 +197,11 @@ export async function loadRunRecords(
   // A routine the owner let use their computer reads only its own prompt.
   const ownerComputerRoutine = await routineRunUsesOwnerComputer(deps.prisma, run);
   const historyReach = ownerComputerRoutine ? "none" : runHistoryReach(run);
+  const skipHistory = ownerComputerRoutine || isAssignedDispatch(run) || isAssignedResultRun(run);
+  // The routine's own references were expanded before outside text was appended, and the
+  // specialist's chosen skills are in its brief. Neither delivery nor report can invoke more.
+  const skipAutomaticContext =
+    skipHistory || run.clientNonce?.startsWith(ASSIGNED_HELPER_NONCE_PREFIX) === true;
   const thread = await deps.prisma.thread.findUniqueOrThrow({
     where: { id: run.threadId },
     include: {
@@ -258,7 +274,7 @@ export async function loadRunRecords(
     loadRunHistoryMessages(
       deps.prisma,
       run,
-      ownerComputerRoutine
+      skipHistory
         ? 0
         : historyReach === "recent"
           ? ROUTINE_RECENT_MESSAGES
@@ -302,13 +318,17 @@ export async function loadRunRecords(
       where: { id: "default" },
     }),
     deps.memoryProviders.resolve(run.spaceId),
-    deps.prisma.taughtSkill.findMany({
-      where: { botId: run.botId, spaceId: run.spaceId, status: "saved" },
-    }),
-    listAgentSkillRecords(deps.prisma, {
-      spaceId: run.spaceId,
-      userId: run.userId,
-    }),
+    skipAutomaticContext
+      ? []
+      : deps.prisma.taughtSkill.findMany({
+          where: { botId: run.botId, spaceId: run.spaceId, status: "saved" },
+        }),
+    skipAutomaticContext
+      ? []
+      : listAgentSkillRecords(deps.prisma, {
+          spaceId: run.spaceId,
+          userId: run.userId,
+        }),
     loadCommandVariables(deps.prisma, deps.secretStore, run),
     loadLoginPasswordRedactions(deps.prisma, deps.secretStore, run),
     deps.paymentWallet ? loadPurchaseRedactions(deps, run) : [],
@@ -374,6 +394,7 @@ export async function loadRunRecords(
   return {
     optchat,
     historyReach,
+    skipAutomaticContext,
     ownerComputerRoutine,
     origin,
     conversationRun,

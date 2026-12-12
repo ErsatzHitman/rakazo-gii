@@ -20,9 +20,17 @@ export function isDelegatedRun(trigger: string): boolean {
 
 /** Resolve the conversation that authorized delegation, including after restart or a result wake. */
 export async function loadRunOrigin(prisma: PrismaClient, run: RunOrigin) {
+  return (await loadRunLineage(prisma, run))?.origin ?? null;
+}
+
+/** External delivery also needs the intermediate runs that may have seen private answers. */
+export async function loadRunLineage(prisma: PrismaClient, run: RunOrigin) {
   if (!isDelegatedRun(run.trigger)) return null;
   let id = run.delegatedFromRunId;
-  for (let depth = 0; id && depth < 2; depth++) {
+  // A result may itself have delegated, so the chain can span several completed turns.
+  const visited = new Set([run.id]);
+  while (id && !visited.has(id)) {
+    visited.add(id);
     const origin = await prisma.run.findFirst({
       where: { id, botId: run.botId, spaceId: run.spaceId, userId: run.userId },
       include: {
@@ -67,7 +75,7 @@ export async function loadRunOrigin(prisma: PrismaClient, run: RunOrigin) {
     if (!isDelegatedRun(origin.trigger)) {
       if (["user", "follow_up", "messaging"].includes(origin.trigger) && !origin.sourceMessage)
         return null;
-      return origin;
+      return { origin, runIds: [...visited] };
     }
     id = origin.delegatedFromRunId;
   }

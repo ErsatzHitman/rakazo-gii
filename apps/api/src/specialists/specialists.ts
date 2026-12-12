@@ -130,7 +130,8 @@ async function toSpecialists(
     runs.map(async (run): Promise<Specialist | null> => {
       const card = cards.get(run.sourceMessageId ?? "")?.find((block) => block.kind === "subagent");
       if (!card || !run.sourceMessageId) return null;
-      const status = statusOf(run);
+      const status =
+        run.status === "completed" && card.status === "failed" ? "failed" : statusOf(run);
       const ended = status !== "running" && status !== "waiting";
       const body = ended ? helperCardState(card).body : "";
       return {

@@ -35,10 +35,16 @@ const definitionBytes = (tools: typeof ownerChat) =>
 describe("built-in tool bridge", () => {
   it("lists a pinned tool set within a byte budget on an owner chat run", () => {
     const { listed, deferred } = partitionTools(ownerChat);
+    expect(listed.slice(0, 3).map((tool) => tool.name)).toEqual([
+      "find_specialist",
+      "create_specialist",
+      "run_subagent",
+    ]);
     expect(listed.map((tool) => tool.name).sort()).toEqual([
       "ask_user",
       "attach_file",
       "connect_app",
+      "create_specialist",
       "find_specialist",
       "find_tool",
       "list_files",

@@ -83,6 +83,26 @@ describe("routine history", () => {
     expect(sql.sql).toContain('r."threadId" = m."threadId"');
     expect(sql.values).toEqual(["run-0", "run-1", "run-2", actor.spaceId, actor.spaceId]);
   });
+  it("keeps a failed assignment failed when the Chief explains it successfully", async () => {
+    const { prisma, runs, messages } = fixture();
+    const completed = { status: "completed", createdAt: at, completedAt: at, error: null };
+    runs
+      .mockResolvedValueOnce([
+        { ...completed, id: "dispatch", specialistProfileId: "profile", thread: { groupId: null } },
+      ])
+      .mockResolvedValueOnce([
+        {
+          ...completed,
+          id: "helper",
+          delegatedFromRunId: "dispatch",
+          sourceMessage: { id: "card", blocks: [{ kind: "subagent", status: "failed" }] },
+        },
+      ])
+      .mockResolvedValueOnce([{ ...completed, id: "explanation", delegatedFromRunId: "helper" }]);
+    messages.mockResolvedValue([{ id: "reply", runId: "explanation" }]);
+    const history = await listRoutineRuns(prisma, actor, "routine-1");
+    expect(history.runs).toMatchObject([{ id: "dispatch", status: "failed", messageId: "reply" }]);
+  });
   it("returns a shorter page with a cursor when asked for fewer runs", async () => {
     const { prisma, runs } = fixture();
     runs.mockResolvedValue(

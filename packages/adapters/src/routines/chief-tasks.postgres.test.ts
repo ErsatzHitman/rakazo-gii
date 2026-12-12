@@ -7,6 +7,7 @@ import {
   asSystem,
   CHIEF_KIND,
   createDb,
+  createSpecialistProfile,
   provisionMessagingIdentity,
   runAsSystem,
 } from "@rakazo/db";
@@ -109,6 +110,7 @@ describePostgres("the Chief's own task list (PostgreSQL)", () => {
   });
   beforeEach(async () => {
     await system.routine.deleteMany({ where: { botId: owner.botId } });
+    await system.specialistProfile.deleteMany({ where: { spaceId: owner.spaceId } });
     watchId = (
       await system.routine.create({
         data: {
@@ -170,7 +172,8 @@ describePostgres("the Chief's own task list (PostgreSQL)", () => {
       expect(`${row.name}\n${row.prompt}`).not.toContain("a:b/c");
     }
     expect(queued.filter((job) => job.name === "routine.wakeup")).toHaveLength(2);
-    expect(publishSpaceChange).toHaveBeenCalledTimes(1);
+    expect(publishSpaceChange).toHaveBeenCalledWith(owner.spaceId, "routines");
+    expect(publishSpaceChange).toHaveBeenCalledWith(owner.spaceId, "specialists");
     // The owner's routine list and the Chief's schedule tools never show it.
     await expect(
       listSchedulesFromTool(deps(), { spaceId: owner.spaceId, botId: owner.botId }),
@@ -182,6 +185,28 @@ describePostgres("the Chief's own task list (PostgreSQL)", () => {
     await expect(reconcile(events)).resolves.toBe(0);
     expect(queued).toEqual([]);
     expect(publishSpaceChange).not.toHaveBeenCalled();
+  });
+
+  it("reuses the owner's meeting profile across name collisions and respects retirement", async () => {
+    await createSpecialistProfile(system, owner, {
+      name: "Meeting Specialist",
+      description: "Custom meetings",
+      instructions: "Prepare slides.",
+    });
+    await reconcile([meeting("one", 120), meeting("two", 150)]);
+    const id = (await rowFor("one"))!.specialistProfileId!;
+    expect((await rowFor("two"))!.specialistProfileId).toBe(id);
+    const profile = await system.specialistProfile.findUniqueOrThrow({ where: { id } });
+    expect(profile).toMatchObject({ name: "Meeting Specialist 2", userId: owner.userId });
+    await system.specialistProfile.update({
+      where: { id },
+      data: { name: "Archived", retiredAt: new Date() },
+    });
+    await reconcile([meeting("three", 180)]);
+    expect((await rowFor("three"))!.specialistProfileId).toBe(id);
+    expect(
+      await system.specialistProfile.count({ where: { spaceId: owner.spaceId, retiredAt: null } }),
+    ).toBe(1);
   });
 
   it("moves a preparation with its meeting and removes it when the meeting is cancelled or no longer one", async () => {

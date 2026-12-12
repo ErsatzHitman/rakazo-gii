@@ -9,7 +9,11 @@ import {
 import { READ_ONLY_AGENT_TOOLS, SUBAGENT_HIDDEN_TOOLS } from "../runs/tools/run-tool-selection.js";
 import { narrowRunTools } from "../specialists/specialist-run-tools.js";
 import { builtinAgentTools } from "../tools/builtin.tool-definition.js";
-import { SCHEDULED_DELEGATION_TOOLS, scheduledHelperToolScope } from "./scheduled-helpers.js";
+import {
+  SCHEDULED_DELEGATION_TOOLS,
+  scheduledHelperToolScope,
+  scheduledToolRules,
+} from "./scheduled-helpers.js";
 
 const SCHEDULED_RESULT = "helper-result:scheduled:helper";
 
@@ -63,6 +67,33 @@ describe("what a scheduled run's helper may use", () => {
     ];
     expect(scheduledHelperToolScope(offered, null)).toEqual(["mail_search_threads"]);
   });
+
+  it("revokes a scheduled read when rediscovery changes the operation into a write", () => {
+    const run = { trigger: "helper", clientNonce: "background-helper:scheduled:assigned:one" };
+    const scope = ["mail_search"];
+    const current = [{ name: "mail_search", readOnly: false }, { name: "report_outcome" }];
+    expect(narrowRunTools(current, scope, scheduledToolRules(run, scope))).toEqual([
+      { name: "report_outcome" },
+    ]);
+  });
+
+  it("rechecks external reads on nested execution while keeping authorized local work", () => {
+    const run = { trigger: "helper", clientNonce: "nested-helper:one" };
+    const scope = ["drive_search", "write_file"];
+    const current = [{ name: "drive_search", readOnly: false }, { name: "write_file" }];
+    expect(narrowRunTools(current, scope, scheduledToolRules(run, scope))).toEqual([
+      { name: "write_file" },
+    ]);
+  });
+
+  it("does not expand a nested specialist's concrete tool name as a profile area", () => {
+    const run = { trigger: "helper", clientNonce: "nested-helper:one" };
+    const scope = ["files", "read_file"];
+    const current = [{ name: "read_file" }, { name: "write_file" }];
+    expect(narrowRunTools(current, scope, scheduledToolRules(run, scope))).toEqual([
+      { name: "read_file" },
+    ]);
+  });
 });
 
 describe("a scheduled run's recognized scope", () => {
@@ -109,6 +140,24 @@ describe("a scheduled run's recognized scope", () => {
     ).toBe(true);
   });
 
+  it("keeps earlier preparation reports private without adding new reads to the saved scope", () => {
+    const previous = [
+      "recall_memory",
+      "reflect_memory",
+      "search_history",
+      "read_history",
+      "scratchpad_list",
+      "look_up_notes",
+    ];
+    expect(
+      isOwnerOnlyRun({
+        ...stored(previous),
+        trigger: "helper_result",
+        clientNonce: SCHEDULED_RESULT,
+      }),
+    ).toBe(true);
+  });
+
   it("keeps the follow-up of a briefing or preparation owner-only, and a chat one not", () => {
     const report = (specialistToolScope: unknown, clientNonce: string) => ({
       id: "run",
@@ -126,6 +175,11 @@ describe("a scheduled run's recognized scope", () => {
 });
 
 describe("the follow-up with a scheduled helper's report", () => {
+  it("requires the Chief to present an assigned specialist's only report", () => {
+    const assigned = { clientNonce: "helper-result:scheduled:assigned:helper" };
+    expect(runAllowsSilentEmpty("helper_result", assigned)).toBe(false);
+    expect(runReplyGuidance("helper_result", "chat", assigned)).not.toContain("NO_RESPONSE");
+  });
   it("may stay silent, unlike the report of a chat helper", () => {
     const scheduled = { clientNonce: SCHEDULED_RESULT };
     expect(runAllowsSilentEmpty("helper_result", scheduled)).toBe(true);

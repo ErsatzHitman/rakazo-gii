@@ -33,7 +33,13 @@ import {
   isOneShotRoutineCrons,
 } from "@rakazo/core";
 import type { PrismaClient } from "@rakazo/db";
-import { IsolationError, isRecordNotFound, Prisma, USER_ROUTINES } from "@rakazo/db";
+import {
+  getSpecialistProfile,
+  IsolationError,
+  isRecordNotFound,
+  Prisma,
+  USER_ROUTINES,
+} from "@rakazo/db";
 import { assertRoutineModel } from "../bots/model-pins.js";
 import { assertEmailTrigger } from "../email/bot-email-address.js";
 import { listRoutineRuns } from "../routines/routine-runs.js";
@@ -51,6 +57,22 @@ import {
   routineViews,
 } from "../routines/routines.js";
 import type { RouterContext } from "./context.js";
+
+async function assertAssignment(
+  prisma: PrismaClient,
+  actor: Actor,
+  id: string | null | undefined,
+  options: { inChat: boolean; useComputer?: boolean; builtin?: string | null },
+) {
+  if (!id) return;
+  if (options.inChat || options.useComputer || options.builtin) {
+    throw new ClientError("BAD_REQUEST", "Specialists run independently without your computer.");
+  }
+  const profile = await getSpecialistProfile(prisma, actor.spaceId, id);
+  if (profile.userId !== actor.userId || profile.retiredAt) {
+    throw new ClientError("BAD_REQUEST", "Choose one of your active specialists.");
+  }
+}
 
 /** A watch the caller wrote that cannot be checked is theirs to fix; anything else is a fault. */
 async function assertRoutineWatch(
@@ -200,6 +222,7 @@ export function routinesRoutes(ctx: RouterContext) {
       create: authed.routines.create.handler(async ({ context, input }) => {
         assertRoutineSchedule(input);
         const bot = await repos.getBot(context.actor, input.botId);
+        await assertAssignment(deps.prisma, context.actor, input.specialistProfileId, input);
         // Webhook, GitHub, and email deliveries run as the bot's creator and select only their routines.
         if (
           (input.webhookEnabled || input.githubEnabled || input.emailSenders) &&
@@ -432,6 +455,21 @@ export function routinesRoutes(ctx: RouterContext) {
         if (endError) throw new ClientError("BAD_REQUEST", endError);
         // What a watch read is not the owner's words, so it never runs as a turn in the chat.
         const inChat = watch ? false : input.inChat;
+        // Let the owner pause or unassign work even after a profile has retired.
+        if (input.specialistProfileId !== undefined || inChat || input.useComputer) {
+          await assertAssignment(
+            deps.prisma,
+            context.actor,
+            input.specialistProfileId === undefined
+              ? existing.specialistProfileId
+              : input.specialistProfileId,
+            {
+              inChat: inChat ?? existing.inChat,
+              useComputer: input.useComputer,
+              builtin: existing.builtin,
+            },
+          );
+        }
         const computerPromptHash =
           input.useComputer === undefined
             ? undefined
@@ -484,6 +522,7 @@ export function routinesRoutes(ctx: RouterContext) {
               ...(input.active !== undefined ? { resumeOnRestore: false } : {}),
               notify: input.notify,
               inChat,
+              specialistProfileId: input.specialistProfileId,
               // Changing the prompt without this clears it (see the routines table's trigger).
               ...(computerPromptHash === undefined ? {} : { computerPromptHash }),
               webhookEnabled: input.webhookEnabled,

@@ -435,7 +435,10 @@ export function lastingWriteKind(input: {
     return "routine";
   if (
     input.toolName === "schedule_update" &&
-    (argumentGiven(input.args.prompt) || argumentGiven(input.args.on))
+    (argumentGiven(input.args.prompt) ||
+      argumentGiven(input.args.on) ||
+      argumentGiven(input.args.specialist) ||
+      input.args.clearSpecialist === true)
   )
     return "routine";
   // A blank value leaves the instructions as they are, and a paged read (an offset) only returns

@@ -1371,8 +1371,18 @@ describe("independent subagent delivery", () => {
       thread: {},
       sourceMessage: { blocks: source },
     };
-    Object.assign(t.prisma.run, { findFirst: vi.fn(async () => origin) });
-    Object.assign(t.world.runs[0]!, { delegatedFromRunId: "parent", spaceId: "ws-1" });
+    const chain = [
+      origin,
+      { ...origin, id: "specialist", trigger: "helper", delegatedFromRunId: "parent" },
+      { ...origin, id: "reply", trigger: "helper_result", delegatedFromRunId: "specialist" },
+      { ...origin, id: "next", trigger: "helper", delegatedFromRunId: "reply" },
+    ];
+    Object.assign(t.prisma.run, {
+      findFirst: vi.fn(async ({ where }: { where: { id: string } }) =>
+        chain.find((run) => run.id === where.id),
+      ),
+    });
+    Object.assign(t.world.runs[0]!, { delegatedFromRunId: "next", spaceId: "ws-1" });
     return t;
   }
 
@@ -1385,7 +1395,7 @@ describe("independent subagent delivery", () => {
     );
   });
 
-  it("keeps private answers in delegated work out of an external group", async () => {
+  it("keeps a private answer to an intermediate specialist out of an external group", async () => {
     const t = delegated([
       {
         kind: "channel_message",
@@ -1399,7 +1409,7 @@ describe("independent subagent delivery", () => {
     ]);
     t.world.messages.push({
       id: "private-answer",
-      runId: "parent",
+      runId: "specialist",
       threadId: "thread-1",
       role: "bot",
       seq: 4,
@@ -1427,7 +1437,7 @@ describe("independent subagent delivery", () => {
       }
       t.world.events.push({
         id: "steering-claim",
-        runId: "run-1",
+        runId: team ? "run-1" : "reply",
         type: "run.steering.claimed",
         payload: { steeringIds: ["already-deleted-private-steering"], nextMessageSeq: 2 },
       });

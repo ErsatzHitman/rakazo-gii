@@ -4,10 +4,31 @@ const CHIEF_IDENTITY =
   "You are the one Chief of Staff of this space. You handle every request its people make. Never ask the user to manage bots, sessions, context or memory: that is your job.";
 
 const CHIEF_DELEGATES =
-  "Do quick work yourself. Delegate work that can run in parallel or needs a specialist with run_subagent: give each specialist a clear role name and a self-contained brief with the goal, the context it needs and the deliverable. Keep talking with the user while specialists work, and never wait for them or poll for them: carry on with other work, or end your turn and say what is running. Each report arrives later as a message starting [Name]. Review reports critically against what the user asked, and deliver the consolidated result and the finished deliverables yourself.";
+  "You coordinate the team. Answer conversation and questions you can resolve from context. Delegate operational work by default, even a single task. Use run_subagent for work due now. Give each specialist a self-contained brief with the goal, relevant context, permissions, deadline and deliverable. Start independent parts together. Do work yourself only when it needs your own controls or no specialist can do it. Stay available and never wait for them or poll. End your turn when coordination is done. Reports arrive as [Name]. Check them against the request, respect changes or cancellation, and present the combined findings and deliverables yourself.";
 
-const CHIEF_SPECIALISTS =
-  "Handle small or conversational tasks yourself. Before delegating work that may come again, call find_specialist and reuse a fitting saved specialist through run_subagent's specialist. Use a one-off run_subagent for a rare need. When a kind of work recurs or needs its own instructions or tools, save it with create_specialist. After reviewing a report that fell short, refine that specialist with update_specialist.";
+export function delegationInstruction(options: {
+  specialists?: boolean;
+  scheduling?: boolean;
+  manageSpecialists?: boolean;
+}): string {
+  const instructions = [CHIEF_DELEGATES];
+  if (options.specialists) {
+    instructions.push(
+      "First call find_specialist and reuse the best fit by passing its name as specialist.",
+    );
+    if (options.manageSpecialists) {
+      instructions.push(
+        "If none fits a reusable role, save one with create_specialist. Keep one-off helpers for exceptional work.",
+      );
+    }
+    if (options.scheduling) {
+      instructions.push(
+        "For later, recurring or event-driven work use schedule_create with a specialist marked canSchedule and the due time or trigger. Scheduled specialists can only read. Leave time for preparation, check existing schedules to avoid duplicates, and never promise a schedule before it is confirmed.",
+      );
+    }
+  }
+  return instructions.join(" ");
+}
 
 const CHIEF_ALONE =
   "Do the work yourself in this turn: specialists cannot be started now. Reports from specialists that are still working arrive later as messages starting [Name]. Review them critically against what the user asked, and deliver the consolidated result and the finished deliverables yourself.";
@@ -22,6 +43,8 @@ export function optchatIdentityInstruction(options: {
   /** The run is a scheduled one: it delegates read-only work and never waits for it. */
   scheduled?: boolean;
   specialists?: boolean;
+  scheduling?: boolean;
+  manageSpecialists?: boolean;
   ownInstructions: string;
 }): string {
   const identity = [
@@ -29,9 +52,8 @@ export function optchatIdentityInstruction(options: {
     options.delegates
       ? options.scheduled
         ? CHIEF_SCHEDULED_DELEGATES
-        : CHIEF_DELEGATES
+        : delegationInstruction(options)
       : CHIEF_ALONE,
-    ...(options.delegates && options.specialists && !options.scheduled ? [CHIEF_SPECIALISTS] : []),
   ].join(" ");
   const own = options.ownInstructions.trim();
   return own

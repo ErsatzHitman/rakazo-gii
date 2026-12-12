@@ -81,6 +81,7 @@ describePostgres("a routine's computer approval (PostgreSQL)", () => {
           botId: ids.botId,
           inChat: false,
           watch: Prisma.DbNull,
+          specialistProfileId: null,
           computerPromptHash: "approved",
         },
       });
@@ -100,6 +101,7 @@ describePostgres("a routine's computer approval (PostgreSQL)", () => {
     ["a new owner", { userId: ids.otherUserId }],
     ["another bot", { bot: { connect: { id: ids.otherBotId } } }],
     ["running in the chat", { inChat: true }],
+    ["assigning a specialist", { specialistProfileId: "fixture-specialist" }],
     ["watching", { watch: { kind: "files", paths: ["~"] } }],
   ])("clears it on %s", async (_label, change) => {
     expect(await afterChange(change)).toBeNull();

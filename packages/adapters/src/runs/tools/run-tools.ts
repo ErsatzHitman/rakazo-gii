@@ -1,5 +1,10 @@
 import type { AgentToolExecutionObserver } from "@rakazo/adapter-kit";
-import { BACKGROUND_HELPER_TRIGGER, isScheduledLineage, toolResultTaintsRun } from "@rakazo/core";
+import {
+  BACKGROUND_HELPER_TRIGGER,
+  isScheduledHelperRun,
+  isScheduledLineage,
+  toolResultTaintsRun,
+} from "@rakazo/core";
 import {
   isInternalTermination,
   isTerminatingReplyResult,
@@ -15,6 +20,8 @@ import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
 import { personalCalendarTools } from "../../personal-calendar/personal-calendar.tool-definition.js";
 import { calendarTool } from "../../personal-calendar/run-calendar-tool.js";
 import { strategicInitiativeToolAllowed } from "../../routines/strategic-initiative.js";
+import { runToolScope } from "../../specialists/specialist-run-tools.js";
+import { isConnectorRead } from "../../tools/builtin-tool-bridge.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
 import { noteComputerTaskStep } from "../lifecycle/run-progress.js";
@@ -273,8 +280,9 @@ async function dispatchTool(
   // tool named like a local one still runs the local handler.
   if (
     ctx.run.trigger === BACKGROUND_HELPER_TRIGGER &&
-    (BUILTIN_AGENT_TOOL_NAMES.has(name) || TOOL_HANDLERS.has(name)) &&
-    (SUBAGENT_HIDDEN_TOOLS.has(name) || !ctx.tools.builtins.some((tool) => tool.name === name))
+    (BUILTIN_AGENT_TOOL_NAMES.has(name) || TOOL_HANDLERS.has(name)
+      ? SUBAGENT_HIDDEN_TOOLS.has(name) || !ctx.tools.builtins.some((tool) => tool.name === name)
+      : !ctx.tools.connector.has(name))
   ) {
     return refuse(
       refusal(
@@ -307,6 +315,17 @@ async function dispatchTool(
   if (request.catalogRemapped && toolHandler(request.name) !== connectorTool) {
     return refuse(
       refusal("connector_name_conflict", "Connector tool name conflicts with a built-in tool"),
+      request.name,
+    );
+  }
+  if (
+    request.catalogRemapped &&
+    ctx.run.trigger === BACKGROUND_HELPER_TRIGGER &&
+    (isScheduledHelperRun(ctx.run) || runToolScope(ctx.run)?.includes("connector_reads")) &&
+    (!request.resolvedTool || !isConnectorRead(request.resolvedTool))
+  ) {
+    return refuse(
+      refusal("helper_tool_unavailable", "Only connector reads are available."),
       request.name,
     );
   }
