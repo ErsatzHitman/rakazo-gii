@@ -23,7 +23,12 @@ test("saves a contact, a card billed to it, and a login from Settings, showing n
 
   async function startNew(kind: string) {
     await vault.getByTestId("vault-new").click();
-    await page.getByTestId(`vault-new-${kind}`).click();
+    const option = page.getByTestId(`vault-new-${kind}`);
+    if (kind === "contact") {
+      await expect(option).toBeVisible();
+      await captureScreenshot(page, testInfo, "vault-new-menu");
+    }
+    await option.click();
     await expect(editor).toBeVisible();
   }
 

@@ -43,7 +43,18 @@ import {
   SectionHeading,
 } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { GripVertical, MoreHorizontal, Plus } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Brain,
+  Gauge,
+  GripVertical,
+  MoreHorizontal,
+  Plus,
+  Settings2,
+  SlidersHorizontal,
+  Trash2,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { spaceQueries, useSave } from "../../lib/query/query";
@@ -435,12 +446,13 @@ export function ModelRoleSettings({
                 >
                   <MoreHorizontal />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-[200px]">
+                <DropdownMenuContent align="end">
                   {organizationId ? (
                     <DropdownMenuItem
                       variant="destructive"
                       onClick={() => selectOrganization.run(null)}
                     >
+                      <Trash2 />
                       <Trans>Remove</Trans>
                     </DropdownMenuItem>
                   ) : (
@@ -534,11 +546,12 @@ export function ModelRoleSettings({
                 >
                   <MoreHorizontal />
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="min-w-[200px]">
+                <DropdownMenuContent align="end">
                   {isPrimary && thinkingLevels.length ? (
                     <>
                       <DropdownMenuSub>
                         <DropdownMenuSubTrigger>
+                          <Brain />
                           <Trans>Thinking</Trans>
                         </DropdownMenuSubTrigger>
                         <DropdownMenuSubContent>
@@ -549,10 +562,12 @@ export function ModelRoleSettings({
                             }
                           >
                             <DropdownMenuRadioItem value="">
+                              <Settings2 />
                               <Trans>Default</Trans>
                             </DropdownMenuRadioItem>
                             {thinkingLevels.map((level) => (
                               <DropdownMenuRadioItem key={level} value={level}>
+                                <Gauge />
                                 {thinkingLevelLabel(level)}
                               </DropdownMenuRadioItem>
                             ))}
@@ -568,12 +583,14 @@ export function ModelRoleSettings({
                         disabled={!canMove(index, index - 1)}
                         onClick={() => move(index, index - 1)}
                       >
+                        <ArrowUp />
                         <Trans>Move up</Trans>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         disabled={!canMove(index, index + 1)}
                         onClick={() => move(index, index + 1)}
                       >
+                        <ArrowDown />
                         <Trans>Move down</Trans>
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
@@ -597,15 +614,23 @@ export function ModelRoleSettings({
                         })
                       }
                     >
+                      <SlidersHorizontal />
                       <Trans>Manage model</Trans>
                     </DropdownMenuItem>
                   ) : null}
                   {connection ? (
-                    <DropdownMenuItem onClick={() => onManage(connection.provider, connection.id)}>
-                      <Trans>Manage provider</Trans>
-                    </DropdownMenuItem>
+                    <>
+                      <DropdownMenuItem
+                        onClick={() => onManage(connection.provider, connection.id)}
+                      >
+                        <Settings2 />
+                        <Trans>Manage provider</Trans>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                    </>
                   ) : null}
                   <DropdownMenuItem variant="destructive" onClick={() => remove(index)}>
+                    <Trash2 />
                     <Trans>Remove</Trans>
                   </DropdownMenuItem>
                 </DropdownMenuContent>

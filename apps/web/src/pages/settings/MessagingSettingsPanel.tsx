@@ -29,7 +29,16 @@ import {
   SectionHeading,
 } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckIcon, EllipsisIcon, PlusIcon } from "lucide-react";
+import {
+  ArrowLeftRight,
+  Bot,
+  CheckIcon,
+  EllipsisIcon,
+  Link,
+  PlusIcon,
+  Unlink,
+  Unplug,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 
@@ -377,7 +386,7 @@ export function MessagingSettingsPanel() {
         >
           {label}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto min-w-44">
+        <DropdownMenuContent align="end">
           <DropdownMenuGroup>
             <DropdownMenuLabel>
               <Trans>Bot</Trans>
@@ -396,8 +405,9 @@ export function MessagingSettingsPanel() {
         disabled={linkedBots.has(bot.id)}
         onClick={() => void startLink(row, provider, bot.id)}
       >
+        <Bot />
         {bot.name}
-        {bot.id === currentBotId ? <CheckIcon className="ml-auto" aria-label={t`Current`} /> : null}
+        {bot.id === currentBotId ? <CheckIcon className="ms-auto" aria-label={t`Current`} /> : null}
       </DropdownMenuItem>
     ));
 
@@ -414,7 +424,7 @@ export function MessagingSettingsPanel() {
         >
           <EllipsisIcon />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto min-w-44">
+        <DropdownMenuContent align="end">
           {actions ? (
             <>
               {actions}
@@ -477,6 +487,7 @@ export function MessagingSettingsPanel() {
         movable && bots.length > 1 ? (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger disabled={issuingLink}>
+              <ArrowLeftRight />
               <Trans>Change bot</Trans>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
@@ -485,7 +496,12 @@ export function MessagingSettingsPanel() {
           </DropdownMenuSub>
         ) : null,
         {
-          label: <Trans>Unlink</Trans>,
+          label: (
+            <>
+              <Unlink />
+              <Trans>Unlink</Trans>
+            </>
+          ),
           run: () => rpc.messaging.identities.unlink({ identityId: identity.id }),
         },
       )}
@@ -571,11 +587,17 @@ export function MessagingSettingsPanel() {
                       )
                     }
                   >
+                    <Link />
                     <Trans>Link DMs</Trans>
                   </DropdownMenuItem>
                 ) : null,
                 {
-                  label: <Trans>Disconnect</Trans>,
+                  label: (
+                    <>
+                      <Unplug />
+                      <Trans>Disconnect</Trans>
+                    </>
+                  ),
                   run: () => rpc.messaging.installations.remove({ id: installation.id }),
                 },
               )}

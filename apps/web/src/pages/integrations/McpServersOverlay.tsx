@@ -28,7 +28,7 @@ import {
   toast,
 } from "@rakazo/ui-web";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Ellipsis, Plus, X } from "lucide-react";
+import { Activity, ArrowLeft, Ellipsis, Pencil, Plug, Plus, Trash2, Unplug, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/ErrorNotice";
@@ -485,28 +485,37 @@ export function McpServersOverlay({
               >
                 <Ellipsis />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={() => startEditing(server)}>
+                  <Pencil />
                   <Trans>Edit</Trans>
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={testing || server.health.status === "installing"}
                   onClick={() => void testServer(server)}
                 >
+                  <Activity />
                   <Trans>Test connection</Trans>
                 </DropdownMenuItem>
                 {oauth && !signInFirst ? (
                   <DropdownMenuItem disabled={pending} onClick={() => void connectOAuth(server)}>
+                    <Plug />
                     {oauthActionLabel(server, pending)}
                   </DropdownMenuItem>
                 ) : null}
+                <DropdownMenuSeparator />
                 {oauth && server.oauthStatus !== "none" ? (
-                  <DropdownMenuItem disabled={pending} onClick={() => void disconnectOAuth(server)}>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={pending}
+                    onClick={() => void disconnectOAuth(server)}
+                  >
+                    <Unplug />
                     <Trans>Disconnect</Trans>
                   </DropdownMenuItem>
                 ) : null}
-                <DropdownMenuSeparator />
                 <DropdownMenuItem variant="destructive" onClick={() => setDeleting(server)}>
+                  <Trash2 />
                   <Trans>Delete</Trans>
                 </DropdownMenuItem>
               </DropdownMenuContent>

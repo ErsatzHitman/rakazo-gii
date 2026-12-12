@@ -17,7 +17,17 @@ import {
   toast,
 } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, Link, LogOut, Mail, MoreHorizontal, UserPlus } from "lucide-react";
+import {
+  Copy,
+  Link,
+  LogOut,
+  Mail,
+  MailX,
+  MoreHorizontal,
+  UserPlus,
+  UserRoundMinus,
+  UserRoundPlus,
+} from "lucide-react";
 import { useRef, useState } from "react";
 import { spaceQueries, useQueryUserId, useSave } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
@@ -188,10 +198,11 @@ export function SpaceMembersSettings({
         >
           {inviteLabel}
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-auto max-w-72 min-w-44">
+        <DropdownMenuContent align="end">
           {addable.map((person) => (
             <DropdownMenuItem key={person.userId} onClick={() => addMember(person.userId)}>
-              <span className="truncate">{accountDisplay(person, person.email).label}</span>
+              <UserRoundPlus />
+              {accountDisplay(person, person.email).label}
             </DropdownMenuItem>
           ))}
           {addable.length ? <DropdownMenuSeparator /> : null}
@@ -220,11 +231,13 @@ export function SpaceMembersSettings({
           >
             <MoreHorizontal />
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-auto min-w-44">
+          <DropdownMenuContent align="end">
             <DropdownMenuItem
+              variant="destructive"
               disabled={inviteCreating || cancelRunning}
               onClick={cancelOpenInvites}
             >
+              <MailX />
               <Trans>Cancel open invites</Trans>
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -372,8 +385,9 @@ function MemberRow({ member, onRemove }: { member: SpaceMember; onRemove?: () =>
             >
               <MoreHorizontal />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-auto min-w-36">
+            <DropdownMenuContent align="end">
               <DropdownMenuItem variant="destructive" onClick={onRemove}>
+                <UserRoundMinus />
                 <Trans>Remove</Trans>
               </DropdownMenuItem>
             </DropdownMenuContent>

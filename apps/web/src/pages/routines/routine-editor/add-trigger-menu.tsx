@@ -11,10 +11,34 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@rakazo/ui-web";
-import { Clock, Eye, GitBranch, Globe, Mail, MessageSquare, Plus } from "lucide-react";
+import {
+  BriefcaseBusiness,
+  Calendar1,
+  CalendarRange,
+  Clock,
+  Eye,
+  GitBranch,
+  Globe,
+  Mail,
+  MessageSquare,
+  Plus,
+  SlidersHorizontal,
+  Sun,
+  Timer,
+} from "lucide-react";
 import { cronFreqLabel } from "../../../lib/routines/cron";
 import type { RoutineDraftState } from "../../../lib/routines/routine-draft";
 import { emptyWatchDraft } from "../../../lib/routines/routine-draft";
+
+const frequencyIcon = {
+  "Every hour": Clock,
+  "Every day": Sun,
+  Weekdays: BriefcaseBusiness,
+  "Every week": CalendarRange,
+  "Every month": Calendar1,
+  Interval: Timer,
+  Advanced: SlidersHorizontal,
+};
 
 /** The menu that adds a schedule, message, change, email, Git, or webhook trigger. */
 export function AddTriggerMenu({
@@ -71,18 +95,22 @@ export function AddTriggerMenu({
         <Plus />
         <Trans>Add trigger</Trans>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="top" align="start" className="w-auto">
+      <DropdownMenuContent side="top" align="start">
         <DropdownMenuSub>
           <DropdownMenuSubTrigger disabled={Boolean(draft.watch)}>
             <Clock />
             <Trans>On a schedule</Trans>
           </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className="min-w-[170px]">
-            {CRON_FREQS.map((freq) => (
-              <DropdownMenuItem key={freq} onClick={() => addSchedule(freq)}>
-                {freq === "Advanced" ? t`Advanced...` : cronFreqLabel(freq)}
-              </DropdownMenuItem>
-            ))}
+          <DropdownMenuSubContent>
+            {CRON_FREQS.map((freq) => {
+              const FrequencyIcon = frequencyIcon[freq];
+              return (
+                <DropdownMenuItem key={freq} onClick={() => addSchedule(freq)}>
+                  <FrequencyIcon />
+                  {freq === "Advanced" ? t`Advanced...` : cronFreqLabel(freq)}
+                </DropdownMenuItem>
+              );
+            })}
           </DropdownMenuSubContent>
         </DropdownMenuSub>
 

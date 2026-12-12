@@ -62,7 +62,10 @@ test("routine test-run completes and survives reload", async ({ page }, testInfo
     .fill("write routine-run-now-ok into the durable task result");
   await page.getByRole("button", { name: "Add trigger" }).click();
   await page.getByRole("menuitem", { name: "On a schedule" }).hover();
-  await page.getByRole("menuitem", { name: "Weekdays", exact: true }).click();
+  const weekdays = page.getByRole("menuitem", { name: "Weekdays", exact: true });
+  await expect(weekdays).toBeVisible();
+  await captureScreenshot(page, testInfo, "routine-schedule-menu");
+  await weekdays.click();
   await expect(page.getByLabel("How often")).toHaveText("Weekdays");
   await captureScreenshot(page, testInfo, "32-routine-configured");
 
