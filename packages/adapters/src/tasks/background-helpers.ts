@@ -2,12 +2,15 @@ import type { MessageBlock } from "@rakazo/contracts";
 import { canonicalPiProviderId } from "@rakazo/contracts";
 import {
   ACTIVE_RUN_STATUSES,
+  ASSIGNED_HELPER_NONCE_PREFIX,
+  ASSIGNED_RESULT_NONCE_PREFIX,
   BACKGROUND_HELPER_TRIGGER,
   HELPER_RESULT_TRIGGER,
   isApprovalAskBlock,
   isConversationalRun,
   isScheduledHelperRun,
   isScheduledLineage,
+  NESTED_HELPER_NONCE_PREFIX,
   SCHEDULED_HELPER_NONCE_PREFIX,
   SCHEDULED_RESULT_NONCE_PREFIX,
   STOPPED_HELPER_RESULT,
@@ -26,6 +29,7 @@ import { withoutDeclinedModels } from "../models/model-ai-recipient.js";
 import { resolveModelChoice } from "../models/model-choice.js";
 import {
   PINNED_PROVIDER_NOT_CONNECTED,
+  routineRunModelPin,
   validateBotModelChange,
 } from "../models/model-selection.js";
 import { enqueueThreadLogSummary } from "../optchat/summary-requests.js";
@@ -42,10 +46,12 @@ import {
   MAX_SCHEDULED_SUBAGENTS_PER_RUN,
 } from "../runtime/pi/tools/pi-runtime-subagent.js";
 import { loadSpecialistForRun } from "../specialists/specialist-run.js";
+import { narrowRunTools } from "../specialists/specialist-run-tools.js";
 import {
   backgroundHelperLimitNote,
   HELPER_MODEL_DECLINED,
   helperPrompt,
+  NESTED_SPECIALIST_REQUIRED,
   resultPrompt,
   SCHEDULED_HELPER_LIMIT_NOTE,
   SPECIALIST_CHANGED,
@@ -54,7 +60,11 @@ import {
   specialistSkillsMissingNote,
   startedNote,
 } from "./background-helpers.prompt.js";
-import { scheduledHelperToolScope, scheduledResultToolScope } from "./scheduled-helpers.js";
+import {
+  nestedToolAllowed,
+  scheduledHelperToolScope,
+  scheduledResultToolScope,
+} from "./scheduled-helpers.js";
 
 const RESULT_LIMIT = 12_000;
 const SCHEDULED_TRIGGER = "routine";
@@ -66,18 +76,20 @@ type HelperDeps = Pick<ExecutorDeps, "prisma"> & {
 };
 type HelperBlock = Extract<MessageBlock, { kind: "subagent" }>;
 
-/**
- * A conversation turn, including the one a specialist's report starts, may delegate, and so may a
- * scheduled run (trigger "routine"). A specialist never does, and neither does the report of a
- * specialist a scheduled run started: delegation from scheduled work stays one level deep.
- */
+const CHAT_HELPER_PREFIX = "background-helper:";
+
+/** A saved conversational specialist gets one independent handoff. Its child has a distinct nonce. */
 export function backgroundHelpersAllowed(run: {
   trigger: string;
   clientNonce?: string | null;
+  specialistProfileId?: string | null;
 }): boolean {
+  if (isScheduledLineage(run)) return false;
+  if (run.trigger === BACKGROUND_HELPER_TRIGGER)
+    return Boolean(run.specialistProfileId && run.clientNonce?.startsWith(CHAT_HELPER_PREFIX));
   return (
-    !isScheduledLineage(run) &&
-    (run.trigger === SCHEDULED_TRIGGER || isConversationalRun(run.trigger))
+    (run.trigger === SCHEDULED_TRIGGER && !run.specialistProfileId) ||
+    isConversationalRun(run.trigger)
   );
 }
 
@@ -134,47 +146,69 @@ export async function startBackgroundHelper(
     modelId: string;
     /** The name of a saved specialist to run, or empty for a one-off helper. */
     specialist?: string;
+    /** Supplied only by the server dispatching an assignment, never by a tool call. */
+    specialistProfileId?: string;
+    /** A short public label. The task can contain private event or meeting context. */
+    cardTask?: string;
+    /** Keep the notification choice even if a one-shot routine is cleaned up before return. */
+    notify?: boolean;
     executionId: string;
     effectKey: string;
   },
 ) {
-  const { deps, run, runId, bot, thread } = ctx;
-  if (!backgroundHelpersAllowed(run)) {
+  const { deps, run, runId, bot } = ctx;
+  const scheduled = run.trigger === SCHEDULED_TRIGGER || run.trigger === "webhook";
+  const assigned =
+    scheduled &&
+    Boolean(run.specialistProfileId) &&
+    run.specialistProfileId === input.specialistProfileId;
+  const nested = run.trigger === BACKGROUND_HELPER_TRIGGER;
+  if (!assigned && (!backgroundHelpersAllowed(run) || input.specialistProfileId !== undefined)) {
     return {
       error: SUBAGENT_DELEGATION_UNAVAILABLE,
     };
   }
+  if (
+    nested &&
+    (!input.specialist ||
+      !run.sourceMessageId ||
+      !ctx.source.conversationThreadId ||
+      ctx.source.messagingChannelRun ||
+      !ctx.tools.offered.some((tool) => tool.name === "run_subagent"))
+  ) {
+    return { error: NESTED_SPECIALIST_REQUIRED };
+  }
   if (Boolean(input.modelProvider) !== Boolean(input.modelId)) {
     return { error: "model_provider and model_id must both be set" };
   }
-  const saved = input.specialist
-    ? await loadSpecialistForRun(
-        deps.prisma,
-        { spaceId: run.spaceId, userId: run.userId },
-        input.specialist,
-      )
+  const target = input.specialistProfileId ? { id: input.specialistProfileId } : input.specialist;
+  const saved = target
+    ? await loadSpecialistForRun(deps.prisma, { spaceId: run.spaceId, userId: run.userId }, target)
     : undefined;
   if (saved && "error" in saved) return saved;
   const { profile } = saved ?? {};
+  if (
+    nested &&
+    (!profile || profile.id === run.specialistProfileId || profile.userId !== run.userId)
+  )
+    return { error: NESTED_SPECIALIST_REQUIRED };
   const name = input.name || profile?.name || "helper";
   const notes: string[] = [];
   if (saved?.missingSkills.length) notes.push(specialistSkillsMissingNote(saved.missingSkills));
-  // An inherited parent pin is already stored and is not checked again.
-  let modelProvider = run.modelPinned ? run.modelProvider : "";
-  let modelId = run.modelPinned ? run.modelId : "";
+  // An assignment's explicit model and reasoning level apply to the whole occurrence.
+  let modelPin = run.modelPinned ? routineRunModelPin(run) : {};
   // The call's own model wins over the saved one. A saved model that is no longer available does
   // not stop the specialist: it runs on the usual model and the Chief is told.
   const chosen =
     input.modelProvider && input.modelId
       ? { provider: input.modelProvider, id: input.modelId }
-      : profile?.modelProvider && profile.modelId
+      : !(assigned && modelPin.modelPinned) && profile?.modelProvider && profile.modelId
         ? { provider: profile.modelProvider, id: profile.modelId }
         : undefined;
   if (chosen) {
     const resolved = await resolveHelperModelPin(ctx, chosen.provider, chosen.id);
     if (!("error" in resolved)) {
-      modelProvider = resolved.provider;
-      modelId = resolved.model;
+      modelPin = { modelProvider: resolved.provider, modelId: resolved.model, modelPinned: true };
     } else if (input.modelProvider && input.modelId) {
       return resolved;
     } else {
@@ -183,31 +217,68 @@ export async function startBackgroundHelper(
   }
   // A scheduled run's helper is limited in code: it only reads, from the tools its parent was
   // offered, and it is counted apart from the chat's helpers.
-  const scheduled = run.trigger === SCHEDULED_TRIGGER;
-  const clientNonce = scheduled
-    ? `${SCHEDULED_HELPER_NONCE_PREFIX}${input.effectKey}`
-    : `background-helper:${input.effectKey}`;
   const toolScope = scheduled
     ? scheduledHelperToolScope(ctx.tools.offered, profile?.toolScope ?? null)
-    : (profile?.toolScope ?? null);
-  const started = { ok: true as const, name, note: startedNote(name, notes, { scheduled }) };
+    : nested
+      ? narrowRunTools(ctx.tools.offered, profile?.toolScope ?? null, {
+          allowed: nestedToolAllowed,
+        }).map(({ name }) => name)
+      : (profile?.toolScope ?? null);
+  const started = {
+    ok: true as const,
+    name,
+    note: startedNote(name, notes, { scheduled, nested }),
+  };
   const card: HelperBlock = {
     kind: "subagent",
     agentId: input.executionId,
     name,
-    task: input.task,
+    task: assigned ? input.cardTask || name : input.task,
     status: "running",
   };
+  // A nested specialist's approvals, progress and final answer belong in the Chief's chat.
+  // Its parent has a private thread that may be idle by the time the child finishes.
+  const thread = nested
+    ? await deps.prisma.thread.findFirst({
+        where: { id: ctx.source.conversationThreadId, spaceId: run.spaceId },
+        select: { id: true, groupId: true },
+      })
+    : ctx.thread;
+  if (!thread) return { error: SUBAGENT_DELEGATION_UNAVAILABLE };
   const committed = await deps.prisma.$transaction(async (tx) => {
     // Every start goes through this chat, so its lock makes the replay check and the cap exact
     // even when one turn starts several helpers at once.
     if (thread.groupId)
       await tx.$queryRaw`SELECT id FROM chat_groups WHERE id = ${thread.groupId} FOR NO KEY UPDATE`;
     await tx.$queryRaw`SELECT id FROM threads WHERE id = ${thread.id} FOR UPDATE`;
+    if (
+      nested &&
+      !(await tx.message.findFirst({
+        where: { id: run.sourceMessageId!, botId: bot.id, threadId: thread.id },
+        select: { id: true },
+      }))
+    )
+      return "removed" as const;
     // The cap belongs to the bot, including starts in different conversations.
     await tx.$queryRaw`SELECT id FROM bots WHERE id = ${bot.id} FOR UPDATE`;
+    const noncePrefix = scheduled
+      ? SCHEDULED_HELPER_NONCE_PREFIX
+      : nested
+        ? NESTED_HELPER_NONCE_PREFIX
+        : CHAT_HELPER_PREFIX;
+    const clientNonce = assigned
+      ? `${ASSIGNED_HELPER_NONCE_PREFIX}${input.notify ? "" : "quiet:"}${input.effectKey}`
+      : `${noncePrefix}${input.effectKey}`;
     if (
-      await tx.run.findFirst({ where: { spaceId: run.spaceId, clientNonce }, select: { id: true } })
+      await tx.run.findFirst({
+        where: {
+          spaceId: run.spaceId,
+          ...(assigned
+            ? { trigger: BACKGROUND_HELPER_TRIGGER, delegatedFromRunId: runId }
+            : { clientNonce }),
+        },
+        select: { id: true },
+      })
     )
       return null;
     const scheduledNonce = { clientNonce: { startsWith: SCHEDULED_HELPER_NONCE_PREFIX } };
@@ -218,16 +289,22 @@ export async function startBackgroundHelper(
     };
     // The two kinds never count each other, so scheduled work cannot take the chat's slots and
     // the chat cannot hold scheduled work up. A refused start leaves nothing behind to wait.
-    if (scheduled) {
+    if (scheduled && !assigned) {
       const [running, startedByRun] = await Promise.all([
-        tx.run.count({ where: { ...active, ...scheduledNonce } }),
+        tx.run.count({
+          where: {
+            ...active,
+            ...scheduledNonce,
+            NOT: { clientNonce: { startsWith: ASSIGNED_HELPER_NONCE_PREFIX } },
+          },
+        }),
         tx.run.count({
           where: { trigger: BACKGROUND_HELPER_TRIGGER, delegatedFromRunId: runId },
         }),
       ]);
       if (running >= MAX_SCHEDULED_SUBAGENTS || startedByRun >= MAX_SCHEDULED_SUBAGENTS_PER_RUN)
         return "scheduled_full" as const;
-    } else {
+    } else if (!scheduled) {
       // A null nonce is a chat helper too, which NOT alone would leave out.
       const running = await tx.run.count({
         where: { ...active, OR: [{ clientNonce: null }, { NOT: scheduledNonce }] },
@@ -278,6 +355,7 @@ export async function startBackgroundHelper(
           task: input.task,
           instructions: input.instructions,
           scheduled,
+          nested,
           ownerRequest: input.ownerRequest ?? "",
           ...(saved
             ? {
@@ -304,7 +382,7 @@ export async function startBackgroundHelper(
         sourceMessageId: message.id,
         delegatedFromRunId: runId,
         clientNonce,
-        ...(modelProvider && modelId ? { modelProvider, modelId, modelPinned: true } : {}),
+        ...modelPin,
         ...(profile
           ? {
               specialistProfileId: profile.id,
@@ -317,11 +395,17 @@ export async function startBackgroundHelper(
     });
     // The originating user's files remain available even when the parent never booted
     // its computer. Keep the input on the helper's own history for restart and approval resume.
-    const sources = await loadRunSourceAttachmentMessages(tx, {
-      threadId: thread.id,
-      runId,
-      sourceMessageId: run.sourceMessageId,
-    });
+    const sources = nested
+      ? await tx.message.findMany({
+          where: { threadId: ctx.thread.id, runId, role: "user", authorUserId: run.userId },
+          select: { id: true, blocks: true },
+          orderBy: { seq: "asc" },
+        })
+      : await loadRunSourceAttachmentMessages(tx, {
+          threadId: thread.id,
+          runId,
+          sourceMessageId: run.sourceMessageId,
+        });
     const attachments = sources.flatMap((source) =>
       storedMessageBlocks(source).filter(
         (block) => block.kind === "file" || block.kind === "image",
@@ -354,11 +438,14 @@ export async function startBackgroundHelper(
     };
   }
   if (committed === "scheduled_full") return { error: SCHEDULED_HELPER_LIMIT_NOTE };
+  if (committed === "removed") return { error: SUBAGENT_DELEGATION_UNAVAILABLE };
   if (committed === "changed") return { error: SPECIALIST_CHANGED };
   if (!committed) return started;
-  await deps.events.notify(thread.id, committed.eventSeq);
-  await deps.events.publishSpaceChange?.(run.spaceId, "specialists");
-  await wakeRun(deps.jobs, committed.helperRunId);
+  await Promise.all([
+    wakeRun(deps.jobs, committed.helperRunId),
+    deps.events.notify(thread.id, committed.eventSeq),
+    deps.events.publishSpaceChange?.(run.spaceId, "specialists"),
+  ]);
   return started;
 }
 
@@ -476,13 +563,14 @@ export async function returnHelperOutcome(
       type: "thread.message.updated",
       payload: { messageId: card.id, role: "bot", blocks: nextBlocks },
     });
-    // A helper a scheduled run started reports to that run's chat only when it finished: a failed
-    // one leaves its card, which says so, and the scheduled run has posted its own output anyway.
+    // An optional helper supplements a routine's own output. An assigned specialist owns the
+    // entire job, so the Chief also needs to hear when the specialist could not finish.
     const helperRun = await tx.run.findUnique({
       where: { id: run.id },
       select: { clientNonce: true, delegatedFromRunId: true },
     });
     const scheduled = Boolean(helperRun && isScheduledHelperRun(helperRun));
+    const assigned = helperRun?.clientNonce?.startsWith(ASSIGNED_HELPER_NONCE_PREFIX) === true;
     // A dropped report ends silently unless the Chief may be holding its answer for this helper:
     // another helper's result reached it while this one worked. A scheduled run holds nothing back.
     const silentDrop =
@@ -500,7 +588,7 @@ export async function returnHelperOutcome(
     if (
       outcome.status === "stopped" ||
       silentDrop ||
-      (scheduled && settled.status !== "completed") ||
+      (scheduled && !assigned && settled.status !== "completed") ||
       (card.thread?.group && (card.thread.group.archivedAt || !card.thread.group.members.length))
     )
       return { threadId: card.threadId, eventSeq: event.seq };
@@ -519,13 +607,30 @@ export async function returnHelperOutcome(
     if (!member || !bot) return { threadId: card.threadId, eventSeq: event.seq };
     // The report's follow-up may do no more than the scheduled run could, and a daily check-in's
     // may only ask. A parent that is gone or unreadable gives the narrowest scope.
+    const nested = helperRun?.clientNonce?.startsWith(NESTED_HELPER_NONCE_PREFIX);
     const parent =
-      scheduled && helperRun?.delegatedFromRunId
+      (scheduled || nested) && helperRun?.delegatedFromRunId
         ? await tx.run.findUnique({
-            where: { id: helperRun.delegatedFromRunId },
-            select: { id: true, clientNonce: true, specialistToolScope: true },
+            where: {
+              id: helperRun.delegatedFromRunId,
+              spaceId: run.spaceId,
+              botId: run.botId,
+              userId: run.userId,
+            },
+            select: {
+              id: true,
+              clientNonce: true,
+              specialistToolScope: true,
+              status: true,
+              modelPinned: true,
+              modelProvider: true,
+              modelId: true,
+              thinkingLevel: true,
+            },
           })
         : null;
+    if (parent?.status === "cancelled" || ((assigned || nested) && !parent))
+      return { threadId: card.threadId, eventSeq: event.seq };
     const resultScope = scheduled ? (parent ? scheduledResultToolScope(parent) : []) : null;
     const task = await tx.task.create({
       data: {
@@ -537,11 +642,17 @@ export async function returnHelperOutcome(
           helper.name,
           settled.status === "completed" ? "completed" : "failed",
           result,
-          { scheduled, report },
+          { scheduled, assigned, report },
         ),
         status: "queued",
       },
     });
+    const quiet = helperRun?.clientNonce?.startsWith(`${ASSIGNED_HELPER_NONCE_PREFIX}quiet:`);
+    const resultPrefix = assigned
+      ? `${ASSIGNED_RESULT_NONCE_PREFIX}${quiet ? "quiet:" : ""}`
+      : scheduled
+        ? SCHEDULED_RESULT_NONCE_PREFIX
+        : "helper-result:";
     const wake = await tx.run.create({
       data: {
         spaceId: run.spaceId,
@@ -552,7 +663,8 @@ export async function returnHelperOutcome(
         status: "queued",
         trigger: HELPER_RESULT_TRIGGER,
         delegatedFromRunId: run.id,
-        clientNonce: `${scheduled ? SCHEDULED_RESULT_NONCE_PREFIX : "helper-result:"}${run.id}`,
+        clientNonce: `${resultPrefix}${run.id}`,
+        ...(assigned && parent?.modelPinned ? routineRunModelPin(parent) : {}),
         ...(resultScope ? { specialistToolScope: resultScope } : {}),
       },
       select: { id: true },
@@ -588,15 +700,17 @@ export async function returnHelperOutcome(
     return { threadId: card.threadId, eventSeq, wakeRunId: wake.id };
   }, THREAD_LOCK_TRANSACTION_OPTIONS);
   if (!committed) return;
-  await deps.events.notify(committed.threadId, committed.eventSeq);
-  await deps.events.publishSpaceChange?.(run.spaceId, "specialists");
+  await Promise.all([
+    committed.wakeRunId && deps.jobs && wakeRun(deps.jobs, committed.wakeRunId),
+    deps.events.notify(committed.threadId, committed.eventSeq),
+    deps.events.publishSpaceChange?.(run.spaceId, "specialists"),
+  ]);
   if (deps.jobs)
     await enqueueThreadLogSummary(
       { prisma: deps.prisma, jobs: deps.jobs },
       committed.threadId,
       run.userId,
     );
-  if (committed.wakeRunId && deps.jobs) await wakeRun(deps.jobs, committed.wakeRunId);
 }
 
 /**

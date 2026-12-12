@@ -23,6 +23,7 @@ interface ChatWaitingRun {
   taskId: string;
   trigger: string;
   clientNonce: string | null;
+  specialistProfileId?: string | null;
   status: string;
   startedAt: Date | null;
   wakeAt: Date | null;
@@ -30,7 +31,10 @@ interface ChatWaitingRun {
   routine: { name: string; inChat: boolean } | null;
 }
 
-function waitsForChat(run: Pick<ChatWaitingRun, "trigger" | "clientNonce">) {
+function waitsForChat(
+  run: Pick<ChatWaitingRun, "trigger" | "clientNonce" | "specialistProfileId">,
+) {
+  if (run.trigger === "routine" && run.specialistProfileId) return false;
   return CHAT_WAITING_TRIGGERS.includes(run.trigger) || isAppConnectionFollowUp(run);
 }
 
@@ -43,7 +47,10 @@ function waitsForChat(run: Pick<ChatWaitingRun, "trigger" | "clientNonce">) {
  * in the chat.
  */
 export function claimWaitsForChat(
-  run: Pick<ChatWaitingRun, "id" | "botId" | "trigger" | "clientNonce" | "startedAt" | "createdAt">,
+  run: Pick<
+    ChatWaitingRun,
+    "id" | "botId" | "trigger" | "clientNonce" | "startedAt" | "createdAt" | "specialistProfileId"
+  >,
   now: Date,
 ): Prisma.RunWhereInput {
   if (!waitsForChat(run) || run.startedAt) return {};
@@ -151,6 +158,7 @@ export async function startRunsWaitingOnChat(
       OR: [
         {
           trigger: { in: [...CHAT_WAITING_TRIGGERS] },
+          specialistProfileId: null,
           OR: [{ routineId: null }, { routine: { is: { inChat: true } } }],
           wakeAt: { gt: new Date() },
         },

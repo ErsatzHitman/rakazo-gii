@@ -3,6 +3,7 @@ import {
   expandSkillReferencesInPrompt,
   formatSkillRunPrompt,
   formatSkillsCatalogInstruction,
+  isAssignedResultRun,
   promptInvokesSkill,
   redactSecrets,
   renderBotDirectory,
@@ -323,13 +324,12 @@ export async function buildTurnPrompt(
   } = parts.capabilities;
   const { approvedEffects, tools } = parts.tools;
   const { ctx } = parts;
-  // A routine with its owner's computer runs the exact text they approved, skills already expanded,
-  // and reads no app or skill names, which others can change after the owner approved it.
-  const pluginLine = ownerComputerRoutine
-    ? undefined
-    : connectedPluginsInstruction(connectedPlugins);
-  const runSavedSkills = nonOwnerChatRun || ownerComputerRoutine ? [] : savedSkills;
-  const runAgentSkills = ownerComputerRoutine
+  // An approved computer prompt is fixed at firing. A specialist's report is outside text,
+  // so a skill name mentioned in it must never load new instructions into the reply.
+  const promptOnly = ownerComputerRoutine || isAssignedResultRun(run);
+  const pluginLine = promptOnly ? undefined : connectedPluginsInstruction(connectedPlugins);
+  const runSavedSkills = nonOwnerChatRun || promptOnly ? [] : savedSkills;
+  const runAgentSkills = promptOnly
     ? []
     : nonOwnerChatRun
       ? builtinAgentSkillRecords()
@@ -432,7 +432,7 @@ export async function buildTurnPrompt(
   }
   // Other members' account names are text the owner of a routine with their computer never approved.
   const sharedSpaceNote =
-    people && !ownerComputerRoutine
+    people && !promptOnly
       ? await loadSharedSpaceNote(deps.prisma, run.spaceId, run.userId)
       : undefined;
   const prompt = [

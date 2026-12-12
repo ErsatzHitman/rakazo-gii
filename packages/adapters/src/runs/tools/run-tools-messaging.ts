@@ -1,6 +1,7 @@
 import { posix } from "node:path";
 import { ATTACHMENT_MAX_COUNT } from "@rakazo/contracts";
 import {
+  BACKGROUND_HELPER_TRIGGER,
   BOT_MESSAGE_MAX_LENGTH,
   BOT_MESSAGE_TOO_LONG,
   isBackgroundRunTrigger,
@@ -264,9 +265,10 @@ export const messagingTools: ToolHandlers = {
   async run_subagent(ctx, call) {
     const { args } = call;
     // Scheduled and webhook runs have no turn from the owner, so they send nothing extra.
-    const ownerRequest = isConversationalRun(ctx.run.trigger)
-      ? redactSecrets((await ctx.trust.loadOwnerWords()).trim(), ctx.secrets)
-      : "";
+    const ownerRequest =
+      isConversationalRun(ctx.run.trigger) || ctx.run.trigger === BACKGROUND_HELPER_TRIGGER
+        ? redactSecrets((await ctx.trust.loadOwnerWords()).trim(), ctx.secrets)
+        : "";
     return call.finish(
       await startBackgroundHelper(ctx, {
         name: String(args.name ?? "")

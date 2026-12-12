@@ -217,7 +217,12 @@ describe("what is read just before a preparation runs", () => {
     const { run, mail, calendar } = setup({ sharedSpace: true });
     const note = noteOf(await run());
     expect(note.mail.status).toBe("skipped");
-    expect(note.event).toMatchObject({ title: "Budget review" });
+    expect(note.event).toEqual({
+      title: "Budget review",
+      people: [],
+      start: event().start,
+      end: event().end,
+    });
     expect(calendar).toHaveBeenCalledWith(expect.objectContaining({ detail: false }));
     expect(mail).not.toHaveBeenCalled();
   });
@@ -318,11 +323,12 @@ describe("what is read just before a preparation runs", () => {
             subject: "Numbers",
             receivedAt: "2026-12-01T10:00:00.000Z",
             body: "secret body",
+            preview: "private preview",
           } as never,
         ],
       }),
     });
     const gathered = await run();
-    expect(JSON.stringify(gathered)).not.toContain("secret body");
+    expect(JSON.stringify(gathered)).not.toMatch(/secret body|private preview/u);
   });
 });

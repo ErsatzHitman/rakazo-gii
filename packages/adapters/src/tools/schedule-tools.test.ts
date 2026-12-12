@@ -33,6 +33,13 @@ vi.mock("../secrets/secret-persistence.js", () => ({
 }));
 
 const noRoutines = async () => [];
+const analyst = {
+  id: "specialist-1",
+  name: "Analyst",
+  userId: "user-1",
+  skills: [],
+  toolScope: null,
+};
 const impossibleOffsetDates = ["2030-02-30T10:00Z", "2030-04-31T10:00+05:30"];
 
 /**
@@ -372,6 +379,45 @@ describe("filterBuiltinToolsForThread", () => {
 
 describe("schedule tool persistence", () => {
   const noTimezone = { findUnique: vi.fn(async () => null) };
+
+  it("resolves a one-time assignment by exact normalized name before saving", async () => {
+    const create = vi.fn(async (args: { data: Record<string, unknown> }) => ({
+      id: "once",
+      ...args.data,
+    }));
+    const deps = {
+      prisma: accountZonePrisma(
+        {
+          specialistProfile: { findMany: async () => [analyst] },
+          routine: { create, findMany: noRoutines },
+        },
+        "UTC",
+      ),
+      jobs: { enqueue: vi.fn() },
+      events: { append: vi.fn() },
+    } as unknown as Parameters<typeof createScheduleFromTool>[0];
+    const input = {
+      spaceId: "ws-1",
+      botId: "bot-1",
+      threadId: "thread-1",
+      userId: analyst.userId,
+      ...scheduleCreateFields({
+        name: "Read report",
+        prompt: "Analyze",
+        delayMinutes: 20,
+        specialist: " analyst ",
+        inChat: false,
+      }),
+    };
+    await expect(createScheduleFromTool(deps, input)).resolves.toMatchObject({
+      ok: true,
+      specialist: analyst.name,
+    });
+    expect(create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ specialistProfileId: analyst.id }),
+    });
+  });
+
   it.each(impossibleOffsetDates)("does not persist an impossible offset date: %s", async (date) => {
     const create = vi.fn(async (args: { data: Record<string, unknown> }) => ({
       id: "routine-1",
@@ -1377,6 +1423,7 @@ describe("updateScheduleFromTool", () => {
     const deps = {
       prisma: {
         routine: { findFirst, updateMany, count: vi.fn(async () => 0) },
+        specialistProfile: { findMany: async () => [analyst] },
         run: { updateManyAndReturn: vi.fn(async () => []) },
       },
       events: { append },
@@ -1394,6 +1441,36 @@ describe("updateScheduleFromTool", () => {
       });
     return { findFirst, updateMany, enqueue, cancel, append, update };
   }
+
+  it("refuses assignments to another member's profile", async () => {
+    const { update, updateMany } = setup({ ...weekly, userId: "other-owner" });
+    await expect(
+      update({ userId: "other-owner", specialist: analyst.name }),
+    ).resolves.toMatchObject({
+      error: expect.stringContaining("active specialist"),
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("prevents a saved specialist from taking over a live conversation", async () => {
+    const { update, updateMany } = setup({ ...weekly, inChat: true });
+    await expect(update({ specialist: analyst.name })).resolves.toMatchObject({
+      error: expect.stringContaining("inChat"),
+    });
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("clears the assignment while keeping the schedule and reports who stopped", async () => {
+    const { update, updateMany } = setup({ ...weekly, specialistProfileId: analyst.id });
+    await expect(update({ clearSpecialist: true })).resolves.toMatchObject({
+      ok: true,
+      changes: { specialist: { before: analyst.name, after: null } },
+    });
+    expect(updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({ specialistProfileId: analyst.id }),
+      data: expect.objectContaining({ specialistProfileId: null }),
+    });
+  });
 
   it.each(impossibleOffsetDates)(
     "does not update to an impossible offset date: %s",

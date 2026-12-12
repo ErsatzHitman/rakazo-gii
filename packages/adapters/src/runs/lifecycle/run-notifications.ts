@@ -1,6 +1,7 @@
 import type { NotificationMessage } from "@rakazo/adapter-kit";
 import type { MessageBlock } from "@rakazo/contracts";
 import {
+  ASSIGNED_RESULT_NONCE_PREFIX,
   BACKGROUND_HELPER_TRIGGER,
   displayName,
   isBackgroundRunTrigger,
@@ -67,6 +68,7 @@ export async function notifyRun(
     botId: string;
     threadId: string;
     trigger: string;
+    clientNonce?: string | null;
     routineId?: string | null;
     sourceMessageId?: string | null;
   },
@@ -75,6 +77,7 @@ export async function notifyRun(
 ) {
   if (
     (!deps.notifications && !deps.events.publishChatAlert) ||
+    run.clientNonce?.startsWith(`${ASSIGNED_RESULT_NONCE_PREFIX}quiet:`) ||
     (isBackgroundRunTrigger(run.trigger) && message.kind !== "help" && message.kind !== "takeover")
   )
     return;

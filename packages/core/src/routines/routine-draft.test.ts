@@ -3,10 +3,19 @@ import {
   defaultRoutineEndDay,
   draftFromRoutine,
   formatRoutineEnd,
+  routineAssignmentUpdate,
   routineComputerUpdate,
   routineCopy,
   routineEndUpdate,
 } from "./routine-draft.js";
+
+it("only clears an assignment when the editor sends an explicit removal", () => {
+  const previous = { specialistProfileId: "reviewer" };
+  expect(routineAssignmentUpdate({}, previous)).toEqual({});
+  expect(routineAssignmentUpdate({ specialistProfileId: null }, previous)).toEqual({
+    specialistProfileId: null,
+  });
+});
 
 describe("routineComputerUpdate", () => {
   const on = { useComputer: true, name: "Backups", prompt: "Check the backups" };

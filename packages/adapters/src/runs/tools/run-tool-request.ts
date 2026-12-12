@@ -37,6 +37,7 @@ import {
   purchaseCardSummary,
 } from "../../payments/purchase-gate.js";
 import { routineRunUsesOwnerComputer } from "../../routines/routine-owner-computer.js";
+import { assignmentFields, scheduleSpecialist } from "../../routines/routine-specialist.js";
 import { reachesManagedRoutines } from "../../routines/routine-target.js";
 import { canonicalToolEvents } from "../../routines/routine-triggers.js";
 import { listVaultItems } from "../../secrets/bot-secrets.js";
@@ -90,6 +91,8 @@ export interface ToolRequest {
   connectorCall: ConnectorCall;
   /** The persisted request an approval covers; catalog and bound routes wrap the args. */
   effectRequest: unknown;
+  /** A routine assignment is reviewed by name and executed by the pinned ids. */
+  assignmentReview?: Record<string, unknown>;
   /** The connector tool a catalog call resolved to. */
   resolvedTool: ConnectorTool | undefined;
   catalogRemapped: boolean;
@@ -552,8 +555,8 @@ export async function prepareToolRequest(
     }
   }
   // Only a persisted approval may supply the before-values the save checks against.
-  if (name === "schedule_update" && nextApprovedTool !== name) {
-    const { expected: _modelExpected, ...given } = args;
+  if ((name === "schedule_update" || name === "schedule_create") && nextApprovedTool !== name) {
+    const { expected: _modelExpected, specialistPin: _modelPin, ...given } = args;
     args = given;
   }
   if (name === "update_bot" && argumentGiven(args.bot_id)) {
@@ -754,10 +757,27 @@ export async function prepareToolRequest(
 
 /** Prepare the review and persist its before-values only in the request replayed after approval. */
 export async function prepareScheduleUpdateApproval(ctx: RunContext, request: ToolRequest) {
-  const prepared = await scheduleUpdatePreview(ctx, request.args);
+  const assignment = await scheduleSpecialist(ctx.deps.prisma, {
+    ...assignmentFields(request.args),
+    spaceId: ctx.run.spaceId,
+    userId: ctx.run.userId,
+  });
+  if ("error" in assignment) return refusal("schedule_specialist_refused", assignment.error);
+  const effect = assignment.profile
+    ? { ...request.args, specialistPin: assignment.profile.id }
+    : request.args;
+  if (request.name === "schedule_create") {
+    request.effectRequest = effect;
+    return;
+  }
+  const prepared = await scheduleUpdatePreview(ctx, effect);
   if ("error" in prepared) return refusal("schedule_update_refused", prepared.error);
+  if ((assignment.profile || request.args.clearSpecialist === true) && prepared.pinned?.name) {
+    const { routineId: _id, ...changes } = request.args;
+    request.assignmentReview = { ...changes, routine: prepared.pinned.name };
+  }
   request.fleetSummary = prepared.summary;
-  if (prepared.pinned) request.effectRequest = { ...request.args, expected: prepared.pinned };
+  request.effectRequest = prepared.pinned ? { ...effect, expected: prepared.pinned } : effect;
 }
 
 /** What the model is told when a press could not be checked for a payment, so nothing was pressed. */

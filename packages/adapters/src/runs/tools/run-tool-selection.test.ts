@@ -234,6 +234,11 @@ describe("the office note tools", () => {
     expect(offered({ officeNotes: true })).toEqual(expect.arrayContaining(notes));
   });
 
+  it("offers an authorized specialist the lookup without the ability to edit notes", () => {
+    const tools = offered({ trigger: "helper", officeNotes: true });
+    expect(tools.filter((name) => notes.includes(name))).toEqual(["look_up_notes"]);
+  });
+
   it("go away together when either is turned off, and never reach a chat-app member", () => {
     for (const disabledBuiltinTools of [["update_notes"], ["look_up_notes"]])
       for (const name of notes)
@@ -273,5 +278,25 @@ describe("the helper's outcome tool", () => {
     expect(offered("helper")).toContain("report_outcome");
     expect(offered("user")).not.toContain("report_outcome");
     expect(offered("routine")).not.toContain("report_outcome");
+  });
+
+  it("lets a helper check schedules without starting or changing future work", () => {
+    expect(
+      offered("helper").filter((name) => name.startsWith("schedule_") || name === "wake"),
+    ).toEqual(["schedule_list"]);
+  });
+
+  it("only lets an eligible specialist find and start other specialists", () => {
+    const delegated = selectBuiltinToolsForRun({
+      graphicalToolsAllowed: false,
+      groupId: null,
+      trigger: "helper",
+      helperDelegation: true,
+      semanticMemoryEnabled: false,
+      messagingChannelRun: false,
+    }).map((tool) => tool.name);
+    expect(delegated).toEqual(expect.arrayContaining(["run_subagent", "find_specialist"]));
+    expect(delegated).not.toContain("create_specialist");
+    expect(offered("helper")).not.toContain("run_subagent");
   });
 });

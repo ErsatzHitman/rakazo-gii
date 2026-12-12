@@ -5,10 +5,12 @@ import {
   inboundDeliveryClientNonce,
   inboundRoutineModelPin,
   isPermanentDecryptFailure,
+  listAgentSkillRecords,
+  routineRunModelPin,
   wakeRun,
 } from "@rakazo/adapters";
 import type { MessageBlock } from "@rakazo/contracts";
-import { inboundRoutineBlock } from "@rakazo/core";
+import { expandSkillReferencesInPrompt, inboundRoutineBlock } from "@rakazo/core";
 import type { PrismaClient, SendUserMessageInput } from "@rakazo/db";
 import { accountDeactivated, SpaceDeletionInProgressError } from "@rakazo/db";
 import type { Context } from "hono";
@@ -27,6 +29,7 @@ export type WebhookEvents = {
     trigger: "webhook";
     clientNonce?: string;
     allowParallelRun?: boolean;
+    claim?: SendUserMessageInput["claim"];
     modelPin?: {
       modelProvider: string;
       modelId: string;
@@ -262,12 +265,14 @@ export async function webhookDeliveryResponse(
 }
 
 export async function deliverWebhookEvent(
-  deps: Pick<WebhookDeps, "events" | "jobs">,
+  deps: Pick<WebhookDeps, "events" | "jobs" | "prisma">,
   target: InboundTarget,
   input: {
     prompt: string;
     attachmentBlocks?: Extract<MessageBlock, { kind: "file" | "image" }>[];
     routines: Array<{
+      id: string;
+      specialistProfileId: string | null;
       name: string;
       prompt: string;
       modelProvider: string | null;
@@ -282,10 +287,16 @@ export async function deliverWebhookEvent(
     claim?: SendUserMessageInput["claim"];
   },
 ) {
-  const promptText =
-    input.routines.length > 0
+  // An event may start several routines. The unassigned ones still share one turn;
+  // each specialist gets just its own instructions and the untrusted delivery.
+  const assigned = input.routines.filter((routine) => routine.specialistProfileId);
+  const ordinary = input.routines.filter((routine) => !routine.specialistProfileId);
+  const primary = ordinary.length ? ordinary : assigned.splice(0, 1);
+  const direct = primary[0]?.specialistProfileId ? primary[0] : undefined;
+  const promptFor = (routines: typeof input.routines) =>
+    routines.length > 0
       ? [
-          ...input.routines.map(inboundRoutineBlock),
+          ...routines.map(inboundRoutineBlock),
           "",
           input.source === "github"
             ? "Inbound GitHub event metadata:"
@@ -298,10 +309,58 @@ export async function deliverWebhookEvent(
         ].join("\n")
       : input.prompt;
 
+  const promptText = promptFor(primary);
+  // Resolve only the author's references. The delivery stays data, and expanded skill
+  // contents belong in the private task, never the shared delivery message.
+  const skills =
+    direct || assigned.length ? await listAgentSkillRecords(deps.prisma, target.bot) : [];
+  const assignedPrompt = (routine: (typeof input.routines)[number]) =>
+    promptFor([{ ...routine, prompt: expandSkillReferencesInPrompt(routine.prompt, skills) }]);
   const clientNonce = input.idempotencyKey
     ? inboundDeliveryClientNonce(input.source, target.bot.id, input.idempotencyKey)
     : undefined;
-  const pin = inboundRoutineModelPin(input.routines);
+  const pin = inboundRoutineModelPin(primary);
+  const additionalRuns: string[] = [];
+  // The message nonce and team-chat claim cover the entire fan-out. Replaying a delivery
+  // skips this callback, including when a specialist has already reported.
+  const claim: SendUserMessageInput["claim"] =
+    direct || assigned.length
+      ? async (tx, sent) => {
+          if (input.claim && !(await input.claim(tx, sent))) return false;
+          if (direct) {
+            if (!sent.runId) throw new Error("The assigned event did not start a run.");
+            await tx.run.update({
+              where: { id: sent.runId },
+              data: { routineId: direct.id, specialistProfileId: direct.specialistProfileId },
+            });
+          }
+          const scope = {
+            spaceId: target.bot.spaceId,
+            threadId: target.threadId,
+            botId: target.bot.id,
+            userId: target.bot.userId,
+            status: "queued",
+          };
+          for (const routine of assigned) {
+            const task = await tx.task.create({
+              data: { ...scope, prompt: assignedPrompt(routine) },
+            });
+            const run = await tx.run.create({
+              data: {
+                ...scope,
+                taskId: task.id,
+                trigger: "webhook",
+                sourceMessageId: sent.messageId,
+                routineId: routine.id,
+                specialistProfileId: routine.specialistProfileId,
+                ...routineRunModelPin(routine),
+              },
+            });
+            additionalRuns.push(run.id);
+          }
+          return true;
+        }
+      : input.claim;
 
   const sent = await deps.events.sendUserMessage({
     spaceId: target.bot.spaceId,
@@ -313,11 +372,11 @@ export async function deliverWebhookEvent(
       { kind: "text", text: promptText },
       ...(input.attachmentBlocks ?? []),
     ],
-    prompt: promptText,
+    prompt: direct ? assignedPrompt(direct) : promptText,
     trigger: "webhook",
     clientNonce,
-    ...(input.allowParallelRun ? { allowParallelRun: true } : {}),
-    ...(input.claim ? { claim: input.claim } : {}),
+    ...(input.allowParallelRun || direct ? { allowParallelRun: true } : {}),
+    ...(claim ? { claim } : {}),
     ...(pin.modelProvider && pin.modelId
       ? {
           modelPin: {
@@ -329,9 +388,8 @@ export async function deliverWebhookEvent(
       : {}),
   });
 
-  if (sent.runId) {
-    await wakeRun(deps.jobs, sent.runId);
-  }
+  if (sent.runId) additionalRuns.push(sent.runId);
+  await Promise.all(additionalRuns.map((id) => wakeRun(deps.jobs, id)));
 
   return { ok: true as const, messageId: sent.messageId, runId: sent.runId, seq: sent.seq };
 }

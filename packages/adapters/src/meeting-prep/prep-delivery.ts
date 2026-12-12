@@ -1,6 +1,10 @@
 import { prepCheckJob } from "@rakazo/adapter-kit";
-import { isScheduledResultRun, stuckWorkStatusMessages } from "@rakazo/core";
-import { MORNING_BRIEFING } from "@rakazo/db";
+import {
+  ASSIGNED_HELPER_NONCE_PREFIX,
+  isScheduledResultRun,
+  stuckWorkStatusMessages,
+} from "@rakazo/core";
+import { assignedRoutineWork, MORNING_BRIEFING } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
 import {
   checkBriefingScrub,
@@ -14,20 +18,14 @@ import type { RunRef } from "./note-scrub.js";
 import { ACTIVE_STATUSES, SCRUB_RECHECK_MS, scrubHorizon, scrubTaskNotes } from "./note-scrub.js";
 import { postOwnerFallback } from "./owner-fallback.js";
 import { prepFallbackNonce, prepFallbackText } from "./prep-fallback.js";
+import { PREP_MEMORY_READS, PREP_TOOL_SCOPE } from "./prep-scope.js";
 import { isPrepKey } from "./prep-source.js";
 
-/**
- * The tools a preparation run may use: reads of memory, notes, past chats and the scratchpad. It cannot
- * send, schedule, browse or change anything, and nobody is there to answer a question.
- */
-export const PREP_TOOL_SCOPE: readonly string[] = [
-  "recall_memory",
-  "reflect_memory",
-  "search_history",
-  "read_history",
-  "scratchpad_list",
-  "look_up_notes",
-];
+export { PREP_TOOL_SCOPE };
+
+/** compat-shim(after v0.16.0): in-flight preparations with only the earlier memory tools. */
+const hasPrepScope = (run: RunRef) =>
+  scopeIs(run, PREP_TOOL_SCOPE) || scopeIs(run, PREP_MEMORY_READS);
 
 /** The first look at a claimed preparation: later, so a healthy slow run is left alone. */
 const FIRST_LOOK_MS = 6 * 60_000;
@@ -50,7 +48,7 @@ export function prepFirstLook(claimedAt: Date, endsAt: Date): Date {
 
 /** A preparation run carries exactly the preparation tool scope, also after its routine was deleted. */
 export function isPrepRun(run: RunRef): boolean {
-  return run.trigger === "routine" && scopeIs(run, PREP_TOOL_SCOPE);
+  return run.trigger === "routine" && hasPrepScope(run);
 }
 
 /**
@@ -61,7 +59,7 @@ export function isOwnerOnlyRun(run: RunRef & { clientNonce?: string | null }): b
   return (
     isPrepRun(run) ||
     isBriefingRun(run) ||
-    (isScheduledResultRun(run) && (scopeIs(run, PREP_TOOL_SCOPE) || hasBriefingScope(run)))
+    (isScheduledResultRun(run) && (hasPrepScope(run) || hasBriefingScope(run)))
   );
 }
 
@@ -75,13 +73,22 @@ const scrubPrepNotes = (prisma: Pick<ExecutorDeps["prisma"], "task">, taskIds: r
  */
 export async function endPrepRun(
   deps: Pick<ExecutorDeps, "prisma" | "jobs">,
-  run: RunRef & { taskId: string },
+  run: RunRef & { taskId: string; clientNonce?: string | null; delegatedFromRunId?: string | null },
 ): Promise<void> {
-  if (!isPrepRun(run)) return;
-  const { routineId } = run;
+  const assigned = run.clientNonce?.startsWith(ASSIGNED_HELPER_NONCE_PREFIX);
+  if (!isPrepRun(run) && !assigned) return;
   await bestEffort(
     "end a preparation run",
     (async () => {
+      const parent =
+        assigned && run.delegatedFromRunId
+          ? await deps.prisma.run.findUnique({
+              where: { id: run.delegatedFromRunId },
+              select: { id: true, trigger: true, routineId: true, specialistToolScope: true },
+            })
+          : run;
+      if (!parent || !isPrepRun(parent)) return;
+      const { routineId } = parent;
       await scrubPrepNotes(deps.prisma, [run.taskId]);
       if (routineId) await deps.jobs.enqueue(prepCheckJob(routineId, new Date()));
     })(),
@@ -115,15 +122,45 @@ export async function checkPrepDelivery(
   });
   if (routine?.builtin === MORNING_BRIEFING) return checkBriefingScrub(deps, routineId, now);
   if (!routine || !isPrepKey(routine.taskKey)) return;
-  const all = await deps.prisma.run.findMany({
+  const dispatches = await deps.prisma.run.findMany({
     where: { routineId },
-    select: { id: true, taskId: true, status: true, error: true, createdAt: true },
+    select: {
+      id: true,
+      taskId: true,
+      status: true,
+      error: true,
+      createdAt: true,
+      specialistProfileId: true,
+    },
   });
+  const work = await assignedRoutineWork(deps.prisma, routine, dispatches);
+  const all = [...dispatches, ...Array.from(work.values(), ({ helper }) => helper)];
   await scrubPrepNotes(
     deps.prisma,
     all.filter((run) => !ACTIVE_STATUSES.has(run.status)).map((run) => run.taskId),
   );
-  const rechecked = await deliverPrepReminder(deps, routineId, routine, all, now);
+  // A successful handoff is not delivery. Only the Chief's reply can replace the reminder.
+  // Keep the firing time on each stage so a moved meeting cannot inherit an old report.
+  const deliveries = dispatches.map((run) => {
+    const assignment = work.get(run.id);
+    if (!assignment || run.status === "cancelled") return run;
+    const { helper, result } = assignment;
+    if (helper.status === "failed") return { ...helper, createdAt: run.createdAt };
+    if (result)
+      return {
+        ...result,
+        status:
+          assignment.reportedFailure && result.status === "completed" ? "failed" : result.status,
+        createdAt: run.createdAt,
+      };
+    return {
+      ...helper,
+      createdAt: run.createdAt,
+      status:
+        helper.status === "cancelled" || helper.botOutcomeReturnedAt ? helper.status : "running",
+    };
+  });
+  const rechecked = await deliverPrepReminder(deps, routineId, routine, deliveries, now);
   const horizon = scrubHorizon(now);
   if (
     !rechecked &&

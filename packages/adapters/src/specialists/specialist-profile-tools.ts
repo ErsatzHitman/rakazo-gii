@@ -132,7 +132,12 @@ export async function findSpecialistsFromTool(
         (match) => match.profile,
       )
     : profiles.slice(0, FIND_SPECIALIST_LIMIT);
-  return { specialists: found.map(specialistSummary) };
+  return {
+    specialists: found.map((profile) => ({
+      ...specialistSummary(profile),
+      canSchedule: profile.userId === scope.userId,
+    })),
+  };
 }
 
 /**

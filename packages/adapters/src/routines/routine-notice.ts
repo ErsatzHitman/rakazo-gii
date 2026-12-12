@@ -39,6 +39,7 @@ const EDITABLE_FIELDS = [
   "active",
   "notify",
   "inChat",
+  "specialistProfileId",
   "webhookEnabled",
   "githubEnabled",
   "messageProvider",

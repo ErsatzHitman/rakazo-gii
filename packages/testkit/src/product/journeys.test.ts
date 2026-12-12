@@ -30,11 +30,17 @@ import {
 import { openScreenCapability } from "@rakazo/core/node/screen-capability";
 import { resolveScreenProxySecret } from "@rakazo/core/node/secrets-guard";
 import { deferred } from "@rakazo/core/test-async";
-import { appendEvent, createThreadEvents, createThreadMessage, runAsSystem } from "@rakazo/db";
+import {
+  appendEvent,
+  createSpecialistProfile,
+  createThreadEvents,
+  createThreadMessage,
+  runAsSystem,
+} from "@rakazo/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { BotIntroHarness } from "../discard-bot-intro.js";
 import { discardBotIntroFromCreate } from "../discard-bot-intro.js";
-import { legacyBot, legacyGroup } from "../fixture-bots.js";
+import { chiefBot, legacyBot, legacyGroup } from "../fixture-bots.js";
 import { sessionCookieHeader } from "../index.js";
 import { createModelConnectionFixtureFetch } from "../model-connection-fixture.js";
 import { asSystem } from "../system-db.js";
@@ -1848,6 +1854,65 @@ describeJourneys("required product journeys", () => {
     const snap = await sendAndWait(app, cookie, bot.id, "run a subagent to summarize the notes");
     expect(JSON.stringify(snap.messages)).toMatch(/subagent|helper/);
     expect(await rpc<Bot[]>(app, cookie, "bots/list")).toHaveLength(before);
+  });
+
+  it("dispatches a scheduled assignment once and links the Chief's report to the occurrence", async () => {
+    const cookie = await signup(app, `assignment-j-${stamp}@rakazo.test`, "Planner");
+    const owner = await rpc<Me>(app, cookie, "me");
+    const bot = await chiefBot((procedure, input) => rpc(app, cookie, procedure, input));
+    const specialist = await createSpecialistProfile(prisma, owner, {
+      name: "Researcher",
+      description: "Prepare research",
+      instructions: "Report what changed.",
+      toolScope: ["read_file", "write_file"],
+    });
+    const routine = await rpc<{ id: string }>(app, cookie, "routines/create", {
+      botId: bot.id,
+      name: "Weekly review",
+      prompt: "Compare the minutes with last week's decisions.",
+      crons: ["0 9 * * MON"],
+      specialistProfileId: specialist.id,
+    });
+    const dueAt = new Date(Date.now() - 1000);
+    await prisma.routine.update({
+      where: { id: routine.id },
+      data: { active: true, nextRunAt: dueAt },
+    });
+    const wake = () =>
+      runAsSystem("background job routine.wakeup", () =>
+        executor.wakeRoutine(routine.id, dueAt.toISOString()),
+      );
+    await Promise.all([wake(), wake()]);
+    const dispatch = await prisma.run.findFirstOrThrow({ where: { routineId: routine.id } });
+    const report = await vi.waitUntil(
+      async () => {
+        const helper = await prisma.run.findFirst({ where: { delegatedFromRunId: dispatch.id } });
+        if (!helper) return null;
+        return prisma.run.findFirst({
+          where: { delegatedFromRunId: helper.id, trigger: "helper_result", status: "completed" },
+        });
+      },
+      { timeout: 15_000 },
+    );
+    expect(
+      await prisma.run.findMany({
+        where: { botId: bot.id, trigger: "helper" },
+        select: { specialistProfileId: true, specialistToolScope: true, status: true },
+      }),
+    ).toEqual([
+      {
+        specialistProfileId: specialist.id,
+        specialistToolScope: ["read_file"],
+        status: "completed",
+      },
+    ]);
+    expect(await prisma.message.count({ where: { runId: dispatch.id, role: "bot" } })).toBe(0);
+    const reply = await prisma.message.findFirstOrThrow({
+      where: { runId: report.id, threadId: dispatch.threadId, role: "bot" },
+    });
+    expect(await rpc(app, cookie, "routines/history", { routineId: routine.id })).toMatchObject({
+      runs: [{ id: dispatch.id, status: "completed", messageId: reply.id }],
+    });
   });
 
   async function newChief(label: string) {

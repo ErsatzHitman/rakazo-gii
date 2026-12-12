@@ -52,7 +52,7 @@ const toolsProperty = {
   items: { type: "string" },
   maxItems: SPECIALIST_TOOLS_MAX,
   description:
-    "Tool names or areas (files, web, computer, apps, memory, skills ...) it is limited to. It can only get fewer tools than a one-off helper, never more. Omit for the helper's usual tools.",
+    "Limit access to tool names or areas such as files, web, memory, skills or connector_reads for read-only app tools. Omit for the usual permitted tools.",
 };
 
 const modelProviderProperty = {
@@ -70,7 +70,7 @@ export const specialistTools: ConnectorTool[] = [
   {
     name: FIND_SPECIALIST_TOOL,
     description:
-      "Look up saved specialists, reusable helpers with their own instructions, skills and tools. With a query, the best matches; without one, the most recently used. Run one with run_subagent's specialist.",
+      "Find reusable specialists by role or recent use. Pass the chosen name as specialist to run_subagent or schedule_create.",
     inputSchema: {
       type: "object",
       properties: {

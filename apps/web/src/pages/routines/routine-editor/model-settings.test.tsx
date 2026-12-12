@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
+import { flush } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
 import { act } from "react";
-import { createRoot } from "react-dom/client";
 import { afterEach, expect, it, vi } from "vitest";
+import { createQueryRoot } from "../../../lib/query/query-root.test-support";
 import type { RoutineDraftState } from "../../../lib/routines/routine-draft";
 import { emptyRoutineDraftState, emptyWatchDraft } from "../../../lib/routines/routine-draft";
 import { RoutineModelSettings } from "./model-settings";
@@ -12,9 +13,19 @@ vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: String.raw }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
-vi.mock("../../../lib/query/rpc", () => ({
-  rpc: { models: { credentials: async () => [], list: async () => [] } },
-}));
+vi.mock("../../../lib/query/rpc", () => {
+  const rpc = {
+    models: { credentials: async () => [], list: async () => [] },
+    specialistProfiles: { list: async () => [{ id: "p1", name: "Researcher", canEdit: true }] },
+  };
+  return {
+    rpc,
+    rpcForSpace: () => rpc,
+    createSpaceRpc: () => rpc,
+    selectedSpaceId: () => null,
+    SPACE_SELECTED_EVENT: "space-selected",
+  };
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -23,7 +34,7 @@ afterEach(() => {
 
 async function open(draft: RoutineDraftState, onChange = vi.fn(), computerOffered = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  const root = createRoot(document.body.appendChild(document.createElement("div")));
+  const root = createQueryRoot(document.body.appendChild(document.createElement("div")));
   await act(async () =>
     root.render(
       <RoutineModelSettings
@@ -36,16 +47,53 @@ async function open(draft: RoutineDraftState, onChange = vi.fn(), computerOffere
   );
   const trigger = document.querySelector<HTMLButtonElement>('[aria-label="Advanced"]')!;
   await act(async () => trigger.click());
+  await act(flush);
   return { root, onChange, trigger };
 }
 
-const inChatSwitch = () => document.getElementById("routine-in-chat") as HTMLButtonElement | null;
+function labeledSwitch(label: string) {
+  const field = [...document.querySelectorAll("label")].find((node) => node.textContent === label);
+  return field?.control ?? null;
+}
+const inChatSwitch = () => labeledSwitch("Run in the chat");
+const computerSwitch = () => labeledSwitch("Use my computer");
+
+it("uses a neutral model default while the specialist can supply its own model", async () => {
+  const { root } = await open({ ...emptyRoutineDraftState(), specialistProfileId: "p1" });
+  expect(document.getElementById("routine-model")?.textContent).toBe("Default");
+  await act(async () =>
+    root.render(
+      <RoutineModelSettings
+        draft={emptyRoutineDraftState()}
+        onChange={vi.fn()}
+        fieldId="routine"
+      />,
+    ),
+  );
+  expect(document.getElementById("routine-model")?.textContent).toBe("Bot's model");
+  await act(async () => root.unmount());
+});
+
+it("lets the owner clear an unavailable assignment without allowing chat or computer access", async () => {
+  const draft = { ...emptyRoutineDraftState(), specialistProfileId: "retired" };
+  const { root, onChange } = await open(draft, vi.fn(), true);
+  const picker = document.getElementById("routine-specialist")!;
+  expect(picker.textContent).toBe("Unavailable");
+  expect(inChatSwitch()).toBeNull();
+  expect(computerSwitch()).toBeNull();
+  await act(async () => picker.click());
+  const clear = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+    (option) => option.textContent === "None",
+  );
+  await act(async () => clear!.click());
+  expect(onChange).toHaveBeenCalledWith({ ...draft, specialistProfileId: null });
+  await act(async () => root.unmount());
+});
 
 it("turns on running in the chat from the advanced settings", async () => {
   const draft = emptyRoutineDraftState();
   const { root, onChange } = await open(draft);
 
-  expect(inChatSwitch()?.closest("label")?.textContent).toContain("Run in the chat");
   await act(async () => inChatSwitch()!.click());
   expect(onChange).toHaveBeenCalledWith({ ...draft, inChat: true });
   await act(async () => root.unmount());
@@ -73,9 +121,6 @@ it("offers no in-chat switch to a routine that watches for changes", async () =>
   await act(async () => root.unmount());
 });
 
-const computerSwitch = () =>
-  document.getElementById("routine-computer") as HTMLButtonElement | null;
-
 it("offers Use my computer only where the server offers it, and not with a run in the chat", async () => {
   const hidden = await open(emptyRoutineDraftState());
   expect(computerSwitch()).toBeNull();
@@ -84,7 +129,6 @@ it("offers Use my computer only where the server offers it, and not with a run i
 
   const draft = emptyRoutineDraftState();
   const { root, onChange } = await open(draft, vi.fn(), true);
-  expect(computerSwitch()?.closest("label")?.textContent).toContain("Use my computer");
   await act(async () => computerSwitch()!.click());
   expect(onChange).toHaveBeenCalledWith({ ...draft, useComputer: true });
   await act(async () => root.unmount());

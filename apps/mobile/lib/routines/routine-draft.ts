@@ -4,6 +4,7 @@ import {
   cronFromPreset,
   draftFromRoutine,
   isOneShotRoutineCrons,
+  routineAssignmentUpdate,
   routineCanEnd,
   routineComputerUpdate,
   routineDraftEndsAt,
@@ -93,6 +94,7 @@ function routineChanges(draft: MobileRoutineDraft, routine: Routine) {
   return {
     ...(name !== undefined ? { name } : {}),
     ...(prompt !== undefined ? { prompt } : {}),
+    ...routineAssignmentUpdate(draft, routine),
     ...(!routineScheduleLocked(routine) && !sameCrons(crons, savedCrons) ? { crons } : {}),
     ...(draft.emailSenders !== routine.emailSenders ? { emailSenders: draft.emailSenders } : {}),
     ...(draft.active !== routine.active ? { active: draft.active } : {}),
@@ -125,6 +127,7 @@ export function routineDraftChanged(draft: MobileRoutineDraft, routine: Routine 
   if (!routine) {
     return Boolean(
       draft.name.trim() ||
+        draft.specialistProfileId ||
         draft.prompt.trim() ||
         draft.schedules.length ||
         draft.emailSenders ||
@@ -176,6 +179,7 @@ export function routineSaveRequest(
     return {
       create: {
         botId,
+        ...routineAssignmentUpdate(draft),
         name,
         prompt,
         crons,

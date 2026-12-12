@@ -1,4 +1,4 @@
-import type { Routine, RoutineEmailSenders } from "@rakazo/contracts";
+import type { Routine, RoutineEmailSenders, SpecialistProfileSummary } from "@rakazo/contracts";
 import {
   DAY_MS,
   isEndOfZonedDay,
@@ -13,6 +13,8 @@ import { isOneShotRoutineCrons, nextCronDateAcross, presetFromCron } from "./sch
 export type RoutineDraft = {
   name: string;
   prompt: string;
+  specialistProfileId?: string | null;
+  canAssignSpecialist?: boolean;
   schedules: CronPreset[];
   /** Whose mail starts the routine; null without an email trigger. */
   emailSenders: RoutineEmailSenders | null;
@@ -30,6 +32,7 @@ export function emptyRoutineDraft(): RoutineDraft {
   return {
     name: "",
     prompt: "",
+    specialistProfileId: null,
     schedules: [],
     emailSenders: null,
     active: true,
@@ -45,18 +48,59 @@ function endsOnDay(routine: Pick<Routine, "endsAt" | "timezone">): string {
 export function draftFromRoutine(
   routine: Pick<
     Routine,
-    "name" | "prompt" | "crons" | "emailSenders" | "active" | "endsAt" | "timezone"
+    | "name"
+    | "prompt"
+    | "crons"
+    | "emailSenders"
+    | "active"
+    | "endsAt"
+    | "timezone"
+    | "specialistProfileId"
+    | "canAssignSpecialist"
   >,
 ): RoutineDraft {
   return {
     name: routine.name,
     prompt: routine.prompt,
+    specialistProfileId: routine.specialistProfileId ?? null,
+    ...(routine.canAssignSpecialist === false ? { canAssignSpecialist: false } : {}),
     schedules: routine.crons.map(presetFromCron),
     emailSenders: routine.emailSenders,
     active: routine.active,
     timezone: routine.timezone,
     endsOn: endsOnDay(routine),
   };
+}
+
+/** Keep a retired assignment visible until the owner explicitly clears or replaces it. */
+export function routineSpecialistOptions(
+  profiles: readonly SpecialistProfileSummary[],
+  selected: string | null | undefined,
+  labels: { unassigned: string; unavailable: string },
+) {
+  const options = profiles
+    .filter((profile) => profile.canEdit && !profile.retiredAt)
+    .map((profile) => ({ value: profile.id, label: profile.name }));
+  if (selected && !options.some(({ value }) => value === selected)) {
+    options.push({ value: selected, label: labels.unavailable });
+  }
+  return options.length ? [{ value: "", label: labels.unassigned }, ...options] : [];
+}
+
+/** Run now uses the viewer's accounts. A specialist assignment belongs to the routine's owner. */
+export function canRunRoutineNow(routine: Pick<Routine, "editable" | "specialistProfileId">) {
+  return routine.editable !== false || !routine.specialistProfileId;
+}
+
+export function routineAssignmentUpdate(
+  draft: Pick<RoutineDraft, "specialistProfileId">,
+  previous?: Pick<Routine, "specialistProfileId">,
+) {
+  const { specialistProfileId } = draft;
+  if (specialistProfileId === undefined) return {};
+  return specialistProfileId === (previous?.specialistProfileId ?? null)
+    ? {}
+    : { specialistProfileId };
 }
 
 export function routineCanEnd(
@@ -124,6 +168,8 @@ export function routineCopy<
   T extends Pick<Routine, "crons" | "name" | "active"> & {
     endsAt?: string | null;
     editable?: boolean;
+    specialistProfileId?: string | null;
+    canAssignSpecialist?: boolean;
     canUseInboundTriggers?: boolean;
     webhookEnabled?: boolean;
     githubEnabled?: boolean;
@@ -137,6 +183,10 @@ export function routineCopy<
     ...routine,
     name,
     active: false,
+    ...(routine.editable === false && routine.specialistProfileId
+      ? { specialistProfileId: null }
+      : {}),
+    ...(routine.canAssignSpecialist === false ? { canAssignSpecialist: true } : {}),
     ...(ended ? { endsAt: null } : {}),
     ...(keepCreatorTriggers
       ? {}

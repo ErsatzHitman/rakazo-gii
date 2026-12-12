@@ -1,5 +1,6 @@
 import { isServerRunError, normalizeRunError } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
+import type { Prisma, PrismaClient, Run, ThreadEvents } from "@rakazo/db";
+import { assignedRoutineWork } from "@rakazo/db";
 import { bestEffort, getLogger } from "@rakazo/logging";
 import type { RoutineRunRef } from "./routine-backoff.js";
 import { routineGroupThreadId } from "./routine-thread.js";
@@ -16,6 +17,30 @@ type RoutineFailurePauseDeps = {
   prisma: PrismaClient;
   events: Pick<ThreadEvents, "notify" | "publishSpaceChange">;
 };
+
+const outcomeFields = {
+  id: true,
+  spaceId: true,
+  botId: true,
+  specialistProfileId: true,
+  status: true,
+  error: true,
+} as const;
+
+/** Count the first failed stage once, even if the Chief also failed to explain it. */
+async function routineOutcomes(
+  client: Prisma.TransactionClient,
+  runs: Pick<Run, keyof typeof outcomeFields>[],
+) {
+  if (!runs.length) return [];
+  const work = await assignedRoutineWork(client, runs[0]!, runs);
+  return runs.map((run) => {
+    const assignment = work.get(run.id);
+    if (!assignment || run.status === "failed") return run;
+    const { helper, result } = assignment;
+    return helper.status === "completed" && result ? result : helper;
+  });
+}
 
 /** The latest error when the owner's last runs of the active routine all failed alike, or null. */
 async function failingStreak(
@@ -38,18 +63,23 @@ async function failingStreak(
     },
   });
   if (!routine?.active || routine.userId !== run.userId) return null;
-  const recent = await client.run.findMany({
+  const dispatches = await client.run.findMany({
     where: {
       routineId: run.routineId,
       userId: routine.userId,
       trigger: "routine",
-      status: { in: ["completed", "failed"] },
+      OR: [
+        { status: { in: ["completed", "failed"] } },
+        // A specialist can finish before the dispatcher releases its own lease.
+        { status: "running", specialistProfileId: { not: null } },
+      ],
       ...(routine.failurePausedAt ? { createdAt: { gt: routine.failurePausedAt } } : {}),
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     take: ROUTINE_FAILURE_PAUSE_AFTER,
-    select: { status: true, error: true },
+    select: outcomeFields,
   });
+  const recent = await routineOutcomes(client, dispatches);
   const error = recent[0]?.error;
   if (!error || isServerRunError(error) || recent.length < ROUTINE_FAILURE_PAUSE_AFTER) {
     return null;
@@ -139,11 +169,12 @@ export async function failurePausedRunErrors(
   // One at a time: a bot can keep any number of paused routines.
   for (const { id, userId, active, failurePausedAt } of routines) {
     if (active || !failurePausedAt) continue;
-    const last = await prisma.run.findFirst({
+    const dispatch = await prisma.run.findFirst({
       where: { routineId: id, userId, trigger: "routine", status: { in: ["completed", "failed"] } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      select: { status: true, error: true },
+      select: outcomeFields,
     });
+    const [last] = await routineOutcomes(prisma, dispatch ? [dispatch] : []);
     if (last?.status === "failed" && last.error) {
       errors.set(id, normalizeRunError(last.error).summary);
     }

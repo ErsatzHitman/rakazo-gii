@@ -1,23 +1,69 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import type { ModelCatalogEntry, ModelCredential } from "@rakazo/contracts";
-import { credentialForModel, modelDefaultThinkingLevel, modelThinkingLevels } from "@rakazo/core";
+import {
+  credentialForModel,
+  modelDefaultThinkingLevel,
+  modelThinkingLevels,
+  routineSpecialistOptions,
+} from "@rakazo/core";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import {
   Button,
+  Field,
+  FieldGroup,
+  FieldLabel,
   OptionSelect,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  Switch,
+  SwitchField,
 } from "@rakazo/ui-web";
+import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Notice } from "../../../components/Notice";
 import { connectedModelOptions, parseModelOptionKey } from "../../../lib/models/model-catalog";
-import { rpc } from "../../../lib/query/rpc";
+import { useSpaceQueries } from "../../../lib/query/query";
 import type { RoutineDraftState } from "../../../lib/routines/routine-draft";
 import { routineDraftEventTriggered } from "../../../lib/routines/routine-draft";
 
-/** The advanced popover that picks a model and thinking level for this routine. */
+function RoutineSpecialistField({
+  id,
+  selected,
+  onChange,
+}: {
+  id: string;
+  selected: string | null | undefined;
+  onChange: (profileId: string | null) => void;
+}) {
+  const { t } = useLingui();
+  const queries = useSpaceQueries();
+  const profiles = useQuery(queries.specialistProfiles.list.queryOptions());
+  if (profiles.isError)
+    return (
+      <Notice tone="error">
+        <Trans>Could not load specialists</Trans>
+      </Notice>
+    );
+  if (!profiles.data) return null;
+  const options = routineSpecialistOptions(profiles.data, selected, {
+    unassigned: t`None`,
+    unavailable: t`Unavailable`,
+  });
+  return options.length ? (
+    <Field>
+      <FieldLabel htmlFor={id}>
+        <Trans>Specialist</Trans>
+      </FieldLabel>
+      <OptionSelect
+        id={id}
+        value={selected ?? ""}
+        options={options}
+        onValueChange={(value) => onChange(value || null)}
+      />
+    </Field>
+  ) : null;
+}
+
+/** How the routine runs and which specialist handles it. */
 export function RoutineModelSettings({
   draft,
   onChange,
@@ -31,16 +77,10 @@ export function RoutineModelSettings({
   computerOffered?: boolean;
 }) {
   const { t } = useLingui();
-  const [credentials, setCredentials] = useState<ModelCredential[]>([]);
-  const [catalog, setCatalog] = useState<ModelCatalogEntry[]>([]);
-  useEffect(() => {
-    void Promise.all([rpc.models.credentials(), rpc.models.list()])
-      .then(([nextCredentials, nextCatalog]) => {
-        setCredentials(nextCredentials);
-        setCatalog(nextCatalog);
-      })
-      .catch(() => undefined);
-  }, []);
+  const queries = useSpaceQueries();
+  const credentials = useQuery(queries.models.credentials.queryOptions()).data ?? [];
+  const catalog = useQuery(queries.models.list.queryOptions()).data ?? [];
+  const assigned = Boolean(draft.specialistProfileId);
   const modelOptions = connectedModelOptions(credentials, catalog);
   const selectedModel = draft.modelKey ? parseModelOptionKey(draft.modelKey) : null;
   const selectedEntry = selectedModel
@@ -78,7 +118,7 @@ export function RoutineModelSettings({
         }
       >
         <SlidersHorizontal />
-        {draft.modelKey || (!draft.watch && (draft.inChat || draft.useComputer)) ? (
+        {draft.modelKey || assigned || (!draft.watch && (draft.inChat || draft.useComputer)) ? (
           <span
             aria-hidden
             className="absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-muted-foreground"
@@ -86,75 +126,75 @@ export function RoutineModelSettings({
         ) : null}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 max-w-[calc(100vw-2rem)] p-4">
-        <label htmlFor={`${fieldId}-model`} className="block text-body text-muted-foreground">
-          <Trans>Model</Trans>
-          <OptionSelect
-            id={`${fieldId}-model`}
-            className="mt-2"
-            value={draft.modelKey}
-            onValueChange={(modelKey) => onChange({ ...draft, modelKey, thinkingLevel: "" })}
-            options={[
-              { value: "", label: t`Bot's model` },
-              ...(draft.modelKey && !modelOptions.some((option) => option.key === draft.modelKey)
-                ? [{ value: draft.modelKey, label: selectedModel?.modelId ?? draft.modelKey }]
-                : []),
-              ...modelOptions.map((option) => ({ value: option.key, label: option.label })),
-            ]}
-          />
-        </label>
-
-        {thinkingOptions.length ? (
-          <label
-            htmlFor={`${fieldId}-thinking`}
-            className="mt-5 block text-body text-muted-foreground"
-          >
-            <Trans>Thinking</Trans>
+        <FieldGroup>
+          <Field>
+            <FieldLabel htmlFor={`${fieldId}-model`}>
+              <Trans>Model</Trans>
+            </FieldLabel>
             <OptionSelect
-              id={`${fieldId}-thinking`}
-              className="mt-2"
-              value={draft.thinkingLevel}
-              onValueChange={(thinkingLevel) => onChange({ ...draft, thinkingLevel })}
+              id={`${fieldId}-model`}
+              value={draft.modelKey}
+              onValueChange={(modelKey) => onChange({ ...draft, modelKey, thinkingLevel: "" })}
               options={[
-                { value: "", label: t`Default (${thinkingLevelLabel(defaultThinkingLevel)})` },
-                ...thinkingOptions.map((level) => ({
-                  value: level,
-                  label: thinkingLevelLabel(level),
-                })),
+                { value: "", label: assigned ? t`Default` : t`Bot's model` },
+                ...(draft.modelKey && !modelOptions.some((option) => option.key === draft.modelKey)
+                  ? [{ value: draft.modelKey, label: selectedModel?.modelId ?? draft.modelKey }]
+                  : []),
+                ...modelOptions.map((option) => ({ value: option.key, label: option.label })),
               ]}
             />
-          </label>
-        ) : null}
+          </Field>
 
-        {draft.watch ? null : (
-          <label
-            htmlFor={`${fieldId}-in-chat`}
-            className="mt-5 flex items-center gap-2.5 text-body text-muted-foreground"
-          >
-            <Switch
-              id={`${fieldId}-in-chat`}
+          {thinkingOptions.length ? (
+            <Field>
+              <FieldLabel htmlFor={`${fieldId}-thinking`}>
+                <Trans>Thinking</Trans>
+              </FieldLabel>
+              <OptionSelect
+                id={`${fieldId}-thinking`}
+                value={draft.thinkingLevel}
+                onValueChange={(thinkingLevel) => onChange({ ...draft, thinkingLevel })}
+                options={[
+                  { value: "", label: t`Default (${thinkingLevelLabel(defaultThinkingLevel)})` },
+                  ...thinkingOptions.map((level) => ({
+                    value: level,
+                    label: thinkingLevelLabel(level),
+                  })),
+                ]}
+              />
+            </Field>
+          ) : null}
+
+          {draft.canAssignSpecialist !== false && !draft.inChat && !draft.useComputer ? (
+            <RoutineSpecialistField
+              id={`${fieldId}-specialist`}
+              selected={draft.specialistProfileId}
+              onChange={(specialistProfileId) => onChange({ ...draft, specialistProfileId })}
+            />
+          ) : null}
+          {draft.watch || assigned ? null : (
+            <SwitchField
+              label={t`Run in the chat`}
               checked={draft.inChat}
               // A run in the chat reads the whole conversation, so it never gets the computer.
               onCheckedChange={(inChat) =>
                 onChange({ ...draft, inChat, useComputer: inChat ? false : draft.useComputer })
               }
             />
-            <Trans>Run in the chat</Trans>
-          </label>
-        )}
+          )}
 
-        {computerOffered && !draft.watch && !draft.inChat && !routineDraftEventTriggered(draft) ? (
-          <label
-            htmlFor={`${fieldId}-computer`}
-            className="mt-5 flex items-center gap-2.5 text-body text-muted-foreground"
-          >
-            <Switch
-              id={`${fieldId}-computer`}
+          {computerOffered &&
+          !assigned &&
+          !draft.watch &&
+          !draft.inChat &&
+          !routineDraftEventTriggered(draft) ? (
+            <SwitchField
+              label={t`Use my computer`}
               checked={draft.useComputer}
               onCheckedChange={(useComputer) => onChange({ ...draft, useComputer })}
             />
-            <Trans>Use my computer</Trans>
-          </label>
-        ) : null}
+          ) : null}
+        </FieldGroup>
       </PopoverContent>
     </Popover>
   );

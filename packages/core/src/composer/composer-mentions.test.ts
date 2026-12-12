@@ -86,6 +86,29 @@ describe("buildComposerMentionOptions", () => {
     ]);
   });
 
+  it("only offers a specialist assignment as a runnable mention to its owner", () => {
+    const routine = {
+      name: "Daily",
+      crons: ["0 9 * * *"],
+      botId: "b1",
+      botName: "Chief",
+      specialistProfileId: "p1",
+    };
+    const options = buildComposerMentionOptions({
+      query: "",
+      bots: [],
+      groups: [],
+      routines: [
+        { ...routine, id: "r1", editable: false },
+        { ...routine, id: "r2", editable: true },
+        { ...routine, id: "r3", name: "Weekly", editable: false, specialistProfileId: null },
+      ],
+      connectors: [],
+    });
+    expect(options.map((option) => option.id)).toEqual(["r2", "r3"]);
+    expect(options[0]?.subtitle).not.toContain("Chief");
+  });
+
   it("disambiguates same-name routines with bot name", () => {
     const options = buildComposerMentionOptions({
       query: "daily",

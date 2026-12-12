@@ -26,6 +26,8 @@ export const DELEGATION_TOOL_NAMES = new Set<string>([
 ]);
 
 export const builtinAgentTools: ConnectorTool[] = [
+  ...specialistTools,
+  ...fleetTools,
   ...computerTools,
   ...conversationTools,
   ...uiTools,
@@ -38,8 +40,6 @@ export const builtinAgentTools: ConnectorTool[] = [
   ...workTools,
   ...wakeTools,
   ...personalCalendarTools,
-  ...fleetTools,
-  ...specialistTools,
 ];
 
 export const FIND_TOOL = "find_tool";

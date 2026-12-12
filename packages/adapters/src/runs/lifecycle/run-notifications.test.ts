@@ -68,6 +68,21 @@ function deps({
 }
 
 describe("notifyRun chat alerts", () => {
+  it("keeps an assigned report quiet after the one-shot routine has been removed", async () => {
+    const { value, publish, send } = deps();
+    await notifyRun(
+      value,
+      {
+        ...run,
+        trigger: "helper_result",
+        clientNonce: "helper-result:scheduled:assigned:quiet:helper",
+      },
+      message,
+    );
+    expect(publish).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("publishes the alert for open apps alongside the push", async () => {
     const { value, publish, send } = deps();
     await notifyRun(value, run, message);

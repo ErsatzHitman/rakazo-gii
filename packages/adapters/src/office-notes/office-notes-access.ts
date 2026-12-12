@@ -3,7 +3,9 @@ import { OFFICE_NOTES_TIDY_DELAY_MS, officeNotesTidyJob } from "@rakazo/adapter-
 import type { PrismaClient } from "@rakazo/db";
 import { CHIEF_KIND } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
-import { isStrategicInitiativeRun } from "../routines/strategic-initiative.js";
+import { isStrategicInitiativeRun } from "../routines/strategic-run.js";
+import type { SpecialistOrigin } from "../specialists/specialist-context.js";
+import { specialistReadOrigin } from "../specialists/specialist-context.js";
 import {
   OFFICE_NOTES_BULK_WITH_ENTRIES,
   OFFICE_NOTES_REPLAY_UNREADABLE,
@@ -37,7 +39,7 @@ export async function isPrivateSpace(
 const NOTE_TRIGGERS = new Set(["user", "follow_up", "routine"]);
 
 export interface OfficeNotesAccess {
-  /** This run may look notes up and record them. */
+  /** This run may look notes up. Recording additionally requires update_notes. */
   allowed: boolean;
 }
 
@@ -52,6 +54,7 @@ export async function officeNotesAccess(
   deps: { prisma: PrismaClient; officeNotesKey?: string },
   input: {
     run: { trigger: string; clientNonce: string | null; userId: string; spaceId: string };
+    origin?: SpecialistOrigin | null;
     bot: { kind: string | null; userId: string };
     thread: { botId: string | null; groupId: string | null; externalConversationId: string | null };
     botId: string;
@@ -59,7 +62,9 @@ export async function officeNotesAccess(
     messagingChannelRun: boolean;
   },
 ): Promise<OfficeNotesAccess> {
-  const { run, bot, thread } = input;
+  const { run, bot } = input;
+  const delegated = specialistReadOrigin(run.trigger, bot.userId, input.origin);
+  const thread = delegated?.thread ?? input.thread;
   if (
     !deps.officeNotesKey ||
     bot.kind !== CHIEF_KIND ||
@@ -67,7 +72,7 @@ export async function officeNotesAccess(
     thread.botId !== input.botId ||
     thread.groupId ||
     thread.externalConversationId ||
-    !NOTE_TRIGGERS.has(run.trigger) ||
+    !NOTE_TRIGGERS.has(delegated?.trigger ?? run.trigger) ||
     isStrategicInitiativeRun(run) ||
     input.ownerComputerRoutine ||
     input.messagingChannelRun

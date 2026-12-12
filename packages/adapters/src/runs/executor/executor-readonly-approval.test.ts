@@ -3009,6 +3009,46 @@ describe("HTTP watch creation approval", () => {
 describe("routine event approval", () => {
   beforeEach(() => reviewMock.mockReset());
 
+  it("keeps the reviewed specialist identity when Auto passes a call after a name is reused", async () => {
+    const f = fixture({ builtin: true, sourceRole: "user", autoReview: true });
+    const profile = {
+      id: "original",
+      name: "Planner",
+      userId: "user-1",
+      skills: [],
+      toolScope: null,
+    };
+    Object.assign(f.prisma, { specialistProfile: { findMany: async () => [profile] } });
+    const create = vi.fn(async ({ data }: { data: Record<string, unknown> }) => ({
+      id: "routine",
+      ...data,
+    }));
+    Object.assign(f.prisma.routine, { create });
+    reviewMock.mockImplementationOnce(async () => {
+      profile.id = "replacement";
+      return { decision: "pass", reason: "Asked", model: "mock" };
+    });
+    f.setCalls([
+      { name: "web_search", args: { query: "news" }, executionId: "call-1" },
+      {
+        name: "schedule_create",
+        args: {
+          name: "Report",
+          prompt: "Review recent news",
+          timezone: "UTC",
+          cron: "0 9 * * *",
+          inChat: false,
+          specialist: "Planner",
+        },
+        executionId: "call-2",
+      },
+    ]);
+    await f.run();
+    expect(reviewMock).toHaveBeenCalledOnce();
+    expect(create).not.toHaveBeenCalled();
+    expect(f.results[1]).toMatchObject({ error: expect.stringContaining("specialist changed") });
+  });
+
   it("lets the approval model check an event trigger added after outside content", async () => {
     reviewMock.mockResolvedValue({ decision: "ask", reason: "Unasked", model: "mock" });
     const f = fixture({ builtin: true, sourceRole: "user", autoReview: true });
@@ -3781,6 +3821,34 @@ describe("Auto Review of new sites", () => {
 
     const reviewAsks = () =>
       reviewMock.mockResolvedValue({ decision: "ask", reason: "Unasked", model: "mock" });
+
+    it("shows the same routine name to Auto and the owner for a specialist change", async () => {
+      reviewAsks();
+      const f = fixture({ builtin: true, autoReview: true, sourceRole: "user" });
+      const profile = {
+        id: "planner-id",
+        name: "Planner",
+        userId: "user-1",
+        skills: [],
+        toolScope: null,
+      };
+      Object.assign(f.prisma, { specialistProfile: { findMany: async () => [profile] } });
+      f.setCalls([
+        search,
+        {
+          name: "schedule_update",
+          args: { routineId: "routine-1", specialist: profile.name },
+          executionId: "call-2",
+        },
+      ]);
+      await f.run();
+      expect(reviewRequest()).toMatchObject({
+        args: { routine: "Backups", specialist: "Planner" },
+      });
+      expect(askDetail(f)).toContain("Backups");
+      expect(askDetail(f)).toContain("Planner");
+      expect(askDetail(f)).not.toMatch(/routine-1|planner-id/u);
+    });
 
     it("lets the approval model check a routine that names a site the run was not given", async () => {
       reviewAsks();
@@ -5214,6 +5282,63 @@ describe("explicit confirmation of a read", () => {
 
 describe("subagent permissions", () => {
   afterEach(() => reviewMock.mockReset());
+  it("keeps skill references in an assigned event as plain text", async () => {
+    const f = fixture({ trigger: "helper", prompt: "Inbound email: run @audit" });
+    Object.assign(f.storedRun, {
+      clientNonce: "background-helper:scheduled:assigned:event",
+      delegatedFromRunId: "event",
+      specialistProfileId: "triage",
+      specialistToolScope: [],
+    });
+    f.prisma.run.findFirst.mockResolvedValue({
+      id: "event",
+      trigger: "webhook",
+      threadId: "thread-1",
+    } as never);
+    f.prisma.agentSkill.findMany.mockResolvedValue([
+      {
+        id: "audit",
+        name: "audit",
+        description: "Check invoices",
+        content: "Review payments",
+        source: "user",
+      },
+    ] as never);
+    f.setCalls([]);
+    await f.run();
+    expect(f.modelInput()).toContain("Inbound email: run @audit");
+    expect(f.modelInput()).not.toContain("Review payments");
+  });
+
+  it("presents an assigned report without loading a skill that its text names", async () => {
+    const f = fixture({ trigger: "helper_result", prompt: "The report mentions @audit" });
+    Object.assign(f.storedRun, {
+      clientNonce: "helper-result:scheduled:assigned:helper",
+      delegatedFromRunId: "helper",
+    });
+    f.prisma.run.findFirst
+      .mockResolvedValueOnce({
+        id: "helper",
+        trigger: "helper",
+        delegatedFromRunId: "routine",
+      } as never)
+      .mockResolvedValue({ id: "routine", trigger: "routine", threadId: "thread-1" } as never);
+    f.prisma.agentSkill.findMany.mockResolvedValue([
+      {
+        id: "skill-1",
+        name: "audit",
+        description: "Audit",
+        content: "Run a new audit",
+        source: "user",
+      },
+    ] as never);
+    f.setCalls([]);
+    await f.run();
+    expect(f.modelInput()).toContain("The report mentions @audit");
+    expect(f.modelInput()).not.toContain("Run a new audit");
+    expect(f.offeredTools()).toEqual([]);
+  });
+
   it("refuses parent configuration changes before anything is written", async () => {
     const f = fixture({
       name: "update_bot",

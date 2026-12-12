@@ -1,9 +1,18 @@
 import type { JobPublisher } from "@rakazo/adapter-kit";
 import { ModelAccountError, routineWakeupJob } from "@rakazo/adapter-kit";
 import type { RunErrorKind } from "@rakazo/contracts";
-import { nextCronDateAcross, nextRoutineRunDateAcross, normalizeRunError } from "@rakazo/core";
-import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
-import { getLogger } from "@rakazo/logging";
+import {
+  ASSIGNED_HELPER_NONCE_PREFIX,
+  BACKGROUND_HELPER_TRIGGER,
+  HELPER_RESULT_TRIGGER,
+  isAssignedResultRun,
+  nextCronDateAcross,
+  nextRoutineRunDateAcross,
+  normalizeRunError,
+} from "@rakazo/core";
+import type { Prisma, PrismaClient, Run, ThreadEvents } from "@rakazo/db";
+import { assignedRoutineWork } from "@rakazo/db";
+import { bestEffort, getLogger } from "@rakazo/logging";
 
 /** The first account-error failure holds the routine this long; each further one doubles it. */
 const ROUTINE_ACCOUNT_BACKOFF_BASE_MS = 5 * 60_000;
@@ -21,6 +30,62 @@ interface RoutineBackoffDeps {
  * owner's: it neither backs the schedule off nor clears it.
  */
 export type RoutineRunRef = { routineId: string; userId: string };
+
+/** Only one stage changes the schedule. A reply describing a failed specialist does
+ * not count as another failure or clear that failure when the reply succeeds. */
+export async function routineOutcomeRef(
+  prisma: Pick<PrismaClient, "run">,
+  run: Run,
+  outcome: "completed" | "failed",
+): Promise<RoutineRunRef | undefined> {
+  if (run.trigger === "routine" && run.routineId) {
+    if (run.specialistProfileId && outcome === "completed") return;
+    return { routineId: run.routineId, userId: run.userId };
+  }
+  const result = run.trigger === HELPER_RESULT_TRIGGER && isAssignedResultRun(run);
+  const helper =
+    run.trigger === BACKGROUND_HELPER_TRIGGER &&
+    run.clientNonce?.startsWith(ASSIGNED_HELPER_NONCE_PREFIX);
+  if ((!result && !helper) || !run.delegatedFromRunId) return;
+  const parentId = run.delegatedFromRunId;
+  return bestEffort(
+    "resolve assigned routine outcome",
+    (async () => {
+      const scope = { spaceId: run.spaceId, botId: run.botId, userId: run.userId };
+      const dispatchId = result
+        ? (
+            await prisma.run.findFirst({
+              where: {
+                ...scope,
+                id: parentId,
+                trigger: BACKGROUND_HELPER_TRIGGER,
+                status: "completed",
+              },
+              select: { delegatedFromRunId: true },
+            })
+          )?.delegatedFromRunId
+        : parentId;
+      if (!dispatchId) return;
+      const dispatch = await prisma.run.findFirst({
+        where: { ...scope, id: dispatchId, trigger: "routine", specialistProfileId: { not: null } },
+        select: { id: true, routineId: true, specialistProfileId: true },
+      });
+      if (!dispatch?.routineId) return;
+      if (outcome === "completed") {
+        const work = (await assignedRoutineWork(prisma, scope, [dispatch])).get(dispatchId);
+        // A silent result ends at the specialist. Otherwise wait for the reply.
+        if (
+          !work ||
+          work.reportedFailure ||
+          !work.helper.botOutcomeReturnedAt ||
+          (work.result ?? work.helper).id !== run.id
+        )
+          return;
+      }
+      return { routineId: dispatch.routineId, userId: run.userId };
+    })(),
+  );
+}
 
 type RoutineSchedule = {
   active: boolean;

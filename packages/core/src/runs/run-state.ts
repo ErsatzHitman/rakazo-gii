@@ -149,6 +149,7 @@ export function canRetryRun(
  */
 export const BACKGROUND_HELPER_TRIGGER = "helper";
 export const HELPER_RESULT_TRIGGER = "helper_result";
+export const NESTED_HELPER_NONCE_PREFIX = "nested-helper:";
 /**
  * Markers on the runs a scheduled run (trigger "routine") starts. A helper it starts, and the
  * result run that brings its report back, carry these nonce prefixes. Everything that restricts
@@ -157,8 +158,20 @@ export const HELPER_RESULT_TRIGGER = "helper_result";
  */
 export const SCHEDULED_HELPER_NONCE_PREFIX = "background-helper:scheduled:";
 export const SCHEDULED_RESULT_NONCE_PREFIX = "helper-result:scheduled:";
+// An assigned specialist does the actual scheduled work. Its result is the only presentation.
+export const ASSIGNED_HELPER_NONCE_PREFIX = `${SCHEDULED_HELPER_NONCE_PREFIX}assigned:`;
+export const ASSIGNED_RESULT_NONCE_PREFIX = `${SCHEDULED_RESULT_NONCE_PREFIX}assigned:`;
 
 type NonceCarrier = { clientNonce?: string | null };
+
+export function isAssignedDispatch(run: {
+  trigger: string | null;
+  specialistProfileId?: string | null;
+}): run is { trigger: "routine" | "webhook"; specialistProfileId: string } {
+  return Boolean(
+    run.specialistProfileId && (run.trigger === "routine" || run.trigger === "webhook"),
+  );
+}
 
 /** A helper that a scheduled run started. */
 export function isScheduledHelperRun(run: NonceCarrier): boolean {
@@ -168,6 +181,10 @@ export function isScheduledHelperRun(run: NonceCarrier): boolean {
 /** The run that brings a scheduled run's helper report back into the chat. */
 export function isScheduledResultRun(run: NonceCarrier): boolean {
   return run.clientNonce?.startsWith(SCHEDULED_RESULT_NONCE_PREFIX) === true;
+}
+
+export function isAssignedResultRun(run: NonceCarrier): boolean {
+  return run.clientNonce?.startsWith(ASSIGNED_RESULT_NONCE_PREFIX) === true;
 }
 
 /** A run started, directly or by its report, from a scheduled run's delegation. */

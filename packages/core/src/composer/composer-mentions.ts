@@ -1,5 +1,6 @@
-import type { BotAvatarSet, Connection, ConnectionCatalogItem } from "@rakazo/contracts";
+import type { BotAvatarSet, Connection, ConnectionCatalogItem, Routine } from "@rakazo/contracts";
 import { displayName } from "../bots/display-name.js";
+import { canRunRoutineNow } from "../routines/routine-draft.js";
 import type { CronLabels } from "../routines/schedule.js";
 import { ENGLISH_CRON_LABELS, formatCron } from "../routines/schedule.js";
 import { CJK_CHAR, everyoneWords, mentionSpans, mentionStandsAlone } from "./group-mentions.js";
@@ -38,11 +39,10 @@ export type MentionPickerBot = {
   avatarSet?: BotAvatarSet;
 };
 export type MentionPickerGroup = { id: string; name: string };
-export type MentionPickerRoutine = {
-  id: string;
-  name: string;
-  crons: string[];
-  botId: string;
+export type MentionPickerRoutine = Pick<
+  Routine,
+  "id" | "name" | "crons" | "botId" | "editable" | "specialistProfileId"
+> & {
   botName?: string;
 };
 export type MentionPickerConnector = {
@@ -463,12 +463,14 @@ export function buildComposerMentionOptions(input: {
     });
   }
 
+  // A mention starts a run. The full routine list is also used for viewing and copying.
+  const runnable = input.routines.filter(canRunRoutineNow);
   const routineNameCounts = new Map<string, number>();
-  for (const routine of input.routines) {
+  for (const routine of runnable) {
     const key = displayName(routine.name, "Routine").toLowerCase();
     routineNameCounts.set(key, (routineNameCounts.get(key) ?? 0) + 1);
   }
-  for (const routine of input.routines) {
+  for (const routine of runnable) {
     const name = displayName(routine.name, "Routine");
     if (!matches(name)) continue;
     const duplicate = (routineNameCounts.get(name.toLowerCase()) ?? 0) > 1;

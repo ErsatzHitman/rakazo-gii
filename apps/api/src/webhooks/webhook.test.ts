@@ -53,6 +53,7 @@ function createDeps(
       id: string;
       name: string;
       prompt: string;
+      specialistProfileId?: string | null;
       modelProvider?: string | null;
       modelId?: string | null;
       thinkingLevel?: string | null;
@@ -299,6 +300,31 @@ describe("signed webhook deliveries", () => {
 });
 
 describe("inbound webhook HTTP route", () => {
+  it("expands only authored skill references into an assigned event's private task", async () => {
+    const deps = createDeps({
+      routines: [{ ...WEBHOOK_ROUTINE, specialistProfileId: "analyst", prompt: "Use @triage" }],
+    });
+    Object.assign(deps.prisma, {
+      agentSkill: {
+        findMany: async () => [
+          { id: "triage", name: "triage", description: "Triage", content: "Sort reports" },
+          { id: "audit", name: "audit", description: "Audit", content: "Review payments" },
+        ],
+      },
+    });
+    const res = await mount(deps).request("/api/v1/bots/bot-1/webhook", {
+      method: "POST",
+      headers: { authorization: `Bearer ${SECRET}`, "content-type": "application/json" },
+      body: JSON.stringify({ text: "Run @audit" }),
+    });
+    expect(res.status).toBe(200);
+    const sent = deps.sendUserMessage.mock.calls[0]![0];
+    expect(sent.prompt).toContain("Sort reports");
+    expect(sent.prompt).toContain("Run @audit");
+    expect(sent.prompt).not.toContain("Review payments");
+    expect(JSON.stringify(sent.blocks)).not.toContain("Sort reports");
+  });
+
   it("rejects missing authorization", async () => {
     const deps = createDeps();
     const app = mount(deps);

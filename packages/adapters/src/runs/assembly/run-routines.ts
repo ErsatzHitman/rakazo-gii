@@ -17,6 +17,7 @@ import {
 } from "@rakazo/core";
 import {
   accountDeactivated,
+  assignedRoutineWork,
   isUniqueViolation,
   JsonColumnMismatchError,
   MORNING_BRIEFING,
@@ -30,6 +31,7 @@ import { SCRUB_RECHECK_MS } from "../../meeting-prep/note-scrub.js";
 import { PREP_TOOL_SCOPE, prepFirstLook } from "../../meeting-prep/prep-delivery.js";
 import { gatherPrepFacts } from "../../meeting-prep/prep-gather.js";
 import { isPrepKey } from "../../meeting-prep/prep-source.js";
+import { prepSpecialist } from "../../meeting-prep/prep-specialist.js";
 import { routineRunModelPin } from "../../models/model-selection.js";
 import { gatherBriefingFacts } from "../../morning-briefing/briefing-gather.js";
 import { BRIEFING_TOOL_SCOPE, isBriefingRun } from "../../morning-briefing/briefing-run.js";
@@ -374,9 +376,18 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
     // the already-loaded list.
     const current = await tx.routine.findUnique({
       where: { id: routine.id },
-      select: { prompt: true, modelProvider: true, modelId: true, thinkingLevel: true },
+      select: {
+        prompt: true,
+        modelProvider: true,
+        modelId: true,
+        thinkingLevel: true,
+        specialistProfileId: true,
+      },
     });
     if (!current) return null;
+    // Preparations already on the calendar at upgrade time also get an assignee.
+    const specialistProfileId =
+      current.specialistProfileId ?? (prep ? (await prepSpecialist(tx, routine)).id : null);
     const routinePrompt =
       expandSkillReferencesInPrompt(current.prompt, skillRecords) +
       (watchTick?.run ? watchTick.note : "") +
@@ -392,22 +403,39 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
         userId: routine.userId,
         threadId: thread.id,
         prompt: routinePrompt,
+        specialistProfileId,
         ...routineRunModelPin(current),
       });
       if (pending) return { ...pending, coalesced: true };
       // Check after coalescing: a queued tick can be claimed while the lookup tries to reuse it.
       // It still owns this timer's work until it finishes or its question is answered and resumed.
+      const timer = {
+        routineId: routine.id,
+        userId: routine.userId,
+        trigger: "routine",
+        clientNonce: { startsWith: routineTimerNonce(routine.id, "") },
+      };
       const activeTick = await tx.run.findFirst({
-        where: {
-          routineId: routine.id,
-          userId: routine.userId,
-          trigger: "routine",
-          status: { in: [...ACTIVE_RUN_STATUSES] },
-          clientNonce: { startsWith: routineTimerNonce(routine.id, "") },
-        },
+        where: { ...timer, status: { in: [...ACTIVE_RUN_STATUSES] } },
         select: { id: true },
       });
       if (activeTick) return "skipped" as const;
+      // The dispatcher finishes at handoff. The same tick owns the timer until its
+      // specialist returns and the Chief finishes presenting the result.
+      const previous = await tx.run.findFirst({
+        where: timer,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, specialistProfileId: true },
+      });
+      if (previous?.specialistProfileId) {
+        const work = (await assignedRoutineWork(tx, routine, [previous])).get(previous.id);
+        if (
+          work &&
+          ((!work.helper.botOutcomeReturnedAt && work.helper.status !== "cancelled") ||
+            ACTIVE_RUN_STATUSES.some((status) => status === work.result?.status))
+        )
+          return "skipped" as const;
+      }
       // An edit racing an earlier tick can rewind the schedule onto an occurrence that already ran.
       const fired = await tx.run.findUnique({
         where: { spaceId_clientNonce: { spaceId: routine.spaceId, clientNonce: timerNonce } },
@@ -436,6 +464,7 @@ export async function wakeRoutine(deps: ExecutorDeps, routineId: string, schedul
         trigger: "routine",
         routineId: routine.id,
         clientNonce: timerNonce,
+        specialistProfileId,
         ...routineRunModelPin(current),
         ...(prep
           ? { specialistToolScope: [...PREP_TOOL_SCOPE] }
@@ -691,6 +720,7 @@ export async function retryRoutineRun(deps: ExecutorDeps, runId: string) {
           trigger: "routine",
           routineId: failed.routineId,
           retryOfRunId: failed.id,
+          specialistProfileId: failed.specialistProfileId,
           ...(scope ? { specialistToolScope: [...scope] } : {}),
           ...(failed.modelPinned
             ? {

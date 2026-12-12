@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import type { Routine } from "@rakazo/contracts";
+import { createDb, createSpecialistProfile, runAsSystem } from "@rakazo/db";
 import {
   activeBotId,
   captureScreenshot,
@@ -115,6 +116,42 @@ async function saveAndReturn(page: Page, procedure: "routines/create" | "routine
   await page.getByRole("button", { name: "Back", exact: true }).click();
   return response.request().postDataJSON().json;
 }
+
+test("a routine keeps its specialist when reopened", async ({ page }, testInfo) => {
+  await signup(page, `routine-assignment-${Date.now()}@rakazo.test`, "password12", "Planner");
+  await completeOnboarding(page);
+  const owner = await rpc<{ spaceId: string; userId: string }>(page, "me", {});
+  const { prisma, pool } = createDb(process.env.DATABASE_URL!);
+  try {
+    await runAsSystem("seed a specialist for the routine editor", () =>
+      createSpecialistProfile(prisma, owner, {
+        name: "Researcher",
+        description: "Reviews updates",
+        instructions: "Report new findings.",
+      }),
+    );
+  } finally {
+    await prisma.$disconnect();
+    await pool.end();
+  }
+
+  await openBotPanel(page);
+  await page.getByTestId("routine-create-button").click();
+  await page.locator("label:has-text('Name') input").fill("Daily review");
+  await page.locator("label:has-text('Instruction') textarea").fill("Summarize new findings.");
+  await addScheduleTrigger(page, "Every day");
+  const advanced = page.getByRole("button", { name: "Advanced", exact: true });
+  const picker = page.getByRole("combobox", { name: "Specialist", exact: true });
+  await advanced.click();
+  await chooseOption(picker, "Researcher");
+  await page.keyboard.press("Escape");
+  await saveAndReturn(page, "routines/create");
+  await page.getByRole("button", { name: /Daily review/ }).click();
+  await advanced.click();
+  await expect(picker).toHaveText("Researcher");
+  await expect(page.getByRole("switch", { name: "Run in the chat" })).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "routine-specialist");
+});
 
 test("routine editing updates in place, preserves timezone, deletion persists, and model choice saves", async ({
   page,

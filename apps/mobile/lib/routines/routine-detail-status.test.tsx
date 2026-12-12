@@ -36,6 +36,10 @@ vi.mock("../api/api", () => ({
   selectedSpaceId: () => "space-1",
 }));
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
+vi.mock("../api/roster-signals", () => ({ useSpaceChanges: vi.fn() }));
+vi.mock("../query/screen-query", () => ({
+  useScreenQuery: () => ({ data: [{ id: "p1", name: "Researcher", canEdit: true }] }),
+}));
 vi.mock("../native/native", () => ({
   native: {},
   useMobileTokens: () => ({}),
@@ -82,8 +86,8 @@ vi.mock("../../components/settings/settings-group", () => ({
   ],
   SettingsSwitch: () => null,
 }));
-vi.mock("../../components/ui/menu-picker", () => ({
-  MenuPickerMenu: ({
+vi.mock("../../components/ui/menu-picker", () => {
+  const MenuPickerMenu = ({
     choices,
     onChange,
     children,
@@ -100,8 +104,9 @@ vi.mock("../../components/ui/menu-picker", () => ({
         choice.label,
       ),
     ),
-  ],
-}));
+  ];
+  return { MenuPickerMenu, MenuPicker: MenuPickerMenu };
+});
 vi.mock("../../components/thread/routine-event-row", () => ({
   WebhookKeyButton: () => createElement("span", null, "Show webhook key"),
 }));
@@ -136,6 +141,7 @@ vi.mock("expo-router", () => ({
       options?.headerRight?.() ?? null,
   },
   useLocalSearchParams: () => state.params,
+  useIsFocused: () => true,
   useFocusEffect: (effect: () => () => void) =>
     useEffect(() => {
       state.blur = effect();
@@ -214,6 +220,14 @@ it("shows another member's routine with its owner and a copy in place of the edi
   expect(container.textContent).not.toContain("Edit routine");
 });
 
+it("shows the assigned specialist by name even on another member's routine", async () => {
+  state.useBotRoutines.mockReturnValue({
+    routines: [{ ...routine, editable: false, specialistProfileId: "p1" }],
+  });
+  await act(async () => root.render(createElement(RoutineDetail)));
+  expect(container.textContent).toContain("SpecialistResearcher");
+});
+
 it("names no owner on the viewer's own routine", async () => {
   state.useBotRoutines.mockReturnValue({
     routines: [{ ...routine, editable: true, runsAs: { name: "Riley", isViewer: true } }],
@@ -235,6 +249,17 @@ async function press(label: string) {
   await act(async () => button?.click());
 }
 
+it("saves a specialist selected by name without changing the rest of the routine", async () => {
+  await press("Edit routine");
+  await press("Researcher");
+  await press("Save");
+  expect(state.saveBotRoutine).toHaveBeenCalledWith(
+    "bot-1",
+    { update: { routineId: "routine-1", specialistProfileId: "p1" } },
+    { addsWebhook: false },
+  );
+});
+
 it("adds a webhook, makes the bot's key on save, then saves the trigger", async () => {
   await press("Edit routine");
   await press("Webhook");
@@ -252,6 +277,7 @@ it("turns Use my computer off when a webhook is added, revoking its approval", a
   state.useBotRoutines.mockReturnValue({ routines: [approved] });
   await act(async () => root.render(createElement(RoutineDetail)));
   await press("Edit routine");
+  expect(container.textContent).not.toContain("Researcher");
   await press("Webhook");
   await press("Save");
   expect(state.saveBotRoutine).toHaveBeenCalledWith(

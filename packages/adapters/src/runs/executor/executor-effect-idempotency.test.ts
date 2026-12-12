@@ -52,7 +52,7 @@ type ToolCall = {
   executionId: string;
 };
 
-function fixture(runId = "run-1") {
+function fixture(runId = "run-1", trigger = "user", clientNonce?: string) {
   const effects: Effect[] = [];
   const results: unknown[] = [];
   const media = new FakeMediaGenerationProvider();
@@ -81,7 +81,8 @@ function fixture(runId = "run-1") {
     spaceId: "space-1",
     userId: "user-1",
     status: "queued",
-    trigger: "user",
+    trigger,
+    clientNonce,
     leaseFence: 0,
   };
   const memoryCommit = vi.fn(async (_request: MemoryCommitRequest) => ({ revision: "rev-1" }));
@@ -332,6 +333,32 @@ function fixture(runId = "run-1") {
     },
   };
 }
+
+describe("retrying a specialist", () => {
+  it("retries the Chief's presentation without restarting the assigned specialist", async () => {
+    const f = fixture("reply", "helper_result", "helper-result:scheduled:assigned:helper");
+    const finalize = await f.failFromModel();
+    expect(finalize).not.toHaveBeenCalled();
+    expect(f.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "run.continue", payload: { runId: "reply" } }),
+    );
+  });
+
+  it("requeues the existing run once after a first model failure before work", async () => {
+    const f = fixture("helper-1", "helper");
+    const finalize = await f.failFromModel();
+    expect(finalize).not.toHaveBeenCalled();
+    expect(f.enqueue).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "run.continue",
+        payload: { runId: "helper-1" },
+        availableAt: expect.any(Date),
+      }),
+    );
+    await f.failFromModel();
+    expect(finalize).toHaveBeenCalledWith(expect.objectContaining({ outcome: "failed" }));
+  });
+});
 
 describe("retrying a failed typed reply", () => {
   it("offers a fresh reply when the first model call fails before any tool", async () => {

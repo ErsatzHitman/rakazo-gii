@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
 import type { BackgroundJob } from "@rakazo/adapter-kit";
+import {
+  ASSIGNED_HELPER_NONCE_PREFIX,
+  ASSIGNED_RESULT_NONCE_PREFIX,
+  BACKGROUND_HELPER_TRIGGER,
+  HELPER_RESULT_TRIGGER,
+} from "@rakazo/core";
 import { deferred } from "@rakazo/core/test-async";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import {
@@ -7,6 +13,7 @@ import {
   asSystem,
   createDb,
   createPendingSteeringRun,
+  createSpecialistProfile,
   provisionMessagingIdentity,
   runAsSystem,
   SpaceDeletionInProgressError,
@@ -133,6 +140,92 @@ describePostgres("routine tick prompt and model consistency (PostgreSQL)", () =>
     const task = await system.task.findUniqueOrThrow({ where: { id: run.taskId } });
     expect(task.prompt).toContain("CORRECTED");
     expect(run).toMatchObject({ modelProvider: "prov-b", modelId: "model-B", modelPinned: true });
+  });
+
+  it("pins a one-shot specialist across duplicate wakes, subsequent edits and a retry", async () => {
+    const profile = await createSpecialistProfile(system, identity, {
+      name: "Analyst",
+      description: "Reports",
+      instructions: "Review reports.",
+    });
+    const due = new Date(Date.now() - 5_000);
+    const routine = await system.routine.create({
+      data: {
+        ...identity,
+        name: "Analysis",
+        prompt: "Summarize the report.",
+        specialistProfileId: profile.id,
+        nextRunAt: due,
+        crons: ["@once"],
+        active: true,
+      },
+    });
+    const executor = testExecutor();
+    await executor.wakeRoutine(routine.id, due.toISOString());
+    await executor.wakeRoutine(routine.id, due.toISOString());
+    const where = { routineId: routine.id };
+    const first = await system.run.findFirstOrThrow({ where });
+    expect(first.specialistProfileId).toBe(profile.id);
+    await system.routine.update({ where: { id: routine.id }, data: { specialistProfileId: null } });
+    await system.run.update({ where: { id: first.id }, data: { status: "failed" } });
+    await executor.retryRoutineRun(first.id);
+    await executor.retryRoutineRun(first.id);
+    const runs = await system.run.findMany({ where });
+    expect(runs).toHaveLength(2);
+    expect(runs.find((run) => run.retryOfRunId === first.id)?.specialistProfileId).toBe(profile.id);
+  });
+
+  it("skips overlapping timer ticks until the assigned specialist and its reply finish", async () => {
+    const profile = await createSpecialistProfile(system, identity, {
+      name: "Reviewer",
+      description: "Reports",
+      instructions: "Review reports.",
+    });
+    const routine = await system.routine.create({
+      data: {
+        ...identity,
+        name: "Recurring review",
+        prompt: "Review the latest report.",
+        specialistProfileId: profile.id,
+        crons: ["* * * * *"],
+        active: true,
+      },
+    });
+    const executor = testExecutor();
+    const where = { routineId: routine.id };
+    const tick = async (minutesAgo: number) => {
+      const nextRunAt = new Date(Date.now() - minutesAgo * 60_000);
+      await system.routine.update({ where: { id: routine.id }, data: { nextRunAt } });
+      await executor.wakeRoutine(routine.id, nextRunAt.toISOString());
+      return system.run.count({ where });
+    };
+    expect(await tick(4)).toBe(1);
+    const dispatch = await system.run.findFirstOrThrow({ where });
+    await system.run.update({ where: { id: dispatch.id }, data: { status: "completed" } });
+    const helper = await queuedRun(BACKGROUND_HELPER_TRIGGER);
+    await system.run.update({
+      where: { id: helper.id },
+      data: {
+        delegatedFromRunId: dispatch.id,
+        clientNonce: `${ASSIGNED_HELPER_NONCE_PREFIX}${dispatch.id}`,
+      },
+    });
+    expect(await tick(3)).toBe(1);
+    await system.run.update({
+      where: { id: helper.id },
+      data: { status: "completed", botOutcomeReturnedAt: new Date() },
+    });
+    const reply = await queuedRun(HELPER_RESULT_TRIGGER);
+    await system.run.update({
+      where: { id: reply.id },
+      data: {
+        delegatedFromRunId: helper.id,
+        clientNonce: `${ASSIGNED_RESULT_NONCE_PREFIX}${helper.id}`,
+      },
+    });
+    expect(await tick(2)).toBe(1);
+    await system.run.update({ where: { id: reply.id }, data: { status: "completed" } });
+    expect(await tick(1)).toBe(2);
   });
 
   it("commits an MCP event cursor with its routine run and ignores replayed events", async () => {

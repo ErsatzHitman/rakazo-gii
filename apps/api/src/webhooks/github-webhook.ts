@@ -201,6 +201,7 @@ export function mountGithubWebhookRoute(
         id: true,
         name: true,
         prompt: true,
+        specialistProfileId: true,
         modelProvider: true,
         modelId: true,
         thinkingLevel: true,

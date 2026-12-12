@@ -5,6 +5,7 @@ import {
   isDeletableMemoryDocument,
   MEMORY_INDEX_PATH,
 } from "@rakazo/contracts";
+import { isScheduledLineage } from "@rakazo/core";
 import { readHistory, searchHistory } from "@rakazo/db";
 import { redactConnectorPayload } from "../../integrations/connector-safety.js";
 import { stampMemoryEntry, userMemoryDate } from "../../memory/memory-expiry.js";
@@ -62,7 +63,7 @@ async function readHistoryTool(ctx: RunContext, call: ToolCall) {
     searchBeforeSeq: ctx.source.historySearchBeforeSeq,
     allowMyChats,
     searchAt: run.createdAt,
-    ...(run.trigger === "routine" ? { ownerOnly: run.userId } : {}),
+    ...(run.trigger === "routine" || isScheduledLineage(run) ? { ownerOnly: run.userId } : {}),
   };
   const given = withoutBlankFields(args);
   let response: Awaited<ReturnType<typeof searchHistory | typeof readHistory>>;

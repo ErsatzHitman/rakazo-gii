@@ -23,6 +23,7 @@ export function describeRoutineTiming(row: {
 /** How a routine reads in a change report: the fields the schedule tools compare. */
 export type RoutineView = {
   name: string;
+  specialist?: string;
   prompt: string;
   inChat: boolean;
   active: boolean;
@@ -39,6 +40,7 @@ export function routineChanges(before: RoutineView, after: RoutineView) {
   const changes: Record<string, { before: unknown; after: unknown }> = {};
   for (const key of [
     "name",
+    "specialist",
     "prompt",
     "inChat",
     "active",

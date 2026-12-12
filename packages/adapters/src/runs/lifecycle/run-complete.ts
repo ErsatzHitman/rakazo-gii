@@ -24,7 +24,7 @@ import { endBriefingRun } from "../../morning-briefing/briefing-run.js";
 import { isPrivateSpace } from "../../office-notes/office-notes-access.js";
 import { CHIEF_THREAD_SELECT, isChiefThread } from "../../optchat/chief-thread.js";
 import { requestThreadLogSummary } from "../../optchat/summary-requests.js";
-import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
+import { clearRoutineBackoff, routineOutcomeRef } from "../../routines/routine-backoff.js";
 import { deleteSpentRoutine } from "../../routines/routine-end.js";
 import { isStrategicInitiativeRun } from "../../routines/strategic-initiative.js";
 import {
@@ -195,7 +195,6 @@ export async function completeRun(ctx: RunContext) {
   if (!completed) return;
   ctx.stopHeartbeatAfterCompletion();
   if (run.trigger === "routine" && run.routineId) {
-    await clearRoutineBackoff(deps, { routineId: run.routineId, userId: run.userId });
     await deleteSpentRoutine(deps, {
       spaceId: run.spaceId,
       routineId: run.routineId,
@@ -226,6 +225,8 @@ export async function completeRun(ctx: RunContext) {
       getLogger().error("background helper result return", error),
     );
   }
+  const ref = await routineOutcomeRef(deps.prisma, run, "completed");
+  if (ref) await clearRoutineBackoff(deps, ref);
   const notifyBody = completionNotificationPreview(text);
   // Agent-to-agent work the chat stays read for is not news to the user either.
   if (

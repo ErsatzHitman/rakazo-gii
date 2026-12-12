@@ -21,7 +21,7 @@ import {
 } from "../../tools/builtin-optchat.tool-definition.js";
 import {
   FIND_SPECIALIST_TOOL,
-  SPECIALIST_TOOL_NAMES,
+  SPECIALIST_WRITE_TOOL_NAMES,
 } from "../../tools/builtin-specialists.tool-definition.js";
 import {
   filterBuiltinToolsForRun,
@@ -137,10 +137,10 @@ const BACKGROUND_DROPPED_TOOL_NAMES: ReadonlySet<string> = new Set([
   "generate_video",
 ]);
 
-/** Delegation stays one level deep; account settings and direct replies remain the parent's. */
+/** Settings, scheduling, profile edits and direct replies remain the Chief's. */
 export const SUBAGENT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
-  "run_subagent",
-  ...SPECIALIST_TOOL_NAMES,
+  ...SPECIALIST_WRITE_TOOL_NAMES,
+  ...[...SCHEDULING_TOOL_NAMES].filter((name) => name !== "schedule_list"),
   "spawn_bot",
   "message_user",
   "call_user",
@@ -148,6 +148,7 @@ export const SUBAGENT_HIDDEN_TOOLS: ReadonlySet<string> = new Set([
   "request_takeover",
   "update_bot",
   "update_preferences",
+  "update_notes",
   "feedback",
 ]);
 
@@ -186,6 +187,7 @@ export function offersInteractiveUi(options: {
 }
 
 export function selectBuiltinToolsForRun(options: {
+  helperDelegation?: boolean;
   ticketBoardEnabled?: boolean;
   phoneCallsEnabled?: boolean;
   historyRetrievalEnabled?: boolean;
@@ -282,7 +284,10 @@ export function selectBuiltinToolsForRun(options: {
     (tool) =>
       !disabled.has(tool.name) &&
       (options.trigger !== "created" || CREATED_RUN_TOOL_NAMES.has(tool.name)) &&
-      (options.trigger !== BACKGROUND_HELPER_TRIGGER || !SUBAGENT_HIDDEN_TOOLS.has(tool.name)) &&
+      (options.trigger !== BACKGROUND_HELPER_TRIGGER ||
+        (!SUBAGENT_HIDDEN_TOOLS.has(tool.name) &&
+          (options.helperDelegation ||
+            (tool.name !== "run_subagent" && tool.name !== FIND_SPECIALIST_TOOL)))) &&
       !PEER_BOT_TOOL_NAMES.has(tool.name) &&
       (options.trigger === BACKGROUND_HELPER_TRIGGER || tool.name !== HELPER_REPORT_TOOL) &&
       (ownerStartedRun || (tool.name !== "update_preferences" && tool.name !== "feedback")) &&

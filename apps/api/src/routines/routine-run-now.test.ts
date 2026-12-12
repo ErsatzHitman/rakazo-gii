@@ -1,12 +1,16 @@
 import type { Actor } from "@rakazo/contracts";
 import type { PrismaClient } from "@rakazo/db";
+import { IsolationError } from "@rakazo/db";
 import { describe, expect, it, vi } from "vitest";
 import type { RouterContext } from "../routes/context.js";
 import { findRoutineTestRun, routineRunNowTarget, routineTestRunNonce } from "./routines.js";
 
 const actor = { spaceId: "space-1", userId: "user-1", email: "a@example.test" } as Actor;
 
-function setup(routine: { threadId: string | null }, groupThread: { id: string } | null) {
+function setup(
+  routine: { threadId: string | null; specialistProfileId?: string; userId?: string },
+  groupThread: { id: string } | null,
+) {
   const prisma = {
     routine: {
       findFirst: vi.fn(async () => ({
@@ -25,6 +29,16 @@ function setup(routine: { threadId: string | null }, groupThread: { id: string }
 }
 
 describe("routineRunNowTarget", () => {
+  it("refuses to run another member's specialist as the caller", async () => {
+    const { prisma, repos } = setup(
+      { threadId: null, specialistProfileId: "planner", userId: "another-member" },
+      null,
+    );
+    await expect(routineRunNowTarget(prisma, repos, actor, "routine-1")).rejects.toBeInstanceOf(
+      IsolationError,
+    );
+  });
+
   it("runs a group routine in its group chat", async () => {
     const { prisma, repos } = setup({ threadId: "group-thread" }, { id: "group-thread" });
     await expect(routineRunNowTarget(prisma, repos, actor, "routine-1")).resolves.toMatchObject({

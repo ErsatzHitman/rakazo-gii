@@ -166,6 +166,8 @@ async function startReactionTurn(
       status: true,
       userId: true,
       trigger: true,
+      clientNonce: true,
+      specialistProfileId: true,
       routine: { select: { inChat: true } },
     },
   });

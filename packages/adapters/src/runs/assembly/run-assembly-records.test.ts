@@ -1,7 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { connectRun } from "./run-assembly-records.js";
+import { connectRun, runHistoryReach } from "./run-assembly-records.js";
 
 type ConnectRunInput = Parameters<typeof connectRun>;
+
+it("presents an assigned specialist's report without replaying the shared conversation", () => {
+  expect(
+    runHistoryReach({
+      trigger: "helper_result",
+      clientNonce: "helper-result:scheduled:assigned:helper",
+    }),
+  ).toBe("none");
+  expect(runHistoryReach({ trigger: "helper_result", clientNonce: "helper-result:helper" })).toBe(
+    "all",
+  );
+});
 
 describe("connecting a run", () => {
   it("does not leave a failed tool discovery unhandled when a setup step throws before it is awaited", async () => {

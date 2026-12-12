@@ -56,6 +56,7 @@ export function routineRowData(actor: Actor, input: CreateRoutineInput, nextRunA
   return {
     spaceId: actor.spaceId,
     botId: input.botId,
+    specialistProfileId: input.specialistProfileId,
     userId: actor.userId,
     name: input.name,
     prompt: input.prompt,
@@ -93,6 +94,8 @@ export function nextRoutineDate(crons: string[], timezone: string): Date {
 export function mapRoutine(row: {
   id: string;
   botId: string;
+  specialistProfileId?: string | null;
+  builtin?: string | null;
   name: string;
   prompt: string;
   crons: string[];
@@ -117,6 +120,8 @@ export function mapRoutine(row: {
   return {
     id: row.id,
     botId: row.botId,
+    specialistProfileId: row.specialistProfileId,
+    ...(row.builtin ? { canAssignSpecialist: false } : {}),
     name: row.name,
     prompt: row.prompt,
     crons: row.crons,
@@ -333,7 +338,8 @@ export async function routineTestTarget(
   const routine = await prisma.routine.findFirst({
     where: { ...USER_ROUTINES, id: routineId, spaceId: actor.spaceId },
   });
-  if (!routine) throw new IsolationError();
+  if (!routine || (routine.specialistProfileId && routine.userId !== actor.userId))
+    throw new IsolationError();
   const bot = await repos.getBot(actor, routine.botId);
   if (!bot.thread) throw new IsolationError();
   return { routine, botId: bot.id, threadId: bot.thread.id };
@@ -407,8 +413,9 @@ export async function createRoutineTestRun(
       status: "queued",
     },
   });
+  // Never combine a newly assigned role with a prompt read for an earlier assignment.
   const currentModel = await tx.routine.findUnique({
-    where: { id: routine.id },
+    where: { id: routine.id, specialistProfileId: routine.specialistProfileId },
     select: { modelProvider: true, modelId: true, thinkingLevel: true },
   });
   if (!currentModel) throw new IsolationError();
@@ -422,6 +429,7 @@ export async function createRoutineTestRun(
       status: "queued",
       trigger: "routine",
       routineId: routine.id,
+      specialistProfileId: routine.specialistProfileId,
       ...routineRunModelPin(currentModel),
       clientNonce: nonce,
     },

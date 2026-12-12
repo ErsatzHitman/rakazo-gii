@@ -1,4 +1,5 @@
 import { disabledBuiltinToolSet } from "@rakazo/contracts";
+import { BACKGROUND_HELPER_TRIGGER } from "@rakazo/core";
 import { userMemoryDate } from "../../memory/memory-expiry.js";
 import {
   OFFICE_NOTES_BULK_NOT_OWNER,
@@ -23,6 +24,7 @@ import {
 } from "../../tools/builtin-office.tool-definition.js";
 import type { RunContext } from "../assembly/run-context.js";
 import { markReadOutsideContent } from "../assembly/run-context.js";
+import { loadRunOrigin } from "../lifecycle/run-origin.js";
 import { argsError } from "../turn/tool-args.js";
 import { refusal } from "../turn/tool-refusal.js";
 import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
@@ -34,9 +36,11 @@ import type { ToolCall, ToolHandlers } from "./run-tool-gate.js";
  */
 export async function notesEnv(ctx: RunContext, tool: string): Promise<NotesEnv | undefined> {
   const { deps, run, bot, thread } = ctx;
+  const delegated = run.trigger === BACKGROUND_HELPER_TRIGGER;
   const disabled = disabledBuiltinToolSet(bot.disabledBuiltinTools);
   if (
     !deps.officeNotesKey ||
+    (delegated && tool !== "look_up_notes") ||
     disabled.has("look_up_notes") ||
     disabled.has("update_notes") ||
     !ctx.tools.offered.some((offered) => offered.name === tool)
@@ -44,6 +48,7 @@ export async function notesEnv(ctx: RunContext, tool: string): Promise<NotesEnv 
     return undefined;
   const access = await officeNotesAccess(deps, {
     run,
+    origin: delegated ? await loadRunOrigin(deps.prisma, run) : null,
     bot,
     thread,
     botId: bot.id,

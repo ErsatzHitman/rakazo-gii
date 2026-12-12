@@ -217,6 +217,8 @@ export async function gatherPrepFacts(
   if (!Number.isFinite(start) || start <= now.getTime()) return { kind: "delete" };
   if (start !== routine.endsAt.getTime()) return { kind: "rearm", start: new Date(start) };
   const mail = await readMail(deps, ctx, connection, event, rules, privateSpace);
+  // A provider may return more than requested. Keep invite details out of shared briefings.
+  const details = privateSpace ? event.details : undefined;
   return {
     kind: "run",
     note: prepNote({
@@ -224,10 +226,10 @@ export async function gatherPrepFacts(
         title: event.title,
         start: event.start,
         end: event.end,
-        location: event.details?.location,
-        joinUrl: event.details?.joinUrl,
-        notes: event.details?.notes,
-        people: event.details?.people ?? [],
+        location: details?.location,
+        joinUrl: details?.joinUrl,
+        notes: details?.notes,
+        people: details?.people ?? [],
       },
       mail,
     }),

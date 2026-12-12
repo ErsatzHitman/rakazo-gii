@@ -3,6 +3,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { Routine } from "@rakazo/contracts";
 import { ROUTINE_NAME_MAX_LENGTH } from "@rakazo/contracts";
 import {
+  canRunRoutineNow,
   cronFromPreset,
   defaultCronPreset,
   defaultRoutineEndDay,
@@ -12,10 +13,11 @@ import {
   isOneShotRoutineCrons,
   routineCanEnd,
   routineCopy,
+  routineSpecialistOptions,
   wallClock,
 } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, BackHandler, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useBotEmail } from "../components/bots/bot-email";
@@ -35,8 +37,9 @@ import {
 } from "../components/settings/settings-group";
 import { WebhookKeyButton } from "../components/thread/routine-event-row";
 import { GrowingTextInput } from "../components/ui/growing-text-input";
-import { MenuPickerMenu } from "../components/ui/menu-picker";
+import { MenuPicker, MenuPickerMenu } from "../components/ui/menu-picker";
 import { ErrorState, LoadingState } from "../components/ui/screen-state";
+import { useSpaceChanges } from "../lib/api/roster-signals";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
 import { shape } from "../lib/appearance/shape";
@@ -45,7 +48,8 @@ import { useDateLocale } from "../lib/i18n/i18n";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { native, useMobileTokens, useThemedStyles } from "../lib/native/native";
 import { iosAtLeast } from "../lib/native/native-controls";
-import { useSave } from "../lib/query/query";
+import { rpcQuery, useSave } from "../lib/query/query";
+import { useScreenQuery } from "../lib/query/screen-query";
 import { deviceTimeZone, routineTriggerRows, routineWebTriggers } from "../lib/routines/routine";
 import type { MobileRoutineDraft } from "../lib/routines/routine-draft";
 import {
@@ -160,6 +164,31 @@ export default function RoutineDetail() {
   );
 }
 
+function useRoutineSpecialists(enabled: boolean) {
+  const focused = useIsFocused();
+  const profiles = useScreenQuery(rpcQuery("specialistProfiles/list"), { enabled });
+  useSpaceChanges(
+    "specialists",
+    () => profiles.refetch({ cancelRefetch: false }),
+    focused && enabled,
+  );
+  return profiles;
+}
+
+function RoutineSpecialistSummary({ id }: { id: string }) {
+  const { t } = useLingui();
+  const profiles = useRoutineSpecialists(true);
+  const profile = profiles.data?.find((item) => item.id === id && !item.retiredAt);
+  return (
+    <SettingsGroup>
+      <SettingsRow
+        title={t`Specialist`}
+        value={profiles.isPending ? t`Loading…` : (profile?.name ?? t`Unavailable`)}
+      />
+    </SettingsGroup>
+  );
+}
+
 /** What the routine does and when, with the switch first; changing it is behind Edit. */
 function RoutineView({
   botId,
@@ -217,29 +246,31 @@ function RoutineView({
           unstable_headerRightItems: undefined,
           ...floatingHeaderOptions(),
           title: routine.name,
-          ...(iosAtLeast(26)
-            ? {
-                unstable_headerRightItems: () => [
-                  {
-                    type: "button" as const,
-                    label: t`Run now`,
-                    icon: { type: "sfSymbol" as const, name: "play" },
-                    disabled: testRun.pending,
-                    onPress: () => testRun.run(),
-                  },
-                ],
-              }
-            : {
-                headerRight: () => (
-                  <GlassIconButton
-                    accessibilityLabel={t`Run now`}
-                    ios="play"
-                    android="play"
-                    disabled={testRun.pending}
-                    onPress={() => testRun.run()}
-                  />
-                ),
-              }),
+          ...(!canRunRoutineNow(routine)
+            ? {}
+            : iosAtLeast(26)
+              ? {
+                  unstable_headerRightItems: () => [
+                    {
+                      type: "button" as const,
+                      label: t`Run now`,
+                      icon: { type: "sfSymbol" as const, name: "play" },
+                      disabled: testRun.pending,
+                      onPress: () => testRun.run(),
+                    },
+                  ],
+                }
+              : {
+                  headerRight: () => (
+                    <GlassIconButton
+                      accessibilityLabel={t`Run now`}
+                      ios="play"
+                      android="play"
+                      disabled={testRun.pending}
+                      onPress={() => testRun.run()}
+                    />
+                  ),
+                }),
         }}
       />
       <View style={styles.block}>
@@ -250,6 +281,9 @@ function RoutineView({
           </Text>
         </View>
       </View>
+      {routine.specialistProfileId ? (
+        <RoutineSpecialistSummary id={routine.specialistProfileId} />
+      ) : null}
       <SettingsGroup label={t`When to run`}>
         <SettingsSwitch
           key="active"
@@ -372,6 +406,18 @@ function RoutineEditor({
   // Triggers set up on web stay listed here so the person sees them and can remove them.
   const source = base ?? template;
   const kept = draftWebTriggers(source, draft);
+  const canAssign =
+    draft.canAssignSpecialist !== false &&
+    !source?.inChat &&
+    !(draft.useComputer ?? base?.useComputer);
+  const profiles = useRoutineSpecialists(canAssign);
+  const specialists =
+    canAssign && profiles.data
+      ? routineSpecialistOptions(profiles.data, draft.specialistProfileId, {
+          unassigned: t`None`,
+          unavailable: t`Unavailable`,
+        })
+      : [];
   const webTriggers = routineWebTriggers(kept);
   const draftCrons = draft.schedules.map(cronFromPreset);
   const repeats =
@@ -627,20 +673,37 @@ function RoutineEditor({
           onRemove={() => update({ emailSenders: null })}
         />
       ) : null}
-      {/* Only the owner, with a computer paired, sees it; a watch's runs never get the computer. */}
-      {base?.useComputer !== undefined &&
-      !base.inChat &&
-      !kept.watch &&
-      !routineDraftEventTriggered(draft, source) ? (
-        <SettingsGroup>
+      {canAssign && profiles.error ? (
+        <ErrorState
+          inline
+          message={errorText(profiles.error, t`Could not load specialists`)}
+          onRetry={() => void profiles.refetch()}
+        />
+      ) : null}
+      <SettingsGroup>
+        {specialists.length ? (
+          <MenuPicker
+            key="specialist"
+            label={t`Specialist`}
+            value={draft.specialistProfileId ?? ""}
+            choices={specialists.map(({ value, label }) => ({ key: value, label }))}
+            onChange={(value) => update({ specialistProfileId: value || null })}
+          />
+        ) : null}
+        {/* Only the owner, with a computer paired, sees it; a watch's runs never get the computer. */}
+        {base?.useComputer !== undefined &&
+        !draft.specialistProfileId &&
+        !base.inChat &&
+        !kept.watch &&
+        !routineDraftEventTriggered(draft, source) ? (
           <SettingsSwitch
             key="computer"
             label={t`Use my computer`}
             value={draft.useComputer ?? base.useComputer}
             onChange={(useComputer) => update({ useComputer })}
           />
-        </SettingsGroup>
-      ) : null}
+        ) : null}
+      </SettingsGroup>
       {base ? (
         <SettingsGroup>
           <SettingsRow

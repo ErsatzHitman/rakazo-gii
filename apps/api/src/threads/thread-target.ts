@@ -449,7 +449,9 @@ async function assertImageRecipients(
   attachmentBlocks: MessageBlock[],
   recipient: {
     botId: string;
-    runs: Array<ImageAdmissionRun & { id: string; userId: string }>;
+    runs: Array<
+      ImageAdmissionRun & Parameters<typeof runHoldsChat>[0] & { id: string; userId: string }
+    >;
     imageAdmission: Parameters<typeof assertThreadImageInput>[5];
     /** The quote the send resolved, so image admission picks the run the text itself answers. */
     replyToMessageId?: string;
@@ -473,7 +475,7 @@ async function assertImageRecipients(
   }
   // Another person's run never takes this message: it starts or steers the sender's own run,
   // so only their runs can decide which model the image must suit.
-  const own = runs.filter((run) => run.userId === actor.userId);
+  const own = runs.filter((run) => run.userId === actor.userId && runHoldsChat(run));
   const current =
     own.find(steersUserMessage) ?? own.find((run) => STEERABLE_RUN_STATUSES.has(run.status));
   for (const run of answered.length ? answered : [current]) {
@@ -679,6 +681,8 @@ export async function sendThreadMessage(
             modelId: true,
             modelPinned: true,
             thinkingLevel: true,
+            clientNonce: true,
+            specialistProfileId: true,
             routine: { select: { inChat: true } },
           },
         });
@@ -906,6 +910,8 @@ export async function sendThreadMessage(
           modelProvider: true,
           modelId: true,
           modelPinned: true,
+          clientNonce: true,
+          specialistProfileId: true,
           routine: { select: { inChat: true } },
           thinkingLevel: true,
           updatedAt: true,

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BackgroundJob } from "@rakazo/adapter-kit";
-import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX } from "@rakazo/core";
+import { APP_CONNECTION_FOLLOW_UP_NONCE_PREFIX, ASSIGNED_RESULT_NONCE_PREFIX } from "@rakazo/core";
 import type { Prisma, PrismaClient } from "@rakazo/db";
 import {
   asSystem,
@@ -68,6 +68,8 @@ describePostgres("queued turns share a chat one at a time (PostgreSQL)", () => {
     startedAt?: Date;
     createdAt?: Date;
     routineId?: string;
+    specialistProfileId?: string;
+    delegatedFromRunId?: string;
     clientNonce?: string;
   }) {
     const userId = data.userId ?? identity.userId;
@@ -86,6 +88,8 @@ describePostgres("queued turns share a chat one at a time (PostgreSQL)", () => {
         startedAt: data.startedAt,
         createdAt: data.createdAt,
         routineId: data.routineId,
+        specialistProfileId: data.specialistProfileId,
+        delegatedFromRunId: data.delegatedFromRunId,
         clientNonce: data.clientNonce,
         leaseOwner: data.status === "running" ? "worker" : null,
         leaseFence: data.status === "running" ? 1 : 0,
@@ -120,6 +124,20 @@ describePostgres("queued turns share a chat one at a time (PostgreSQL)", () => {
     expect(await claimRun(deps, scheduled, "worker-2")).toBeDefined();
   });
 
+  it("keeps an assigned occurrence independent when the routine later moves into chat", async () => {
+    await createRun({ trigger: "user", status: "running", startedAt: new Date() });
+    const scheduled = await createRun({
+      trigger: "routine",
+      status: "queued",
+      routineId: (await routine()).id,
+      specialistProfileId: "saved-analyst",
+      createdAt: new Date(Date.now() - 2 * CHAT_WAIT_MS),
+    });
+    await holdRunForChat(deps, scheduled);
+    expect(await claimRun(deps, scheduled, "worker-2")).toBeDefined();
+    expect(jobs).toHaveLength(0);
+  });
+
   it("does not hold or hand over a routine that runs alongside its chat", async () => {
     await createRun({ trigger: "user", status: "running", startedAt: new Date() });
     const scheduled = await createRun({
@@ -136,39 +154,84 @@ describePostgres("queued turns share a chat one at a time (PostgreSQL)", () => {
     );
   });
 
-  it.each([
-    [false, "starts"],
-    [true, "waits"],
-  ])("a user's follow-up beside a routine with inChat %s %s", async (inChat, outcome) => {
-    await createRun({
-      trigger: "routine",
+  it("leaves a pending user message for its own turn while presenting an assigned report", async () => {
+    const parent = await createRun({ trigger: "routine", status: "completed" });
+    const helper = await createRun({
+      trigger: "helper",
+      status: "completed",
+      delegatedFromRunId: parent.id,
+    });
+    const report = await createRun({
+      trigger: "helper_result",
       status: "running",
-      startedAt: new Date(),
-      routineId: (await routine(undefined, inChat)).id,
+      delegatedFromRunId: helper.id,
+      clientNonce: `${ASSIGNED_RESULT_NONCE_PREFIX}${helper.id}`,
     });
     const { id: messageId } = await createThreadMessage(system, {
       threadId: identity.threadId,
       role: "user",
-      blocks: [{ kind: "text", text: "Are you there?" }],
-      botId: identity.botId,
+      authorUserId: identity.userId,
+      blocks: [{ kind: "text", text: "Start a new task" }],
     });
     await system.steeringMessage.create({
       data: { messageId, botId: identity.botId, userId: identity.userId },
     });
     try {
-      const followUp = await system.$transaction((tx) =>
-        createPendingSteeringRun(tx, {
-          spaceId: identity.spaceId,
-          threadId: identity.threadId,
-          botId: identity.botId,
-        }),
-      );
-      expect(followUp ? "starts" : "waits").toBe(outcome);
+      const claimed = await claimSteering(system, {
+        threadId: identity.threadId,
+        botId: identity.botId,
+        runId: report.id,
+        leaseOwner: "worker",
+        leaseFence: 1,
+        seenIds: [],
+      });
+      expect(claimed).toEqual([]);
+      const followUp = await system.$transaction((tx) => createPendingSteeringRun(tx, identity));
+      expect(followUp).not.toBeNull();
     } finally {
       await system.steeringMessage.deleteMany({ where: { messageId } });
       await system.message.deleteMany({ where: { id: messageId } });
     }
   });
+
+  it.each([
+    { trigger: "routine", inChat: false, outcome: "starts" },
+    { trigger: "routine", inChat: true, outcome: "waits" },
+    { trigger: "webhook", inChat: false, specialist: "analyst", outcome: "starts" },
+  ])(
+    "a user's follow-up beside a $trigger with inChat $inChat $outcome",
+    async ({ trigger, inChat, specialist, outcome }) => {
+      await createRun({
+        trigger,
+        specialistProfileId: specialist,
+        status: "running",
+        startedAt: new Date(),
+        routineId: (await routine(undefined, inChat)).id,
+      });
+      const { id: messageId } = await createThreadMessage(system, {
+        threadId: identity.threadId,
+        role: "user",
+        blocks: [{ kind: "text", text: "Are you there?" }],
+        botId: identity.botId,
+      });
+      await system.steeringMessage.create({
+        data: { messageId, botId: identity.botId, userId: identity.userId },
+      });
+      try {
+        const followUp = await system.$transaction((tx) =>
+          createPendingSteeringRun(tx, {
+            spaceId: identity.spaceId,
+            threadId: identity.threadId,
+            botId: identity.botId,
+          }),
+        );
+        expect(followUp ? "starts" : "waits").toBe(outcome);
+      } finally {
+        await system.steeringMessage.deleteMany({ where: { messageId } });
+        await system.message.deleteMany({ where: { id: messageId } });
+      }
+    },
+  );
 
   it.each(["routine", "bot_message", "follow_up"])(
     "waits for the chat's working run, then starts a %s run when that run lets go",
