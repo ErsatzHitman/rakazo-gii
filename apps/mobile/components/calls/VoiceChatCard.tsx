@@ -11,8 +11,9 @@ import { Fragment, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { canSelectMessage } from "../../lib/messages/message-selection";
-import { native, useMobileTokens } from "../../lib/native/native";
+import { useMobileTokens } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
 
 function clock(seconds: number): string {
@@ -78,7 +79,7 @@ export function VoiceChatCard({
   const title = t`Voice chat`;
   const duration = clock(voiceChatDuration(group));
   return (
-    <View style={[styles.card, { backgroundColor: native.fill }]}>
+    <View style={[styles.card, { backgroundColor: tokens.card }]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
@@ -98,33 +99,31 @@ export function VoiceChatCard({
         }}
         style={dimOnPress(styles.header)}
       >
-        <NativeSymbol ios="waveform" android="pulse-outline" size={16} color={tokens.foreground} />
+        <NativeSymbol ios="waveform" android="pulse-outline" size={20} color={tokens.foreground} />
         <Text style={[styles.title, { color: tokens.foreground }]}>{title}</Text>
         <Text style={[styles.duration, { color: tokens.mutedForeground }]}>{duration}</Text>
-        <View style={styles.chevron}>
-          <NativeSymbol
-            ios={open ? "chevron.up" : "chevron.down"}
-            android={open ? "chevron-up" : "chevron-down"}
-            size={16}
-            color={tokens.mutedForeground}
-          />
-        </View>
+        <NativeSymbol
+          ios={open ? "chevron.up" : "chevron.down"}
+          android={open ? "chevron-up" : "chevron-down"}
+          size={16}
+          color={tokens.mutedForeground}
+        />
       </Pressable>
       {open ? (
         <View style={styles.transcript}>
           {callTurns(group).map(({ key, role, text, message }) => {
             const turn =
               role === "user" ? (
-                <Text style={[styles.user, { color: tokens.mutedForeground }]}>{text}</Text>
-              ) : (
                 <Text
                   style={[
-                    styles.bot,
-                    { backgroundColor: native.fillPressed, color: tokens.foreground },
+                    styles.user,
+                    { backgroundColor: tokens.chatUser, color: tokens.chatUserForeground },
                   ]}
                 >
                   {text}
                 </Text>
+              ) : (
+                <Text style={[styles.bot, { color: tokens.foreground }]}>{text}</Text>
               );
             if (!message) return <Fragment key={key}>{turn}</Fragment>;
             if (!selectedIds && onStartSelection && canSelectMessage(message)) {
@@ -170,7 +169,7 @@ export function VoiceChatCard({
           })}
         </View>
       ) : summary ? (
-        <Text numberOfLines={1} style={[styles.summary, { color: tokens.mutedForeground }]}>
+        <Text numberOfLines={2} style={[styles.summary, { color: tokens.mutedForeground }]}>
           {summary}
         </Text>
       ) : null}
@@ -179,44 +178,32 @@ export function VoiceChatCard({
 }
 
 const styles = StyleSheet.create({
-  card: {
-    alignSelf: "flex-start",
-    maxWidth: "88%",
-    borderRadius: 18,
-  },
-  // 40 tall around the 22 pt title line, growing with it at larger text sizes.
+  card: { ...shape.card, alignSelf: "stretch", paddingHorizontal: shape.row.paddingHorizontal },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-    minHeight: 40,
+    paddingVertical: (shape.circle.height - typeScale.cardTitle.lineHeight) / 2,
+    minHeight: shape.circle.height,
   },
-  title: typeScale.cardTitle,
+  title: { ...typeScale.cardTitle, flex: 1 },
   duration: { ...typeScale.caption, fontVariant: ["tabular-nums"] },
-  chevron: { marginStart: "auto", paddingStart: 8 },
   summary: {
-    paddingHorizontal: 12,
-    paddingBottom: 10,
+    paddingBottom: 12,
     ...typeScale.secondary,
     writingDirection: "auto",
   },
-  transcript: { paddingHorizontal: 12, paddingBottom: 12, gap: 6 },
-  choosable: { flexDirection: "row", alignItems: "center", gap: 8 },
+  transcript: { paddingBottom: 16, gap: 12 },
+  choosable: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: shape.circle.height },
   choosableTurn: { flex: 1 },
   user: {
+    ...shape.bubble,
+    ...typeScale.secondary,
     alignSelf: "flex-end",
-    ...typeScale.secondary,
-    textAlign: "right",
-    writingDirection: "auto",
-  },
-  bot: {
-    ...typeScale.secondary,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     overflow: "hidden",
     writingDirection: "auto",
   },
+  bot: { ...typeScale.secondary, writingDirection: "auto" },
 });

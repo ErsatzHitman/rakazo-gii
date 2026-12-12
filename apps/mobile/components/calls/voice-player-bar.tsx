@@ -1,9 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useSyncExternalStore } from "react";
-import { Pressable, StyleSheet, Text } from "react-native";
-import { mobileTokens } from "../../lib/appearance/appearance";
-import { useThemedStyles } from "../../lib/native/native";
-import { iosAtLeast } from "../../lib/native/native-controls";
+import { StyleSheet, Text, View } from "react-native";
+import { shape } from "../../lib/appearance/shape";
+import { FORM_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
+import { useMobileTokens } from "../../lib/native/native";
 import {
   getVoicePlaybackState,
   pauseVoicePlayback,
@@ -11,7 +12,7 @@ import {
   stopVoicePlayback,
   subscribeVoicePlayback,
 } from "../../lib/voice/voice";
-import { GlassSurface } from "../native/glass-surface";
+import { GlassIconButton } from "../native/glass-icon-button";
 import { NativeSymbol } from "../native/native-symbol";
 
 /**
@@ -26,8 +27,7 @@ export function VoicePlayerBar({
   style?: { marginTop?: number; marginBottom?: number; marginHorizontal?: number };
 }) {
   const { t } = useLingui();
-  const styles = useThemedStyles(createStyles);
-  const tokens = mobileTokens();
+  const tokens = useMobileTokens();
   const playback = useSyncExternalStore(subscribeVoicePlayback, getVoicePlaybackState);
   if (playback.status === "idle") return null;
 
@@ -35,96 +35,52 @@ export function VoicePlayerBar({
   const paused = playback.status === "paused";
 
   return (
-    <GlassSurface style={[styles.bar, style]} fallbackStyle={styles.barFallback}>
-      <NativeSymbol ios="waveform" android="pulse-outline" size={16} color={speakerColor} />
-      <Text numberOfLines={1} style={[styles.name, { color: speakerColor }]}>
-        {playback.speaker?.name || t`Bot`}
-      </Text>
-      {paused ? (
-        <VoiceControlButton
-          accessibilityLabel={t`Play`}
-          onPress={resumeVoicePlayback}
-          ios="play.fill"
-          android="play"
+    <View style={[styles.dock, style]}>
+      <View style={[styles.bar, { backgroundColor: tokens.card }]}>
+        <NativeSymbol ios="waveform" android="pulse-outline" size={22} color={speakerColor} />
+        <Text numberOfLines={1} style={[styles.name, { color: tokens.foreground }]}>
+          {playback.speaker?.name || t`Bot`}
+        </Text>
+        {paused || playback.canPause ? (
+          <GlassIconButton
+            accessibilityLabel={paused ? t`Play` : t`Pause`}
+            onPress={paused ? resumeVoicePlayback : pauseVoicePlayback}
+            ios={paused ? "play.fill" : "pause.fill"}
+            android={paused ? "play" : "pause"}
+            size={shape.circleCompact.width}
+            color={tokens.primaryForeground}
+            tint={tokens.primary}
+            fallbackStyle={{ backgroundColor: tokens.primary }}
+          />
+        ) : null}
+        <GlassIconButton
+          accessibilityLabel={t`Stop`}
+          onPress={stopVoicePlayback}
+          ios="stop.fill"
+          android="stop"
+          size={shape.circleCompact.width}
+          fallbackStyle={{ backgroundColor: tokens.glassFill }}
         />
-      ) : playback.canPause ? (
-        <VoiceControlButton
-          accessibilityLabel={t`Pause`}
-          onPress={pauseVoicePlayback}
-          ios="pause.fill"
-          android="pause"
-        />
-      ) : null}
-      <VoiceControlButton
-        accessibilityLabel={t`Stop`}
-        onPress={stopVoicePlayback}
-        ios="stop.fill"
-        android="stop"
-      />
-    </GlassSurface>
+      </View>
+    </View>
   );
 }
 
-function VoiceControlButton({
-  accessibilityLabel,
-  onPress,
-  ios,
-  android,
-}: {
-  accessibilityLabel: string;
-  onPress: () => void;
-  ios: string;
-  android: Parameters<typeof NativeSymbol>[0]["android"];
-}) {
-  const styles = useThemedStyles(createStyles);
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      // A 44-point tap target around the 34-point circle.
-      hitSlop={5}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        !iosAtLeast(26) && styles.buttonFallback,
-        pressed && { opacity: 0.6 },
-      ]}
-    >
-      <NativeSymbol ios={ios} android={android} size={14} color={mobileTokens().foreground} />
-    </Pressable>
-  );
-}
-
-function createStyles() {
-  const tokens = mobileTokens();
-  return StyleSheet.create({
-    bar: {
-      marginHorizontal: 14,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 10,
-      paddingVertical: 10,
-      paddingHorizontal: 16,
-    },
-    barFallback: {
-      borderRadius: 18,
-      paddingHorizontal: 10,
-      borderWidth: 1,
-      borderColor: tokens.glassStroke,
-      backgroundColor: tokens.glassFill,
-    },
-    name: { flexGrow: 1, flexShrink: 1, fontSize: 13, fontWeight: "600" },
-    button: {
-      width: 34,
-      height: 34,
-      borderRadius: 17,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    buttonFallback: {
-      borderWidth: 1,
-      borderColor: tokens.border,
-      backgroundColor: tokens.background,
-    },
-  });
-}
+const styles = StyleSheet.create({
+  dock: {
+    width: "100%",
+    maxWidth: FORM_COLUMN_WIDTH,
+    alignSelf: "center",
+    paddingHorizontal: shape.row.paddingHorizontal,
+  },
+  bar: {
+    ...shape.card,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 10,
+    paddingStart: shape.row.paddingHorizontal,
+    paddingEnd: 10,
+  },
+  name: { ...typeScale.cardTitle, flex: 1, writingDirection: "auto" },
+});
