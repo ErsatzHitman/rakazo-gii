@@ -2,6 +2,9 @@ import { MAX_FONT_SCALE } from "@rakazo/ui-tokens";
 import { createElement } from "react";
 import type * as ReactNative from "react-native";
 import type { TextInputProps, TextProps } from "react-native";
+import { fonts } from "./fonts";
+
+const body = { fontFamily: fonts.body };
 
 /** From the largest standard text size up, side-by-side settings content stacks vertically. */
 export function stacksAtTextScale(fontScale: number): boolean {
@@ -13,6 +16,7 @@ export function stacksAtTextScale(fontScale: number): boolean {
 const CAPPED = Symbol.for("rakazo.cappedText");
 
 /**
+ * Supplies the body font below explicit title, code and symbol styles.
  * Caps every Text and TextInput at `MAX_FONT_SCALE` unless it sets its own limit. React Native
  * has no app-wide limit and React ignores defaultProps on function components, so this replaces
  * the module's `Text` and `TextInput` (configurable getters) with capped versions. Expo compiles
@@ -26,6 +30,7 @@ export function capTextScaling(reactNative: typeof ReactNative = require("react-
     (props: TextProps) =>
       createElement(Text, {
         ...props,
+        style: [body, props.style],
         maxFontSizeMultiplier: props.maxFontSizeMultiplier ?? MAX_FONT_SCALE,
       }),
     { [CAPPED]: true },
@@ -34,6 +39,7 @@ export function capTextScaling(reactNative: typeof ReactNative = require("react-
     (props: TextInputProps) =>
       createElement(TextInput, {
         ...props,
+        style: [body, props.style],
         maxFontSizeMultiplier: props.maxFontSizeMultiplier ?? MAX_FONT_SCALE,
       }),
     TextInput,

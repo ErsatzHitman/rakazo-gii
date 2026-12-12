@@ -20,8 +20,8 @@ import {
   Textarea,
   toast,
 } from "@rakazo/ui-web";
+import { ArrowUpRight } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
 import type { FormEvent } from "react";
 import { useState } from "react";
 import { PluginLogo } from "../../components/integrations/plugin-marketplace";
@@ -155,12 +155,13 @@ export function PluginSubmissionsPanel() {
                       size="sm"
                       disabled={review.pending}
                       onClick={() => review.run({ id: submission.id, decision: "approve" })}
+                      pendingLabel={
+                        review.pending && review.input?.id === submission.id ? (
+                          <Trans>Approving…</Trans>
+                        ) : undefined
+                      }
                     >
-                      {review.pending && review.input?.id === submission.id ? (
-                        <Trans>Approving…</Trans>
-                      ) : (
-                        <Trans>Approve</Trans>
-                      )}
+                      <Trans>Approve</Trans>
                     </Button>
                   </div>
                 ) : null}
@@ -228,8 +229,9 @@ export function PluginSubmissionsPanel() {
                 type="submit"
                 variant="destructive"
                 disabled={review.pending || !reason.trim()}
+                pendingLabel={review.pending ? <Trans>Rejecting…</Trans> : undefined}
               >
-                {review.pending ? <Trans>Rejecting…</Trans> : <Trans>Reject</Trans>}
+                <Trans>Reject</Trans>
               </Button>
             </DialogFooter>
           </form>

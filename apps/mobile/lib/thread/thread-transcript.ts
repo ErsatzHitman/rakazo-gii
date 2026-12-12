@@ -12,6 +12,7 @@ import {
   applyLocalChoiceDismissals,
   hasVisibleMessagePresentation,
 } from "../messages/message-presentation";
+import { useToolActivityPreference } from "../preferences/tool-activity";
 
 /**
  * What the chat draws from its messages: peer replies folded under their marker until expanded,
@@ -19,6 +20,7 @@ import {
  * here hidden.
  */
 export function useThreadTranscript(messages: MobileMessage[] | undefined) {
+  const showActivity = useToolActivityPreference();
   const [dismissedChoiceQuestions, setDismissedChoiceQuestions] = useState<
     ReadonlyMap<string, ReadonlySet<string>>
   >(() => new Map());
@@ -44,8 +46,11 @@ export function useThreadTranscript(messages: MobileMessage[] | undefined) {
       expandPeerReplies(peerTranscript, expandedPeerMarkers)
         .map((message) => {
           const dismissed = dismissedChoiceQuestions.get(message.id);
-          if (!dismissed) return message;
-          const blocks = applyLocalChoiceDismissals(message.blocks, dismissed);
+          const visible =
+            showActivity || !message.blocks.some((block) => block.kind === "steps")
+              ? message.blocks
+              : message.blocks.filter((block) => block.kind !== "steps");
+          const blocks = dismissed ? applyLocalChoiceDismissals(visible, dismissed) : visible;
           return blocks === message.blocks ? message : { ...message, blocks: [...blocks] };
         })
         .filter((message) => hasVisibleMessagePresentation(message.blocks)),
@@ -55,7 +60,7 @@ export function useThreadTranscript(messages: MobileMessage[] | undefined) {
       mentions: mentionView.mentions,
       foldedInto: mentionView.foldedInto,
     };
-  }, [dismissedChoiceQuestions, expandedPeerMarkers, peerTranscript]);
+  }, [dismissedChoiceQuestions, expandedPeerMarkers, peerTranscript, showActivity]);
 
   function dismissChoice(messageId: string, question: string) {
     setDismissedChoiceQuestions((current) => {

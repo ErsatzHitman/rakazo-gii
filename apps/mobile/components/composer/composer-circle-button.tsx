@@ -1,9 +1,8 @@
 import { touchTarget } from "@rakazo/ui-tokens/layout";
 import type { ComponentProps } from "react";
 import { useRef } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
-import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { PressableScale } from "../ui/pressable-scale";
 
@@ -18,15 +17,15 @@ function circleStyle(size: number) {
 }
 
 /**
- * A compact circle in the composer's tool row. `ink` is the one primary action (send, call,
- * stop), filled with the primary ink; `tool` sits on a soft grey well; `plain` is the glyph alone.
+ * The primary action contrasts with the inverted field. Smaller visual controls retain a
+ * full native touch target.
  */
 export function ComposerCircleButton({
   label,
   ios,
   android,
   glyphSize = 18,
-  size = 36,
+  size,
   tone = "tool",
   disabled,
   haptic,
@@ -45,13 +44,14 @@ export function ComposerCircleButton({
 }) {
   const tokens = useMobileTokens();
   const touchedAction = useRef<string | null>(null);
-  const circle = circleStyle(size);
+  const { width } = useWindowDimensions();
+  const circle = circleStyle(size ?? (width >= 640 ? 36 : touchTarget));
   const glyph = (
     <NativeSymbol
       ios={ios}
       android={android}
       size={glyphSize}
-      color={tone === "ink" ? tokens.primaryForeground : tokens.foreground}
+      color={tone === "ink" ? tokens.composer : tokens.composerForeground}
     />
   );
   return (
@@ -65,26 +65,22 @@ export function ComposerCircleButton({
         touchedAction.current = label;
       }}
       onPress={({ nativeEvent }) => {
-        // Stop can become Call under a finger. Accessibility clicks have no touch sequence.
+        // Stop can become Send under a finger. Accessibility clicks have no touch sequence.
         if (nativeEvent.touches && touchedAction.current !== label) return;
         onPress();
       }}
       style={{ ...circleStyle(touchTarget), opacity: disabled ? 0.45 : 1 }}
     >
-      {tone === "ink" ? (
-        <GlassSurface
-          shape="circle"
-          tint={tokens.primary}
-          style={circle}
-          fallbackStyle={{ backgroundColor: tokens.primary }}
-        >
-          {glyph}
-        </GlassSurface>
-      ) : (
-        <View style={[circle, tone === "tool" && { backgroundColor: tokens.secondary }]}>
-          {glyph}
-        </View>
-      )}
+      <View
+        style={[
+          circle,
+          tone !== "plain" && {
+            backgroundColor: tone === "ink" ? tokens.composerForeground : tokens.composerHover,
+          },
+        ]}
+      >
+        {glyph}
+      </View>
     </PressableScale>
   );
 }

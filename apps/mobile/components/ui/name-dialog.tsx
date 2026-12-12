@@ -136,7 +136,7 @@ export function TextFieldDialog({
                   editable={!saving}
                   returnKeyType="done"
                   keyboardAppearance={appearance}
-                  cursorColor={tokens.foreground}
+                  cursorColor={tokens.primary}
                   {...input}
                   onFocus={(event) => {
                     setFocused(true);
@@ -178,6 +178,7 @@ export function TextFieldDialog({
                 label={submitLabel}
                 disabled={disabled}
                 busy={saving}
+                busyLabel={t`Saving…`}
                 onPress={() => onSubmit(value)}
               />
               <NativeActionButton
@@ -225,9 +226,9 @@ function createStyles(tokens: ColorTokens) {
       backgroundColor: tokens.card,
       // Reserved so the ring never moves the text.
       borderWidth: fieldFocusRing,
-      borderColor: "transparent",
+      borderColor: tokens.input,
     },
-    fieldFocused: { borderColor: tokens.foreground },
+    fieldFocused: { borderColor: tokens.ring },
     fieldError: { borderColor: tokens.destructive },
     input: {
       minHeight: 48,
@@ -243,7 +244,7 @@ function createStyles(tokens: ColorTokens) {
       justifyContent: "center",
       paddingStart: 4,
     },
-    linkText: { ...typeScale.secondary, fontWeight: "500", color: tokens.foreground },
+    linkText: { ...typeScale.secondary, fontWeight: "500", color: tokens.link },
     actions: { gap: 4 },
     cancel: { minHeight: shape.circle.height, justifyContent: "center" },
     disabled: { opacity: 0.4 },

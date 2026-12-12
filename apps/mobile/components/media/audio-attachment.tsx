@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import { useEffect, useRef, useState } from "react";
 import type { PressableProps } from "react-native";
 import { ActivityIndicator, Alert, Pressable, Text, View } from "react-native";
@@ -74,7 +75,7 @@ export function AudioAttachment({
         accessibilityActions={accessibilityActions}
         onAccessibilityAction={onAccessibilityAction}
         numberOfLines={1}
-        style={{ color: labelColor ?? tokens.foreground, fontSize: 15 }}
+        style={{ color: labelColor ?? tokens.foreground, ...typeScale.secondary }}
       >
         {name}
       </Text>
@@ -90,7 +91,9 @@ export function AudioAttachment({
             onPress={() => void player.current?.toggle()}
           />
         )}
-        <Text style={{ flex: 1, color: labelColor ?? tokens.mutedForeground, fontSize: 13 }}>
+        <Text
+          style={{ flex: 1, color: labelColor ?? tokens.mutedForeground, ...typeScale.caption }}
+        >
           {playbackTime(state.currentTime)} / {playbackTime(state.duration)}
         </Text>
         <GlassIconButton
@@ -108,7 +111,7 @@ export function AudioAttachment({
       {state.error ? (
         <Text
           accessibilityRole="alert"
-          style={{ color: labelColor ?? tokens.destructive, fontSize: 13 }}
+          style={{ color: labelColor ?? tokens.destructive, ...typeScale.caption }}
         >
           {t`Could not play that clip.`}
         </Text>

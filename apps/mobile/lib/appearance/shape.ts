@@ -41,9 +41,9 @@ export const shape = {
   },
   /** A dialog floating over the page. */
   dialog: rounded(radius.dialog),
-  /** A text field on the card fill, without a border; focus draws `fieldFocusRing` in ink. */
+  /** A text field on the card fill, with the focused border reserved at rest. */
   field: { minHeight: mobileLayout.fieldHeight, ...rounded(radius.field) },
-  /** A full-width primary action: an ink pill. */
+  /** A full-width primary action: a pill. */
   button: { minHeight: mobileLayout.fieldHeight, borderRadius: mobileLayout.fieldHeight / 2 },
   /** A logo or type symbol at the start of a row. */
   tile: { width: mobileLayout.tile, height: mobileLayout.tile, ...rounded(radius.tile) },
@@ -51,8 +51,8 @@ export const shape = {
   pill: { borderRadius: 999 },
 } as const satisfies Record<string, ViewStyle>;
 
-/** The ink ring a focused field draws, in points. */
-export const fieldFocusRing = 1.5;
+/** The action ring a focused field draws, in points. */
+export const fieldFocusRing = 2;
 
 /** Icon sizes: a glyph in a row, and one inside a circle button. */
 export const iconSize = { row: 22, circle: 20 } as const;

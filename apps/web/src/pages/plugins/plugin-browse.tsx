@@ -18,8 +18,8 @@ import {
   publicMcpCatalogQuery,
 } from "@rakazo/core";
 import { Button, SectionHeading, Spinner } from "@rakazo/ui-web";
+import { ArrowUpRight } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight } from "lucide-react";
 import type { PluginSelection } from "../../components/integrations/plugin-marketplace";
 import { PluginRow, pluginSelection } from "../../components/integrations/plugin-marketplace";
 import { useSpaceQueries } from "../../lib/query/query";
@@ -253,7 +253,7 @@ export function PluginBrowse({
         <div className="mb-6" data-testid="featured-connectors">
           {catalog.length === 0 ? (
             !catalogsReady || plugins.length ? null : (
-              <p className="text-body leading-6 text-muted-foreground/80">
+              <p className="text-body leading-6 text-muted-foreground">
                 <Trans>Managed apps haven’t been enabled on this server.</Trans>
               </p>
             )
@@ -312,7 +312,7 @@ export function PluginBrowse({
       !showFeatured &&
       !pluginMatches.length &&
       !brandMatches.length ? (
-        <p className="pt-6 text-center text-body text-muted-foreground/80" role="status">
+        <p className="pt-6 text-center text-body text-muted-foreground" role="status">
           {browsePublic && !searchingPublic ? (
             <Trans>No matches in your current catalogs.</Trans>
           ) : (
@@ -413,12 +413,9 @@ export function PluginBrowse({
                   if (searchingPublic) void publicCatalog.refetch();
                   else onSearchPublic(term);
                 }}
+                pendingLabel={waitingForPublic ? <Trans>Searching…</Trans> : undefined}
               >
-                {waitingForPublic ? (
-                  <Trans>Searching…</Trans>
-                ) : (
-                  <Trans>Search public MCP directory for “{term}”</Trans>
-                )}
+                <Trans>Search public MCP directory for “{term}”</Trans>
               </Button>
             </div>
           ) : null}

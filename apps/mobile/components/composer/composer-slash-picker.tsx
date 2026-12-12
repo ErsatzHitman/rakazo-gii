@@ -16,7 +16,7 @@ import { composerPickerStyle } from "./composer-mention-picker";
 const ROW = {
   flexDirection: "row",
   gap: 12,
-  minHeight: 48,
+  minHeight: 44,
   paddingHorizontal: shape.row.paddingHorizontal,
   paddingVertical: 10,
 } as const;
@@ -43,7 +43,7 @@ export function ComposerSlashPicker({
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
-  const highlight = (index: number) => (index === highlightedIndex ? tokens.secondary : undefined);
+  const highlight = (index: number) => (index === highlightedIndex ? tokens.accent : undefined);
   return (
     <ScrollView
       ref={scrollRef}

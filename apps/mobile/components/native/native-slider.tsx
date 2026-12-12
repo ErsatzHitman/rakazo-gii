@@ -38,9 +38,9 @@ export function NativeSlider(props: NativeSliderProps) {
         step={smooth ? 0 : step}
         disabled={disabled}
         accessibilityLabel={accessibilityLabel}
-        minimumTrackTintColor={tokens.foreground}
+        minimumTrackTintColor={tokens.primary}
         maximumTrackTintColor={tokens.secondary}
-        thumbTintColor={tokens.foreground}
+        thumbTintColor={tokens.primary}
         onValueChange={(next) => onValueChange(smooth ? snapped(next, min, max, step) : next)}
         style={{ alignSelf: "stretch" }}
       />

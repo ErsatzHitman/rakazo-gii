@@ -3,7 +3,7 @@ import { Trans } from "@lingui/react/macro";
 import type { Bot, ComputerStatus } from "@rakazo/contracts";
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { BotAvatar, Button } from "@rakazo/ui-web";
-import { HardDrive, Maximize2, X } from "lucide-react";
+import { HardDrive, Maximize2, X } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { ComputersUnavailableHint } from "../../../components/computers/ComputersUnavailableHint";
 import { runsOnUserMachine } from "../../../lib/computers/computer-sandbox";
@@ -115,7 +115,7 @@ function ComputerPreview({
             size={44}
             className="opacity-50 grayscale"
           />
-          <span className="absolute -end-3 -top-2 text-caption font-medium leading-none text-muted-foreground/70">
+          <span className="absolute -end-3 -top-2 text-caption font-medium leading-none text-muted-foreground">
             z<sup>z</sup>
           </span>
         </span>
@@ -146,13 +146,13 @@ function ComputerPreview({
       >
         {computerOpen ? (
           <div
-            className={`grid h-full place-items-center text-body text-muted-foreground/80 ${hideOnHover}`}
+            className={`grid h-full place-items-center text-body text-muted-foreground ${hideOnHover}`}
           >
             <Trans>Open in full window</Trans>
           </div>
         ) : runsOnUserMachine(computer) ? (
           <DesktopKindEmptyState
-            className={`grid h-full place-items-center px-6 text-center text-body text-muted-foreground/80 ${hideOnHover}`}
+            className={`grid h-full place-items-center px-6 text-center text-body text-muted-foreground ${hideOnHover}`}
           />
         ) : computer?.state === "running" && embeddedScreenUrl && !computerScreenError ? (
           screenFrames(screenFrameKey, embeddedScreenUrl, heldScreen).map((frame) => (
@@ -171,7 +171,7 @@ function ComputerPreview({
           ))
         ) : (
           <div
-            className={`grid h-full place-items-center px-6 text-center text-body text-muted-foreground/80 ${hideOnHover}`}
+            className={`grid h-full place-items-center px-6 text-center text-body text-muted-foreground ${hideOnHover}`}
           >
             {computerScreenError ??
               (showComputerRecoveryHint ? (

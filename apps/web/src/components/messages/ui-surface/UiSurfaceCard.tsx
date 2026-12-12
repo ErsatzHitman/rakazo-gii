@@ -5,7 +5,7 @@ import { useExternalLinkOpener } from "@rakazo/chat-ui/web";
 import type { ThreadMessage, UiSubmission } from "@rakazo/contracts";
 import { newClientId } from "@rakazo/core";
 import { SectionHeading } from "@rakazo/ui-web";
-import { Check } from "lucide-react";
+import { Check } from "@rakazo/ui-web/icons";
 import { useRef } from "react";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { useSave } from "../../../lib/query/query";

@@ -171,7 +171,11 @@ export default function SpaceMembersScreen() {
         {error ? (
           members ? (
             // A refresh that failed leaves the members on screen, so it stays a quiet line.
-            <LoadFailure message={error} onRetry={() => void membersQuery.refetch()} />
+            <LoadFailure
+              lastSyncedAt={membersQuery.dataUpdatedAt}
+              message={error}
+              onRetry={() => void membersQuery.refetch()}
+            />
           ) : (
             <ErrorState inline message={error} onRetry={() => void membersQuery.refetch()} />
           )

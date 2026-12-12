@@ -3,7 +3,7 @@ import type { DesktopReachability, DesktopSetup } from "@rakazo/contracts";
 import { parseServerHeaders } from "@rakazo/contracts";
 import { bestEffort } from "@rakazo/logging";
 import type { Session } from "electron";
-import { app, BrowserWindow, screen, shell } from "electron";
+import { app, BrowserWindow, nativeTheme, screen, shell } from "electron";
 import { desktop } from "../desktop-state.js";
 import { desktopDirection, desktopLocale, desktopMessages, t } from "../i18n.js";
 import { handleIpc } from "../ipc/ipc.js";
@@ -76,7 +76,11 @@ async function drainAll(stops: Set<Promise<unknown>>): Promise<void> {
 function createSetupWindow() {
   const icon = windowIcon();
   const win = new BrowserWindow({
-    ...setupWindowOptions(process.platform, screen.getPrimaryDisplay().workAreaSize),
+    ...setupWindowOptions(
+      process.platform,
+      screen.getPrimaryDisplay().workAreaSize,
+      nativeTheme.shouldUseDarkColors,
+    ),
     ...(icon ? { icon } : {}),
     webPreferences: {
       preload: path.join(import.meta.dirname, "setup-preload.cjs"),

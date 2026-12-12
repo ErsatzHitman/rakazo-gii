@@ -132,7 +132,11 @@ export default function OrganizationMembersScreen() {
         <ErrorState message={loadError} onRetry={() => void query.refetch()} inline />
       ) : loadError ? (
         // The list is still on screen, so a failed refresh stays a line above it.
-        <LoadFailure message={loadError} onRetry={() => void query.refetch()} />
+        <LoadFailure
+          lastSyncedAt={query.dataUpdatedAt}
+          message={loadError}
+          onRetry={() => void query.refetch()}
+        />
       ) : null}
       {!members && !loadError ? <SkeletonList rows={3} /> : null}
       {canManage ? (

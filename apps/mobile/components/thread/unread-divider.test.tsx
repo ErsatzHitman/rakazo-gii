@@ -57,7 +57,7 @@ describe("UnreadDivider", () => {
     expect(JSON.parse(row.dataset.style!).paddingTop).toBe(0);
   });
 
-  it("reads as one element, New messages, with an uppercase New between two hairlines", () => {
+  it("reads as one element, New messages, with New between two hairlines", () => {
     act(() => root.render(<UnreadDivider />));
     const row = container.firstElementChild as HTMLElement;
     expect(row.getAttribute("aria-label")).toBe("New messages");
@@ -67,11 +67,9 @@ describe("UnreadDivider", () => {
     expect(JSON.parse(label!.dataset.style!)).toMatchObject({
       color: "ink",
       backgroundColor: "soft-fill",
-      textTransform: "uppercase",
       fontWeight: "600",
-      fontSize: 12,
-      lineHeight: 16,
-      letterSpacing: 0.5,
+      fontSize: 14,
+      lineHeight: 20,
     });
     for (const line of [before, after]) {
       expect(JSON.parse(line!.dataset.style!)).toMatchObject({

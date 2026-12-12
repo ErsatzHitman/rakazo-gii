@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button } from "@rakazo/ui-web";
-import { ChevronRight, Plus } from "lucide-react";
+import { ChevronRight, Plus } from "@rakazo/ui-web/icons";
 import { SettingsGroup } from "../../components/settings/SettingsRows";
 
 /** Every Space this person can open, each by name, even when there is only one. */

@@ -1,3 +1,10 @@
+const appearance = window.matchMedia?.("(prefers-color-scheme: dark)");
+function applyAppearance() {
+  document.documentElement.dataset.theme = appearance?.matches ? "dark" : "light";
+}
+applyAppearance();
+appearance?.addEventListener("change", applyAppearance);
+
 // The shell of an installed page app: shows the page's sandboxed frame and passes on what the
 // page asks for. The main process checks every message and holds everything the page reaches.
 const bridge = window.rakazoPageApp;

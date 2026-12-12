@@ -6,9 +6,10 @@ import { fetchFresh } from "@rakazo/core/query";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, TextInput } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
+import { InlineInput } from "../../components/ui/inline-input";
 import { EmptyState, ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -201,14 +202,14 @@ export default function MemoryNoteScreen() {
       >
         {state === "loading" ? <LoadingState /> : null}
         {note ? (
-          <TextInput
+          <InlineInput
+            outlined
             value={draft}
             onChangeText={setDraft}
             accessibilityLabel={note.path}
             editable={writable}
             multiline
             textAlignVertical="top"
-            selectionColor={styles.editor.color}
             style={styles.editor}
           />
         ) : null}
@@ -250,14 +251,13 @@ function createStyles() {
     // Grows to the screen so the first load centres in it.
     content: { flexGrow: 1, ...settingsPageContent, gap: 16 },
     editor: {
-      ...shape.card,
+      ...shape.field,
       flexGrow: 1,
       minHeight: 320,
       // Its own fill, or Android draws the field's underline.
       backgroundColor: native.groupedCell,
       color: native.label,
       ...typeScale.body,
-      lineHeight: 25,
       padding: shape.row.paddingHorizontal,
     },
     secondary: { ...typeScale.secondary, color: native.secondaryLabel },

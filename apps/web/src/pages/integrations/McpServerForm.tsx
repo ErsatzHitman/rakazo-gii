@@ -24,7 +24,7 @@ import {
   Toggle,
 } from "@rakazo/ui-web";
 import { Disclosure } from "@rakazo/ui-web/components/ui/disclosure";
-import { ChevronLeft, X } from "lucide-react";
+import { ChevronLeft, X } from "@rakazo/ui-web/icons";
 import type { Dispatch, RefObject, SetStateAction } from "react";
 import type { AgentAccess } from "../../components/integrations/agent-access";
 import { AgentAccessControl } from "../../components/integrations/agent-access";
@@ -582,18 +582,11 @@ export function McpServerForm({
             !mcpHeaderEditValid(editing.headerKeys, draft.headerName, draft.headerValue))
         }
         onClick={onSave}
+        pendingLabel={
+          saving ? editing ? <Trans>Saving…</Trans> : <Trans>Adding…</Trans> : undefined
+        }
       >
-        {editing ? (
-          saving ? (
-            <Trans>Saving…</Trans>
-          ) : (
-            <Trans>Save</Trans>
-          )
-        ) : saving ? (
-          <Trans>Adding…</Trans>
-        ) : (
-          <Trans>Add server</Trans>
-        )}
+        {editing ? <Trans>Save</Trans> : <Trans>Add server</Trans>}
       </Button>
     </div>
   );

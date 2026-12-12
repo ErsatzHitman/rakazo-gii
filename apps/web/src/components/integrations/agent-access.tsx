@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@rakazo/ui-web";
-import { Bot, ChevronDown } from "lucide-react";
+import { Bot, ChevronDown } from "@rakazo/ui-web/icons";
 
 export type AgentAccess = { allBots: boolean; botIds: string[] };
 

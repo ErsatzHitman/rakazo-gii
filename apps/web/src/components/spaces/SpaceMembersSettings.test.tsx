@@ -37,6 +37,7 @@ vi.mock("@rakazo/ui-web", () => {
     <button type="button" {...props} />
   );
   return {
+    SectionHeading: "h3",
     AlertDialog: Plain,
     AlertDialogAction: PlainButton,
     AlertDialogCancel: PlainButton,

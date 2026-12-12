@@ -92,6 +92,7 @@ export function WorkspaceCreationForm({
       ) : null}
       <NativeActionButton
         busy={pending}
+        busyLabel={t`Creating…`}
         disabled={!name.trim() || pending}
         label={action}
         onPress={onSubmit}

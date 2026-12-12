@@ -6,6 +6,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@lingui/react/macro", () => ({
+  useLingui: () => ({ t: (parts: TemplateStringsArray) => parts[0] }),
   Trans: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock("@rakazo/chat-ui/web", () => ({
@@ -58,7 +59,8 @@ describe("SubagentCard", () => {
         (span) => span.textContent === label,
       );
       expect(pill?.getAttribute("style")).toBeNull();
-      if (status === "running") expect(pill?.className).toContain("motion-safe:animate-");
+      if (status === "running")
+        expect(pill?.querySelector("svg")?.getAttribute("class")).toContain("motion-safe:animate-");
       card.unmount();
     },
   );
@@ -138,9 +140,12 @@ describe("SubagentCard", () => {
     const stopButton = () =>
       [...document.querySelectorAll("button")].find((button) => button.textContent === "Stop");
     const running = mountCard({ ...finished, agentId: "bg-1", status: "running" }, onStop);
-    flushSync(() => stopButton()?.click());
+    const stop = stopButton();
+    flushSync(() => stop?.click());
     expect(onStop).toHaveBeenCalledOnce();
-    expect(stopButton()?.disabled).toBe(true);
+    expect(stop?.getAttribute("aria-busy")).toBe("true");
+    flushSync(() => stop?.click());
+    expect(onStop).toHaveBeenCalledOnce();
     running.unmount();
     for (const [block, stop] of [
       [{ ...finished, agentId: "bg-2", status: "running" as const }, undefined],

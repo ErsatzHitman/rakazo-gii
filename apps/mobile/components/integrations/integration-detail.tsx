@@ -6,10 +6,11 @@ import type { CatalogConnectionTarget, ConnectionOwnerChoice } from "@rakazo/cor
 import { catalogItemKey } from "@rakazo/core";
 import type { Dispatch, SetStateAction } from "react";
 import { useState } from "react";
-import { ActivityIndicator, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import { native, useThemedStyles } from "../../lib/native/native";
 import { NativeActionButton } from "../native/native-action-button";
 import { SettingsGroup } from "../settings/settings-group";
+import { InlineInput } from "../ui/inline-input";
 import { AppWatch } from "./app-watch";
 import { BackPill } from "./back-pill";
 import { CatalogGroup } from "./catalog-group";
@@ -88,7 +89,7 @@ export function IntegrationDetail({
               {row.manageable === false ? (
                 <Text style={styles.title}>{row.displayName}</Text>
               ) : (
-                <TextInput
+                <InlineInput
                   value={labelDrafts[row.id] ?? row.displayName}
                   maxLength={CONNECTION_LABEL_MAX_LENGTH}
                   onChangeText={(value) =>

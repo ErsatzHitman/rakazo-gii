@@ -1,6 +1,6 @@
 import { cn } from "@rakazo/ui-web/lib/utils";
-import { CheckIcon } from "lucide-react";
 import * as React from "react";
+import { CheckIcon } from "../../icons";
 
 type StepperStatus = "complete" | "current" | "upcoming";
 
@@ -17,7 +17,7 @@ type StepperStep = {
 
 /**
  * A vertical list of steps that shows which are done, which is open, and which are left. When a
- * step is completed its circle fills from the top, then the line to the next step draws down;
+ * step is completed its circle changes to a check, then the line to the next step draws down;
  * going back plays the same in reverse. Steps that are already done when the list appears are
  * drawn filled, without the animation. Each delay sits on the state a change goes into.
  */
@@ -57,8 +57,8 @@ function Stepper({
               >
                 <span
                   className={cn(
-                    "absolute inset-0 origin-top bg-primary transition-transform duration-300 ease-out motion-reduce:transition-none",
-                    complete ? "scale-y-100 delay-300" : "scale-y-0",
+                    "absolute inset-0 origin-top bg-success transition-transform duration-200 ease-out motion-reduce:transition-none",
+                    complete ? "scale-y-100 delay-150" : "scale-y-0",
                   )}
                 />
               </span>
@@ -72,27 +72,29 @@ function Stepper({
                   "relative grid size-8 shrink-0 place-items-center overflow-hidden rounded-full text-body font-medium",
                   step.status === "upcoming"
                     ? "border border-border text-muted-foreground"
-                    : "border-2 border-primary text-foreground",
+                    : complete
+                      ? "border border-success-bg text-success"
+                      : "border-2 border-primary text-foreground",
                 )}
               >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "absolute inset-0 bg-primary transition-[clip-path] duration-300 ease-in-out motion-reduce:transition-none",
-                    complete ? "[clip-path:inset(0)]" : "[clip-path:inset(0_0_100%_0)] delay-300",
+                    "absolute inset-0 bg-success-bg transition-opacity duration-150 motion-reduce:transition-none",
+                    complete ? "opacity-100" : "opacity-0 delay-150",
                   )}
                 />
                 <span
                   className={cn(
                     "relative transition-opacity motion-reduce:transition-none",
-                    complete ? "opacity-0" : "delay-300",
+                    complete ? "opacity-0" : "delay-150",
                   )}
                 >
                   {index + 1}
                 </span>
                 <CheckIcon
                   className={cn(
-                    "absolute size-4 text-primary-foreground transition-opacity duration-200 motion-reduce:transition-none",
+                    "absolute size-4 text-success transition-opacity duration-200 motion-reduce:transition-none",
                     complete ? "opacity-100 delay-200" : "opacity-0 delay-200",
                   )}
                 />

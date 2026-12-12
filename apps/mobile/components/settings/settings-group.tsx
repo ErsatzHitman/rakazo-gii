@@ -1,7 +1,7 @@
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
 import { touchTarget } from "@rakazo/ui-tokens/layout";
 import type { ReactElement, ReactNode } from "react";
-import { Children, Fragment, isValidElement, useContext } from "react";
+import { Children, Fragment, isValidElement, useContext, useState } from "react";
 import type { PressableProps, TextInputProps } from "react-native";
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -57,7 +57,7 @@ function startsWithMark(row: ReactElement): boolean {
 }
 
 /**
- * Rows on one borderless card, with an optional sentence-case label above it and a footer below.
+ * Rows on one raised card, with an optional sentence-case label above it and a footer below.
  * Hairlines between rows start at the text, past any leading icon.
  */
 export function SettingsGroup({
@@ -119,12 +119,22 @@ export function SettingsInputRow({
 }: Omit<TextInputProps, "style"> & { label?: string }) {
   const styles = useThemedStyles(createSettingsStyles);
   const stacked = useStackedSettings();
+  const [focused, setFocused] = useState(false);
   const input = (
     <TextInput
       accessibilityLabel={label}
-      placeholderTextColor={native.tertiaryLabel}
+      placeholderTextColor={native.secondaryLabel}
+      cursorColor={mobileTokens().primary}
       {...props}
-      style={[styles.row, styles.input, stacked && styles.compactRow]}
+      onFocus={(event) => {
+        setFocused(true);
+        props.onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        props.onBlur?.(event);
+      }}
+      style={[styles.row, styles.input, stacked && styles.compactRow, focused && styles.focused]}
     />
   );
   if (!label) return input;
@@ -293,6 +303,8 @@ export function SettingsRow({
       valueTone={valueTone}
     />
   );
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   if (!props.onPress) {
     return (
       <View
@@ -308,10 +320,27 @@ export function SettingsRow({
       {...props}
       accessibilityRole={defaultRole(props)}
       android_ripple={androidRipple()}
+      onHoverIn={(event) => {
+        setHovered(true);
+        props.onHoverIn?.(event);
+      }}
+      onHoverOut={(event) => {
+        setHovered(false);
+        props.onHoverOut?.(event);
+      }}
+      onFocus={(event) => {
+        setFocused(true);
+        props.onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        props.onBlur?.(event);
+      }}
       style={({ pressed }) => [
+        focused && styles.focused,
         styles.row,
         stacked && styles.compactRow,
-        pressed && Platform.OS !== "android" && styles.pressed,
+        ((hovered && !props.disabled) || (pressed && Platform.OS !== "android")) && styles.pressed,
         dimmed && styles.dimmed,
       ]}
     >
@@ -443,11 +472,15 @@ function createSettingsStyles() {
     },
     card: {
       ...shape.card,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
       overflow: "hidden",
       backgroundColor: native.groupedCell,
     },
     standaloneCard: {
       ...shape.card,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: tokens.border,
       backgroundColor: native.groupedCell,
     },
     separator: {
@@ -471,11 +504,21 @@ function createSettingsStyles() {
     compactSeparator: { marginStart: COMPACT_INSET },
     compactRow: { paddingHorizontal: COMPACT_INSET, gap: COMPACT_GAP },
     switchRow: { paddingVertical: (shape.row.minHeight - touchTarget) / 2 },
-    titleColumn: { flex: 1, minWidth: 0, gap: 3 },
+    titleColumn: { flex: 1, minWidth: 0, gap: 4 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
     title: { color: native.label, ...typeScale.body },
     // No line height: Android draws a single-line field's text off centre with one.
-    input: { color: native.label, fontSize: typeScale.body.fontSize },
+    input: {
+      color: native.label,
+      fontSize: typeScale.body.fontSize,
+      ...shape.field,
+      margin: 4,
+      paddingHorizontal: inset - 5,
+      backgroundColor: tokens.background,
+      borderWidth: 1,
+      borderColor: tokens.input,
+    },
+    focused: { outlineColor: tokens.ring, outlineWidth: 2, outlineOffset: -2 },
     prominent: { ...typeScale.headline },
     detail: { color: native.secondaryLabel, ...typeScale.secondary },
     destructive: { color: tokens.destructive },

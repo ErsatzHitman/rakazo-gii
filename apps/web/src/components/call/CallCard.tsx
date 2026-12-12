@@ -2,7 +2,15 @@ import { useLingui } from "@lingui/react/macro";
 import { useNow } from "@rakazo/chat-ui/hooks";
 import { liveOrbState } from "@rakazo/core";
 import { BotAvatar, Button, cn, defaultBotAvatarValue } from "@rakazo/ui-web";
-import { Captions, ChevronDown, Mic, MicOff, PhoneOff, Settings, Square } from "lucide-react";
+import {
+  Captions,
+  ChevronDown,
+  Mic,
+  MicOff,
+  PhoneOff,
+  Settings,
+  Square,
+} from "@rakazo/ui-web/icons";
 import { Suspense } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import type { CallState } from "../../lib/calls/call-session";
@@ -70,7 +78,7 @@ export function CallCard({ onSettings }: { onSettings: () => void }) {
       data-testid="call-view"
       role="dialog"
       aria-label={t`Call with ${call.botName}`}
-      className="fixed inset-0 z-50 flex flex-col bg-background px-5 pt-[max(env(safe-area-inset-top),12px)] pb-[max(env(safe-area-inset-bottom),24px)] md:inset-auto md:end-4 md:top-16 md:w-[360px] md:rounded-[22px] md:border md:border-border md:bg-card md:px-4 md:pt-2 md:pb-5 md:shadow-lg"
+      className="fixed inset-0 z-50 flex flex-col bg-background px-5 pt-[max(env(safe-area-inset-top),12px)] pb-[max(env(safe-area-inset-bottom),24px)] md:inset-auto md:end-4 md:top-16 md:w-[360px] md:rounded-xl md:bg-card md:px-4 md:pt-2 md:pb-5 md:shadow-overlay"
     >
       <div className="flex items-center gap-1">
         <Button
@@ -128,7 +136,7 @@ export function CallCard({ onSettings }: { onSettings: () => void }) {
           ) : ringing ? (
             <span
               aria-hidden="true"
-              className="absolute inset-0 animate-ping rounded-full border-2"
+              className="absolute inset-0 rounded-full border-2 opacity-40"
               style={{ borderColor: defaultBotAvatarValue(call.botColor) }}
             />
           ) : null}
@@ -170,18 +178,13 @@ export function CallCard({ onSettings }: { onSettings: () => void }) {
           <div className="flex h-7 items-center gap-[4px]" aria-hidden="true">
             {BARS.map((height, index) => (
               <span
+                data-call-bar=""
                 key={`bar-${index + 1}`}
                 className={cn(
-                  "w-1 rounded-full",
-                  call.phase === "speaking"
-                    ? "animate-pulse bg-foreground"
-                    : "animate-pulse bg-muted-foreground/50",
+                  "w-1 rounded-full transition-colors",
+                  call.phase === "speaking" ? "bg-foreground" : "bg-muted-foreground/50",
                 )}
-                style={{
-                  height,
-                  animationDelay: `${index * 90}ms`,
-                  animationDuration: call.phase === "speaking" ? "600ms" : "1400ms",
-                }}
+                style={{ height }}
               />
             ))}
           </div>
@@ -203,19 +206,13 @@ export function CallCard({ onSettings }: { onSettings: () => void }) {
             </p>
           ))}
           {call.caption || call.heard ? (
-            <p className="truncate text-muted-foreground/70" dir="auto">
+            <p className="truncate text-muted-foreground" dir="auto">
               {call.caption || call.heard}
             </p>
           ) : null}
         </div>
       ) : call.caption || (call.live && call.heard) ? (
-        <p
-          className={cn(
-            "mb-4 text-center text-body",
-            call.caption ? "text-muted-foreground" : "text-muted-foreground/70",
-          )}
-          dir="auto"
-        >
+        <p className={cn("mb-4 text-center text-body", "text-muted-foreground")} dir="auto">
           {call.caption || call.heard}
         </p>
       ) : null}

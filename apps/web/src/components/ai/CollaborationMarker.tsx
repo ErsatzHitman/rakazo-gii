@@ -3,6 +3,7 @@ import { splitPeerLabel } from "@rakazo/core";
 import type { GroupAvatarMember } from "@rakazo/ui-web";
 import { BotAvatar, GroupAvatar } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
+import { ActivityGlyph, ToolGlyph } from "./Activity";
 
 export function CollaborationMarker({
   color,
@@ -73,16 +74,28 @@ function Chip({
 }
 
 /** The working bot with what it is doing right now, such as its current tool call. */
-export function ActiveBotGlyph({ bots, label }: { bots: GroupAvatarMember[]; label: string }) {
+export function ActiveBotGlyph({
+  bots,
+  label,
+  tool,
+}: {
+  bots: GroupAvatarMember[];
+  label: string;
+  tool?: boolean;
+}) {
   return (
-    <div role="status" className="flex min-h-10 min-w-0 items-center gap-2.5 px-1">
+    <div role="status" className="flex min-h-10 min-w-0 items-center gap-2 px-1">
       <GroupAvatar members={bots} size={28} />
-      <span
-        key={label}
-        dir="auto"
-        className="block min-w-0 truncate text-body-lg text-muted-foreground animate-in fade-in-0 slide-in-from-bottom-1 duration-150 motion-reduce:animate-none"
-      >
-        <span className="text-shimmer">{label}</span>
+      <span className="inline-flex min-w-0 items-center gap-2 rounded-xl bg-surface-header px-3 py-2 text-body-sm text-muted-foreground">
+        {tool ? <ToolGlyph label={label} /> : null}
+        <span
+          key={label}
+          dir="auto"
+          className="line-clamp-2 min-w-0 wrap-anywhere motion-safe:animate-in motion-safe:fade-in-0 duration-150"
+        >
+          {label}
+        </span>
+        <ActivityGlyph status="running" />
       </span>
     </div>
   );

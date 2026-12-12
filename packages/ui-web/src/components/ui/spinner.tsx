@@ -1,6 +1,6 @@
 import { useKitLabels } from "@rakazo/ui-web/components/ui/kit-labels";
 import { cn } from "@rakazo/ui-web/lib/utils";
-import { Loader2Icon } from "lucide-react";
+import { Loader2Icon } from "../../icons";
 
 function Spinner({ className, ...props }: React.ComponentProps<"svg">) {
   const labels = useKitLabels();

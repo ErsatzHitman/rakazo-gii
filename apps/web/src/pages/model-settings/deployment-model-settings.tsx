@@ -154,7 +154,12 @@ export function DeploymentModelSettings() {
           </p>
         ) : null}
         <div className="flex items-center gap-3">
-          <Button type="submit" size="sm" disabled={save.pending || (!edited && !setAside)}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={save.pending || (!edited && !setAside)}
+            pendingLabel={save.pending ? <Trans>Saving…</Trans> : undefined}
+          >
             <Trans>Save</Trans>
           </Button>
           {saved ? <SuccessPop label={t`Saved`} /> : null}

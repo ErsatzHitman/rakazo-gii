@@ -8,9 +8,9 @@ import {
   TAKEOVER_COMPUTER_PENDING_STATE,
   TAKEOVER_COMPUTER_SKIPPED_STATE,
 } from "@rakazo/core";
-import { Button } from "@rakazo/ui-web";
+import { Button, Skeleton } from "@rakazo/ui-web";
+import { Laptop, Monitor } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Laptop, Monitor } from "lucide-react";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useSpaceQueries } from "../../lib/query/query";
@@ -140,7 +140,7 @@ function PendingComputerCard({
           <img src={image} alt="" className="block h-auto w-full" draggable={false} />
         </button>
       ) : preview.isPending && botId && runId ? (
-        <div className="mt-3 aspect-[16/10] w-full animate-pulse rounded-lg bg-foreground/5" />
+        <Skeleton className="mt-3 aspect-[16/10] w-full rounded-lg" />
       ) : null}
       {releaseError ? (
         <p role="alert" className="mt-3 text-body-sm text-destructive">

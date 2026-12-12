@@ -1,7 +1,7 @@
 import { plural } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { Button, cn, Dialog, DialogClose, DialogContent, DialogTitle } from "@rakazo/ui-web";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
@@ -247,7 +247,7 @@ export function ImageLightbox({
                 size="icon-lg"
                 aria-label={t`Previous image`}
                 onClick={() => step(-1)}
-                className="absolute left-1 top-1/2 -translate-y-1/2 sm:-left-6"
+                className="absolute left-1 top-1/2 -translate-y-1/2 sm:left-2"
               >
                 <ChevronLeft strokeWidth={1.8} />
               </Button>
@@ -256,7 +256,7 @@ export function ImageLightbox({
                 size="icon-lg"
                 aria-label={t`Next image`}
                 onClick={() => step(1)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 sm:-right-6"
+                className="absolute right-1 top-1/2 -translate-y-1/2 sm:right-2"
               >
                 <ChevronRight strokeWidth={1.8} />
               </Button>

@@ -18,7 +18,7 @@ import {
   selectPluginInstall,
 } from "@rakazo/core";
 import { Button, Checkbox, Field, FieldLabel, Spinner } from "@rakazo/ui-web";
-import { ArrowUpRight, Check, ChevronLeft, FileText, Plug } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, FileText, Plug } from "@rakazo/ui-web/icons";
 import { useEffect, useId, useRef, useState } from "react";
 import { connectMcpOauth } from "../../lib/integrations/mcp-connect";
 import { rpc } from "../../lib/query/rpc";
@@ -365,8 +365,9 @@ export function PluginDetail({
           className="px-5"
           disabled={busy || managed.connecting}
           onClick={managed.onConnect}
+          pendingLabel={managed.connecting ? <Trans>Connecting…</Trans> : undefined}
         >
-          {managed.connecting ? <Trans>Connecting…</Trans> : <Trans>Connect</Trans>}
+          <Trans>Connect</Trans>
         </Button>
       );
     if (headerOn)

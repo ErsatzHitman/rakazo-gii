@@ -775,14 +775,18 @@ describe("bot settings device voice menu", () => {
     for (const label of ["Instructions", "How other bots see it"]) {
       const input = container.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
       const style = Object.assign({}, ...JSON.parse(input.dataset.style!).flat(Infinity));
-      expect(style).toMatchObject({ position: "absolute", top: 0, bottom: 0, lineHeight: 22 });
+      expect(style).toMatchObject({ position: "absolute", top: 0, bottom: 0, lineHeight: 24 });
       expect(input.dataset.scrollEnabled).toBe("false");
       expect(style.height).toBeUndefined();
       expect(style.maxHeight).toBeUndefined();
       const measure = input.previousElementSibling as HTMLElement;
       expect(measure.textContent).toBe(`${mocks.instructions}\u200b`);
       const measureStyle = Object.assign({}, ...JSON.parse(measure.dataset.style!).flat(Infinity));
-      expect(measureStyle).toMatchObject({ minHeight: 98, lineHeight: 22, opacity: 0 });
+      expect(measureStyle).toMatchObject({
+        minHeight: 98,
+        lineHeight: style.lineHeight,
+        opacity: 0,
+      });
       expect(measureStyle.height).toBeUndefined();
       expect(measureStyle.maxHeight).toBeUndefined();
       expect(style.padding).toBe(measureStyle.padding);

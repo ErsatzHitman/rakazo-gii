@@ -5,8 +5,13 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./mark": "./src/mark.ts",
+    "./atlas": "./src/atlas.ts",
+    "./color": "./src/color.ts",
     "./layout": "./src/layout.ts",
     "./icons": "./src/icons.ts",
+    "./fonts/*": "./fonts/*",
+    "./fonts.css": "./src/fonts.css",
     "./css": "./src/tokens.css"
   },
   "scripts": {

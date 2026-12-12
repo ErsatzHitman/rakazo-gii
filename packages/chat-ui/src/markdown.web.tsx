@@ -666,7 +666,36 @@ export function PageIcon({ className }: { className?: string }) {
   );
 }
 
+/** Keep the stable prefix in place and animate only newly appended prose, never a whole reply. */
+const StreamingText = memo(function StreamingText({ text }: { text: string }) {
+  const [tail, setTail] = useState({ text, start: 0 });
+  if (tail.text !== text) {
+    setTail({ text, start: text.startsWith(tail.text) ? tail.text.length : 0 });
+  }
+  return (
+    <>
+      {text.slice(0, tail.start)}
+      <span key={tail.start} className="rk-chat-markdown-delta">
+        {text.slice(tail.start)}
+      </span>
+    </>
+  );
+});
+
 const components: Components = {
+  p: function Paragraph({ node: _node, children, ...props }) {
+    const streaming = useContext(StreamingSourceContext) !== undefined;
+    if (!streaming) return <p {...props}>{children}</p>;
+    const parts = Array.isArray(children) ? children : [children];
+    const last = parts.at(-1);
+    if (typeof last !== "string") return <p {...props}>{children}</p>;
+    return (
+      <p {...props}>
+        {parts.slice(0, -1)}
+        <StreamingText text={last} />
+      </p>
+    );
+  },
   a: MarkdownAnchor,
   img({ node: _node, src, alt, title }) {
     return (
@@ -909,7 +938,6 @@ export const ChatMarkdown = memo(function ChatMarkdown({
               )}
             </PlainTextOnFailure>
           </LinkFaviconsPausedContext.Provider>
-          {streaming ? <span aria-hidden="true" className="rk-chat-markdown-cursor" /> : null}
         </div>
       </InlineChipsContext.Provider>
       {dialog}

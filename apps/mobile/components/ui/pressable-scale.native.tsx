@@ -10,6 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { motion } from "../../lib/appearance/motion";
 import { hapticImpact } from "../../lib/native/haptics";
+import { useMobileTokens } from "../../lib/native/native";
 import type { PressableScaleProps } from "./pressable-scale";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -24,17 +25,40 @@ export function PressableScale({
   style,
   haptic = false,
   onPress,
+  onHoverIn,
+  onHoverOut,
+  onFocus,
+  onBlur,
   onPressIn,
   onPressOut,
   ...props
 }: PressableScaleProps) {
   const reducedMotion = useReducedMotion();
+  const tokens = useMobileTokens();
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [pressed, setPressed] = useState(false);
   const scale = useSharedValue(1);
   const scaled = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
   return (
     <AnimatedPressable
       {...props}
+      onHoverIn={(event) => {
+        setHovered(true);
+        onHoverIn?.(event);
+      }}
+      onHoverOut={(event) => {
+        setHovered(false);
+        onHoverOut?.(event);
+      }}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
       onPressIn={(event: GestureResponderEvent) => {
         if (reducedMotion) setPressed(true);
         else {
@@ -56,7 +80,21 @@ export function PressableScale({
         if (haptic) hapticImpact();
         onPress?.(event);
       }}
-      style={[style, reducedMotion ? pressed && dimmed : scaled]}
+      style={[
+        style,
+        reducedMotion ? pressed && dimmed : scaled,
+        hovered &&
+          !props.disabled && {
+            outlineWidth: 1,
+            outlineOffset: -1,
+            outlineColor: tokens.controlEdge,
+          },
+        focused && {
+          outlineWidth: 2,
+          outlineOffset: 2,
+          outlineColor: tokens.ring,
+        },
+      ]}
     />
   );
 }

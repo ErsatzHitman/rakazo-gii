@@ -25,7 +25,7 @@ import {
   SlidersHorizontal,
   Sun,
   Timer,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
 import { cronFreqLabel } from "../../../lib/routines/cron";
 import type { RoutineDraftState } from "../../../lib/routines/routine-draft";
 import { emptyWatchDraft } from "../../../lib/routines/routine-draft";

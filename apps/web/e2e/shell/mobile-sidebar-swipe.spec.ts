@@ -29,7 +29,7 @@ async function prepareOnboarding(page: Page) {
 }
 
 async function swipe(page: Page, start: [number, number], end: [number, number]) {
-  await page.getByTestId("shell-root").evaluate(
+  return page.getByTestId("shell-root").evaluate(
     (shell, { start, end }) => {
       function touch([clientX, clientY]: [number, number]) {
         return new Touch({ clientX, clientY, identifier: 1, target: shell });
@@ -45,6 +45,14 @@ async function swipe(page: Page, start: [number, number], end: [number, number])
       );
       const last = touch(end);
       shell.dispatchEvent(
+        new TouchEvent("touchmove", {
+          bubbles: true,
+          changedTouches: [last],
+          touches: [last],
+        }),
+      );
+      const translate = shell.querySelector<HTMLElement>("[data-sidebar-drawer]")?.style.translate;
+      shell.dispatchEvent(
         new TouchEvent("touchend", {
           bubbles: true,
           cancelable: true,
@@ -52,6 +60,7 @@ async function swipe(page: Page, start: [number, number], end: [number, number])
           touches: [],
         }),
       );
+      return translate;
     },
     { start, end },
   );
@@ -75,7 +84,8 @@ test("swiping inward from the mobile edge opens the bots sidebar", async ({ page
   await swipe(page, [120, 420], [205, 424]);
   await expect(closeNavigation).toHaveCount(0);
 
-  await swipe(page, [16, 420], [92, 426]);
+  // The 316px drawer travels one-to-one until the finger lifts.
+  expect(await swipe(page, [16, 420], [92, 426])).toBe("-240px");
   await expect(closeNavigation).toBeVisible();
   await expect(edge).toHaveCount(0);
   await expect(page.getByTestId("bots-sidebar")).toContainText("Chief");
@@ -93,4 +103,7 @@ test("swiping inward from the mobile edge opens the bots sidebar", async ({ page
   await swipe(page, [374, 420], [298, 426]);
   await expect(closeNavigation).toBeVisible();
   await expect(page.getByTestId("bots-sidebar")).toContainText("Chief");
+
+  expect(await swipe(page, [210, 420], [300, 425])).toBe("90px");
+  await expect(closeNavigation).toHaveCount(0);
 });

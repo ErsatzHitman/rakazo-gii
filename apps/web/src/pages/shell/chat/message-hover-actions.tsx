@@ -23,7 +23,7 @@ import {
   Smile,
   Square,
   Volume2,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
 import { useState } from "react";
 import { MessageHoverMetadata } from "../../../components/messages/MessageHoverMetadata";
 import { isPendingSendMessage } from "../../../lib/composer/pending-send";

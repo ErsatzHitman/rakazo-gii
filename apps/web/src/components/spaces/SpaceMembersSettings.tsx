@@ -16,7 +16,6 @@ import {
   InputGroupInput,
   toast,
 } from "@rakazo/ui-web";
-import { useQuery } from "@tanstack/react-query";
 import {
   Copy,
   Link,
@@ -27,7 +26,8 @@ import {
   UserPlus,
   UserRoundMinus,
   UserRoundPlus,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
+import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { spaceQueries, useQueryUserId, useSave } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
@@ -305,6 +305,7 @@ export function SpaceMembersSettings({
               type="submit"
               size="lg"
               disabled={emailing.pending || cancelRunning || !invitee}
+              pendingLabel={emailing.pending ? <Trans>Sending…</Trans> : undefined}
             >
               <Trans>Invite</Trans>
             </Button>

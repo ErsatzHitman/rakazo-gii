@@ -35,3 +35,16 @@ it("draws finished text again without parsing it again", async () => {
   expect(parses.count).toBeGreaterThan(1);
   await act(async () => root.unmount());
 });
+
+it("fades only appended prose and keeps the displayed text intact", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  await act(async () => root.render(<ChatMarkdown streaming>Looking</ChatMarkdown>));
+  await act(async () => root.render(<ChatMarkdown streaming>Looking ahead</ChatMarkdown>));
+  expect(container.textContent).toBe("Looking ahead");
+  expect(container.querySelector(".rk-chat-markdown-delta")?.textContent).toBe(" ahead");
+  await act(async () => root.render(<ChatMarkdown>Looking ahead</ChatMarkdown>));
+  expect(container.querySelector(".rk-chat-markdown-delta")).toBeNull();
+  await act(async () => root.unmount());
+});

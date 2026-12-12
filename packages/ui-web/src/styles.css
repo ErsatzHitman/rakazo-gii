@@ -1,48 +1,46 @@
 @import "tw-animate-css";
 @import "./shadcn.css";
 @import "@rakazo/ui-tokens/css";
+@import "@rakazo/ui-tokens/fonts.css";
+@import "./gii-controls.css";
+@import "./gii-motion.css";
 
 @source "./**/*.{ts,tsx}";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* Web type: the system font and one type scale, so sizes stay consistent and a theme can change
-   them in one place. Tailwind's default sizes are switched off; use these. A size off the scale
-   needs an `off-scale:` comment saying why (see type-scale.test.ts). Mobile sets its own type. */
+/* Use font-title only for page and document titles. A dialog, card and section
+   use the UI face even when their headings are the same size as a page title. */
 @theme {
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono:
-    ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New",
-    monospace;
+  --font-sans: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-heading: var(--font-sans);
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-title: var(--font-serif);
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-weight-normal: 400;
   --text-*: initial;
-  --text-caption: 11px;
-  --text-caption--line-height: 16px;
-  --text-caption--letter-spacing: 0.005em;
-  --text-label: 12px;
-  --text-label--line-height: 16px;
-  --text-body-sm: 13px;
-  --text-body-sm--line-height: 18px;
-  --text-body: 14px;
-  --text-body--line-height: 20px;
-  --text-body-lg: 15px;
-  --text-body-lg--line-height: 22px;
-  --text-heading3: 17px;
-  --text-heading3--line-height: 24px;
-  --text-heading3--letter-spacing: -0.008em;
-  --text-heading2: 22px;
-  --text-heading2--line-height: 28px;
-  --text-heading2--letter-spacing: -0.012em;
-  --text-heading1: 26px;
-  --text-heading1--line-height: 32px;
-  --text-heading1--letter-spacing: -0.015em;
-  --text-display: 32px;
-  --text-display--line-height: 40px;
+  --text-caption: 0.875rem;
+  --text-caption--line-height: 1.4;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.4;
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: 1.4;
+  --text-body: 1rem;
+  --text-body--line-height: 1.55;
+  --text-body-lg: 1.125rem;
+  --text-body-lg--line-height: 1.35;
+  --text-heading3: 1.375rem;
+  --text-heading3--line-height: 1.25;
+  --text-heading3--letter-spacing: -0.012em;
+  --text-heading2: 1.75rem;
+  --text-heading2--line-height: 1.25;
+  --text-heading2--letter-spacing: -0.015em;
+  --text-heading1: 2rem;
+  --text-heading1--line-height: 1.1;
+  --text-heading1--letter-spacing: -0.02em;
+  --text-display: clamp(2rem, 4vw, 2.75rem);
+  --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.02em;
-}
-
-/* The system font reads light at 400 on macOS; regular text uses 420 there. Medium and semibold stay. */
-:root[data-os="mac"] {
-  --font-weight-normal: 420;
 }
 
 @theme inline {
@@ -69,6 +67,22 @@
   --color-destructive: var(--destructive);
   --color-destructive-fill: var(--destructive-fill);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-control-edge: var(--control-edge);
+  --color-surface-header: var(--surface-header);
+  --color-approval-bg: var(--approval-bg);
+  --color-approval-edge: var(--approval-edge);
+  --color-cite-bg: var(--cite-bg);
+  --color-cite-bg-hover: var(--cite-bg-hover);
+  --color-cite-fg: var(--cite-fg);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-edge: var(--danger-edge);
+  --color-composer: var(--composer);
+  --color-composer-foreground: var(--composer-foreground);
+  --color-composer-muted: var(--composer-muted);
+  --color-composer-hover: var(--composer-hover);
+  --color-success-bg: var(--success-bg);
+  --color-warning-bg: var(--warning-bg);
+  --color-mark: var(--mark);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -108,10 +122,10 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-body text-foreground;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -119,48 +133,12 @@
   }
 }
 
-/* Glass: a frosted surface for controls that float over content. It has no outline: a soft
-   shadow lifts it off the page, and in dark it sits a step above the page with light on its top
-   edge. It looks the same on every platform. A pressed or open state tints it without losing the
-   frost. */
-:root,
-[data-theme="dark"] {
-  --glass-tint: var(--card);
-  --glass-edge: transparent;
-  --glass-shine: rgb(255 255 255 / 0.1);
-  --glass-drop: rgb(0 0 0 / 0.5);
-}
-
-[data-theme="light"] {
-  --glass-tint: var(--background);
-  --glass-edge: rgb(0 0 0 / 0.04);
-  --glass-shine: transparent;
-  --glass-drop: rgb(0 0 0 / 0.07);
-}
-
+/* Floating controls keep their own opaque surface over moving content. */
 @utility glass {
-  background-color: color-mix(in srgb, var(--glass-tint) 78%, transparent);
-  backdrop-filter: blur(14px) saturate(180%);
-  box-shadow:
-    inset 0 0.5px 0 var(--glass-shine),
-    0 0 0 0.5px var(--glass-edge),
-    0 2px 8px var(--glass-drop);
-  /* An open menu tints its trigger; a toggled panel does not, since the panel shows it. */
+  background-color: var(--popover);
+  box-shadow: var(--shadow-overlay);
   &:where(:hover, [data-active], [aria-pressed="true"], [aria-haspopup][aria-expanded="true"]) {
-    background-image: linear-gradient(var(--accent), var(--accent));
-  }
-  /* Hovering an open or pressed control deepens its tint, so the hover still shows. */
-  &:where(:hover):where(
-      [data-active],
-      [aria-pressed="true"],
-      [aria-haspopup][aria-expanded="true"]
-    ) {
-    background-image:
-      linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent));
-  }
-  @media (prefers-reduced-transparency: reduce) {
-    background-color: var(--muted);
-    backdrop-filter: none;
+    background-color: color-mix(in oklab, var(--foreground) 8%, var(--popover));
   }
 }
 
@@ -175,8 +153,8 @@
     /* Keep focus rings of full-width controls visible. */
     overflow-clip-margin: 4px;
     transition:
-      block-size 150ms ease-out,
-      content-visibility 150ms allow-discrete;
+      block-size var(--gii-duration-standard) var(--gii-ease-out),
+      content-visibility var(--gii-duration-standard) allow-discrete;
   }
   details[open]::details-content {
     block-size: auto;
@@ -193,49 +171,30 @@
 }
 
 .rakazo-bot-avatar-ring {
-  animation: rakazo-avatar-spin 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   opacity: 0;
-  transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity var(--gii-duration-short) var(--gii-ease-out);
 }
 
 .rakazo-bot-avatar {
-  transition: box-shadow 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: box-shadow var(--gii-duration-short) var(--gii-ease-out);
 }
 
 .rakazo-bot-avatar[data-working="true"] .rakazo-bot-avatar-ring {
+  animation: rakazo-avatar-spin 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   opacity: 1;
 }
 
-@keyframes rakazo-avatar-breathe {
-  0%,
-  100% {
-    transform: scale(1);
-    filter: brightness(1);
-  }
-  50% {
-    transform: scale(1.07);
-    filter: brightness(1.12);
-  }
-}
-
 .rakazo-bot-avatar-picture {
-  box-shadow: 0 2px 5px rgb(0 0 0 / 0.5);
-}
-
-.rakazo-bot-avatar-ring-working {
-  filter: drop-shadow(0 0 4px var(--status-working));
+  box-shadow: var(--shadow-card);
 }
 
 .rakazo-bot-avatar[data-working="true"] .rakazo-bot-avatar-picture {
-  animation: rakazo-avatar-breathe 1.6s ease-in-out infinite;
-  box-shadow:
-    0 0 0 2px var(--status-working),
-    0 0 10px color-mix(in srgb, var(--status-working) 60%, transparent);
+  box-shadow: 0 0 0 2px var(--status-working);
 }
 
 .rakazo-mascot-avatar-body {
   transform-origin: center;
-  transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity var(--gii-duration-short) var(--gii-ease-out);
 }
 
 .rakazo-mascot-avatar-body-working {
@@ -251,7 +210,7 @@
 }
 
 .rakazo-mascot-avatar-eyes {
-  transition: opacity 180ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition: opacity var(--gii-duration-short) var(--gii-ease-out);
 }
 
 .rakazo-mascot-avatar-eyes-working {

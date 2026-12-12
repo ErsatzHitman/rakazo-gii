@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { writeSaved } from "@rakazo/core/query";
 import { Button } from "@rakazo/ui-web";
+import { ExternalLink, Unplug } from "@rakazo/ui-web/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ExternalLink, Unplug } from "lucide-react";
 import { useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { SettingsGroup, SettingsRow } from "../../components/settings/SettingsRows";

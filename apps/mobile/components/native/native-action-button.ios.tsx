@@ -1,9 +1,10 @@
-import { Button, Host, Label, ProgressView, Text } from "@expo/ui/swift-ui";
+import { Button, Host, HStack, Label, ProgressView, Text } from "@expo/ui/swift-ui";
 import {
   accessibilityAddTraits,
   accessibilityHidden,
   accessibilityLabel as accessibilityName,
   accessibilityRemoveTraits,
+  accessibilityValue,
   buttonBorderShape,
   buttonStyle,
   controlSize,
@@ -16,11 +17,17 @@ import {
   progressViewStyle,
   tint,
 } from "@expo/ui/swift-ui/modifiers";
+import { useContext } from "react";
 import { StyleSheet, View } from "react-native";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import { actionPressHandler } from "../../lib/native/native-control-actions";
 import type { ActionProminence, NativeActionButtonProps } from "../../lib/native/native-controls";
-import { actionFills, actionProminence, iosAtLeast } from "../../lib/native/native-controls";
+import {
+  ActionProgressContext,
+  actionFills,
+  actionProminence,
+  iosAtLeast,
+} from "../../lib/native/native-controls";
 
 /** SwiftUI button. Glass styles need iOS 26; older iOS uses the bordered system styles. */
 export function NativeActionButton({
@@ -31,6 +38,7 @@ export function NativeActionButton({
   onPress,
   disabled = false,
   busy = false,
+  busyLabel,
   prominence = "primary",
   variant,
   fill,
@@ -41,6 +49,8 @@ export function NativeActionButton({
 }: NativeActionButtonProps) {
   const tokens = useMobileTokens();
   const scheme = useResolvedAppearance();
+  const progress = useContext(ActionProgressContext);
+  const progressLabel = busy ? (busyLabel ?? progress.working) : undefined;
   const inactive = disabled || busy;
   const press = actionPressHandler(inactive, onPress);
   const stretches = actionFills(prominence, fill);
@@ -48,13 +58,13 @@ export function NativeActionButton({
   const effectiveProminence = actionProminence(prominence, selected);
   const role = prominence === "destructive" ? "destructive" : "default";
   // The prominent styles draw a white label, which disappears on the light dark-mode primary.
-  const filled = !inactive && effectiveProminence === "primary";
+  const filled = (busy || !disabled) && effectiveProminence === "primary";
   const ownLabel = stretches || filled || variant !== undefined;
   const measuredWidth = StyleSheet.flatten(style)?.width;
   const labelModifiers = variant
     ? [
         font({ textStyle: "callout", weight: "medium" }),
-        foregroundStyle(prominence === "destructive" ? tokens.destructive : tokens.foreground),
+        foregroundStyle(prominence === "destructive" ? tokens.destructive : tokens.link),
         padding({ horizontal: 0, vertical: 8 }),
         ...(stretches
           ? [
@@ -107,7 +117,7 @@ export function NativeActionButton({
           controlSize(
             small ? "small" : stretches ? "large" : prominence === "quiet" ? "small" : "regular",
           ),
-          ...(small ? [font({ size: 13 })] : []),
+          ...(small ? [font({ size: 14 })] : []),
           ...(icon && !label ? [labelStyle("iconOnly")] : []),
           ...(selected === undefined
             ? []
@@ -124,15 +134,16 @@ export function NativeActionButton({
           ...(variant || busy || (accessibilityLabel && accessibilityLabel !== label)
             ? [accessibilityName(accessibilityLabel ?? label ?? "")]
             : []),
+          ...(progressLabel ? [accessibilityValue(progressLabel)] : []),
         ]}
       >
         {busy ? (
-          <ProgressView
-            modifiers={[
-              progressViewStyle("circular"),
-              ...(stretches ? [frame({ maxWidth: Infinity })] : []),
-            ]}
-          />
+          <HStack spacing={8} modifiers={labelModifiers}>
+            {!progress.reducedMotion ? (
+              <ProgressView modifiers={[progressViewStyle("circular")]} />
+            ) : null}
+            <Text>{progressLabel ?? label ?? accessibilityLabel}</Text>
+          </HStack>
         ) : ownLabel && icon ? (
           <Label
             title={label ?? accessibilityLabel}
@@ -152,7 +163,12 @@ export function NativeActionButton({
       accessible
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: inactive, ...(selected === undefined ? {} : { selected }) }}
+      accessibilityValue={progressLabel ? { text: progressLabel } : undefined}
+      accessibilityState={{
+        disabled: inactive,
+        ...(busy && { busy }),
+        ...(selected === undefined ? {} : { selected }),
+      }}
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={onAccessibilityAction}
       onAccessibilityTap={press}

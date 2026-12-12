@@ -24,15 +24,20 @@ vi.mock("@lingui/react/macro", () => ({
 vi.mock("@rakazo/ui-web", () => ({
   Button: ({
     children,
+    pendingLabel,
     variant,
     size,
     ...props
-  }: React.ComponentProps<"button"> & { variant?: string; size?: string }) => (
+  }: React.ComponentProps<"button"> & {
+    variant?: string;
+    size?: string;
+    pendingLabel?: string;
+  }) => (
     <button data-variant={variant ?? "default"} data-size={size} {...props}>
-      {children}
+      {pendingLabel ?? children}
     </button>
   ),
-  LogoAvatar: () => <svg aria-hidden="true" data-rakazo-logo="" />,
+  GiiMark: () => <svg aria-hidden="true" data-rakazo-logo="" />,
   Input: (props: React.ComponentProps<"input">) => <input {...props} />,
   InputOTP: ({
     maxLength,

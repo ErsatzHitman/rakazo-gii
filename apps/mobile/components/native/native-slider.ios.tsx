@@ -21,7 +21,7 @@ export function NativeSlider({
       step={step}
       disabled={disabled}
       accessibilityLabel={accessibilityLabel}
-      minimumTrackTintColor={tokens.foreground}
+      minimumTrackTintColor={tokens.primary}
       onValueChange={onValueChange}
       style={{ alignSelf: "stretch" }}
     />

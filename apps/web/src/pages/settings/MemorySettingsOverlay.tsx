@@ -13,8 +13,8 @@ import {
   Spinner,
   Toggle,
 } from "@rakazo/ui-web";
+import { Plus, XIcon } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Plus, XIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import type { ProviderSettingsDraft } from "../../components/models/ProviderSettingsForm";
 import { ProviderSettingsForm } from "../../components/models/ProviderSettingsForm";
@@ -257,12 +257,13 @@ export function MemorySettingsOverlay({
                         type="button"
                         disabled={busy}
                         onClick={() => change.run({ kind: "disconnect" })}
+                        pendingLabel={
+                          busy && change.input?.kind === "disconnect" ? (
+                            <Trans>Disconnecting…</Trans>
+                          ) : undefined
+                        }
                       >
-                        {busy && change.input?.kind === "disconnect" ? (
-                          <Trans>Disconnecting…</Trans>
-                        ) : (
-                          <Trans>Disconnect</Trans>
-                        )}
+                        <Trans>Disconnect</Trans>
                       </Button>
                     </div>
                   )}
@@ -351,7 +352,7 @@ export function MemorySettingsOverlay({
     >
       <DialogContent
         showCloseButton={false}
-        className="flex max-h-[min(760px,calc(100%-2rem))] w-[560px] flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-h-[min(760px,calc(100%-5rem))] sm:max-w-[calc(100%-5rem)]"
+        className="flex max-h-[min(760px,calc(100%-2rem))] w-[560px] flex-col gap-0 overflow-hidden rounded-xl p-0 max-sm:h-dvh max-sm:max-h-dvh max-sm:w-screen max-sm:max-w-full max-sm:rounded-none sm:max-h-[min(760px,calc(100%-5rem))] sm:max-w-[calc(100%-5rem)]"
       >
         {body}
       </DialogContent>

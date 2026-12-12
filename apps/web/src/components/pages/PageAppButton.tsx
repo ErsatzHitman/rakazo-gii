@@ -12,8 +12,8 @@ import {
   AlertDialogTitle,
   Button,
 } from "@rakazo/ui-web";
+import { AppWindow, MonitorDown } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { AppWindow, MonitorDown } from "lucide-react";
 import { useState } from "react";
 import { pageAppIconPngs, pageAppIconSvg, svgDataUrl } from "../../lib/pages/page-app-icon";
 import { desktopBridge } from "../../lib/platform/desktop";
@@ -158,7 +158,11 @@ function DesktopPageAppButton({ page, className }: { page: InstallablePage; clas
             <AlertDialogCancel disabled={install.pending}>
               <Trans>Cancel</Trans>
             </AlertDialogCancel>
-            <Button disabled={install.pending} onClick={() => install.run()}>
+            <Button
+              disabled={install.pending}
+              onClick={() => install.run()}
+              pendingLabel={install.pending ? <Trans>Installing…</Trans> : undefined}
+            >
               <Trans>Install</Trans>
             </Button>
           </AlertDialogFooter>

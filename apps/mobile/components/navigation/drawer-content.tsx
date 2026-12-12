@@ -31,6 +31,7 @@ import { GlassIconButton } from "../native/glass-icon-button";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { AccountAvatar } from "../settings/account-avatar";
+import { AppMark } from "../ui/app-mark";
 import { PressableScale } from "../ui/pressable-scale";
 import type { DrawerDestinationId } from "./drawer-destinations";
 import { destinationForPathname, drawerDestinations } from "./drawer-destinations";
@@ -85,8 +86,7 @@ export function DrawerContent({
     queryClient,
   ).data;
   const account = accountDisplay(me ?? {}, t`Your account`);
-  const switcherWidth =
-    width - startInset - OUTER_MARGIN * 2 - (persistent ? 0 : shape.circle.width + HEADER_GAP);
+  const switcherWidth = width - startInset - OUTER_MARGIN * 2;
 
   const open = (href: Href | null) => openFromSidebar(router, { href, persistent, pathname });
   const selectedId = persistent ? destinationForPathname(pathname, Platform.OS) : "chat";
@@ -115,17 +115,10 @@ export function DrawerContent({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.header}>
-          {home.menu.actions.length > 0 ? (
-            <Switcher
-              menu={home.menu}
-              width={switcherWidth}
-              returnToChat={persistent && pathname !== "/" ? () => open(null) : undefined}
-            />
-          ) : (
-            <Text accessibilityRole="header" numberOfLines={2} style={styles.heading}>
-              {home.menu.title || home.chief?.name || t`Chat`}
-            </Text>
-          )}
+          <View style={styles.brand}>
+            <AppMark size={28} />
+            <Text style={styles.brandName}>GII Atlas</Text>
+          </View>
           {persistent ? null : (
             <GlassIconButton
               ref={closeButton}
@@ -138,6 +131,17 @@ export function DrawerContent({
           )}
         </View>
 
+        {home.menu.actions.length > 0 ? (
+          <Switcher
+            menu={home.menu}
+            width={switcherWidth}
+            returnToChat={persistent && pathname !== "/" ? () => open(null) : undefined}
+          />
+        ) : (
+          <Text accessibilityRole="header" numberOfLines={2} style={styles.heading}>
+            {home.menu.title || home.chief?.name || t`Chat`}
+          </Text>
+        )}
         <View style={styles.destinations}>
           {destinations.map(({ id, href }) => {
             const selected = id === selectedId;
@@ -156,7 +160,7 @@ export function DrawerContent({
                     {...glyphs[id]}
                     size={iconSize.row}
                     weight={selected ? "semibold" : "regular"}
-                    color={selected ? tokens.sidebarForeground : tokens.mutedForeground}
+                    color={selected ? tokens.link : tokens.mutedForeground}
                   />
                 </View>
                 <Text style={[styles.rowLabel, selected && styles.rowLabelSelected]}>
@@ -313,7 +317,9 @@ function createDrawerStyles() {
       gap: HEADER_GAP,
       minHeight: shape.row.minHeight,
     },
-    heading: { flex: 1, ...typeScale.title, paddingStart: 12, color: tokens.sidebarForeground },
+    brand: { flex: 1, flexDirection: "row", alignItems: "center", gap: 8, paddingStart: 12 },
+    brandName: { flexShrink: 1, ...typeScale.headline, color: tokens.sidebarForeground },
+    heading: { ...typeScale.cardTitle, paddingStart: 12, color: tokens.sidebarForeground },
     switcher: {
       minHeight: shape.row.minHeight,
       justifyContent: "center",
@@ -322,23 +328,24 @@ function createDrawerStyles() {
       paddingVertical: 8,
     },
     switcherTop: { flexDirection: "row", alignItems: "center", gap: 8 },
-    switcherTitle: { flexShrink: 1, ...typeScale.title, color: tokens.sidebarForeground },
+    switcherTitle: { flexShrink: 1, ...typeScale.cardTitle, color: tokens.sidebarForeground },
     back: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 4 },
     backLabel: { flexShrink: 1, ...typeScale.label, color: tokens.sidebarForeground },
     detail: { ...typeScale.caption, color: tokens.mutedForeground },
-    destinations: { gap: 2, marginBottom: 8 },
+    destinations: { gap: 4, marginBottom: 8 },
     row: {
-      ...shape.field,
+      ...shape.pill,
+      minHeight: shape.circle.height,
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
       paddingHorizontal: 12,
-      paddingVertical: 10,
+      paddingVertical: 12,
     },
     iconSlot: { width: 24, alignItems: "center" },
     rowSelected: { backgroundColor: tokens.sidebarAccent },
     rowLabel: { flex: 1, ...typeScale.body, color: tokens.sidebarForeground },
-    rowLabelSelected: { fontWeight: fontWeight.semibold },
+    rowLabelSelected: { color: tokens.link, fontWeight: fontWeight.semibold },
     account: {
       flexDirection: "row",
       alignItems: "center",

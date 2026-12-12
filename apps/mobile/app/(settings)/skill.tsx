@@ -5,13 +5,14 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { SettingsGroup, SettingsSwitch } from "../../components/settings/settings-group";
 import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { mobileTokens } from "../../lib/appearance/appearance";
+import { fonts } from "../../lib/appearance/fonts";
 import { fieldFocusRing, shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { announceToScreenReader } from "../../lib/native/announce";
@@ -210,11 +211,11 @@ function createStyles() {
       color: native.label,
       padding: shape.row.paddingHorizontal - fieldFocusRing,
       borderWidth: fieldFocusRing,
-      borderColor: "transparent",
+      borderColor: mobileTokens().input,
       ...typeScale.body,
-      fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
+      fontFamily: fonts.mono,
     },
-    focused: { borderColor: mobileTokens().foreground },
+    focused: { borderColor: mobileTokens().ring },
     secondary: { color: native.secondaryLabel, ...typeScale.label },
     error: { color: mobileTokens().destructive, ...typeScale.secondary },
   });

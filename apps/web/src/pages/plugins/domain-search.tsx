@@ -100,8 +100,9 @@ export function DomainSearch({
             variant="secondary"
             size="sm"
             disabled={!catalogFeedQuery.trim() || catalogFeedPending}
+            pendingLabel={catalogFeedPending ? <Trans>Searching…</Trans> : undefined}
           >
-            {catalogFeedPending ? <Trans>Searching…</Trans> : <Trans>Search</Trans>}
+            <Trans>Search</Trans>
           </Button>
         </form>
         {/* Always mounted: only the text changes, so screen readers announce it. */}

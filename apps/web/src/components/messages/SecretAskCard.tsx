@@ -5,7 +5,7 @@ import { loginCardFields, normalizeOneTimeCode, vaultKind } from "@rakazo/contra
 import { siteHost } from "@rakazo/core";
 import { secretAnswerErrorText } from "@rakazo/i18n/vault";
 import { Button, Input } from "@rakazo/ui-web";
-import { Check } from "lucide-react";
+import { Check } from "@rakazo/ui-web/icons";
 import { useState } from "react";
 import { useEventListener } from "../../lib/use-event-listener";
 import { BuiCard } from "../ai/primitives";
@@ -160,7 +160,11 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
     : undefined;
 
   return (
-    <BuiCard data-testid="secret-ask-card" className="w-full min-w-0 max-w-xl px-4 py-3">
+    <BuiCard
+      data-testid="secret-ask-card"
+      aria-busy={submitting || undefined}
+      className="w-full min-w-0 max-w-xl p-4"
+    >
       <div className={form ? "flex items-start gap-2.5" : "flex items-center gap-3"}>
         {commandInput ? null : (
           <VaultTile
@@ -271,21 +275,14 @@ export function SecretAskCard({ block, canAnswer, canDismiss, onAnswer, onDismis
             ) : null}
             <Button
               type="submit"
+              pendingLabel={
+                pending === "submit" ? (codeInput ? t`Sending…` : t`Saving…`) : undefined
+              }
               disabled={
                 (codeInput ? !normalizeOneTimeCode(answer) : answer.length === 0) || submitting
               }
             >
-              {codeInput ? (
-                pending === "submit" ? (
-                  <Trans>Sending…</Trans>
-                ) : (
-                  <Trans>Continue</Trans>
-                )
-              ) : pending === "submit" ? (
-                <Trans>Saving…</Trans>
-              ) : (
-                <Trans>Save</Trans>
-              )}
+              {codeInput ? <Trans>Continue</Trans> : <Trans>Save</Trans>}
             </Button>
           </div>
         </form>

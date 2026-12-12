@@ -1,3 +1,5 @@
+import { webDarkTokens, webLightTokens } from "@rakazo/ui-tokens";
+
 export const DEFAULT_WARM_WINDOW_TTL_MS = 15 * 60_000;
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
@@ -9,17 +11,11 @@ export function warmWindowTtlMs(value: string | undefined) {
     : DEFAULT_WARM_WINDOW_TTL_MS;
 }
 
-// Keep in sync with the web background tokens from @rakazo/ui-tokens (asserted in tests).
-// Do not import that package here: desktop packs compiled JS only and ui-tokens is a
-// TypeScript source / devDependency.
-const DARK_BACKGROUND = "#0A0A0A";
-const LIGHT_BACKGROUND = "#FFFFFF";
-
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 /** What a window shows before its page paints, when nothing better is known: the system appearance. */
 export function systemWindowBackground(systemUsesDarkColors: boolean) {
-  return systemUsesDarkColors ? DARK_BACKGROUND : LIGHT_BACKGROUND;
+  return systemUsesDarkColors ? webDarkTokens.background : webLightTokens.background;
 }
 
 /** A page's reported theme color, when it is one a window can use as its background. */
@@ -104,8 +100,12 @@ export function developmentIconFile(platform: NodeJS.Platform) {
   return platform === "darwin" ? "icon-macos.png" : "icon.png";
 }
 
-/** The first-run setup window is smaller and keeps the same platform chrome. Its page is always dark. */
-export function setupWindowOptions(platform: NodeJS.Platform, workArea: WorkArea) {
+/** The first-run setup window is smaller and keeps the same platform chrome. */
+export function setupWindowOptions(
+  platform: NodeJS.Platform,
+  workArea: WorkArea,
+  systemUsesDarkColors: boolean,
+) {
   const width = Math.min(720, workArea.width);
   const height = Math.min(700, workArea.height);
   return {
@@ -113,7 +113,7 @@ export function setupWindowOptions(platform: NodeJS.Platform, workArea: WorkArea
     height,
     minWidth: Math.min(480, width),
     minHeight: Math.min(560, height),
-    backgroundColor: DARK_BACKGROUND,
+    backgroundColor: systemWindowBackground(systemUsesDarkColors),
     ...windowChrome(platform),
   };
 }

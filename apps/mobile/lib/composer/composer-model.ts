@@ -1,5 +1,4 @@
 import { t } from "@lingui/core/macro";
-import type { ModelMark } from "@rakazo/core";
 import { botModelState, modelOptionKey } from "@rakazo/core";
 import { localizeModelEntry } from "@rakazo/i18n/model-provider";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
@@ -15,8 +14,6 @@ import {
 
 export type ComposerModel = {
   label: string;
-  /** The maker's mark; a generic chip shows without one. */
-  mark?: ModelMark;
   thinking?: string;
   onPress: () => void;
 };
@@ -71,7 +68,6 @@ export function composerModelChip(
   const level = (bot.thinkingLevel as typeof state.defaultThinkingLevel | null | undefined) ?? null;
   return {
     label: state.selectedName ?? t`Choose a model`,
-    mark: state.selectedMark,
     thinking: state.thinkingLevels.length
       ? thinkingLevelLabel(level ?? state.defaultThinkingLevel)
       : undefined,

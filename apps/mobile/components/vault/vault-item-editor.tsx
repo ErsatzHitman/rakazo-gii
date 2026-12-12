@@ -21,7 +21,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
@@ -54,6 +53,7 @@ import { NativeSegmentedControl } from "../native/native-segmented-control";
 import { NativeSymbol } from "../native/native-symbol";
 import { SheetBar, SheetBarClose, SheetBarConfirm } from "../native/sheet-bar";
 import { SettingsGroup, SettingsRow } from "../settings/settings-group";
+import { InlineInput } from "../ui/inline-input";
 import { MenuPicker } from "../ui/menu-picker";
 import type { LoginFieldRow } from "./login-fields-editor";
 import { LoginFieldsEditor } from "./login-fields-editor";
@@ -254,7 +254,7 @@ export function VaultItemEditor({
     return (
       <View key={label} style={styles.row}>
         <Text style={styles.label}>{label}</Text>
-        <TextInput
+        <InlineInput
           ref={
             slot === undefined
               ? undefined
@@ -265,7 +265,6 @@ export function VaultItemEditor({
           accessibilityLabel={label}
           value={value}
           onChangeText={onChange}
-          placeholderTextColor={styles.placeholder.color}
           autoCorrect={false}
           editable={editable}
           onEndEditing={
@@ -729,7 +728,6 @@ function createStyles() {
     pair: { flexDirection: "row" },
     half: { flex: 1 },
     pairEnd: { width: hairline, backgroundColor: tokens.border },
-    placeholder: { color: tokens.faintForeground },
     section: { gap: 10, paddingTop: 8 },
     sectionLabel: { ...typeScale.label, color: tokens.mutedForeground, paddingStart: 16 },
     footer: { ...typeScale.caption, color: tokens.mutedForeground, paddingHorizontal: 16 },

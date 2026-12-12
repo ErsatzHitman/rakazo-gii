@@ -9,7 +9,7 @@ import {
   voiceChatSummary,
 } from "@rakazo/core";
 import { Button, buttonVariants, Collapsible, CollapsibleContent, cn } from "@rakazo/ui-web";
-import { ChevronDown, Phone, PhoneIncoming, PhoneMissed } from "lucide-react";
+import { ChevronDown, Phone, PhoneIncoming, PhoneMissed } from "@rakazo/ui-web/icons";
 import { useMemo, useState } from "react";
 import { BuiCard } from "../ai/primitives";
 

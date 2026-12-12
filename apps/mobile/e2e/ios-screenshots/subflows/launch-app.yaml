@@ -4,7 +4,7 @@ appId: com.rakazo.app
 - launchApp:
     stopApp: true
 - extendedWaitUntil:
-    visible: "Open menu|Account|Settings|Sign up for Rakazo|Sign in to Rakazo"
+    visible: "Open menu|Account|Settings|Sign up for GII Atlas|Sign in to GII Atlas"
     timeout: 40000
 - runFlow:
     when:
@@ -24,5 +24,5 @@ appId: com.rakazo.app
           timeout: 15000
       - tapOn: "Sign out"
 - extendedWaitUntil:
-    visible: "Sign up for Rakazo|Sign in to Rakazo"
+    visible: "Sign up for GII Atlas|Sign in to GII Atlas"
     timeout: 20000

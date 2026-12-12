@@ -14,7 +14,7 @@ import {
   Input,
   OptionSelect,
 } from "@rakazo/ui-web";
-import { Check } from "lucide-react";
+import { Check } from "@rakazo/ui-web/icons";
 import { useId, useState } from "react";
 import type { ArtifactTarget } from "../../lib/pages/artifact-open";
 import { useSave } from "../../lib/query/query";
@@ -130,7 +130,11 @@ export function ToolQuestionCard({
   const status = toolQuestionShownStatus(block.status, sent);
   const open = status === "pending" && canAnswer;
   return (
-    <BuiCard data-testid="tool-question-card" className="w-full min-w-0 max-w-xl px-5 py-4">
+    <BuiCard
+      aria-busy={answer.pending || undefined}
+      data-testid="tool-question-card"
+      className="w-full min-w-0 max-w-xl px-5 py-4"
+    >
       <div className="text-body-sm text-muted-foreground">{question.source}</div>
       <p className="mt-1 whitespace-pre-wrap break-words text-body-lg leading-[1.5] text-foreground">
         {question.message}
@@ -153,20 +157,29 @@ export function ToolQuestionCard({
             />
           ))}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={answer.pending}>
+            <Button
+              type="submit"
+              disabled={answer.pending}
+              pendingLabel={
+                answer.pending && answer.input?.action === "accept" ? t`Sending…` : undefined
+              }
+            >
               <Trans>Accept</Trans>
             </Button>
             <Button
               type="button"
               variant="outline"
               disabled={answer.pending}
+              pendingLabel={
+                answer.pending && answer.input?.action === "decline" ? t`Sending…` : undefined
+              }
               onClick={() => answer.run({ action: "decline" })}
             >
               <Trans>Decline</Trans>
             </Button>
           </div>
           {answer.error ? (
-            <p className="text-body-sm text-destructive">
+            <p role="alert" className="text-body-sm text-destructive">
               {errorText(answer.error, t`Could not submit this answer`)}
             </p>
           ) : null}

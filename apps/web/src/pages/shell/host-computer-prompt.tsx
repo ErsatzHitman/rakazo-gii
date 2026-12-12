@@ -140,7 +140,7 @@ function HostComputerDialog({
         if (configuring && !next && !busy) onClose();
       }}
     >
-      <DialogContent showCloseButton={configuring} className="rounded-2xl sm:max-w-[440px]">
+      <DialogContent showCloseButton={configuring} className="rounded-xl sm:max-w-[440px]">
         <DialogHeader>
           <DialogTitle className="text-heading2">
             <Trans>Where should bots run?</Trans>
@@ -152,7 +152,7 @@ function HostComputerDialog({
                 bots work with your local files and tools.
               </Trans>
             </span>
-            <span className="block text-label text-muted-foreground/80">
+            <span className="block text-label text-muted-foreground">
               <Trans>
                 Local access lets bots run commands without asking. Avoid it on shared or public
                 servers.
@@ -181,8 +181,9 @@ function HostComputerDialog({
               size="sm"
               disabled={busy}
               onClick={() => void refreshChoiceState()}
+              pendingLabel={checking ? <Trans>Checking…</Trans> : undefined}
             >
-              {checking ? <Trans>Checking…</Trans> : <Trans>Check again</Trans>}
+              <Trans>Check again</Trans>
             </Button>
           </div>
         ) : null}

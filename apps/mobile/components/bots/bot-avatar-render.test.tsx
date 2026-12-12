@@ -213,17 +213,7 @@ describe("BotAvatar", () => {
     const avatar = (
       <BotAvatar color={color} avatarSet={avatarSet} identity="bot-1" size={42} {...props} />
     );
-    act(() =>
-      root?.render(
-        focused ? (
-          avatar
-        ) : (
-          <AvatarScreenFocus navigation={{ isFocused: () => false, addListener: () => () => {} }}>
-            {avatar}
-          </AvatarScreenFocus>
-        ),
-      ),
-    );
+    act(() => root?.render(<AvatarScreenFocus value={focused}>{avatar}</AvatarScreenFocus>));
     return container;
   }
 

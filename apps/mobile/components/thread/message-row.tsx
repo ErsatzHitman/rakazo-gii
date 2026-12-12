@@ -321,9 +321,8 @@ export const MessageRow = memo(function MessageRow({
             ...(!readOnly
               ? [
                   {
-                    name: "reply",
+                    name: "reply" as const,
                     text: t`Reply`,
-                    icon: "arrow-undo-outline" as const,
                     onPress: reply,
                   },
                 ]
@@ -331,9 +330,8 @@ export const MessageRow = memo(function MessageRow({
             ...(includeUnread
               ? [
                   {
-                    name: "unread",
+                    name: "unread" as const,
                     text: t`Mark as unread`,
-                    icon: "mail-unread-outline" as const,
                     onPress: markUnread,
                   },
                 ]
@@ -341,22 +339,20 @@ export const MessageRow = memo(function MessageRow({
             ...(includeQuote
               ? [
                   {
-                    name: "quote",
+                    name: "quote" as const,
                     text: t`Quote`,
-                    icon: "chatbox-ellipses-outline" as const,
                     onPress: quote,
                   },
                 ]
               : []),
           ],
           [
-            { name: "copy", text: t`Copy`, icon: "copy-outline" as const, onPress: copy },
+            { name: "copy" as const, text: t`Copy`, onPress: copy },
             ...(includeSelectMessages
               ? [
                   {
-                    name: "selectMessages",
+                    name: "selectMessages" as const,
                     text: t`Select messages`,
-                    icon: "checkmark-circle-outline" as const,
                     onPress: selectMessages,
                   },
                 ]
@@ -364,9 +360,8 @@ export const MessageRow = memo(function MessageRow({
             ...(includeSelect
               ? [
                   {
-                    name: "select",
+                    name: "select" as const,
                     text: t`Select text`,
-                    icon: "text-outline" as const,
                     onPress: select,
                   },
                 ]
@@ -374,9 +369,8 @@ export const MessageRow = memo(function MessageRow({
             ...(includeSpeak
               ? [
                   {
-                    name: "speak",
+                    name: "speak" as const,
                     text: t`Speak message`,
-                    icon: "volume-high-outline" as const,
                     onPress: speakMessage,
                   },
                 ]

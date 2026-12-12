@@ -10,6 +10,7 @@ import { useLingui } from "@lingui/react/macro";
 import { tokensForAppearance } from "@rakazo/ui-tokens";
 import { useEffect } from "react";
 import { AccessibilityInfo } from "react-native";
+import { fonts } from "../../lib/appearance/fonts";
 import { useResolvedAppearance } from "../../lib/native/native";
 import type { NameDialogProps } from "./name-dialog";
 
@@ -30,9 +31,8 @@ export default function ComposeNameDialog({
   useEffect(() => {
     if (error) AccessibilityInfo.announceForAccessibility(error);
   }, [error]);
-  // Follow the app's monochrome accent instead of a palette generated from it.
   const buttonColors = {
-    contentColor: tokens.foreground,
+    contentColor: tokens.link,
     disabledContentColor: tokens.mutedForeground,
   };
   return (
@@ -47,12 +47,15 @@ export default function ComposeNameDialog({
         colors={{ containerColor: tokens.dialog, titleContentColor: tokens.foreground }}
       >
         <AlertDialog.Title>
-          <Text style={{ typography: "headlineSmall" }}>{t`Edit name`}</Text>
+          <Text
+            style={{ fontFamily: fonts.body, fontWeight: "600", fontSize: 22 }}
+          >{t`Edit name`}</Text>
         </AlertDialog.Title>
         <AlertDialog.Text>
           <OutlinedTextField
             value={value}
             selection={selection}
+            textStyle={{ fontFamily: fonts.body, fontSize: 16 }}
             autoFocus
             singleLine
             maxLength={80}
@@ -60,16 +63,16 @@ export default function ComposeNameDialog({
             isError={!!error}
             onValueChange={onChange}
             textSelectionColors={{
-              handleColor: tokens.foreground,
-              backgroundColor: `${tokens.foreground}33`,
+              handleColor: tokens.primary,
+              backgroundColor: `${tokens.primary}33`,
             }}
             colors={{
               focusedTextColor: tokens.foreground,
               unfocusedTextColor: tokens.foreground,
-              cursorColor: tokens.foreground,
-              focusedIndicatorColor: tokens.foreground,
-              unfocusedIndicatorColor: tokens.mutedForeground,
-              focusedLabelColor: tokens.foreground,
+              cursorColor: tokens.primary,
+              focusedIndicatorColor: tokens.ring,
+              unfocusedIndicatorColor: tokens.input,
+              focusedLabelColor: tokens.link,
               unfocusedLabelColor: tokens.mutedForeground,
               errorIndicatorColor: tokens.destructive,
               errorLabelColor: tokens.destructive,
@@ -84,7 +87,7 @@ export default function ComposeNameDialog({
             }}
           >
             <OutlinedTextField.Label>
-              <Text>{t`Name`}</Text>
+              <Text style={{ fontFamily: fonts.body }}>{t`Name`}</Text>
             </OutlinedTextField.Label>
             {error ? (
               <OutlinedTextField.SupportingText>
@@ -99,12 +102,12 @@ export default function ComposeNameDialog({
             enabled={!saving && !!draft.trim()}
             onClick={() => onSave(value.value)}
           >
-            <Text>{t`Save`}</Text>
+            <Text style={{ fontFamily: fonts.body }}>{saving ? t`Saving…` : t`Save`}</Text>
           </TextButton>
         </AlertDialog.ConfirmButton>
         <AlertDialog.DismissButton>
           <TextButton colors={buttonColors} enabled={!saving} onClick={onClose}>
-            <Text>{t`Cancel`}</Text>
+            <Text style={{ fontFamily: fonts.body }}>{t`Cancel`}</Text>
           </TextButton>
         </AlertDialog.DismissButton>
       </AlertDialog>

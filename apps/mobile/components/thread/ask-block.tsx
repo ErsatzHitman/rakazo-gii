@@ -14,6 +14,7 @@ import { useMobileTokens } from "../../lib/native/native";
 import { secretDestinationLabel } from "../../lib/vault/secret-destination";
 import { secretFieldTraits } from "../../lib/vault/secret-field-traits";
 import { vaultKindSymbol } from "../../lib/vault/vault";
+import { approvalSurface, cardFieldStyle, cardSurface } from "../cards/card-surface";
 import { SecretAskSheet } from "../cards/secret-ask-sheet";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
@@ -47,7 +48,9 @@ export function AskBlock({
   const { t } = useLingui();
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [pending, setPending] = useState<"submit" | "dismiss">();
+  const submitting = Boolean(pending);
+  const [focused, setFocused] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
   const sheetSession = useRef(0);
   const session = sheetSession.current;
@@ -63,6 +66,7 @@ export function AskBlock({
   // A login, credential or code is for the run's user, so only they can fill one in; others see
   // the card without fields or buttons.
   const ownerOnly = secretInput && Boolean(ask.credential || ask.oneTimeCode) && !canDismiss;
+  const waiting = secretInput && canAnswer && !answered && !ownerOnly;
   const destination = ask.credential
     ? secretDestinationLabel(ask.credential)
     : ask.oneTimeCode &&
@@ -78,7 +82,7 @@ export function AskBlock({
 
   async function dismiss() {
     if (submitting) return;
-    setSubmitting(true);
+    setPending("dismiss");
     setError(null);
     setAnswer("");
     try {
@@ -87,7 +91,7 @@ export function AskBlock({
     } catch {
       setError(t`Could not send answer`);
     } finally {
-      setSubmitting(false);
+      setPending(undefined);
     }
   }
 
@@ -95,7 +99,7 @@ export function AskBlock({
     if (submitting) return;
     if (incomplete) return;
     const submitValue = secretInput ? answer : answer.trim();
-    setSubmitting(true);
+    setPending("submit");
     setError(null);
     if (secretInput) setAnswer("");
     try {
@@ -108,7 +112,7 @@ export function AskBlock({
           : errorText(cause, t`Could not send answer`),
       );
     } finally {
-      setSubmitting(false);
+      setPending(undefined);
     }
   }
 
@@ -137,7 +141,7 @@ export function AskBlock({
         }
       : undefined;
     return (
-      <View style={[askRowStyles.card, { backgroundColor: tokens.card }]}>
+      <View style={[cardSurface(tokens), askRowStyles.card, waiting && approvalSurface(tokens)]}>
         <View style={askRowStyles.row}>
           <VaultTile
             origin={itemType === "login" ? ask.credential.origin : undefined}
@@ -235,11 +239,8 @@ export function AskBlock({
     <View
       style={{
         width: secretInput ? "100%" : "90%",
-        borderRadius: 18,
-        backgroundColor: tokens.card,
-        paddingHorizontal: 16,
-        paddingVertical: 14,
-        gap: 10,
+        ...cardSurface(tokens),
+        ...(waiting ? approvalSurface(tokens) : {}),
       }}
     >
       <Text
@@ -297,17 +298,16 @@ export function AskBlock({
             autoCapitalize={secretInput ? "none" : "sentences"}
             editable={!submitting}
             onSubmitEditing={() => void submit()}
-            style={[
-              askInputStyles.field,
-              secretInput ? { alignSelf: "stretch" } : undefined,
-              { borderColor: tokens.border, color: tokens.foreground },
-            ]}
+            onFocus={() => setFocused(true)}
+            onBlur={() => setFocused(false)}
+            style={[cardFieldStyle(tokens, focused), { alignSelf: "stretch" }]}
           />
           <View style={askInputStyles.buttons}>
             {secretInput && canDismiss ? (
               <NativeActionButton
                 label={t`Dismiss`}
                 disabled={submitting}
+                busy={pending === "dismiss"}
                 fill={false}
                 prominence="quiet"
                 onPress={() => void dismiss()}
@@ -316,8 +316,8 @@ export function AskBlock({
             ) : null}
             <NativeActionButton
               label={submitLabel}
-              disabled={incomplete}
-              busy={submitting}
+              disabled={incomplete || submitting}
+              busy={pending === "submit"}
               fill={false}
               onPress={() => void submit()}
             />
@@ -336,7 +336,7 @@ export function AskBlock({
 }
 
 const askRowStyles = StyleSheet.create({
-  card: { width: "100%", borderRadius: 18, paddingHorizontal: 14, paddingVertical: 12, gap: 8 },
+  card: { width: "100%" },
   row: { flexDirection: "row", alignItems: "flex-start", gap: 10 },
   tile: { width: 34, height: 34, borderRadius: 9, alignItems: "center", justifyContent: "center" },
   text: { flex: 1, gap: 2 },
@@ -345,13 +345,6 @@ const askRowStyles = StyleSheet.create({
 });
 
 const askInputStyles = StyleSheet.create({
-  field: {
-    minHeight: 42,
-    borderRadius: 12,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
   // Wraps at large text sizes so neither button is pushed off the card.
   buttons: {
     flexDirection: "row",

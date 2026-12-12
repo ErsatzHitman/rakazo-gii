@@ -1,7 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
-import Ionicons from "@react-native-vector-icons/ionicons";
-import type { ComponentProps } from "react";
 import { useState, useSyncExternalStore } from "react";
 import {
   I18nManager,
@@ -16,14 +14,16 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { iconSize, shape } from "../../lib/appearance/shape";
 import { usePaneLayout } from "../../lib/layout/pane-layout";
+import type { MessageMenuSymbol } from "../../lib/messages/message-context-menu";
 import { messageMenuPlacement } from "../../lib/messages/message-menu-placement";
 import { hapticImpact } from "../../lib/native/haptics";
 import { useMobileTokens } from "../../lib/native/native";
+import { NativeSymbol } from "../native/native-symbol";
+import { messageSymbols } from "./message-menu-symbols";
 
 export type MessageMenuItem = {
-  name: string;
+  name: MessageMenuSymbol;
   text: string;
-  icon: ComponentProps<typeof Ionicons>["name"];
   onPress: () => void;
 };
 
@@ -177,8 +177,8 @@ export function MessageMenuHost() {
                         backgroundColor: pressed ? tokens.accent : undefined,
                       })}
                     >
-                      <Ionicons
-                        name={item.icon}
+                      <NativeSymbol
+                        {...messageSymbols[item.name]}
                         size={iconSize.row}
                         color={tokens.secondaryForeground}
                       />

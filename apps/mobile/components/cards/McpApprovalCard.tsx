@@ -12,7 +12,7 @@ import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
 import { RowTile } from "../ui/row-accessories";
 import { CardOutcome } from "./card-outcome";
-import { cardSurface } from "./card-surface";
+import { approvalSurface, cardSurface } from "./card-surface";
 
 const styles = StyleSheet.create({
   actions: { gap: 4 },
@@ -71,7 +71,11 @@ export function McpApprovalCard({
   return (
     <View
       accessibilityLabel={t`Connect MCP server ${ph({ name: block.name })}`}
-      style={[cardSurface(tokens), styles.card]}
+      style={[
+        cardSurface(tokens),
+        status === "pending" && !readOnly && approvalSurface(tokens),
+        styles.card,
+      ]}
     >
       <View style={styles.header}>
         <RowTile symbol={{ ios: "server.rack", android: "server-outline" }} />
@@ -83,9 +87,7 @@ export function McpApprovalCard({
           >
             {t`Connect MCP server ${ph({ name: block.name })}`}
           </Text>
-          <Text style={[styles.summary, { color: tokens.mutedForeground }]} numberOfLines={2}>
-            {summary}
-          </Text>
+          <Text style={[styles.summary, { color: tokens.mutedForeground }]}>{summary}</Text>
         </View>
       </View>
       {status !== "pending" ? (
@@ -117,6 +119,7 @@ export function McpApprovalCard({
             ) : null}
             <NativeActionButton
               label={t`Not now`}
+              busy={answer.pending && answer.input === "dismiss"}
               prominence={block.needsOAuth ? "secondary" : "quiet"}
               fill
               disabled={answer.pending}

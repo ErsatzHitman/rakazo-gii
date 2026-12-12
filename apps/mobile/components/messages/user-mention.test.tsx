@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { UserMentionsContext, userMentionTargets } from "../../lib/messages/message-mentions";
 import { MessageCaption } from "./message-caption";
 
+vi.mock("react-native-reanimated", () => ({ useReducedMotion: () => false }));
 vi.mock("react-native", () => ({
   Text: ({
     children,

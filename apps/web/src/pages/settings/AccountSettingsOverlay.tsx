@@ -264,7 +264,11 @@ export function GeneralSettingsPanels({
               </p>
             ) : null}
             <div className="flex items-center gap-3">
-              <Button type="submit" disabled={namePending || !nameDraft.trim()}>
+              <Button
+                type="submit"
+                disabled={namePending || !nameDraft.trim()}
+                pendingLabel={namePending ? <Trans>Saving…</Trans> : undefined}
+              >
                 <Trans>Save</Trans>
               </Button>
               <Button
@@ -391,7 +395,8 @@ export function GeneralSettingsPanels({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="h-auto max-w-full py-1.5 text-left whitespace-normal"
+                    data-gii-shape="card"
+                    className="max-w-full py-2"
                     disabled={timezonePending}
                     data-testid="timezone-use-device"
                     onClick={() => chooseTimezone(deviceTimezone)}
@@ -720,8 +725,12 @@ function ChangePasswordRow({ email }: { email?: string | null }) {
             </p>
           ) : null}
           <div className="mt-4 flex items-center gap-3">
-            <Button type="submit" disabled={pending || !currentPassword || !newPassword}>
-              {pending ? <Trans>Changing…</Trans> : <Trans>Save</Trans>}
+            <Button
+              type="submit"
+              disabled={pending || !currentPassword || !newPassword}
+              pendingLabel={pending ? <Trans>Changing…</Trans> : undefined}
+            >
+              <Trans>Save</Trans>
             </Button>
             <Button type="button" variant="ghost" disabled={pending} onClick={close}>
               <Trans>Cancel</Trans>

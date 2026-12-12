@@ -14,7 +14,7 @@ import {
   DialogTitle,
   Spinner,
 } from "@rakazo/ui-web";
-import { Check, Code2, Copy, Download, FileText, Play, X } from "lucide-react";
+import { Check, Code2, Copy, Download, FileText, Play, X } from "@rakazo/ui-web/icons";
 import type { RefObject } from "react";
 import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";

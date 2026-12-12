@@ -3,7 +3,7 @@ import type { ComputerUpdate } from "@rakazo/contracts";
 import { COMPUTER_UPDATE_STAGES } from "@rakazo/contracts";
 import { computerUpdateNeedsAttention, computerUpdateStages } from "@rakazo/core";
 import { Button, cn, Dialog, DialogContent, DialogTitle, Spinner } from "@rakazo/ui-web";
-import { CheckCircle2, Circle, CircleAlert } from "lucide-react";
+import { CheckCircle2, Circle, CircleAlert } from "@rakazo/ui-web/icons";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { computerUpdates } from "../../lib/computers/computer-updates";
 import { errorText } from "../../lib/query/user-error";
@@ -56,12 +56,13 @@ export function ComputerUpdateProgress({ onCompleted }: { onCompleted: () => voi
   const selected = updates.find((update) => update.id === openId);
   return (
     <>
-      <div className="fixed top-3 left-1/2 z-50 flex -translate-x-1/2 flex-col gap-2">
+      <div className="fixed top-3 left-1/2 z-50 flex max-w-[calc(100%-2rem)] -translate-x-1/2 flex-col gap-2">
         {updates.map((update) => (
           <Button
             key={update.id}
             variant="outline"
-            className="h-auto gap-3 rounded-xl bg-card px-4 py-2 shadow-sm"
+            data-gii-shape="card"
+            className="gap-3 bg-card px-4 py-2 shadow-overlay"
             onClick={() => {
               setError(null);
               computerUpdates.open(update.id);
@@ -93,7 +94,7 @@ export function ComputerUpdateProgress({ onCompleted }: { onCompleted: () => voi
         {selected ? (
           <DialogContent
             showCloseButton={false}
-            className="gap-0 overflow-hidden rounded-3xl border border-border bg-card p-0 sm:max-w-xl"
+            className="gap-0 overflow-hidden rounded-xl border border-border bg-card p-0 sm:max-w-xl"
             aria-describedby={undefined}
             data-testid="computer-update-dialog"
           >

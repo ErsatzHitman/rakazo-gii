@@ -1,4 +1,4 @@
-import { Paperclip } from "lucide-react";
+import { Paperclip } from "@rakazo/ui-web/icons";
 import { createContext, useContext, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isFileDrag } from "../../../lib/composer/pending-attachments";

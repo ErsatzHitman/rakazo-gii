@@ -3,6 +3,7 @@ import type { Specialist } from "@rakazo/contracts";
 import { useRouter } from "expo-router";
 import { FlatList, StyleSheet } from "react-native";
 import { SpecialistRow } from "../components/specialists/specialist-row";
+import { LoadFailure } from "../components/ui/load-failure";
 import { EmptyState, ErrorState, SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
 import { useSideInsets } from "../lib/layout/side-insets";
@@ -16,12 +17,17 @@ export default function SpecialistsScreen() {
   const styles = useThemedStyles(createStyles);
   const specialists = useSpecialists();
   const sideInsets = useSideInsets();
+  const retry = () => void specialists.refetch({ cancelRefetch: false });
   const failure = specialists.error ? (
-    <ErrorState
-      inline
-      message={errorText(specialists.error)}
-      onRetry={() => void specialists.refetch({ cancelRefetch: false })}
-    />
+    specialists.data ? (
+      <LoadFailure
+        message={errorText(specialists.error)}
+        lastSyncedAt={specialists.dataUpdatedAt}
+        onRetry={retry}
+      />
+    ) : (
+      <ErrorState inline message={errorText(specialists.error)} onRetry={retry} />
+    )
   ) : undefined;
   const open = (specialist: Specialist) =>
     router.push({ pathname: "/specialist", params: { runId: specialist.runId } });

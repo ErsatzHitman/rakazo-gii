@@ -801,7 +801,7 @@ test("a bot's page shows in its reply, opens full screen, is shared by link and 
   await expect(
     page.getByTestId("transcript").getByText("done. i handled: make the churn tile red"),
   ).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Stop", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Stop response", exact: true })).toHaveCount(0);
   // It replies to the page's card, so the bot reads which page it is about by id.
   const history = await rpc<{
     messages: Array<{ id: string; replyToMessageId?: string; blocks: Array<{ kind: string }> }>;
@@ -1124,7 +1124,7 @@ test("a page's failures, a deleted page's card, and the Library's Share, search 
   await page.reload();
   // Its card stops looking like it is still loading.
   const betaCard = cards.filter({ hasText: "Beta" }).first();
-  const stillLoading = betaCard.locator(".motion-safe\\:animate-pulse");
+  const stillLoading = betaCard.locator('[aria-busy="true"]');
   await expect(betaCard).toBeVisible();
   await expect(stillLoading).toHaveCount(0, { timeout: 15_000 });
   await open("Beta");
@@ -1205,7 +1205,9 @@ test("a page's failures, a deleted page's card, and the Library's Share, search 
   await page.getByRole("menuitem", { name: "Delete" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Delete Beta?" });
   await confirm.getByRole("button", { name: "Delete" }).click();
-  await expect(confirm.locator("p.text-destructive")).not.toBeEmpty();
+  const failure = confirm.getByRole("alert");
+  await expect(failure).toBeVisible();
+  await expect(failure).not.toBeEmpty();
   await captureScreenshot(page, testInfo, "page-delete-error");
   await page.unroute("**/rpc/pages/remove");
   await confirm.getByRole("button", { name: "Delete" }).click();

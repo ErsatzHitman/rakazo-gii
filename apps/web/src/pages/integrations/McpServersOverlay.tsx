@@ -27,8 +27,18 @@ import {
   Spinner,
   toast,
 } from "@rakazo/ui-web";
+import {
+  Activity,
+  ArrowLeft,
+  Ellipsis,
+  Pencil,
+  Plug,
+  Plus,
+  Trash2,
+  Unplug,
+  X,
+} from "@rakazo/ui-web/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Activity, ArrowLeft, Ellipsis, Pencil, Plug, Plus, Trash2, Unplug, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/ErrorNotice";
@@ -412,9 +422,9 @@ export function McpServersOverlay({
       <li
         key={server.id}
         data-testid="mcp-server"
-        className="flex items-start justify-between gap-3 py-3"
+        className="flex flex-wrap items-start justify-between gap-3 py-3"
       >
-        <div className="min-w-0 flex-1 space-y-0.5">
+        <div className="min-w-0 flex-1 basis-52 space-y-1">
           <div className="flex items-baseline gap-2">
             <span className="truncate text-body font-medium text-foreground">{server.name}</span>
             {toolCount !== null && !listsTools ? (
@@ -445,7 +455,7 @@ export function McpServersOverlay({
           ) : null}
         </div>
         {canManage ? (
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex min-w-0 flex-wrap items-center gap-1">
             {server.installId || server.organization ? null : (
               <AvailabilityControl
                 kind="mcpServer"
@@ -467,10 +477,10 @@ export function McpServersOverlay({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={pending}
+                pendingLabel={pending ? oauthActionLabel(server, true) : undefined}
                 onClick={() => void connectOAuth(server)}
               >
-                {oauthActionLabel(server, pending)}
+                {oauthActionLabel(server, false)}
               </Button>
             ) : null}
             <DropdownMenu>
@@ -534,7 +544,7 @@ export function McpServersOverlay({
       }}
     >
       <DialogContent showCloseButton={false} size="md">
-        <DialogHeader className="flex-row items-center justify-between gap-3 border-b border-border px-6 py-5">
+        <DialogHeader className="flex-row flex-wrap items-center justify-between gap-2 border-b border-border p-4 sm:px-6 sm:py-5">
           {toolsServer ? (
             <div className="flex min-w-0 items-center gap-3">
               <Button
@@ -555,7 +565,7 @@ export function McpServersOverlay({
               </div>
             </div>
           ) : (
-            <DialogTitle className="text-heading2 text-foreground">
+            <DialogTitle className="text-heading3 text-foreground">
               <Trans>MCP servers</Trans>
             </DialogTitle>
           )}
@@ -574,11 +584,11 @@ export function McpServersOverlay({
           </div>
         </DialogHeader>
         {shownError && !toolsServer ? (
-          <div className="mx-6 mt-5 rounded-xl border border-destructive/40 bg-destructive/10 p-3">
+          <div className="mx-4 mt-4 sm:mx-6">
             <ErrorNotice error={shownError} />
           </div>
         ) : null}
-        <div className="rk-scroll min-h-0 overflow-y-auto px-6 py-5">
+        <div className="rk-scroll min-h-0 overflow-y-auto p-4 sm:px-6 sm:py-5">
           {toolsServer ? (
             <McpServerTools key={toolsServer.id} server={toolsServer} />
           ) : formOpen ? (

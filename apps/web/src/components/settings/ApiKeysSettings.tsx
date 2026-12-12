@@ -2,8 +2,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import type { ApiKey, CreatedApiKey } from "@rakazo/contracts";
 import { API_KEY_NAME_LIMIT, isIdentityConfirmationRequired } from "@rakazo/contracts";
 import { Button, Field, FieldGroup, FieldLabel, Input } from "@rakazo/ui-web";
+import { Check, Copy, Trash2 } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { useCopyText } from "../../lib/copy-text";
 import { formatRelativeTime } from "../../lib/locale/relative-time";
@@ -93,7 +93,12 @@ function ApiKeysList() {
                 />
               </Field>
               <Field orientation="horizontal">
-                <Button type="submit" size="sm" disabled={create.pending || !naming.trim()}>
+                <Button
+                  type="submit"
+                  size="sm"
+                  pendingLabel={create.pending ? t`Creating…` : undefined}
+                  disabled={create.pending || !naming.trim()}
+                >
                   <Trans>Create</Trans>
                 </Button>
                 <Button type="button" variant="ghost" size="sm" onClick={() => setNaming(null)}>
@@ -133,7 +138,7 @@ function ApiKeysList() {
               variant="ghost"
               size="icon-sm"
               aria-label={t`Delete ${key.name}`}
-              className="text-destructive hover:text-destructive"
+              className="text-destructive hover:bg-danger-bg hover:text-destructive"
               onClick={() => setDeleting(key)}
             >
               <Trash2 />
@@ -167,7 +172,7 @@ function NewKey({ created }: { created: CreatedApiKey }) {
   return (
     <div className="mt-2 space-y-1" data-testid="api-key-created">
       <div className="flex items-center gap-1 rounded-lg bg-muted py-0.5 pr-0.5 pl-2.5">
-        <span className="min-w-0 flex-1 break-all font-mono text-label text-foreground/75">
+        <span className="min-w-0 flex-1 break-all font-mono text-label text-foreground">
           {created.key}
         </span>
         <Button

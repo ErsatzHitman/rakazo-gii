@@ -29,13 +29,15 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@rakazo/ui-web";
+import { Plus, Trash2 } from "@rakazo/ui-web/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { SpendingLimitSettings } from "../billing/SpendingLimitSettings";
+import { QueryFailure } from "../ErrorNotice";
+import { Notice } from "../Notice";
 import { SettingsGroup, SettingsRow } from "./SettingsRows";
 
 type Change =
@@ -54,7 +56,7 @@ export function ApprovalRulesSettings({ scope }: { scope: SettingsScope }) {
   const rules = rulesQuery.data ?? [];
   const autoReview = autoReviewQuery.data ?? null;
   const loading = rulesQuery.isPending || autoReviewQuery.isPending;
-  const loadFailed = rulesQuery.error ?? autoReviewQuery.error;
+  const loadFailed = rulesQuery.error ? rulesQuery : autoReviewQuery.error ? autoReviewQuery : null;
   const change = useSave({
     save: async (next: Change, rpc) => {
       if (next.kind === "mode") {
@@ -73,8 +75,6 @@ export function ApprovalRulesSettings({ scope }: { scope: SettingsScope }) {
   };
   const actionError =
     change.error && change.input ? errorText(change.error, failures[change.input.kind]) : null;
-  const error =
-    actionError ?? (loadFailed ? errorText(loadFailed, t`Could not load approval rules`) : null);
   const modes: Array<{ mode: ApprovalMode; label: string }> = [
     { mode: "never", label: t`Never ask` },
     // Auto needs an approval model; it stays listed while chosen so the choice is visible.
@@ -220,10 +220,9 @@ export function ApprovalRulesSettings({ scope }: { scope: SettingsScope }) {
           })}
         </div>
       </section>
-      {error ? (
-        <p role="alert" className="text-body-sm text-destructive">
-          {error}
-        </p>
+      {actionError ? <Notice tone="error">{actionError}</Notice> : null}
+      {loadFailed ? (
+        <QueryFailure query={loadFailed} fallback={t`Could not load approval rules`} />
       ) : null}
     </div>
   );

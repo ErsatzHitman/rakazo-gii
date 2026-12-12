@@ -5,6 +5,7 @@ import { cloudAgentHttpsUrl } from "@rakazo/core";
 import { Badge } from "@rakazo/ui-web/components/ui/badge";
 import { Card, CardContent } from "@rakazo/ui-web/components/ui/card";
 import type { MouseEvent } from "react";
+import { ActivityGlyph } from "../ai/Activity";
 
 export function CloudAgentCard({
   block,
@@ -19,6 +20,12 @@ export function CloudAgentCard({
     event.preventDefault();
     if (href) open(href);
   };
+  const status =
+    block.status === "finished"
+      ? "done"
+      : block.status === "failed" || block.status === "running"
+        ? block.status
+        : "stopped";
   const content = (
     <Card size="sm" className="w-80 max-w-full" data-testid="cloud-agent-card">
       <CardContent className="flex flex-col gap-2">
@@ -36,6 +43,7 @@ export function CloudAgentCard({
                   : "text-muted-foreground"
             }
           >
+            <ActivityGlyph status={status} />
             {block.status === "running" ? (
               <Trans>running</Trans>
             ) : block.status === "finished" ? (

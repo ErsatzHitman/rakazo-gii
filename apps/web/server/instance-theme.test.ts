@@ -33,6 +33,16 @@ function serve(themeFile: string, url: string) {
 }
 
 describe("instance theme", () => {
+  it("uses one checked accent for both palettes and falls back when it is unreadable", () => {
+    const theme = parseInstanceTheme(JSON.stringify({ accentSeed: "#005080" }), dir);
+    expect(theme.light.primary).toBe("#005080");
+    expect(theme.dark.ring).toBe(theme.dark.primary);
+    expect(theme.dark.primary).not.toBe(theme.light.primary);
+    const { res, warn } = serve(themeFolder({ accentSeed: "#ffffee" }), "/instance-theme.css");
+    expect(res.end).toHaveBeenCalledWith("");
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("contrast"));
+  });
+
   it("renders color overrides per appearance and font stacks", () => {
     const css = renderInstanceThemeCss(
       parseInstanceTheme(
@@ -141,10 +151,10 @@ describe("instance theme", () => {
   });
 
   it("refuses a font symlink that points outside the theme's folder", () => {
-    const secret = path.join(mkdtempSync(path.join(tmpdir(), "rakazo-secret-")), "secret.txt");
-    writeFileSync(secret, "not a font");
-    const file = themeFolder({ fonts: { files: [{ family: "Onest", file: "Onest.ttf" }] } });
-    symlinkSync(secret, path.join(path.dirname(file), "Onest.ttf"));
+    const external = mkdtempSync(path.join(tmpdir(), "rakazo-external-"));
+    writeFileSync(path.join(external, "Onest.ttf"), "not a font");
+    const file = themeFolder({ fonts: { files: [{ family: "Onest", file: "fonts/Onest.ttf" }] } });
+    symlinkSync(external, path.join(path.dirname(file), "fonts"), "junction");
     const { res, next, warn } = serve(file, "/instance-theme/font/0.ttf");
     expect(res.end).not.toHaveBeenCalled();
     expect(next).toHaveBeenCalled();

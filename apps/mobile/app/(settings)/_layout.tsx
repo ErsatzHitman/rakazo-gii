@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { Stack, useNavigation } from "expo-router";
-import { useEffect } from "react";
+import { useNavigationState } from "expo-router/react-navigation";
+import { useEffect, useMemo } from "react";
 import { Platform } from "react-native";
 import { floatingHeaderOptions, glassHeaderOptions } from "../../components/native/glass-title";
 import { GlassBackButton, GlassCloseButton } from "../../components/native/sheet-header";
@@ -8,18 +9,55 @@ import { native, useMobileTokens } from "../../lib/native/native";
 import { iosAtLeast } from "../../lib/native/native-controls";
 import { registerSettingsSheet, settingsSheetCloser } from "../../lib/settings/settings-sheet";
 
+/** Only the first page of the inner stack dismisses the sheet, including a cold deep link. */
+function SettingsEntryAction({ routeKey, close }: { routeKey: string; close: () => void }) {
+  const { t } = useLingui();
+  const first = useNavigationState((state) => state.routes[0]?.key === routeKey);
+  const options = useMemo(
+    () =>
+      iosAtLeast(26)
+        ? {
+            unstable_headerLeftItems: () => [
+              {
+                type: "button" as const,
+                label: t`Dismiss`,
+                icon: { type: "sfSymbol" as const, name: "xmark" as const },
+                onPress: close,
+              },
+            ],
+          }
+        : {
+            headerBackVisible: false,
+            headerLeft: () =>
+              Platform.OS === "ios" ? (
+                <GlassCloseButton label={t`Dismiss`} onPress={close} />
+              ) : (
+                <GlassBackButton label={t`Back`} onPress={close} />
+              ),
+          },
+    [close, t],
+  );
+  return first ? <Stack.Screen options={options} /> : null;
+}
+
 /** Settings pages share one stack, which the root layout presents as a sheet on iOS. */
 export default function SettingsLayout() {
   const { t } = useLingui();
   const tokens = useMobileTokens();
   const sheet = useNavigation();
-  const close = settingsSheetCloser(sheet);
+  const close = useMemo(() => settingsSheetCloser(sheet), [sheet]);
 
-  useEffect(() => registerSettingsSheet(settingsSheetCloser(sheet)), [sheet]);
+  useEffect(() => registerSettingsSheet(close), [close]);
 
   return (
     <Stack
-      screenOptions={({ navigation, route }) => ({
+      screenLayout={({ route, children }) => (
+        <>
+          <SettingsEntryAction routeKey={route.key} close={close} />
+          {children}
+        </>
+      )}
+      screenOptions={{
         headerStyle: { backgroundColor: tokens.background },
         ...floatingHeaderOptions(),
         headerTintColor: tokens.foreground,
@@ -28,32 +66,7 @@ export default function SettingsLayout() {
         // Settings has no visible title, so iOS's long-press back menu would list it as a blank entry.
         headerBackButtonMenuEnabled: false,
         contentStyle: { backgroundColor: String(native.page) },
-        // The first page closes the sheet, or returns Home when opened by a cold deep link.
-        // The inner stack has no native back arrow on its first page.
-        ...(navigation.getState().routes[0]?.key === route.key
-          ? iosAtLeast(26)
-            ? {
-                unstable_headerLeftItems: () => [
-                  {
-                    type: "button" as const,
-                    label: t`Dismiss`,
-                    icon: { type: "sfSymbol" as const, name: "xmark" as const },
-                    onPress: close,
-                  },
-                ],
-              }
-            : {
-                headerBackVisible: false,
-                // iOS presents settings as a sheet, which closes; Android pushes it, which goes back.
-                headerLeft: () =>
-                  Platform.OS === "ios" ? (
-                    <GlassCloseButton label={t`Dismiss`} onPress={close} />
-                  ) : (
-                    <GlassBackButton label={t`Back`} onPress={close} />
-                  ),
-              }
-          : null),
-      })}
+      }}
     >
       <Stack.Screen
         name="account"

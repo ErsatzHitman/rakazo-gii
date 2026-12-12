@@ -7,6 +7,7 @@ import {
 import { alpha, fillMaxWidth, height, weight } from "@expo/ui/jetpack-compose/modifiers";
 import { touchTarget } from "@rakazo/ui-tokens/layout";
 import { Pressable, StyleSheet, View } from "react-native";
+import { fonts } from "../../lib/appearance/fonts";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
 
@@ -20,25 +21,25 @@ export default function ComposeSegmentedControl<T extends string>({
 }: NativeSegmentedControlProps<T>) {
   const tokens = useMobileTokens();
   const scheme = useResolvedAppearance();
-  const selectedFill = scheme === "light" ? tokens.accent : tokens.chatUser;
+  const selectedFill = tokens.card;
   const colors = {
     activeContainerColor: selectedFill,
-    inactiveContainerColor: "transparent",
+    inactiveContainerColor: tokens.muted,
     activeContentColor: tokens.foreground,
     inactiveContentColor: tokens.mutedForeground,
-    activeBorderColor: tokens.border,
-    inactiveBorderColor: tokens.border,
+    activeBorderColor: tokens.controlEdge,
+    inactiveBorderColor: tokens.controlEdge,
     disabledActiveContainerColor: selectedFill,
-    disabledInactiveContainerColor: "transparent",
+    disabledInactiveContainerColor: tokens.muted,
     disabledActiveContentColor: tokens.foreground,
     disabledInactiveContentColor: tokens.mutedForeground,
-    disabledActiveBorderColor: tokens.border,
-    disabledInactiveBorderColor: tokens.border,
+    disabledActiveBorderColor: tokens.controlEdge,
+    disabledInactiveBorderColor: tokens.controlEdge,
   };
   return (
     <View style={{ alignSelf: "stretch", height: touchTarget }}>
       <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
-        <Host colorScheme={scheme} seedColor={tokens.foreground} style={{ height: touchTarget }}>
+        <Host colorScheme={scheme} seedColor={tokens.primary} style={{ height: touchTarget }}>
           <SingleChoiceSegmentedButtonRow
             modifiers={[fillMaxWidth(), height(touchTarget), alpha(disabled ? 0.38 : 1)]}
           >
@@ -54,7 +55,12 @@ export default function ComposeSegmentedControl<T extends string>({
                 }}
               >
                 <SegmentedButton.Label>
-                  <Text maxLines={1} softWrap={false} overflow="clip" style={{ fontSize: 14 }}>
+                  <Text
+                    maxLines={1}
+                    softWrap={false}
+                    overflow="clip"
+                    style={{ fontSize: 14, fontFamily: fonts.body }}
+                  >
                     {option.label}
                   </Text>
                 </SegmentedButton.Label>

@@ -28,7 +28,7 @@ test("a completed subagent card folds, opens from its header, and fills its widt
   await expect(body).toBeHidden();
   await page.mouse.move(1, 1);
   await captureScreenshot(page, testInfo, "subagent-card");
-  await expectCardWidth(card, 420);
+  await expectCardWidth(card, 448);
 
   await header.click();
   await expect(header).toHaveAttribute("aria-expanded", "true");
@@ -42,7 +42,7 @@ test("a completed subagent card folds, opens from its header, and fills its widt
 
   await page.setViewportSize({ width: 375, height: 812 });
   await expect(card).toBeVisible();
-  await expectCardWidth(card, 420);
+  await expectCardWidth(card, 448);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 

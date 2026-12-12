@@ -3,7 +3,7 @@ import { alpha } from "@expo/ui/jetpack-compose/modifiers";
 import { tokensForAppearance } from "@rakazo/ui-tokens";
 import { touchTarget } from "@rakazo/ui-tokens/layout";
 import { Pressable, View } from "react-native";
-import { systemGreen, useResolvedAppearance } from "../../lib/native/native";
+import { useResolvedAppearance } from "../../lib/native/native";
 import type { NativeSwitchProps } from "../../lib/native/native-controls";
 
 /** Loaded only when the running Android binary has the Compose host and switch. */
@@ -19,10 +19,10 @@ export default function ComposeSwitch({
 }: NativeSwitchProps) {
   const scheme = useResolvedAppearance();
   const tokens = tokensForAppearance(scheme);
-  const checkedTrack = trackColor?.true ?? tintColor ?? systemGreen(scheme);
-  const checkedThumb = thumbColor ?? tokens.faviconPlate;
+  const checkedTrack = trackColor?.true ?? tintColor ?? tokens.primary;
+  const checkedThumb = thumbColor ?? tokens.primaryForeground;
   const uncheckedTrack = trackColor?.false ?? tokens.secondary;
-  const uncheckedBorder = scheme === "light" ? tokens.ring : "transparent";
+  const uncheckedBorder = tokens.input;
   const uncheckedThumb = thumbColor ?? tokens.mutedForeground;
 
   return (

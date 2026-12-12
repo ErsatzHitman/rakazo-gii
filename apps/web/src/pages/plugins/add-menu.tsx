@@ -18,7 +18,7 @@ import {
   Search,
   Server,
   Settings2,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
 import type { SourceKind } from "./source-form";
 
 /** The + menu: a plugin from GitHub, a custom connector, or the MCP and domain catalogs. */

@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { parseBotEmailName, suggestedEmailName } from "@rakazo/contracts";
 import { Button, Input } from "@rakazo/ui-web";
+import { Check, Copy } from "@rakazo/ui-web/icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { useCopyText } from "../lib/copy-text";
 import { useSpaceQueries } from "../lib/query/query";
@@ -69,7 +69,7 @@ function AddressField({
   if (address) {
     return (
       <div className="flex items-center gap-1 rounded-lg bg-muted py-0.5 pr-0.5 pl-2.5">
-        <span className="min-w-0 flex-1 break-all font-mono text-label text-foreground/75">
+        <span className="min-w-0 flex-1 break-all font-mono text-label text-foreground">
           {address}
         </span>
         <Button

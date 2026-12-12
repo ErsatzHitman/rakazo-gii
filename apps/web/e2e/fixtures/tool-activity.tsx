@@ -33,6 +33,7 @@ const stepsBlock: MessageBlock = {
   steps: STEP_LABELS.map((label) => ({
     label,
     count: 1,
+    outcomes: live ? undefined : { succeeded: 1 },
     // A finished reply keeps what the bot wrote before a step on that step.
     ...(!live && label === "Check conflicts" ? { note: NOTE_TEXT } : {}),
   })),

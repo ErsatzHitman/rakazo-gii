@@ -8,7 +8,7 @@ import {
   replyLineLabel,
 } from "@rakazo/core";
 import { cn } from "@rakazo/ui-web";
-import { X } from "lucide-react";
+import { X } from "@rakazo/ui-web/icons";
 import { useEffect, useRef } from "react";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { useArtifactImage } from "../../../lib/pages/use-artifact-image";

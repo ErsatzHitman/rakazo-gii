@@ -17,8 +17,15 @@ import {
   Input,
   toast,
 } from "@rakazo/ui-web";
+import {
+  Link,
+  MailX,
+  MoreHorizontal,
+  ShieldCheck,
+  UserRound,
+  UserRoundMinus,
+} from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { Link, MailX, MoreHorizontal, ShieldCheck, UserRound, UserRoundMinus } from "lucide-react";
 import { useState } from "react";
 import { useQueryUserId, useSave } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";
@@ -114,7 +121,12 @@ export function OrganizationMembersSettings({
               invite.reset();
             }}
           />
-          <Button type="submit" size="lg" disabled={invite.pending || !email.trim()}>
+          <Button
+            type="submit"
+            size="lg"
+            disabled={invite.pending || !email.trim()}
+            pendingLabel={invite.pending ? <Trans>Sending…</Trans> : undefined}
+          >
             <Trans>Invite</Trans>
           </Button>
         </form>

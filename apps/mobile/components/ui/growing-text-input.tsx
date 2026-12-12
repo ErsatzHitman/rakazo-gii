@@ -7,8 +7,8 @@ import { useMobileTokens } from "../../lib/native/native";
 const styles = StyleSheet.create({
   multilineField: {
     minHeight: 98,
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 16,
+    lineHeight: 24,
     padding: 16,
     textAlignVertical: "top",
   },
@@ -17,7 +17,7 @@ const styles = StyleSheet.create({
 /**
  * A multiline field that grows with its text: a noninteractive copy gives loaded and edited
  * content its full intrinsic height. With its own `backgroundColor` it is a standalone field and
- * draws an ink ring while focused; without one it is the content of the card around it.
+ * draws a focus ring while focused; without one it is the content of the card around it.
  */
 export function GrowingTextInput({
   label,
@@ -27,7 +27,7 @@ export function GrowingTextInput({
   placeholder,
   backgroundColor,
   inset = 16,
-  fontSize = 14,
+  fontSize = 16,
   editable,
 }: {
   label: string;
@@ -51,7 +51,7 @@ export function GrowingTextInput({
         { borderRadius: shape.field.borderRadius, borderCurve: "continuous", backgroundColor },
         standalone && {
           borderWidth: fieldFocusRing,
-          borderColor: focused ? tokens.foreground : "transparent",
+          borderColor: focused ? tokens.ring : tokens.input,
         },
       ]}
     >
@@ -72,14 +72,14 @@ export function GrowingTextInput({
         maxLength={maxLength}
         editable={editable}
         placeholder={placeholder}
-        placeholderTextColor={tokens.faintForeground}
-        cursorColor={tokens.foreground}
+        placeholderTextColor={tokens.mutedForeground}
+        cursorColor={tokens.primary}
         multiline
         scrollEnabled={false}
         style={[
           styles.multilineField,
           {
-            color: tokens.foreground,
+            color: editable === false ? tokens.mutedForeground : tokens.foreground,
             fontSize,
             padding,
             position: "absolute",

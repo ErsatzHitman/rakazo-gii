@@ -15,7 +15,7 @@ import {
   UsersRound,
   Volume2,
   Wallet,
-} from "lucide-react";
+} from "@rakazo/ui-web/icons";
 import type { ComponentType } from "react";
 import type { SettingsSection } from "../shell/shell-overlay-url";
 

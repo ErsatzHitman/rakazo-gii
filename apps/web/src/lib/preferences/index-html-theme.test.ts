@@ -25,26 +25,10 @@ describe("index.html theme bootstrap", () => {
     expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
   });
 
-  it.each([
-    ["MacIntel", 0, "mac"],
-    ["MacIntel", 5, undefined],
-    ["Win32", 0, undefined],
-    ["Linux x86_64", 0, undefined],
-  ] as const)("flags macOS (%s, %i touch points) for its regular weight", (platform, touch, os) => {
-    const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string> };
-    const run = new Function("document", "navigator", "localStorage", "matchMedia", script);
-    run(
-      { documentElement: root, querySelector: () => null },
-      { platform, maxTouchPoints: touch },
-      { getItem: () => null },
-      () => ({ matches: false }),
-    );
-    expect(root.dataset.os).toBe(os);
-  });
-
-  it("raises regular text to 420 only on macOS", () => {
+  it("uses the same locally hosted UI face and weight on every platform", () => {
     const css = read("../../../../../packages/ui-web/src/styles.css");
-    expect(css).toMatch(/:root\[data-os="mac"\] \{\s*--font-weight-normal: 420;\s*\}/);
+    expect(css).toContain('--font-sans: "Hanken Grotesk"');
+    expect(css).toContain("--font-weight-normal: 400;");
     expect(read("../../styles.css")).toContain("font-weight: var(--font-weight-normal);");
   });
 });

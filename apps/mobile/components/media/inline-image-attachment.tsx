@@ -1,4 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
+import { typeScale } from "@rakazo/ui-tokens";
 import type { PressableProps } from "react-native";
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { mobileTokens } from "../../lib/appearance/appearance";
@@ -88,6 +89,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  label: { fontSize: 15 },
-  hint: { fontSize: 13, marginTop: 2 },
+  label: { ...typeScale.secondary },
+  hint: { ...typeScale.caption, marginTop: 2 },
 });

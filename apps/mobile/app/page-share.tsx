@@ -16,6 +16,7 @@ import {
 import { RowIcon } from "../components/ui/row-accessories";
 import { SkeletonList } from "../components/ui/screen-state";
 import { errorText } from "../lib/api/user-error";
+import { fonts } from "../lib/appearance/fonts";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
@@ -292,6 +293,6 @@ export default function PageShareScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   content: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 40, gap: 24 },
-  pageTitle: { ...typeScale.headline, paddingHorizontal: 16 },
+  pageTitle: { ...typeScale.headline, fontFamily: fonts.title, paddingHorizontal: 16 },
   error: { paddingHorizontal: 16 },
 });

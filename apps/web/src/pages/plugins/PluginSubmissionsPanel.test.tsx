@@ -48,11 +48,19 @@ vi.mock("@rakazo/ui-web", () => {
   const Pass = ({ children }: { children?: ReactNode }) => <div>{children}</div>;
   return {
     Button: ({
+      pendingLabel,
+      children,
       variant: _variant,
       size: _size,
       ...props
-    }: ComponentProps<"button"> & { variant?: string; size?: string }) => (
-      <button type="button" {...props} />
+    }: ComponentProps<"button"> & {
+      variant?: string;
+      size?: string;
+      pendingLabel?: ReactNode;
+    }) => (
+      <button type="button" {...props}>
+        {pendingLabel ?? children}
+      </button>
     ),
     Dialog: ({ open, children }: { open: boolean; children?: ReactNode }) =>
       open ? <div role="dialog">{children}</div> : null,

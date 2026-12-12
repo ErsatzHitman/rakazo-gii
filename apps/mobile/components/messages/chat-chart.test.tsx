@@ -2,7 +2,7 @@
 
 import { chartLayout } from "@rakazo/chat-ui/chart";
 import type { ChatChart } from "@rakazo/contracts";
-import { lightTokens } from "@rakazo/ui-tokens";
+import { mobileLightTokens } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -56,7 +56,7 @@ it("reads the exact figures at the touched point and drops them when the touch l
   const container = document.createElement("div");
   const root = createRoot(container);
   await act(async () => {
-    root.render(<ChatChartView chart={chart} palette={lightTokens} />);
+    root.render(<ChatChartView chart={chart} palette={mobileLightTokens} />);
   });
   expect(container.querySelector("[aria-label]")?.getAttribute("aria-label")).toBe(
     "Sales. Units: Mon $3 – Tue $5",

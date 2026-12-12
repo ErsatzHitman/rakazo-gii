@@ -391,31 +391,24 @@
   accent-color: var(--primary);
 }
 
-.rk-chat-markdown-streaming {
-  position: relative;
-  padding-right: 0.8em;
+@media (prefers-reduced-motion: no-preference) {
+  .rk-chat-markdown-delta {
+    animation: rkMarkdownDelta 120ms ease-out both;
+  }
 }
 
-.rk-chat-markdown-cursor {
-  position: absolute;
-  right: 0;
-  bottom: 0.24em;
-  width: 0.16em;
-  height: 1em;
-  border-radius: 999px;
-  background: var(--muted-foreground);
-  animation: rkMarkdownCursor 1s steps(2, jump-none) infinite;
-}
-
-@keyframes rkMarkdownCursor {
-  50% {
-    opacity: 0;
+@keyframes rkMarkdownDelta {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
   }
 }
 
 /* A website link: its site icon, then the label. The icon never ends a line on its own. */
 a.rk-chat-link {
-  color: inherit;
+  color: var(--link);
   font-weight: 500;
   text-decoration: none;
   white-space: nowrap;

@@ -19,11 +19,6 @@ function systemColor(iosName: string, fallback: string): ColorValue {
   return fallback;
 }
 
-/** Apple's systemGreen for the resolved app appearance. */
-export function systemGreen(scheme: ResolvedAppearance): string {
-  return scheme === "dark" ? "#30D158" : "#34C759";
-}
-
 /** Theme-aware native colors backed by shared tokens (+ iOS platform colors in System). */
 export const native = {
   get page() {
@@ -44,11 +39,10 @@ export const native = {
     return mobileTokens().border;
   },
   get label() {
-    return systemColor("label", mobileTokens().foreground);
+    return mobileTokens().foreground;
   },
   get secondaryLabel() {
-    if (resolveMobileAppearance() === "light") return mobileTokens().mutedForeground;
-    return systemColor("secondaryLabel", mobileTokens().mutedForeground);
+    return mobileTokens().mutedForeground;
   },
   get tertiaryLabel() {
     return mobileTokens().faintForeground;
@@ -58,7 +52,7 @@ export const native = {
     return systemColor("tertiaryLabel", translucentColor(mobileTokens().mutedForeground, 0.3));
   },
   // Grouped colours always come from the tokens: settings sit on the page colour with
-  // grey cells in both themes, and in dark iOS lifts the system ones inside sheets and with
+  // raised cells in both themes, and in dark iOS lifts the system ones inside sheets and with
   // Increase Contrast until destructive text drops below 4.5:1.
   get groupedPage() {
     return mobileTokens().background;

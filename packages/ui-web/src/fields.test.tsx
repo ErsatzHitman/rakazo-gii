@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Button } from "./components/ui/button.js";
 import { SwitchField } from "./components/ui/field.js";
 import { Input, InputRevealLabelsProvider } from "./components/ui/input.js";
 
@@ -37,6 +38,26 @@ function revealField(container: HTMLElement) {
   if (!input || !button) throw new Error("Missing the password field or its reveal button");
   return { input, button };
 }
+
+it("keeps a busy action focused and named while preventing another submission", () => {
+  const onClick = vi.fn();
+  const { container, root } = renderRoot(<Button onClick={onClick}>Save</Button>);
+  const button = container.querySelector("button");
+  if (!button) throw new Error("Missing button");
+  button.focus();
+  act(() =>
+    root.render(
+      <Button pendingLabel="Saving…" onClick={onClick}>
+        Save
+      </Button>,
+    ),
+  );
+  expect(document.activeElement).toBe(button);
+  expect(button.getAttribute("aria-busy")).toBe("true");
+  expect(button.textContent).toBe("Saving…");
+  act(() => button.click());
+  expect(onClick).not.toHaveBeenCalled();
+});
 
 describe("Input with a hidden value", () => {
   it("styles the input itself and names its one reveal button in the caller's language", () => {

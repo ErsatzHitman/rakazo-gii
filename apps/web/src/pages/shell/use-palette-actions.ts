@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import type { Me } from "@rakazo/contracts";
-import { Keyboard, Lock, Monitor, Moon, Plug, ScrollText, Sun } from "lucide-react";
+import { Keyboard, Lock, Monitor, Moon, Plug, ScrollText, Sun } from "@rakazo/ui-web/icons";
 import { computersAreUnavailable } from "../../lib/computers/computer-sandbox";
 import { desktopBridge } from "../../lib/platform/desktop";
 import type { AppearancePreference } from "../../lib/preferences/ui-appearance";

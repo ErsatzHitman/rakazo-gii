@@ -4,7 +4,7 @@ import { mcpServerConnection } from "@rakazo/contracts";
 import { catalogItemAccounts, catalogItemKey } from "@rakazo/core";
 import { mcpServerStatusLabel } from "@rakazo/i18n/plugin-catalog";
 import { Button, SectionHeading } from "@rakazo/ui-web";
-import { Check, ChevronLeft, CircleAlert, TriangleAlert } from "lucide-react";
+import { Check, ChevronLeft, CircleAlert, TriangleAlert } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { ROW_BUTTON, ROW_HOVER, ROW_SHELL } from "../../components/integrations/plugin-marketplace";
 import { useCatalogIconVisibility } from "../../components/integrations/use-catalog-icon-visibility";
@@ -193,8 +193,9 @@ function CatalogActions({
           event.stopPropagation();
           onOpenDetail(item);
         }}
+        pendingLabel={connecting ? <Trans>Adding…</Trans> : undefined}
       >
-        {connecting ? <Trans>Adding…</Trans> : <Trans>Added</Trans>}
+        <Trans>Added</Trans>
       </Button>
     );
   }
@@ -210,8 +211,9 @@ function CatalogActions({
         if (context.organizationName) onOpenDetail(item);
         else connections.connect(item);
       }}
+      pendingLabel={connecting ? <Trans>Adding…</Trans> : undefined}
     >
-      {connecting ? <Trans>Adding…</Trans> : <Trans>Add</Trans>}
+      <Trans>Add</Trans>
     </Button>
   );
 }

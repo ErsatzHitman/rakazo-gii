@@ -28,6 +28,7 @@ import { Fragment, useImperativeHandle, useState } from "react";
 import { I18nManager, StyleSheet, useWindowDimensions, View } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { fonts } from "../../lib/appearance/fonts";
 import { shape } from "../../lib/appearance/shape";
 import { tabletopLayout } from "../../lib/layout/fold-layout";
 import { useFoldRegions } from "../../lib/layout/fold-regions";
@@ -57,14 +58,16 @@ function ActionRow({
   const [showSubmenu, setShowSubmenu] = useState(false);
   const enabled = !action.attributes?.disabled;
   const destructive = action.attributes?.destructive;
+  const selected = action.state === "on";
   const color = !enabled
     ? tokens.mutedForeground
     : destructive
       ? tokens.destructive
-      : tokens.popoverForeground;
-  const iconColor = destructive ? color : tokens.secondaryForeground;
+      : selected
+        ? tokens.link
+        : tokens.popoverForeground;
+  const iconColor = destructive || selected ? color : tokens.secondaryForeground;
   const select = () => onSelect(action.id ?? action.title);
-  const selected = action.state === "on";
   const choice =
     typeof action.image !== "string" ||
     action.image === "circle" ||
@@ -74,7 +77,7 @@ function ActionRow({
   const hasTrailing = (action.state !== undefined && !choice) || Boolean(action.subactions?.length);
   const text = (
     <Text
-      style={{ ...typeScale.body, fontWeight: selected ? "600" : "400" }}
+      style={{ ...typeScale.body, fontFamily: fonts.body, fontWeight: selected ? "600" : "400" }}
       modifiers={[width(Math.max(1, menuWidth - (hasTrailing ? 108 : 72)))]}
     >
       {action.title}
@@ -95,7 +98,8 @@ function ActionRow({
         onClick={select}
         colors={{
           containerColor: tokens.popover,
-          selectedContainerColor: tokens.card,
+          selectedContainerColor: tokens.accent,
+          disabledTextColor: tokens.mutedForeground,
           textColor: color,
           selectedTextColor: color,
         }}
@@ -118,7 +122,7 @@ function ActionRow({
   const row = (
     <DropdownMenuItem
       enabled={enabled}
-      elementColors={{ textColor: color }}
+      elementColors={{ textColor: color, disabledTextColor: tokens.mutedForeground }}
       modifiers={modifiers}
       onClick={submenu ? () => setShowSubmenu(true) : select}
     >

@@ -39,6 +39,7 @@ vi.mock("../i18n/ui-direction", () => ({ applyMobileUiDirection: vi.fn() }));
 vi.mock("../appearance/appearance", () => ({ mobileTokens: () => ({}) }));
 vi.mock("../native/native", () => ({
   native: {},
+  useMobileTokens: () => ({ link: "blue" }),
   useThemedStyles: (factory: () => unknown) => factory(),
 }));
 vi.mock("../../components/native/native-symbol", () => ({

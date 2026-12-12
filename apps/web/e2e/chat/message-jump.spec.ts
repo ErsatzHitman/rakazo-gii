@@ -117,7 +117,7 @@ test("the chat follows your sends and a reader at the bottom, not a reader who s
   const transcript = page.getByTestId("transcript");
   const rows = transcript.locator("[data-message-id]");
   const composer = page.getByRole("combobox", { name: /Message/ });
-  const sendButton = page.getByRole("button", { name: "Send", exact: true });
+  const sendButton = page.getByRole("button", { name: "Send message", exact: true });
   const jumpToLatest = page.getByRole("button", { name: "Jump to latest" });
   const userBubble = (text: string) =>
     transcript.getByTestId("message-user-bubble").filter({ hasText: text });

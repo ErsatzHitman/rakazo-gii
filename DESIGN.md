@@ -7,14 +7,14 @@ sources:
   sizes: packages/ui-tokens/src/layout.ts # control and row heights, corner radii (web reads control heights through packages/ui-web/src/lib/control-size.ts)
   mobile-shapes: apps/mobile/lib/appearance/shape.ts # native styles from mobileLayout and touchTarget
   mobile-motion: apps/mobile/lib/appearance/motion.ts
-  icons: packages/ui-tokens/src/icons.ts # icon roles: the web's Lucide name, mobile's SF Symbol, Exact's symbol
+  icons: packages/ui-tokens/src/icons.ts # icon roles: web role, mobile's SF Symbol, Exact's symbol
   components: packages/ui-web/src/components/ui
-default-theme: dark
+default-theme: system
 surfaces: # web and Electron, bottom to top in dark mode
   - background # page
-  - sidebar # app navigation (same fill as background in dark)
+  - sidebar # app navigation
   - dialog # modal panels
-  - card # raised blocks, also muted and popover in dark mode
+  - card # raised blocks
 fills:
   muted: tracks, wells, quiet containers
   accent: hover and pressed fill (ink at low opacity)
@@ -24,129 +24,54 @@ ink:
   foreground: primary text
   muted-foreground: secondary text
   faint-foreground: tertiary text
-  primary: the one strong action (ink, not a hue)
+  primary: main action and focus
 status: [destructive, success, warning]
-identity: botColors # the only hues in app chrome
+identity: botColors # assistant identity
 type-scale: [caption, label, body-sm, body, body-lg, heading3, heading2, heading1, display]
 control-sizes: [xs, sm, default, lg, xl]
 radius: [sm, md, lg, xl, 2xl] # all derived from --radius
 ---
 
-# Rakazo design
+# GII Atlas design
 
-How Rakazo looks and why. Read this before writing or changing UI on any surface. The rules
-here sit alongside the engineering rules in [AGENTS.md](AGENTS.md) and the review pass in
-[ux-declutter](.agents/skills/ux-declutter/SKILL.md). If this file and code disagree, the code
-is the source of truth for values and this file should be fixed.
+Read this with [AGENTS.md](AGENTS.md) and review the result with [ux-declutter](.agents/skills/ux-declutter/SKILL.md).
 
-## Principles
+## Direction
 
-1. **Calm.** Fewest elements that do the job. Progressive disclosure over persistent
-   explanation. Read first, edit second.
-2. **Monochrome.** Primary is ink. Colour means status (destructive, success, warning), the
-   series of a chart a bot draws, or identity (a bot). Nothing else gets a hue.
-3. **One product, three surfaces.** Web and Electron share `packages/ui-web`. Mobile is
-   native-first and may diverge when the native pattern is better.
-4. **Tokens, not values.** Every colour is a semantic token. No hex values, no `[var(--…)]`
-   arbitrary classes, no height classes on controls.
+The Atlas product brief governs interactive surfaces. It specifies screen families, responsive behaviour, keyboard interaction, accessible contrast and recovery for real workflows. The November 2026 owner decisions take precedence within that brief. The corporate brand guide governs the mark, its clear space, single-colour artwork and restrained use of institutional colour. Its print typography, six-colour palette and larger grid serve corporate communications. The application uses the reading scale, semantic colours and 4px rhythm below.
+
+Give the content the first visual priority. Keep one main action and reveal details in place. A control needs a clear purpose, a visible state and a usable next step. Web and Electron share components. Expo uses native navigation, inputs, menus and permissions where possible.
 
 ## Colour and surfaces
 
-### Where colours come from
+Edit `atlasColors` in `packages/ui-tokens/src/atlas.ts` and regenerate with `pnpm --filter @rakazo/ui-tokens generate`. Web, Electron and Expo use the same palette. The base values support the alpha client. Read semantic roles through the platform theme instead of setting local colours.
 
-One TypeScript file, `packages/ui-tokens/src/index.ts`, defines every palette:
-
-| Palette                                       | Used by                                                                    |
-| --------------------------------------------- | -------------------------------------------------------------------------- |
-| `darkTokens`, `lightTokens`                   | Base palettes                                                              |
-| `mobileDarkOverrides`, `mobileLightOverrides` | Mobile canvas, grouped surfaces, drawer and outgoing bubbles               |
-| `webDarkOverrides`, `webLightOverrides`       | Merged over the base palettes to make `webDarkTokens` and `webLightTokens` |
-| `botColors`, `botEyeColor`                    | Bot identity, every surface                                                |
-| `pageKitPalette`                              | Bot-built pages and charts in bot replies, never app chrome                |
-
-`pnpm --filter @rakazo/ui-tokens generate` renders `tokens.css`. `packages/ui-web/src/styles.css`
-exposes each token as a Tailwind colour (`bg-card`, `text-muted-foreground`, `border-input`).
-Use those utilities. Opacity modifiers on a token (`bg-input/50`) are fine.
-
-Dark is the default theme (`:root`). Light applies under `[data-theme="light"]`. The `dark:`
-variant matches `[data-theme="dark"]`.
-
-### Surfaces
-
-Surfaces are opaque. Text, borders, hover and selection are ink at an opacity, so they read
-the same on any surface.
-
-| Token                        | Role                                                                  |
-| ---------------------------- | --------------------------------------------------------------------- |
-| `background`                 | The page                                                              |
-| `sidebar`                    | App navigation                                                        |
-| `dialog`                     | Modal panels (`DialogContent`)                                        |
-| `card`                       | Raised blocks inside a page or dialog                                 |
-| `popover`                    | Menus, popovers, command palette                                      |
-| `muted`                      | Tracks and wells: segmented control track, tab list, quiet containers |
-| `glass-fill`, `glass-stroke` | Floating controls over scrolling content (`.glass`)                   |
-
-**On web and Electron the lightness order flips between themes.** Mobile has its own
-[surface order](#mobile). Check both themes before picking a fill.
-
-|       | Darkest → lightest                                                 |
-| ----- | ------------------------------------------------------------------ |
-| Dark  | `background` = `sidebar` → `dialog` → `card` = `muted` = `popover` |
-| Light | `card` = `muted` → `sidebar` → `background` = `dialog` = `popover` |
-
-So `bg-background` on a `bg-muted` track looks raised in light mode and sunken in dark mode.
-A selected item inside a track needs a dark-mode override:
-
-```tsx
-// Selected item in a muted track
-"aria-pressed:bg-background aria-pressed:shadow-sm dark:aria-pressed:bg-input/50";
-```
-
-Shared Tabs does the same with `dark:data-active:bg-input/30` and a border.
-
-### Interaction fills
-
-| State                               | Token                                                                  |
-| ----------------------------------- | ---------------------------------------------------------------------- |
-| Hover, menu highlight, open trigger | `accent`                                                               |
-| Selected in a track                 | `background` (light), `input/50` (dark)                                |
-| Focus                               | `ring` at 50%, 3px (`focus-visible:ring-3 focus-visible:ring-ring/50`) |
-| Disabled                            | `opacity-50`, or `primary-disabled` for the primary button             |
-| Invalid                             | `destructive` border and ring                                          |
-
-### Ink
-
-`foreground` → `muted-foreground` → `faint-foreground`, strongest to quietest. Links use `link`.
-Unread and working states use `unread` and `status-working`.
+- Light uses a cool canvas, mint navigation and warm paper cards. Dark layers teal surfaces with light ink. Use `background` for the page, `sidebar` for navigation, `dialog` for modal panels, `card` for raised content and `popover` for floating lists. Reserve `muted` for wells, `secondary` for quiet controls and `accent` for interaction highlights.
+- Primary actions, links, citations, focus and approval details derive from one blue seed. The web instance theme accepts an optional six-digit `accentSeed` instead of separate colour overrides. Validate both palettes after gamut clipping. Invalid seeds leave the built-in palette in place and produce an operator warning. Keep legacy per-role overrides separate.
+- Use `foreground` for text and `mutedForeground` or `faintForeground` for metadata. Aim for at least 4.5:1 for text. Field edges and focus indicators need 3:1 against their surroundings. Labelled buttons can use the softer `controlEdge`. A keyboard focus ring is 2px wide with a 2px offset. Give grouped fields one ring.
+- Success is green, stale is amber, and error or destructive intent uses red. Pair colour with a label or symbol. Working and unread states are neutral. Use bot colours for identity, and neutral `chatUser` for outgoing text. Charts and user artwork keep their own data colours.
 
 ## Typography
 
-System font (`font-sans`). Regular weight is 420 on macOS, where 400 reads thin. Use
-`font-medium` (500) for emphasis and titles and `font-semibold` (600) sparingly.
+Bundle fonts locally from `packages/ui-tokens/fonts`. Use Hanken Grotesk at 400 for reading, 500 for emphasis, 600 for headings and actions. Reserve Newsreader for page and document titles. UI headings, navigation, chart labels, settings, controls, dialogs and cards stay in Hanken. JetBrains Mono sets code. Use platform fallbacks for unsupported scripts and native system chrome.
 
-Tailwind's default text sizes are removed. Use the scale:
+| Web role                | Size     | Use                         |
+| ----------------------- | -------- | --------------------------- |
+| caption, label, body-sm | 14       | Metadata and compact labels |
+| body                    | 16       | Reading, forms and actions  |
+| body-lg                 | 18       | Strong row titles           |
+| heading3                | 22       | Section titles              |
+| heading2                | 28       | Dialog titles               |
+| heading1                | 32       | Page titles                 |
+| display                 | 32 to 44 | Document titles             |
 
-| Utility         | Size / line | Use                                         |
-| --------------- | ----------- | ------------------------------------------- |
-| `text-caption`  | 11 / 16     | Timestamps, tiny meta                       |
-| `text-label`    | 12 / 16     | Field labels, quiet group labels            |
-| `text-body-sm`  | 13 / 18     | Dense controls, segmented items, table meta |
-| `text-body`     | 14 / 20     | Default UI text                             |
-| `text-body-lg`  | 15 / 22     | Section titles, `xl` buttons                |
-| `text-heading3` | 17 / 24     | Settings section headings                   |
-| `text-heading2` | 22 / 28     | Dialog and page titles                      |
-| `text-heading1` | 26 / 32     | Rare, top-level headings                    |
-| `text-display`  | 32 / 40     | Onboarding and empty-state heroes           |
-
-Use `SectionHeading` (`heading`, `title`, `label` variants) for section names instead of
-styling an `h3` by hand. Mobile uses `typeScale` in iOS points (body 17/24) and caps dynamic
-type at `MAX_FONT_SCALE`.
+Use `SectionHeading` for section names. Expo uses `typeScale` and respects text scaling up to `MAX_FONT_SCALE`. Keep long names, translated actions and narrow panes usable.
 
 ## Spacing and layout
 
 Tailwind's default 4px scale, with no custom spacing tokens. Common rhythm:
 
-- Inside a control: `gap-1.5`, `px-2.5`.
+- Controls use an 8px gap and 12px inset where space permits.
 - Settings rows: `px-4 py-3`. Groups: `space-y-8`.
 - Dialog and panel padding: `p-6`, and `sm:px-8` for wide panels.
 - Settings content column: `SETTINGS_CONTENT_WIDTH` (`max-w-2xl`, 672px). The settings
@@ -168,52 +93,29 @@ Text on a page starts on one vertical line, and trailing controls end on one lin
 - `Input`, `Textarea` and select triggers share one text inset, so stacked controls line up.
 - A header's action button ends on the same line as the controls in the rows below.
 
-## Radius
+## Shape and elevation
 
-Web and Electron radii derive from `--radius` (0.75rem): `rounded-sm` −4px, `rounded-md` −2px, `rounded-lg`
-= radius, `rounded-xl` +4px, `rounded-2xl` +8px.
-
-| Radius         | Use                                                           |
-| -------------- | ------------------------------------------------------------- |
-| `rounded-md`   | Menu items                                                    |
-| `rounded-lg`   | Controls, segmented tracks and items                          |
-| `rounded-xl`   | Cards, settings groups, default dialogs                       |
-| `rounded-2xl`  | Large dialogs and overlays                                    |
-| `rounded-full` | Avatars, floating buttons, filter chips. Never action buttons |
-
-## Elevation
-
-Web and Electron separate surfaces with fills and borders first, shadows second.
-
-- `border-border` (ink at low opacity) separates rows and groups.
-- `ring-1 ring-foreground/10` outlines dialogs.
-- `shadow-sm` lifts a selected item in a track. Larger shadows belong to popovers and menus,
-  which the shadcn components already set.
-- `overlay` dims behind modals.
+Single-line buttons, badges and filter chips use pills. Icon buttons are round. Give text fields and tool cards 12px corners, raised cards and approvals 16px, and the composer 20px. Multi-line controls follow the card shape. Prefer a fine edge to stacked shadows. A floating surface may cast a soft shadow in light mode. In dark mode separate it by fill and edge.
 
 ## Motion
 
-Web and Electron use short Tailwind transitions. Mobile uses [native motion](#mobile-motion).
-
-| Duration       | Use                                        |
-| -------------- | ------------------------------------------ |
-| `duration-100` | Dialog open and close                      |
-| `duration-150` | Hover and colour transitions (most common) |
-| `duration-200` | Panel and disclosure movement              |
-
-Ease out on enter. Open and close use `tw-animate-css` (`animate-in fade-in-0 zoom-in-95`).
-AI moments (loading, shimmer, success) reuse `apps/web/src/components/ai/`.
+Show immediate press feedback. Keep short fades near 150ms. Menus open from their anchor and close quickly. Respect reduced motion by removing travel and continuous decorative effects. Reserve repeating motion for active progress or skeletons. Direct manipulation follows the gesture.
 
 ## Iconography
 
-Lucide (`lucide-react`). Default size `size-4`, `strokeWidth={1.75}` in navigation. Mirror
-directional icons in RTL (`rtl:rotate-180`). An icon-only control needs an accessible name and
-usually an `IconTooltip`.
+Import web symbols by purpose from `@rakazo/ui-web/icons`. The Hugeicons stroke scales with the glyph to keep its apparent weight consistent. Use a 16px glyph in lists, 20px for primary tools and 14px for compact metadata. Mirror directional navigation in RTL. Native controls use platform symbols. The shared `giiMark` artwork stays flat in one contrasting colour at its original aspect ratio. Pair the 28px mark with GII Atlas in the shell. Keep status colours off the mark.
 
-- An icon-only button in a row or card uses `size="icon"` (32px, the height of an input), not
-  `icon-sm` or `icon-xs`, so its hit area matches the controls beside it.
-- A button carries at most one icon, at the start (`data-icon="inline-start"`). A button that
-  opens a menu doesn't add a chevron when it already has an icon.
+## Conversation and activity
+
+- Keep the transcript and composer on a common reading edge up to 44rem wide. Touch and narrow windows put message actions below the content. Wide layouts reveal them beside it on hover or focus.
+- The inverted composer uses sand on ink or ink on sand. Attachments go above the text. The field grows from two lines to 12rem before scrolling. Add files sits below the text at the leading edge. Keep available mode controls and the Send or Stop action at the trailing edge. Use 36px controls from 640px and 44px below. Draw the outer focus ring 3px from the field.
+- Leave keyboard focus in the field while navigating suggestions. Keep a rejected draft available, associate its error with the text field, and offer an unchanged retry only for that message. A queued mobile send has its own delivery state.
+- Activity reflects public progress supplied by the session. Show one active indicator, a concise operation and the available count or time. Expand for individual steps and public results. Distinguish searches, messages, file work and other known actions with icons. Unknown tools keep a readable label. Never expose private reasoning or raw arguments.
+- A permission request identifies what will happen and who or what it affects. Keep details expandable, prevent conflicting decisions during submission and replace controls with the outcome. Show a recovery action when a decision fails. Preserve the server's authority over grants and spending.
+
+## States
+
+Check default, hover, keyboard focus, selection, disabled and pending interactions. Preserve a readable prior result during refresh and identify stale reads. Show an empty state only after a successful read. Give failures the next relevant action. Confirm completion once, then return attention to the content. Check all of these in both themes, with reduced motion, touch, text scaling and right-to-left content.
 
 ## Components
 
@@ -234,16 +136,16 @@ prop only (`control-size.ts`), so controls side by side line up:
 | Size      | Height | Square    |
 | --------- | ------ | --------- |
 | `xs`      | 24     | `icon-xs` |
-| `sm`      | 28     | `icon-sm` |
-| `default` | 32     | `icon`    |
-| `lg`      | 36     | `icon-lg` |
+| `sm`      | 32     | `icon-sm` |
+| `default` | 40     | `icon`    |
+| `lg`      | 44     | `icon-lg` |
 | `xl`      | 48     |           |
 
 ### Button
 
 | Variant                 | Use                                                                                      |
 | ----------------------- | ---------------------------------------------------------------------------------------- |
-| `default`               | The one primary action on a screen (ink fill)                                            |
+| `default`               | The one primary action on a screen (primary fill)                                        |
 | `secondary`             | Row actions, header actions, Edit, Rename, Change password. The usual choice             |
 | `outline`               | Rare: a secondary action that needs an edge on a busy surface                            |
 | `ghost`                 | Toolbars and icon-only actions                                                           |
@@ -274,7 +176,7 @@ and shadow wraps its contents between 12 and 22 rem, limited by the available sp
 labels wrap. The panel fades and scales from 95% at its trigger over 150 ms and closes in
 100 ms. Reduced motion skips both transitions.
 
-- Give each action a 16 px Lucide icon or identity mark on the leading edge and a short
+- Give each action a 16px icon or identity mark on the leading edge and a short
   `text-body` label. Reserve the trailing edge for selection checks and submenu arrows.
 - Use the shared row spacing, with extra height for touch. Keyboard and pointer highlights
   use `accent`. Checked options also use medium weight.
@@ -298,7 +200,7 @@ labels wrap. The panel fades and scales from 95% at its trigger over 150 ms and 
 ### Segmented control
 
 `ToggleGroup` with `variant="segmented"` draws the muted track, and its items take the selected
-style, including the lighter dark-mode fill. Use `size="sm"` (28px) beside other small controls.
+style, including the lighter dark-mode fill. Use `size="sm"` (32px) beside other small controls.
 Layout classes (`grid grid-cols-N`, `w-full`) are the only ones you add.
 
 ```tsx
@@ -352,9 +254,9 @@ media variant sits on `bg-muted`.
 
 ### Bot identity
 
-Bots carry the only hue in app chrome, from `botColors`. Use the avatar components in
+Use `botColors` for identity. Use the avatar components in
 `packages/ui-web/src` (`bot-avatar`, `group-avatar`, `logo-avatar`, `notification-avatar`).
-Never tint other UI with a bot colour.
+Keep controls and bubbles on the shared palette.
 
 ## Voice and copy
 
@@ -381,20 +283,14 @@ header items and Liquid Glass on iOS. Draw the thread, composer, cards and avata
 
 ### Surfaces and type
 
-Apply `mobileDarkOverrides` and `mobileLightOverrides` directly to the base palettes.
-Web and Electron use separate overrides. The mobile theme follows the system by default.
-
-| Theme | Darkest → lightest                                                 |
-| ----- | ------------------------------------------------------------------ |
-| Dark  | `background` → `sidebar` → `dialog` → `card` → `muted` → `popover` |
-| Light | `muted` → `card` → `sidebar` → `background` = `dialog` = `popover` |
+The mobile theme follows the system by default. Read `mobileDarkTokens` and `mobileLightTokens` through the appearance helpers.
 
 Use a single `card` fill per group. Inside a card, lift a panel or field with `glassFill`.
 Keep nested tracks and wells visibly darker than that fill with `muted` in both themes.
 Reserve native glass for controls over scrolling content. Where it is unavailable, use
 `glassFallbackStyle` and its light theme shadow. In dark mode the fill alone lifts the surface.
 
-Use `typeScale` on the system font. Give each screen one title. Use `body` for reading and
+Use `typeScale` with the shared text components. Give each screen one title. Use `body` for reading and
 labels, `cardTitle` for strong row titles, `secondary` for previews and `caption` for metadata.
 Underline inline links and composer mentions. Use semibold text for actions inside a settings
 group. Keep colour for bot identity, status, native controls and the content itself.

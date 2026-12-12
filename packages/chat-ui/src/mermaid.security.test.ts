@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 
-import { darkTokens } from "@rakazo/ui-tokens";
+import { mobileDarkTokens } from "@rakazo/ui-tokens";
 import mermaid from "mermaid";
 import { expect, it } from "vitest";
 import { chatMermaidConfig } from "./mermaid";
 
 it("keeps the real Mermaid config strict despite hostile init directives", async () => {
-  mermaid.initialize(chatMermaidConfig(darkTokens, "dark"));
+  mermaid.initialize(chatMermaidConfig(mobileDarkTokens, "dark"));
   await mermaid.parse(`%%{init: {"securityLevel":"loose","htmlLabels":true,"flowchart":{"htmlLabels":true},"secure":[]}}%%
 graph LR
   A --> B`);
@@ -18,7 +18,7 @@ graph LR
 });
 
 it("keeps CSS from a diagram's init directive out of the page", async () => {
-  mermaid.initialize(chatMermaidConfig(darkTokens, "dark"));
+  mermaid.initialize(chatMermaidConfig(mobileDarkTokens, "dark"));
   const css = "background:url(https://example.test/a.png)";
   await mermaid.parse(`%%{init: {"themeCSS":"${css}","fontFamily":"${css}","altFontFamily":"${css}"}}%%
 graph LR

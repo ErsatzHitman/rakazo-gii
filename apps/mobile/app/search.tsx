@@ -23,7 +23,7 @@ import { RowTile } from "../components/ui/row-accessories";
 import { EmptyState, ErrorState, LoadingState } from "../components/ui/screen-state";
 import { mobileTokens, resolveMobileAppearance } from "../lib/appearance/appearance";
 import { dimOnPress } from "../lib/appearance/press";
-import { iconSize, shape } from "../lib/appearance/shape";
+import { fieldFocusRing, iconSize, shape } from "../lib/appearance/shape";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useUiLocale } from "../lib/i18n/i18n";
 import { readableGutters } from "../lib/layout/adaptive-layout";
@@ -59,6 +59,7 @@ export default function SearchSheet() {
   const opening = useRef(false);
   const attempt = useRef(0);
   const focused = useRef(false);
+  const [inputFocused, setInputFocused] = useState(false);
   const [query, setQuery] = useState("");
   const { hits, loading, error, retry } = useSearch(query);
   const rows = useMemo(() => searchSheetRows(query, hits), [query, hits, locale]);
@@ -143,7 +144,7 @@ export default function SearchSheet() {
             router.back();
           }}
         />
-        <View style={styles.fieldPill}>
+        <View style={[styles.fieldBox, inputFocused && { borderColor: tokens.ring }]}>
           <NativeSymbol
             ios="magnifyingglass"
             android="search"
@@ -165,7 +166,9 @@ export default function SearchSheet() {
             returnKeyType="search"
             keyboardAppearance={appearance}
             clearButtonMode="while-editing"
-            selectionColor={tokens.foreground}
+            onFocus={() => setInputFocused(true)}
+            onBlur={() => setInputFocused(false)}
+            cursorColor={tokens.primary}
             style={styles.field}
           />
           {Platform.OS === "android" && query ? (
@@ -263,10 +266,11 @@ function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
     top: { flexDirection: "row", alignItems: "center", gap: 10, marginBottom: 8 },
-    fieldPill: {
-      ...shape.pill,
+    fieldBox: {
+      ...shape.field,
       flex: 1,
-      minHeight: shape.circle.height,
+      borderWidth: fieldFocusRing,
+      borderColor: tokens.input,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,

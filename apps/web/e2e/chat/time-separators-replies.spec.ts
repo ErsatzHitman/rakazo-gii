@@ -10,7 +10,7 @@ test("a short reply thread shows one time separator and navigates to its parent"
   const composer = page.getByRole("combobox", { name: /^Message/ });
   await expect(composer).toBeVisible();
   await composer.fill("Let's review the release notes.");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(composer).toHaveValue("");
   const parent = transcript
     .locator("[data-message-id]")
@@ -29,7 +29,7 @@ test("a short reply thread shows one time separator and navigates to its parent"
   await parent.getByRole("button", { name: "Reply", exact: true }).click();
   await captureScreenshot(page, testInfo, "time-separator-reply-composer");
   await composer.fill("OK");
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
   await expect(page.getByTestId("reply-chip")).toHaveCount(0);
   const reply = transcript
     .locator("[data-message-id]")

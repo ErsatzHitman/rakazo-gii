@@ -15,8 +15,8 @@ import {
   SectionHeading,
   Spinner,
 } from "@rakazo/ui-web";
+import { ChevronLeft, LayoutTemplate, X } from "@rakazo/ui-web/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronLeft, LayoutTemplate, X } from "lucide-react";
 import { useState } from "react";
 import { useSpaceQueries } from "../../lib/query/query";
 import { AgentSkills } from "../../pages/space/KnowledgeSection";
@@ -254,7 +254,7 @@ export function SkillsDialog({
           !catalog.data?.unavailableRegistries.length &&
           query.trim() !== "" &&
           packs.length === 0 ? (
-            <p role="status" className="text-muted-foreground/80">
+            <p role="status" className="text-muted-foreground">
               <Trans>No skills match your search.</Trans>
             </p>
           ) : null}

@@ -8,11 +8,16 @@ export const CARD_PADDING = 16;
 
 /**
  * A card in the transcript (a choice, an approval, a connect, a draft, a receipt): the card fill,
- * radius 22, and no border, so it reads as one calm surface on the canvas. Spread it first, then
+ * the standard card radius, and no border, so it reads as one calm surface on the canvas. Spread it first, then
  * add the card's own width and gap.
  */
 export function cardSurface(tokens: ColorTokens): ViewStyle {
   return { ...shape.card, backgroundColor: tokens.card, padding: CARD_PADDING, gap: 12 };
+}
+
+/** Only a request the viewer can answer needs the approval edge. */
+export function approvalSurface(tokens: ColorTokens): ViewStyle {
+  return { backgroundColor: tokens.approvalBg, borderColor: tokens.approvalEdge, borderWidth: 2 };
 }
 
 /**
@@ -25,7 +30,7 @@ export function cardFieldStyle(tokens: ColorTokens, focused: boolean): ViewStyle
     ...typeScale.body,
     backgroundColor: tokens.glassFill,
     borderWidth: fieldFocusRing,
-    borderColor: focused ? tokens.foreground : "transparent",
+    borderColor: focused ? tokens.link : tokens.controlEdge,
     color: tokens.foreground,
     paddingHorizontal: 14,
     paddingVertical: 13,

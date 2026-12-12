@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Button, buttonVariants } from "@rakazo/ui-web";
+import { ChevronLeft, ChevronRight } from "@rakazo/ui-web/icons";
 import { cn } from "@rakazo/ui-web/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import { ErrorNotice } from "../../components/ErrorNotice";
 import { PageLoading } from "../../components/PageLoading";
@@ -29,7 +29,7 @@ export function AdminPage() {
         >
           <ChevronLeft className="rtl:rotate-180" />
         </Link>
-        <h1 className="font-medium">
+        <h1 className="min-w-0 truncate font-title text-heading2 font-semibold text-foreground">
           <Trans>Admin</Trans>
         </h1>
       </header>

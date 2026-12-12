@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { SpecialistProfileSummary } from "@rakazo/contracts";
 import { SectionHeading, Spinner } from "@rakazo/ui-web";
+import { ChevronRight } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useSpaceQueries } from "../../lib/query/query";
 import { errorText } from "../../lib/query/user-error";

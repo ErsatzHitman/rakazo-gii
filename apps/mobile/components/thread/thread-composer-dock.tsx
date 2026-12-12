@@ -84,7 +84,7 @@ export function ThreadComposerDock({
   // An attachment grows into the tray, leaves quickly, and its neighbours slide to close the gap.
   const chipEnter = ZoomIn.duration(motion.duration.quick)
     .easing(motion.easing.out)
-    .withInitialValues({ transform: [{ scale: 0.85 }] });
+    .withInitialValues({ transform: [{ scale: 0.96 }] });
   const chipExit = FadeOut.duration(motion.duration.press);
   const chipMove = LinearTransition.duration(motion.duration.quick).easing(motion.easing.out);
   const rootOwnsBottom = useContext(CallKeyboardContext);
@@ -135,7 +135,7 @@ export function ThreadComposerDock({
               paddingStart: 12,
               paddingEnd: 4,
               paddingVertical: 4,
-              backgroundColor: tokens.muted,
+              backgroundColor: tokens.composerHover,
             }}
           >
             <ComposerReplyPreview
@@ -152,7 +152,7 @@ export function ThreadComposerDock({
           <Text
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
-            style={{ ...typeScale.caption, color: tokens.warning, paddingHorizontal: 8 }}
+            style={{ ...typeScale.caption, color: tokens.composerForeground, paddingHorizontal: 8 }}
           >
             {attachmentNotice}
           </Text>
@@ -172,12 +172,12 @@ export function ThreadComposerDock({
                 exiting={reducedMotion ? undefined : chipExit}
                 layout={reducedMotion ? undefined : chipMove}
                 style={{
-                  ...shape.option,
+                  ...shape.pill,
                   flexDirection: "row",
                   alignItems: "center",
                   gap: 8,
                   paddingStart: attachment.previewUri ? 6 : 12,
-                  backgroundColor: tokens.muted,
+                  backgroundColor: tokens.composerHover,
                 }}
               >
                 {attachment.previewUri ? (
@@ -192,12 +192,12 @@ export function ThreadComposerDock({
                     ios="paperclip"
                     android="attach"
                     size={16}
-                    color={tokens.mutedForeground}
+                    color={tokens.composerMuted}
                   />
                 )}
                 <Text
                   ellipsizeMode="middle"
-                  style={{ ...typeScale.label, color: tokens.foreground, maxWidth: 140 }}
+                  style={{ ...typeScale.label, color: tokens.composerForeground, maxWidth: 140 }}
                   numberOfLines={1}
                 >
                   {attachment.name}
@@ -216,7 +216,7 @@ export function ThreadComposerDock({
                     ios="xmark"
                     android="close"
                     size={13}
-                    color={tokens.mutedForeground}
+                    color={tokens.composerMuted}
                   />
                 </Pressable>
               </Animated.View>

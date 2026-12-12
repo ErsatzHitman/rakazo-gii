@@ -10,6 +10,7 @@ import {
   AlertDialogTitle,
 } from "@rakazo/ui-web";
 import type { ReactNode } from "react";
+import { Notice } from "./Notice";
 
 /**
  * A confirmation with Cancel and one action. While `busy`, both buttons are disabled and the
@@ -53,11 +54,7 @@ export function ConfirmDialog({
           {description ? <AlertDialogDescription>{description}</AlertDialogDescription> : null}
         </AlertDialogHeader>
         {children}
-        {error ? (
-          <p role="alert" className="text-body text-destructive">
-            {error}
-          </p>
-        ) : null}
+        {error ? <Notice tone="error">{error}</Notice> : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>
             <Trans>Cancel</Trans>
@@ -65,6 +62,7 @@ export function ConfirmDialog({
           <AlertDialogAction
             variant={variant}
             disabled={busy || confirmDisabled}
+            pendingLabel={busy ? confirmLabel : undefined}
             onClick={onConfirm}
           >
             {confirmLabel}

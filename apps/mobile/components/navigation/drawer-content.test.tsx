@@ -55,6 +55,7 @@ vi.mock("../native/glass-surface", () => ({
   GlassSurface: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
+vi.mock("../ui/app-mark", () => ({ AppMark: () => null }));
 vi.mock("../ui/pressable-scale", () => ({
   PressableScale: ({
     children,
@@ -154,13 +155,13 @@ it("offers the switcher only after the sidebar returns to chat", () => {
   expect(byId("menu")).not.toBeNull();
 });
 
-it("leaves the system column and close button clear of the switcher", () => {
+it("fits the switcher below the brand and close button after the system column", () => {
   render({ persistent: false, width: 400, startInset: 84 });
 
   const styles = [...container.querySelectorAll("[data-style]")].map((element) =>
     element.getAttribute("data-style"),
   );
-  // 400 minus the 84-point inset, two 12-point margins, an 8-point gap and the 44-point close.
-  expect(styles.some((style) => style?.endsWith(',{"width":240}]'))).toBe(true);
+  // 400 minus the 84-point inset, two 12-point margins.
+  expect(styles.some((style) => style?.endsWith(',{"width":292}]'))).toBe(true);
   expect(styles).toContain('{"paddingStart":84}');
 });

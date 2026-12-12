@@ -26,10 +26,5 @@ export function createThreadHeaderStyles() {
       ...typeScale.cardTitle,
       color: tokens.foreground,
     },
-    composerFill: {
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: tokens.glassStroke,
-      backgroundColor: tokens.glassFill,
-    },
   });
 }

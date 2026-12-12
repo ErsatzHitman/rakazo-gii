@@ -8,7 +8,7 @@ import {
 import type { ChatModelChoice } from "@rakazo/core";
 import { thinkingLevelLabel } from "@rakazo/i18n/thinking-level";
 import { Button, OptionSelect, SectionHeading, Switch, Textarea, Toggle } from "@rakazo/ui-web";
-import { X } from "lucide-react";
+import { X } from "@rakazo/ui-web/icons";
 import type { ReactNode, RefObject } from "react";
 import { ChatModelPicker } from "../chat/chat-model-picker";
 

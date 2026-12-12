@@ -1,17 +1,13 @@
-:root {
-  color-scheme: light dark;
-}
-
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: Canvas;
-  color: CanvasText;
+  background: var(--background);
+  color: var(--foreground);
   font:
-    13px -apple-system,
-    BlinkMacSystemFont,
+    1rem / 1.55 "Hanken Grotesk",
+    system-ui,
     sans-serif;
 }
 
@@ -27,5 +23,10 @@ iframe {
   height: 100%;
   display: grid;
   place-items: center;
-  opacity: 0.6;
+  padding: 24px;
+  box-sizing: border-box;
+  color: var(--muted-foreground);
+  text-align: center;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }

@@ -91,7 +91,11 @@ export function OrganizationVaultSettings({ onBack }: { onBack: () => void }) {
             </Field>
             {create.error && <p role="alert">{errorText(create.error)}</p>}
             <div className="flex gap-2">
-              <Button type="submit" disabled={create.pending}>
+              <Button
+                type="submit"
+                disabled={create.pending}
+                pendingLabel={create.pending ? <Trans>Adding…</Trans> : undefined}
+              >
                 <Trans>Add login</Trans>
               </Button>
               <Button variant="ghost" disabled={create.pending} onClick={() => setAdding(false)}>

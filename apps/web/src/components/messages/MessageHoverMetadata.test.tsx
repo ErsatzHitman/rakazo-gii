@@ -18,7 +18,7 @@ describe("MessageHoverMetadata", () => {
     expect(html).not.toContain("ms-1.5");
     expect(html).not.toContain("bottom-0");
     expect(html).toContain("opacity-0");
-    expect(html).toContain("@media(hover:hover)_and_(pointer:fine)");
+    expect(html).toContain("side-actions");
     expect(html).toContain("group-hover/message:opacity-100");
     expect(html).toContain("focus-within:opacity-100");
   });
@@ -48,12 +48,12 @@ describe("MessageHoverMetadata", () => {
     );
 
     for (const html of [bot, user]) {
-      expect(html).toContain("[@media(hover:none)]:static");
-      expect(html).toContain("[@media(hover:none)]:w-full");
-      expect(html).toContain("[@media(hover:none)]:translate-y-0");
+      expect(html).toContain("inline-actions:static");
+      expect(html).toContain("inline-actions:w-full");
+      expect(html).toContain("inline-actions:translate-y-0");
     }
-    expect(bot).toContain("[@media(hover:none)]:justify-start");
-    expect(user).toContain("[@media(hover:none)]:justify-end");
+    expect(bot).toContain("inline-actions:justify-start");
+    expect(user).toContain("inline-actions:justify-end");
   });
 
   it("pins the rail open while a nested menu is active", () => {

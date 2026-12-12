@@ -1,23 +1,23 @@
-import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, TriangleAlert } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 
 const tones = {
   error: {
     role: "alert",
     Icon: CircleAlert,
-    box: "border-destructive/40 bg-destructive/10",
+    box: "border-danger-edge bg-danger-bg",
     icon: "text-destructive",
   },
   warning: {
     role: "status",
     Icon: TriangleAlert,
-    box: "border-warning/40 bg-warning/10",
+    box: "border-warning/30 bg-warning-bg",
     icon: "text-warning",
   },
   success: {
     role: "status",
     Icon: CircleCheck,
-    box: "border-success/40 bg-success/10",
+    box: "border-success/30 bg-success-bg",
     icon: "text-success",
   },
 } as const;
@@ -36,10 +36,10 @@ export function Notice({
   return (
     <div
       role={role}
-      className={`flex gap-2.5 rounded-lg border px-3 py-2.5 text-body-sm ${box} ${className}`}
+      className={`flex gap-2 rounded-lg border p-3 text-body-sm text-foreground ${box} ${className}`}
     >
-      <Icon aria-hidden className={`mt-px size-4 shrink-0 ${icon}`} strokeWidth={1.75} />
-      <p className="min-w-0 break-words">{children}</p>
+      <Icon aria-hidden className={`size-5 shrink-0 ${icon}`} strokeWidth={1.6} />
+      <p className="min-w-0 wrap-anywhere">{children}</p>
     </div>
   );
 }

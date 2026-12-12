@@ -14,8 +14,8 @@ import {
   PopoverTrigger,
   Spinner,
 } from "@rakazo/ui-web";
+import { MessageSquare } from "@rakazo/ui-web/icons";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { MessageSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { usePageStateSaver } from "../../lib/pages/page-state";
@@ -130,7 +130,11 @@ function ReviewPage({ pageId, onClose }: { pageId: string; onClose: () => void }
               >
                 <Trans>Back to comments</Trans>
               </Button>
-              <Button onClick={() => publish.run(draftId)} disabled={publish.pending || !shown}>
+              <Button
+                onClick={() => publish.run(draftId)}
+                disabled={publish.pending || !shown}
+                pendingLabel={publish.pending ? <Trans>Publishing…</Trans> : undefined}
+              >
                 <Trans>Publish revision</Trans>
               </Button>
             </>
@@ -299,6 +303,7 @@ function SharedPages({ onClose }: { onClose: () => void }) {
             variant="outline"
             disabled={pages.isFetchingNextPage}
             onClick={() => void pages.fetchNextPage()}
+            pendingLabel={pages.isFetchingNextPage ? <Trans>Loading…</Trans> : undefined}
           >
             <Trans>Show more</Trans>
           </Button>

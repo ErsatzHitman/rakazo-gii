@@ -21,7 +21,7 @@ export function ReplyDismissButton({ onPress }: { onPress: () => void }) {
         <Image
           systemName="xmark.circle.fill"
           size={20}
-          color={tokens.mutedForeground}
+          color={tokens.composerMuted}
           modifiers={[
             frame({ width: shape.circle.width, height: shape.circle.height }),
             contentShape(shapes.rectangle()),

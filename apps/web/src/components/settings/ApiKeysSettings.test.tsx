@@ -21,11 +21,15 @@ vi.mock("@lingui/react/macro", () => {
   return { useLingui: () => ({ t }), Trans: ({ children }: { children: ReactNode }) => children };
 });
 vi.mock("@rakazo/ui-web", () => ({
+  SectionHeading: "h3",
   Button: ({
+    pendingLabel: _pendingLabel,
     variant: _variant,
     size: _size,
     ...props
-  }: ComponentProps<"button"> & { variant?: string; size?: string }) => <button {...props} />,
+  }: ComponentProps<"button"> & { variant?: string; size?: string; pendingLabel?: ReactNode }) => (
+    <button {...props} />
+  ),
   Input: (props: ComponentProps<"input">) => <input {...props} />,
   Field: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   FieldGroup: ({ children }: { children: ReactNode }) => <div>{children}</div>,

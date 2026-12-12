@@ -17,7 +17,7 @@ import { useThreadReadOnly } from "../../lib/thread/thread-read-only";
 import { NativeActionButton } from "../native/native-action-button";
 import { NativeSymbol } from "../native/native-symbol";
 import { CardOutcome } from "./card-outcome";
-import { cardSurface } from "./card-surface";
+import { approvalSurface, cardSurface } from "./card-surface";
 
 export function OutgoingDraftCard({
   block,
@@ -56,7 +56,7 @@ export function OutgoingDraftCard({
   const editable = Boolean(open && !answer.pending);
 
   return (
-    <View style={[cardSurface(tokens), styles.card]}>
+    <View style={[cardSurface(tokens), open && approvalSurface(tokens), styles.card]}>
       <View style={styles.header}>
         <NativeSymbol
           ios={isEmail ? "envelope" : "bubble.left"}
@@ -137,6 +137,7 @@ export function OutgoingDraftCard({
           />
           <NativeActionButton
             label={t`Discard`}
+            busy={answer.pending && answer.input?.answer === "deny"}
             prominence="quiet"
             fill
             disabled={answer.pending}

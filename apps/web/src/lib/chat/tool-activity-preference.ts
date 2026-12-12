@@ -1,10 +1,11 @@
+import { TOOL_ACTIVITY_STORAGE_KEY } from "@rakazo/chat-ui/tool-activity";
 import { createStoredPreference } from "../preferences/stored-preference";
 
-export const TOOL_ACTIVITY_STORAGE_KEY = "rakazo.showToolActivity";
+export { TOOL_ACTIVITY_STORAGE_KEY };
 
-/** Only a saved "on" shows tool cards. Missing or unreadable storage stays off so chats stay clean. */
+/** Show activity on first use. A saved opt-out always wins. */
 export function normalizeToolActivityEnabled(raw: string | null | undefined): boolean {
-  return raw?.trim().toLowerCase() === "on";
+  return raw == null || raw.trim().toLowerCase() === "on";
 }
 
 export const toolActivityPreference = createStoredPreference({

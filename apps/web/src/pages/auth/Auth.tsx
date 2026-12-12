@@ -1,5 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { BOT_COLOR_LIST, signInProviders } from "@rakazo/contracts";
+import { signInProviders } from "@rakazo/contracts";
 import {
   credentialIssue,
   MAX_PASSWORD_LENGTH,
@@ -9,14 +9,14 @@ import {
 } from "@rakazo/core";
 import {
   Button,
+  GiiMark,
   Input,
   InputOTP,
   InputOTPGroup,
   InputOTPSlot,
   Label,
-  LogoAvatar,
 } from "@rakazo/ui-web";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft } from "@rakazo/ui-web/icons";
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PasskeySignIn, usePasskeySignIn } from "../../components/account/PasskeySignIn";
@@ -36,7 +36,7 @@ type AuthMode = "in" | "up" | "forgot";
 
 const fieldClass = "mt-2";
 const CODE_LENGTH = 6;
-export const submitClass = "mt-3 w-full";
+export const submitClass = "mt-4 w-full";
 
 export function AuthPage({
   mode,
@@ -101,7 +101,7 @@ export function AuthPage({
     ) : presented && mode === "in" ? (
       <Trans>Welcome back</Trans>
     ) : mode === "in" ? (
-      <Trans>Sign in to Rakazo</Trans>
+      <Trans>Sign in to GII Atlas</Trans>
     ) : mode === "up" ? (
       <Trans>Create your account</Trans>
     ) : (
@@ -337,7 +337,10 @@ export function AuthPage({
     >
       {sent ? (
         <div className="w-full text-center">
-          <Link to={`/sign-in${nextQuery}`} className="font-medium text-foreground">
+          <Link
+            to={`/sign-in${nextQuery}`}
+            className="font-medium text-link underline-offset-4 hover:underline"
+          >
             <Trans>Back to sign in</Trans>
           </Link>
         </div>
@@ -397,14 +400,20 @@ export function AuthPage({
                   {mode === "in" ? (
                     <>
                       <Trans>Don’t have an account?</Trans>{" "}
-                      <Link to={`/sign-up${nextQuery}`} className="font-medium text-foreground">
+                      <Link
+                        to={`/sign-up${nextQuery}`}
+                        className="font-medium text-link underline-offset-4 hover:underline"
+                      >
                         <Trans>Sign up</Trans>
                       </Link>
                     </>
                   ) : (
                     <>
                       <Trans>Already have an account?</Trans>{" "}
-                      <Link to={`/sign-in${nextQuery}`} className="font-medium text-foreground">
+                      <Link
+                        to={`/sign-in${nextQuery}`}
+                        className="font-medium text-link underline-offset-4 hover:underline"
+                      >
                         <Trans>Sign in</Trans>
                       </Link>
                     </>
@@ -517,7 +526,7 @@ export function AuthPage({
                     <div className="mt-2 text-right text-body">
                       <Link
                         to={`/forgot-password${next ? `?next=${encodeURIComponent(next)}` : ""}`}
-                        className="font-medium text-foreground"
+                        className="font-medium text-link underline-offset-4 hover:underline"
                       >
                         <Trans>Forgot password?</Trans>
                       </Link>
@@ -535,10 +544,9 @@ export function AuthPage({
                 size="xl"
                 disabled={pending || (codeStep && code.length < CODE_LENGTH)}
                 className={submitClass}
+                pendingLabel={pending ? t`Working…` : undefined}
               >
-                {pending ? (
-                  <Trans>Working…</Trans>
-                ) : codeMode ? (
+                {codeMode ? (
                   <Trans>Continue</Trans>
                 ) : mode === "in" ? (
                   <Trans>Sign in</Trans>
@@ -590,7 +598,7 @@ export function AuthPage({
                         to={`/sign-up${presented ? "/email" : ""}${nextQuery}`}
                         replace={presented}
                         state={location.state}
-                        className="font-medium text-foreground"
+                        className="font-medium text-link underline-offset-4 hover:underline"
                       >
                         <Trans>Sign up</Trans>
                       </Link>
@@ -602,13 +610,16 @@ export function AuthPage({
                         to={`/sign-in${presented ? "/email" : ""}${nextQuery}`}
                         replace={presented}
                         state={location.state}
-                        className="font-medium text-foreground"
+                        className="font-medium text-link underline-offset-4 hover:underline"
                       >
                         <Trans>Sign in</Trans>
                       </Link>
                     </>
                   ) : (
-                    <Link to={`/sign-in${nextQuery}`} className="font-medium text-foreground">
+                    <Link
+                      to={`/sign-in${nextQuery}`}
+                      className="font-medium text-link underline-offset-4 hover:underline"
+                    >
                       <Trans>Back to sign in</Trans>
                     </Link>
                   )}
@@ -664,7 +675,10 @@ export function PasswordResetPage() {
           <p className="text-heading3">
             <Trans>Password updated</Trans>
           </p>
-          <Link to="/sign-in" className="mt-6 inline-block font-medium">
+          <Link
+            to="/sign-in"
+            className="mt-6 inline-block font-medium text-link underline-offset-4 hover:underline"
+          >
             <Trans>Sign in</Trans>
           </Link>
         </div>
@@ -693,10 +707,14 @@ export function PasswordResetPage() {
             size="xl"
             disabled={pending || !params.get("token")}
             className={submitClass}
+            pendingLabel={pending ? t`Working…` : undefined}
           >
-            {pending ? <Trans>Working…</Trans> : <Trans>Reset password</Trans>}
+            <Trans>Reset password</Trans>
           </Button>
-          <Link to="/sign-in" className="mt-6 font-medium">
+          <Link
+            to="/sign-in"
+            className="mt-6 font-medium text-link underline-offset-4 hover:underline"
+          >
             <Trans>Back to sign in</Trans>
           </Link>
         </>
@@ -731,29 +749,21 @@ export function AuthFrame({
           <WindowChrome />
         </div>
       ) : null}
-      <div className="flex flex-1 items-center justify-center px-6 pb-16">
+      <div className="flex flex-1 items-center justify-center px-4 pt-8 pb-16 sm:px-6">
         <form
           onSubmit={onSubmit}
           className={
             surface
-              ? "flex w-full max-w-[520px] flex-col rounded-3xl border border-border bg-card px-8 pt-8 pb-9 shadow-sm"
+              ? "flex w-full max-w-[520px] flex-col rounded-xl bg-card px-4 py-6 shadow-card sm:p-8"
               : "flex w-full max-w-[460px] flex-col items-center"
           }
         >
           {leading ? <div className="mb-4 self-start">{leading}</div> : null}
           <div className={surface ? "flex w-full flex-col items-center" : "contents"}>
-            <LogoAvatar
-              size={74}
-              avatarValue={BOT_COLOR_LIST.find((color) => color.id === "orange")?.hex}
-              motion={false}
-            />
+            <GiiMark size={28} />
             <h1
               aria-live="polite"
-              className={
-                surface
-                  ? "mt-5 mb-6 text-balance text-center text-display font-medium tracking-tight"
-                  : "mt-7 mb-9 text-balance text-center text-display font-medium tracking-tight"
-              }
+              className="mt-4 mb-6 text-balance text-center font-title text-display font-semibold"
             >
               {title}
             </h1>

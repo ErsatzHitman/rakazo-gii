@@ -2,7 +2,7 @@ import { readFileSync, realpathSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import path from "node:path";
 import type { ResolvedAppearance, WebColorTokens } from "@rakazo/ui-tokens";
-import { cssVariableName, webDarkTokens } from "@rakazo/ui-tokens";
+import { atlasColors, cssVariableName, validateAccent, webDarkTokens } from "@rakazo/ui-tokens";
 
 export const INSTANCE_THEME_PATH = "/instance-theme.css";
 const FONT_PATH = "/instance-theme/font/";
@@ -88,16 +88,25 @@ function inside(dir: string, file: string): boolean {
 export function parseInstanceTheme(source: string, themeDir: string): InstanceTheme {
   const raw: unknown = JSON.parse(source);
   if (!raw || typeof raw !== "object") throw new Error("theme must be an object");
-  const { dark, light, fonts, radius, ...rest } = raw as Record<string, unknown>;
+  const { dark, light, fonts, radius, accentSeed, ...rest } = raw as Record<string, unknown>;
   const unknownKey = Object.keys(rest)[0];
   if (unknownKey) throw new Error(`${unknownKey} is not a theme field`);
   const fontObject = (fonts ?? {}) as Record<string, unknown>;
   if (radius !== undefined && (typeof radius !== "string" || !LENGTH.test(radius))) {
     throw new Error('radius must look like "12px" or "0.5rem"');
   }
+  // A partial colour override would invalidate the contrast check on the two palettes.
+  if (accentSeed !== undefined) {
+    if (dark !== undefined || light !== undefined) {
+      throw new Error("Choose either accentSeed or individual theme colors");
+    }
+    if (typeof accentSeed !== "string" || !validateAccent(accentSeed)) {
+      throw new Error("Choose a six-digit accent color with enough contrast in both themes");
+    }
+  }
   return {
-    dark: readOverlay(dark, "dark"),
-    light: readOverlay(light, "light"),
+    dark: accentSeed ? atlasColors("dark", accentSeed) : readOverlay(dark, "dark"),
+    light: accentSeed ? atlasColors("light", accentSeed) : readOverlay(light, "light"),
     fonts: {
       sans: readFont(fontObject.sans, "fonts.sans"),
       mono: readFont(fontObject.mono, "fonts.mono"),

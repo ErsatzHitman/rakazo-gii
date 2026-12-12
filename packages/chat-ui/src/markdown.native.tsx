@@ -1,5 +1,5 @@
 import type { ColorTokens, ResolvedAppearance } from "@rakazo/ui-tokens";
-import { darkTokens } from "@rakazo/ui-tokens";
+import { mobileDarkTokens } from "@rakazo/ui-tokens";
 import { createMarkdownIt } from "@ronradtke/react-native-markdown-display";
 import { memo, useMemo } from "react";
 import { View } from "react-native";
@@ -28,13 +28,15 @@ export function markdownCodeBlocks(markdown: string): string[] {
 export const ChatMarkdown = memo(function ChatMarkdown({
   children,
   streaming = false,
+  reduceMotion = false,
   mentionLink,
   onOpenPage,
-  palette = darkTokens,
+  palette = mobileDarkTokens,
   colorScheme = "dark",
 }: Omit<ChatMarkdownProps, "renderMention"> & {
   /** How a mention link draws and opens; without it a mention reads as its plain name. */
   mentionLink?: (id: string) => MentionLink | undefined;
+  reduceMotion?: boolean;
   palette?: ColorTokens;
   colorScheme?: ResolvedAppearance;
 }) {
@@ -47,7 +49,7 @@ export const ChatMarkdown = memo(function ChatMarkdown({
         <DiagramSurfaceContext.Provider value={diagramSurface}>
           <NativeMarkdown
             markdown={children}
-            streaming={streaming}
+            streaming={streaming && !reduceMotion}
             palette={palette}
             colorScheme={colorScheme}
             fenceStyles={fenceStyles}

@@ -5,9 +5,11 @@ export type KitLabels = {
   close: string;
   /** The status a spinner announces while it turns. */
   loading: string;
+  /** A selection no longer included in the available options. */
+  unavailable: string;
 };
 
-const DEFAULTS: KitLabels = { close: "Close", loading: "Loading" };
+const DEFAULTS: KitLabels = { close: "Close", loading: "Loading", unavailable: "Unavailable" };
 
 const KitLabelsContext = React.createContext<KitLabels>(DEFAULTS);
 
@@ -23,8 +25,9 @@ function KitLabelsProvider({
     () => ({
       close: labels.close ?? DEFAULTS.close,
       loading: labels.loading ?? DEFAULTS.loading,
+      unavailable: labels.unavailable ?? DEFAULTS.unavailable,
     }),
-    [labels.close, labels.loading],
+    [labels.close, labels.loading, labels.unavailable],
   );
   return <KitLabelsContext.Provider value={value}>{children}</KitLabelsContext.Provider>;
 }

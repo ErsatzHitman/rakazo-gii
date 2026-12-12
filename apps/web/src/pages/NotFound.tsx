@@ -1,4 +1,5 @@
 import { Trans } from "@lingui/react/macro";
+import { buttonVariants, GiiMark } from "@rakazo/ui-web";
 import { Link } from "react-router-dom";
 import { WindowChrome } from "../components/WindowChrome";
 import { desktopBridge, windowChromeKind } from "../lib/platform/desktop";
@@ -12,22 +13,15 @@ export function NotFoundPage() {
           <WindowChrome />
         </div>
       ) : null}
-      <main className="flex flex-1 flex-col items-center justify-center gap-8 px-5 pb-[90px] text-center">
-        <div className="flex size-20 items-center justify-center gap-3 rounded-full bg-primary sm:size-24">
-          <span className="h-5 w-2.5 translate-x-1.5 -translate-y-1 rounded-full bg-primary-foreground sm:h-6 sm:w-[11px]" />
-          <span className="h-5 w-2.5 translate-x-1.5 -translate-y-1 rounded-full bg-primary-foreground sm:h-6 sm:w-[11px]" />
-        </div>
-        <div className="flex flex-col items-center gap-3">
-          <p className="text-body-lg tracking-[0.2em] text-muted-foreground">404</p>
-          {/* off-scale: 404 hero display title */}
-          <h1 className="text-[40px] leading-tight tracking-[-0.03em] text-foreground sm:text-[52px]">
+      <main className="flex flex-1 flex-col items-center justify-center gap-6 px-4 pb-16 text-center">
+        <GiiMark size={28} />
+        <div className="flex flex-col items-center gap-2">
+          <p className="font-mono text-body text-muted-foreground">404</p>
+          <h1 className="font-title text-display font-semibold text-foreground">
             <Trans>Page not found</Trans>
           </h1>
         </div>
-        <Link
-          to="/"
-          className="app-no-drag rounded-full bg-accent px-[30px] py-[13px] text-heading3 text-foreground transition hover:scale-[1.04]"
-        >
+        <Link to="/" className={buttonVariants({ size: "lg", className: "app-no-drag" })}>
           <Trans>Go home</Trans>
         </Link>
       </main>

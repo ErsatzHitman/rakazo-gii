@@ -2,7 +2,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import type { ModelCatalogEntry, ModelOAuthBegin } from "@rakazo/contracts";
 import type { StepperStep } from "@rakazo/ui-web";
 import { Button, buttonVariants, Input, Stepper } from "@rakazo/ui-web";
-import { ArrowUpRight, Check } from "lucide-react";
+import { ArrowUpRight, Check } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 
 /**
@@ -43,8 +43,13 @@ export function SubscriptionSignInSteps({
 }) {
   const { t } = useLingui();
   const start = (
-    <Button className="mt-2" disabled={disabled} onClick={onStart}>
-      {starting ? <Trans>Starting…</Trans> : startLabel}
+    <Button
+      className="mt-2"
+      disabled={disabled}
+      onClick={onStart}
+      pendingLabel={starting ? <Trans>Starting…</Trans> : undefined}
+    >
+      {startLabel}
     </Button>
   );
   if (!oauth && !setup) return start;

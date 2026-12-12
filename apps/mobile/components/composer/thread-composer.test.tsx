@@ -101,7 +101,11 @@ vi.mock("react-native", () => {
     style,
     accessibilityRole,
     accessibilityLabel,
+    onFocusCapture,
+    onBlurCapture,
   }: {
+    onFocusCapture?: () => void;
+    onBlurCapture?: () => void;
     children?: ReactNode;
     testID?: string;
     style?: object;
@@ -114,6 +118,8 @@ vi.mock("react-native", () => {
         "data-testid": testID,
         "data-style": JSON.stringify(style),
         role: accessibilityRole,
+        onFocusCapture,
+        onBlurCapture,
         "aria-label": accessibilityLabel,
       },
       children,
@@ -265,26 +271,18 @@ vi.mock("expo-secure-store", () => ({ getItemAsync: vi.fn(), setItemAsync: vi.fn
 vi.mock("@expo/ui/community/menu", () => ({
   MenuView: ({ children }: { children?: ReactNode }) => children,
 }));
-vi.mock("../native/glass-surface", () => ({
-  GlassSurface: ({
-    children,
-    shape = "capsule",
-    style,
-  }: {
-    children?: ReactNode;
-    shape?: string;
-    style?: object;
-  }) =>
-    createElement("div", { "data-glass": shape, "data-style": JSON.stringify(style) }, children),
-}));
 vi.mock("../native/native-symbol", () => ({ NativeSymbol: () => null }));
-vi.mock("../models/model-mark", () => ({ ModelMarkIcon: () => null }));
 vi.mock("../bots/bot-avatar", () => ({
   BotAvatar: ({ identity, size }: { identity?: string; size?: number }) =>
     createElement("span", { "data-avatar": identity, "data-size": size }),
 }));
 vi.mock("../../lib/native/native", () => ({
-  useMobileTokens: () => ({ link: "token-link" }),
+  useMobileTokens: () => ({
+    composerForeground: "contrast",
+    composerHover: "tint",
+    composer: "ink",
+    ring: "ring",
+  }),
   useResolvedAppearance: () => "light",
 }));
 const dictation = vi.hoisted(() => ({
@@ -319,10 +317,9 @@ const props: Omit<ComponentProps<typeof ThreadComposer>, "ref"> = {
   botId: "bot-1",
   onCall: false,
   sending: false,
-  styles: { composerFill: {} },
   attachActions: [],
   attachFrom: vi.fn(),
-  send: vi.fn(async () => {}),
+  send: vi.fn(async () => undefined),
   startVoiceCall: vi.fn(async () => {}),
   onSlashAction: vi.fn(),
 };
@@ -442,13 +439,13 @@ describe("thread composer isolation", () => {
     expect(container.querySelector('button[aria-label^="Remove mention "]')).toBeNull();
   });
 
-  it("tints a mention in the link color without a background", () => {
+  it("tints a mention against the composer independently of the bot color", () => {
     render({ composerMentionTargets: [{ ...bot, color: "#3366FF" }] });
     type("ask @He");
     press("@{name}");
     type("ask @Helper now");
-    expect(JSON.parse(field().dataset.mentionColors!)).toEqual([null, "token-link", null]);
-    expect(JSON.parse(field().dataset.mentionBackgrounds!)).toEqual([null, null, null]);
+    expect(JSON.parse(field().dataset.mentionColors!)).toEqual([null, "contrast", null]);
+    expect(JSON.parse(field().dataset.mentionBackgrounds!)).toEqual([null, "tint", null]);
   });
 
   it("keeps a backspace at the end of a mention as a selection first, then removes it with its space", () => {
@@ -458,7 +455,7 @@ describe("thread composer isolation", () => {
     select(11);
     type("ask @Helpe now");
     expect(field().value).toBe("ask @Helper now");
-    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "bold", null]);
+    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "600", null]);
     expect(composer.current!.snapshot().mentions).toEqual([bot]);
     select(11);
     type("ask @Helpe now");
@@ -474,10 +471,10 @@ describe("thread composer isolation", () => {
     select(12);
     type("ask @Helper");
     expect(field().value).toBe("ask @Helper ");
-    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "bold", null]);
+    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "600", null]);
     expect(JSON.parse(field().dataset.selection!)).toEqual({ start: 12, end: 12 });
     select(12);
-    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "bold", null]);
+    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "600", null]);
     type("ask @Helpe");
     expect(field().value).toBe("ask ");
     expect(composer.current!.snapshot().mentions).toEqual([]);
@@ -490,8 +487,8 @@ describe("thread composer isolation", () => {
     select(12);
     type("ask @Helpernow");
     expect(field().value).toBe("ask @Helper now");
-    expect(JSON.parse(field().dataset.mentionColors!)).toEqual([null, "token-link", null]);
-    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "bold", null]);
+    expect(JSON.parse(field().dataset.mentionColors!)).toEqual([null, "contrast", null]);
+    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "600", null]);
     select(12);
     type("ask @Helpernow");
     expect(field().value).toBe("ask now");
@@ -506,13 +503,13 @@ describe("thread composer isolation", () => {
     type("ask @Helpe now");
     // The native input reports the caret it was put back at.
     select(11);
-    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "bold", null]);
+    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "600", null]);
     select(3);
     expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, null, null]);
     select(11);
     type("ask @Helpe now");
     select(11);
-    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "bold", null]);
+    expect(JSON.parse(field().dataset.mentionWeights!)).toEqual([null, "600", null]);
     type("ask @Helper! now");
     expect(JSON.parse(field().dataset.mentionWeights!).every((w: unknown) => !w)).toBe(true);
     expect(composer.current!.snapshot().mentions).toEqual([bot]);
@@ -1493,14 +1490,36 @@ describe("thread composer isolation", () => {
   });
 
   it("keeps the same primary target through sending and reply completion", () => {
-    const target = container.querySelector(labelled("Call"));
+    const target = sendButton();
+    expect(target.disabled).toBe(true);
     type("Hello");
+    expect(target.disabled).toBe(false);
     expect(container.querySelector(labelled("Send"))).toBe(target);
     render({ stop: { onPress: vi.fn(), pending: false } });
     act(() => composer.current!.reset());
     expect(container.querySelector(labelled("Stop"))).toBe(target);
     render();
-    expect(container.querySelector(labelled("Call"))).toBe(target);
+    expect(sendButton()).toBe(target);
+    expect(target.disabled).toBe(true);
+  });
+
+  it("keeps an unaccepted draft and offers to send it again above the field", async () => {
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ message: "Offline", retryable: true })
+      .mockResolvedValueOnce(undefined);
+    render({ send });
+    type("Hello");
+    await act(async () => sendButton().click());
+    const alert = container.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toBe("Offline");
+    expect(alert.compareDocumentPosition(field()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(field().value).toBe("Hello");
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Send again"]')!.click(),
+    );
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
   });
 
   it("offers Stop in place of Call while the bot replies", () => {
@@ -1628,6 +1647,16 @@ describe("thread composer isolation", () => {
     expect(document.activeElement).not.toBe(field);
     act(() => wrapper.click());
     expect(document.activeElement).toBe(field);
+    const box = container.querySelector<HTMLElement>('[data-testid="composer-field"]')!;
+    expect(JSON.parse(box.dataset.style!)).toMatchObject({
+      backgroundColor: "ink",
+      borderRadius: 20,
+      outlineColor: "ring",
+      outlineOffset: 3,
+      outlineWidth: 2,
+    });
+    act(() => field.blur());
+    expect(JSON.parse(box.dataset.style!).outlineWidth).toBeUndefined();
   });
 
   it.each([1, 2, 3.2])(
@@ -1647,8 +1676,8 @@ describe("thread composer isolation", () => {
         expect(fieldStyle.paddingTop).toBeUndefined();
         expect(fieldStyle.paddingBottom).toBeUndefined();
         expect(field.dataset.scrollEnabled).toBe("true");
-        expect(fieldStyle.minHeight).toBe(fieldStyle.lineHeight * textScale);
-        expect(fieldStyle.maxHeight).toBe(5 * fieldStyle.lineHeight * textScale);
+        expect(fieldStyle.minHeight).toBe(2 * fieldStyle.lineHeight * textScale);
+        expect(fieldStyle.maxHeight).toBe(192);
         expect(fieldStyle.height).toBeUndefined();
         expect(fieldStyle.writingDirection).toBe("auto");
       }
@@ -1672,7 +1701,7 @@ describe("thread composer isolation", () => {
     );
     type("One line\nAnother line");
     const tray = container.querySelector('[data-testid="reply-and-files"]')!.closest("section")!;
-    const card = tray.closest<HTMLElement>('[data-glass="roundedRectangle"]')!;
+    const card = tray.closest<HTMLElement>('[data-testid="composer-field"]')!;
     expect(JSON.parse(card.dataset.style!)).toMatchObject({
       flexShrink: 1,
       justifyContent: "flex-end",
@@ -1695,7 +1724,7 @@ describe("thread composer isolation", () => {
     for (const label of ["Call", "Send"]) {
       if (label === "Send") type("Hello");
       const button = container.querySelector(`button[aria-label="${label}"]`)!;
-      const card = style(button.closest('[data-glass="roundedRectangle"]')!);
+      const card = style(button.closest('[data-testid="composer-field"]')!);
       expect(style(button).marginBottom).toBeUndefined();
       expect(card.paddingEnd).toBe(card.paddingBottom);
     }
@@ -1723,7 +1752,7 @@ describe("thread composer isolation", () => {
       ),
     );
     const accessory = container.querySelector('[data-testid="accessory"]')!;
-    const card = accessory.closest('[data-glass="roundedRectangle"]')!;
+    const card = accessory.closest('[data-testid="composer-field"]')!;
     expect(card.contains(field())).toBe(true);
     expect(accessory.compareDocumentPosition(field()) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,

@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useNow, useTimeout } from "@rakazo/chat-ui/hooks";
 import { Button, cn } from "@rakazo/ui-web";
-import { ArrowUp, Check, ChevronUp, Lock, Mic, Trash2 } from "lucide-react";
+import { ArrowUp, Check, ChevronUp, Lock, Mic, Trash2 } from "@rakazo/ui-web/icons";
 import type { PointerEvent, RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconTooltip } from "../../../components/IconTooltip";
@@ -271,10 +271,7 @@ export function HoldToTalkStrip({ talk }: { talk: ReturnType<typeof useHoldToTal
       data-testid="hold-to-talk-strip"
       className="flex min-h-6 min-w-0 flex-1 items-center gap-2.5 py-0.5 text-body"
     >
-      <span
-        aria-hidden="true"
-        className="size-2 shrink-0 rounded-full bg-destructive motion-safe:animate-pulse"
-      />
+      <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-composer-foreground" />
       <span className="shrink-0 tabular-nums text-foreground/80">
         {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
       </span>
@@ -320,7 +317,7 @@ function LockedControls({ talk }: { talk: ReturnType<typeof useHoldToTalk> }) {
           aria-label={label}
           disabled={talk.transcribing}
           onClick={talk.submit}
-          className="shrink-0 rounded-full shadow-sm"
+          className="shrink-0 rounded-full bg-composer-foreground text-composer hover:bg-composer-foreground hover:text-composer"
         >
           {drafting ? (
             <Check size={16} strokeWidth={2.2} />
@@ -350,34 +347,32 @@ export function HoldToTalkControls({
       {held ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-full left-1/2 mb-3 flex flex-col items-center gap-0.5 rounded-full border border-border bg-card px-2 py-2 text-muted-foreground shadow-md transition-transform"
+          className="pointer-events-none absolute bottom-full left-1/2 mb-3 flex flex-col items-center gap-0.5 rounded-full border border-control-edge bg-composer-hover px-2 py-2 text-muted-foreground shadow-md transition-transform"
           style={{ transform: `translate(-50%, ${-talk.lift}px)` }}
         >
           <Lock size={14} strokeWidth={1.8} />
-          <ChevronUp size={14} strokeWidth={1.8} className="motion-safe:animate-bounce" />
+          <ChevronUp size={14} strokeWidth={1.8} />
         </span>
       ) : null}
       {talk.notice && !recording ? (
         <span
           role="alert"
-          className="pointer-events-none absolute bottom-full end-0 mb-2 w-max max-w-64 rounded-lg border border-border bg-card px-2.5 py-1.5 text-label text-foreground shadow-md"
+          className="pointer-events-none absolute bottom-full end-0 mb-2 w-max max-w-64 rounded-lg border border-control-edge bg-composer-hover px-2.5 py-1.5 text-label text-foreground shadow-md"
         >
           {talk.notice}
         </span>
       ) : null}
       <IconTooltip label={talk.sendOnRelease ? t`Click to dictate, hold to send` : t`Dictate`}>
         <Button
-          variant="outline"
+          variant="ghost"
           size="icon"
           aria-label={t`Dictate`}
           disabled={disabled}
           {...talk.buttonProps}
           className={cn(
             "shrink-0 touch-none select-none rounded-full text-foreground/75 motion-reduce:transition-none [-webkit-touch-callout:none]",
-            // The pointer is over the button while holding, so the outline variant's hover
-            // colours (a grey fill in dark, dark text) must not win over the recording red.
             held &&
-              "scale-125 border-destructive-fill bg-destructive-fill text-destructive-foreground hover:bg-destructive-fill hover:text-destructive-foreground dark:hover:bg-destructive-fill",
+              "motion-safe:scale-110 border-destructive-fill bg-destructive-fill text-destructive-foreground hover:bg-destructive-fill hover:text-destructive-foreground dark:hover:bg-destructive-fill",
           )}
         >
           <Mic size={16} strokeWidth={1.8} />

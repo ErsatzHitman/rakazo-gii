@@ -4,11 +4,13 @@ import { isComputerAllowanceUsed } from "@rakazo/contracts";
 import { isModelRequiredSendError, normalizeRunError } from "@rakazo/core";
 import { translateRunError } from "@rakazo/i18n/run-error";
 import { Button } from "@rakazo/ui-web";
-import { FileIcon, RotateCw, X } from "lucide-react";
+import { CircleAlert, FileIcon, RotateCw, X } from "@rakazo/ui-web/icons";
 import type { RefObject } from "react";
 import { useEffect, useId, useRef } from "react";
 
 export function ComposerError({
+  id,
+  onResend,
   sendError,
   imageConfirmation = false,
   onSendAsFile,
@@ -21,6 +23,8 @@ export function ComposerError({
   onRetryRun,
   textareaRef,
 }: {
+  id: string;
+  onResend?: () => void;
   sendError: string | null;
   /** A recoverable image/model mismatch: a warning with its two ways forward. */
   imageConfirmation?: boolean;
@@ -133,12 +137,14 @@ export function ComposerError({
   const canRetry = !recovery && !isComputerAllowanceUsed(normalizedRunError?.details.trim());
   return sendError || runError ? (
     <div
+      id={id}
       ref={runErrorRef}
       role="alert"
       data-testid="composer-error"
-      className={`mb-3 flex items-center gap-2 rounded-[14px] border px-4 py-2 text-body-sm animate-in fade-in-0 slide-in-from-bottom-1 duration-150 motion-reduce:animate-none ${warning ? "border-warning/40 bg-warning/10 text-warning" : "border-destructive/40 bg-destructive/10 text-destructive"}`}
+      className={`mb-2 flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 text-body-sm ${warning ? "bg-warning-bg text-warning" : "bg-danger-bg text-destructive"}`}
     >
-      <div className="min-w-0 flex-1">
+      <CircleAlert size={16} aria-hidden="true" />
+      <div className="min-w-0 flex-1 wrap-anywhere">
         {isModelRequiredSendError(sendError) ? (
           <button
             type="button"
@@ -193,6 +199,9 @@ export function ComposerError({
           </details>
         ) : null}
       </div>
+      {sendError && !warning && !isModelRequiredSendError(sendError) && onResend ? (
+        <Button type="button" variant="link" size="sm" onClick={onResend}>{t`Send again`}</Button>
+      ) : null}
       {!sendError && runError && canRetry && onRetryRun ? (
         <Button
           type="button"
@@ -213,7 +222,7 @@ export function ComposerError({
           onDismissError();
           window.requestAnimationFrame(() => textareaRef.current?.focus());
         }}
-        className={`shrink-0 hover:text-foreground ${warning ? "text-warning" : "text-destructive"}`}
+        className={`grid size-6 shrink-0 place-items-center hover:text-foreground ${warning ? "text-warning" : "text-destructive"}`}
       >
         <X size={13} strokeWidth={2} />
       </button>

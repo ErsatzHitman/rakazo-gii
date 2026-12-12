@@ -29,6 +29,7 @@ describe("collaboration transcript markers", () => {
     const html = renderToString(
       <ActiveBotGlyph
         bots={[{ botId: "research", color: "#14B8A6", status: "running" }]}
+        tool
         label="Searching the web: injury news"
       />,
     );
@@ -36,6 +37,7 @@ describe("collaboration transcript markers", () => {
     expect(html).toContain('role="status"');
     expect(html).toContain('data-working="true"');
     expect(html).toContain("rakazo-mascot-avatar-body-working");
-    expect(html).toContain('<span class="text-shimmer">Searching the web: injury news</span>');
+    expect(html).toContain("Searching the web: injury news");
+    expect(html).toContain("motion-safe:animate-spin");
   });
 });

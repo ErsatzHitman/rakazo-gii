@@ -1,5 +1,5 @@
-import { Search } from "lucide-react";
 import type { Ref } from "react";
+import { Search } from "../../icons";
 import { CommandInput } from "./command";
 import { InputGroup, InputGroupAddon } from "./input-group";
 

@@ -4,7 +4,7 @@ import type { Bot } from "@rakazo/contracts";
 import { nextIncomingCall, respondToIncomingCall } from "@rakazo/core";
 import { bestEffort } from "@rakazo/logging/best-effort";
 import { BotAvatar, Button, defaultBotAvatarValue } from "@rakazo/ui-web";
-import { Phone, PhoneOff } from "lucide-react";
+import { Phone, PhoneOff } from "@rakazo/ui-web/icons";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { callAutoLanguage } from "../../lib/calls/call-language-preference";
 import {
@@ -215,7 +215,7 @@ export function IncomingCall({
         <span className="relative grid size-32 shrink-0 place-items-center md:size-14">
           <span
             aria-hidden="true"
-            className="absolute inset-0 animate-ping rounded-full border-2"
+            className="absolute inset-0 rounded-full border-2 opacity-40"
             style={{ borderColor: defaultBotAvatarValue(bot.color) }}
           />
           <span className="md:hidden">

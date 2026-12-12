@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { lightTokens } from "@rakazo/ui-tokens";
+import { mobileLightTokens } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -64,7 +64,7 @@ async function renderDiagram() {
     root.render(
       <MermaidDiagram
         source={"flowchart TD\n  A --> B\n  B --> C"}
-        palette={lightTokens}
+        palette={mobileLightTokens}
         colorScheme="light"
         fallback={null}
       />,

@@ -4,7 +4,7 @@ import type { Bot, ComputerReleaseReason, ComputerStatus, TaughtSkill } from "@r
 import { computerPreviewPlaceholder } from "@rakazo/i18n/computer-preview";
 import { computerLabel } from "@rakazo/i18n/computer-usage";
 import { BotAvatar, Button } from "@rakazo/ui-web";
-import { X } from "lucide-react";
+import { X } from "@rakazo/ui-web/icons";
 import type { ReactNode } from "react";
 import { SaveScreenshotButton } from "../../../components/computers/SaveScreenshotButton";
 import { TeachCaptureOverlay } from "../../../components/teach/TeachCaptureOverlay";
@@ -193,7 +193,7 @@ export function ComputerOverlay({
         ) : null}
         <div className="relative min-h-0 flex-1 bg-background">
           {runsOnUserMachine(computer) ? (
-            <DesktopKindEmptyState className="grid h-full place-items-center px-8 text-center text-body text-muted-foreground/80" />
+            <DesktopKindEmptyState className="grid h-full place-items-center px-8 text-center text-body text-muted-foreground" />
           ) : computer?.state === "running" && embeddedScreenUrl && !computerScreenError ? (
             <>
               {screenFrames(screenFrameKey, embeddedScreenUrl, heldScreen).map((frame) => (
@@ -223,7 +223,7 @@ export function ComputerOverlay({
               ) : null}
             </>
           ) : (
-            <div className="grid h-full place-items-center text-body text-muted-foreground/80">
+            <div className="grid h-full place-items-center text-body text-muted-foreground">
               {computerScreenError ??
                 computerBooting ??
                 (computer?.state === "stopped" || computer?.state === "suspended" ? (

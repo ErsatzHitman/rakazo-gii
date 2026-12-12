@@ -9,7 +9,7 @@ test("a bot's interface is drawn in the chat and booking it sends the choices ba
 
   // "ui demo" makes the scripted bot show a trip planner, so no model is involved.
   await page.getByPlaceholder(/^Message /).fill("show me a ui demo");
-  await page.getByRole("button", { name: "Send" }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).click();
 
   const planner = page.getByTestId("ui-surface-card");
   await expect(planner).toContainText("Trip planner", { timeout: 30_000 });

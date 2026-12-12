@@ -25,7 +25,7 @@ import {
 const WIDTHS: readonly DimensionValue[] = ["62%", "48%", "70%", "58%", "54%"];
 
 /**
- * Hold the surface still and pulse only the missing content. The whole list is one progress
+ * Sweep the highlight across the placeholder lines only. The whole list is one progress
  * indicator, including when each item has its own card.
  */
 export function SkeletonList({
@@ -62,19 +62,22 @@ export function SkeletonList({
   const textInset = inset + (mark ? mark + gap : 0);
   const textHeight = typeScale.body.lineHeight + (detail ? 2 + typeScale.secondary.lineHeight : 0);
   const reducedMotion = useReducedMotion();
-  const pulse = useSharedValue(1);
+  const progress = useSharedValue(-1);
   useEffect(() => {
     if (reducedMotion) return;
-    pulse.set(
+    progress.set(
       withRepeat(
-        withTiming(0.55, { duration: motion.duration.pulse, easing: motion.easing.inOut }),
+        withTiming(1, { duration: motion.duration.pulse, easing: motion.easing.inOut }),
         -1,
-        true,
+        false,
       ),
     );
-    return () => cancelAnimation(pulse);
-  }, [pulse, reducedMotion]);
-  const breathing = useAnimatedStyle(() => ({ opacity: pulse.get() }));
+    return () => cancelAnimation(progress);
+  }, [progress, reducedMotion]);
+  const sweep = useAnimatedStyle(() => ({
+    transform: [{ translateX: `${progress.get() * 100}%` as const }],
+  }));
+  const highlight = reducedMotion ? null : <Animated.View style={[styles.highlight, sweep]} />;
   return (
     <View
       testID={testID}
@@ -88,13 +91,15 @@ export function SkeletonList({
           {index > 0 && cardGap === undefined ? (
             <View style={[styles.separator, { marginStart: textInset }]} />
           ) : null}
-          <Animated.View style={[styles.row, { paddingHorizontal: inset, gap }, breathing]}>
+          <View style={[styles.row, { paddingHorizontal: inset, gap }]}>
             {tile ? <View style={styles.tile} /> : leading ? <View style={styles.leading} /> : null}
             <View style={[styles.lines, { minHeight: textHeight * scale }]}>
-              <View style={[styles.line, { width: WIDTHS[index % WIDTHS.length] }]} />
-              {detail ? <View style={[styles.line, styles.detail]} /> : null}
+              <View style={[styles.line, { width: WIDTHS[index % WIDTHS.length] }]}>
+                {highlight}
+              </View>
+              {detail ? <View style={[styles.line, styles.detail]}>{highlight}</View> : null}
             </View>
-          </Animated.View>
+          </View>
         </View>
       ))}
     </View>
@@ -125,8 +130,9 @@ function createStyles() {
       borderRadius: LEADING_COLUMN / 2,
       backgroundColor: native.fillPressed,
     },
-    lines: { flex: 1, justifyContent: "center", gap: 10 },
-    line: { ...shape.pill, height: 12, backgroundColor: native.fillPressed },
+    lines: { flex: 1, justifyContent: "center", gap: 8 },
+    highlight: { ...StyleSheet.absoluteFill, backgroundColor: native.groupedCell, opacity: 0.45 },
+    line: { ...shape.pill, overflow: "hidden", height: 12, backgroundColor: native.fillPressed },
     detail: { height: 10, width: "38%", opacity: 0.7 },
   });
 }

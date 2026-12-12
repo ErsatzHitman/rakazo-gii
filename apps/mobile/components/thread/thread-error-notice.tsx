@@ -1,9 +1,11 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { typeScale } from "@rakazo/ui-tokens";
+import { useTransition } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { shape } from "../../lib/appearance/shape";
 import { useDateLocale } from "../../lib/i18n/i18n";
-import { native, useMobileTokens } from "../../lib/native/native";
+import { useMobileTokens } from "../../lib/native/native";
 import { RunErrorAction, RunErrorTextAction } from "../cards/run-error-actions";
 import { NativeSymbol } from "../native/native-symbol";
 
@@ -45,31 +47,26 @@ export function ThreadErrorNotice({
     <View
       accessibilityRole="alert"
       accessibilityLiveRegion="assertive"
-      style={[styles.card, { backgroundColor: native.fill }]}
+      style={[styles.card, { backgroundColor: tokens.dangerBg, borderColor: tokens.dangerEdge }]}
     >
       <View style={styles.header}>
-        <View
-          style={{
-            width: 18 * fontScale,
-            paddingTop: Math.max(0, (20 * fontScale - 15 * fontScale) / 2),
-          }}
-        >
+        <View style={styles.mark}>
           <NativeSymbol
-            ios="exclamationmark.triangle.fill"
-            android="warning"
-            size={15 * fontScale}
-            color={tokens.warning}
+            ios="exclamationmark.circle"
+            android="alert-circle-outline"
+            size={18}
+            color={tokens.destructive}
           />
         </View>
-        <Text style={[styles.headline, { color: tokens.foreground }]}>{summary ?? error}</Text>
+        <Text style={[styles.headline, { color: tokens.destructive }]}>{summary ?? error}</Text>
       </View>
       {hasBody ? (
-        <View style={[styles.body, { marginLeft: 18 * fontScale + 8 }]}>
+        <View style={[styles.body, fontScale < 1.3 && { marginStart: 40 }]}>
           {summary && error ? (
-            <Text style={{ color: tokens.mutedForeground, fontSize: 14 }}>{error}</Text>
+            <Text style={{ color: tokens.foreground, ...typeScale.caption }}>{error}</Text>
           ) : null}
           {upcomingReset ? (
-            <Text style={{ color: tokens.mutedForeground, fontSize: 14 }}>{upcomingReset}</Text>
+            <Text style={{ color: tokens.foreground, ...typeScale.caption }}>{upcomingReset}</Text>
           ) : null}
           {action ? (
             <RunErrorAction label={action.label} onPress={action.onPress} />
@@ -89,45 +86,58 @@ export function ThreadErrorNotice({
 export function ThreadFetchErrorNotice({
   error,
   showingSaved,
+  onRetry,
 }: {
+  onRetry?: () => Promise<void>;
   error: string | null;
   showingSaved: boolean;
 }) {
   const { t } = useLingui();
   const tokens = useMobileTokens();
+  const [retrying, retry] = useTransition();
   if (!error) return null;
+  const color = showingSaved ? tokens.warning : tokens.destructive;
   return (
     <View
-      accessible
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      style={[styles.fetchNotice, { backgroundColor: tokens.background }]}
+      style={[
+        styles.fetchNotice,
+        { backgroundColor: showingSaved ? tokens.warningBg : tokens.dangerBg },
+      ]}
     >
       <NativeSymbol
-        ios="exclamationmark.triangle"
-        android="warning-outline"
+        ios={showingSaved ? "clock" : "exclamationmark.circle"}
+        android={showingSaved ? "time-outline" : "alert-circle-outline"}
         size={16}
-        color={tokens.warning}
+        color={color}
       />
-      <Text style={[typeScale.caption, styles.fetchMessage, { color: tokens.mutedForeground }]}>
+      <Text
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        style={[typeScale.caption, styles.fetchMessage, { color }]}
+      >
         {showingSaved ? t`Couldn't refresh. Showing the last loaded messages.` : error}
       </Text>
+      {showingSaved && onRetry ? (
+        <RunErrorAction label={t`Retry sync`} onPress={() => retry(onRetry)} busy={retrying} />
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  // Fill only: cards in the thread read by tone, without an outline.
-  card: { borderRadius: 18, padding: 16, marginTop: 12, gap: 6 },
+  card: { ...shape.card, borderWidth: 1, padding: 16, marginTop: 12, gap: 8 },
+  mark: { ...shape.option, width: 32, height: 32, alignItems: "center", justifyContent: "center" },
   fetchNotice: {
+    ...shape.card,
+    flexWrap: "wrap",
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  fetchMessage: { flexShrink: 1 },
-  header: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
-  headline: { flex: 1, fontSize: 15, lineHeight: 20, fontWeight: "600" },
-  body: { marginLeft: 26, gap: 12 },
+  fetchMessage: { flexBasis: 150, flexGrow: 1, flexShrink: 1 },
+  header: { flexDirection: "row", alignItems: "center", gap: 8 },
+  headline: { flex: 1, ...typeScale.cardTitle },
+  body: { gap: 12 },
 });

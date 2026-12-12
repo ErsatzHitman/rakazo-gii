@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { lightTokens } from "@rakazo/ui-tokens";
+import { mobileLightTokens } from "@rakazo/ui-tokens";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import type { Root } from "react-dom/client";
@@ -21,6 +21,7 @@ vi.mock("../native/native-symbol", () => ({
     createElement("span", { "data-symbol": ios, "data-color": color }),
 }));
 
+vi.mock("react-native-reanimated", () => ({ useReducedMotion: () => false }));
 vi.mock("react-native", () => {
   function View({ children }: { children?: ReactNode }) {
     return createElement("div", null, children);
@@ -91,7 +92,7 @@ describe("attachment captions", () => {
         <MessageCaption
           role={role}
           text={caption}
-          tokens={lightTokens}
+          tokens={mobileLightTokens}
           colorScheme="light"
           streaming={streaming}
         />,
@@ -134,7 +135,7 @@ describe("attachment captions", () => {
             role={role}
             received
             text="@everyone Sample caption"
-            tokens={lightTokens}
+            tokens={mobileLightTokens}
             colorScheme="light"
             streaming={false}
           />
@@ -143,7 +144,7 @@ describe("attachment captions", () => {
     });
 
     const icon = container.querySelector('[data-symbol="person.3"]');
-    expect(icon?.getAttribute("data-color")).toBe(lightTokens.foreground);
+    expect(icon?.getAttribute("data-color")).toBe(mobileLightTokens.foreground);
   });
 
   it("opens the page a sent page link names from the user's bubble", async () => {
@@ -155,7 +156,7 @@ describe("attachment captions", () => {
           <MessageCaption
             role={role}
             text={"[Plan](page:pg_1)\nnice"}
-            tokens={lightTokens}
+            tokens={mobileLightTokens}
             colorScheme="light"
             streaming={false}
           />

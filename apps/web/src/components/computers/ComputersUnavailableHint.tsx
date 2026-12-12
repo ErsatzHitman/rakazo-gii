@@ -118,8 +118,9 @@ export function ComputersUnavailableHint({
             disabled={phase === "loading"}
             focusableWhenDisabled
             onClick={() => void handleCheckAgain()}
+            pendingLabel={phase === "loading" ? <Trans>Checking…</Trans> : undefined}
           >
-            {phase === "loading" ? <Trans>Checking…</Trans> : <Trans>Check again</Trans>}
+            <Trans>Check again</Trans>
           </Button>
           {onOpenComputerSettings ? (
             <Button type="button" variant="outline" size="sm" onClick={onOpenComputerSettings}>

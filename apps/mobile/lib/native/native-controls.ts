@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { createContext } from "react";
 import type { ColorValue, StyleProp, ViewProps, ViewStyle } from "react-native";
 import { Platform } from "react-native";
 import type { NativeSymbol } from "../../components/native/native-symbol";
@@ -18,13 +19,19 @@ export const HEADER_TITLE_MAX_FONT_SCALE = 1.35;
 
 export type ActionProminence = "primary" | "secondary" | "plain" | "quiet" | "destructive";
 
+/** Supplied once for native and React Native actions, including those inside sheets. */
+export const ActionProgressContext = createContext<{ reducedMotion: boolean; working?: string }>({
+  reducedMotion: false,
+});
+
 export type NativeActionButtonProps = {
   accessibilityActions?: ViewProps["accessibilityActions"];
   onAccessibilityAction?: ViewProps["onAccessibilityAction"];
   onPress: () => void;
   disabled?: boolean;
-  /** Disables the control. Android shows a spinner; iOS keeps the label on a disabled native button. */
+  /** Disables the control. Retains the action label while showing progress. */
   busy?: boolean;
+  busyLabel?: string;
   prominence?: ActionProminence;
   /** Text actions, without native glass styling. */
   variant?: "text";
@@ -67,11 +74,11 @@ export type NativeSwitchProps = {
   disabled?: boolean;
   accessibilityLabel: string;
   accessibilityHint?: string;
-  /** Android track colors. Defaults the ON track to system green and OFF to platform grey. Ignored on iOS. */
+  /** Android track colors. Defaults the ON track to primary and OFF to the platform fill. Ignored on iOS. */
   trackColor?: { false?: ColorValue; true?: ColorValue };
   /** Android thumb color. Ignored on iOS. */
   thumbColor?: ColorValue;
-  /** On-state tint (also the Android track fallback). iOS uses system green by default. */
+  /** On-state tint (also the Android track fallback). The default is the app action tint. */
   tintColor?: ColorValue;
 };
 

@@ -126,10 +126,10 @@ it.each([
   state.scheme = scheme;
   await render("composio", disabled);
   const tokens = tokensForAppearance(scheme);
-  const fill = scheme === "light" ? tokens.accent : tokens.chatUser;
+  const fill = tokens.card;
   expect(props("host")[0]).toMatchObject({
     colorScheme: scheme,
-    seedColor: tokens.foreground,
+    seedColor: tokens.primary,
     style: { height: 44 },
   });
   expect(props("segment")[1]).toMatchObject({
@@ -137,17 +137,17 @@ it.each([
     enabled: !disabled,
     colors: {
       activeContainerColor: fill,
-      inactiveContainerColor: "transparent",
+      inactiveContainerColor: tokens.muted,
       activeContentColor: tokens.foreground,
       inactiveContentColor: tokens.mutedForeground,
-      activeBorderColor: tokens.border,
-      inactiveBorderColor: tokens.border,
+      activeBorderColor: tokens.controlEdge,
+      inactiveBorderColor: tokens.controlEdge,
       disabledActiveContainerColor: fill,
-      disabledInactiveContainerColor: "transparent",
+      disabledInactiveContainerColor: tokens.muted,
       disabledActiveContentColor: tokens.foreground,
       disabledInactiveContentColor: tokens.mutedForeground,
-      disabledActiveBorderColor: tokens.border,
-      disabledInactiveBorderColor: tokens.border,
+      disabledActiveBorderColor: tokens.controlEdge,
+      disabledInactiveBorderColor: tokens.controlEdge,
     },
   });
 });

@@ -34,7 +34,7 @@ import {
   Input,
   Spinner,
 } from "@rakazo/ui-web";
-import { ChevronDown, ChevronRight, LayoutTemplate, Tag, X } from "lucide-react";
+import { ChevronDown, ChevronRight, LayoutTemplate, Tag, X } from "@rakazo/ui-web/icons";
 import { useMemo, useRef, useState } from "react";
 import { IntegrationSetup } from "../../components/integrations/IntegrationSetup";
 import type {

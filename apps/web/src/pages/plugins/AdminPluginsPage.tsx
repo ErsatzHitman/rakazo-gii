@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { buttonVariants } from "@rakazo/ui-web";
+import { ChevronLeft } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft } from "lucide-react";
 import { Link, Navigate } from "react-router-dom";
 import { PageLoading } from "../../components/PageLoading";
 import { WindowChrome } from "../../components/WindowChrome";
@@ -24,7 +24,7 @@ export function AdminPluginsPage() {
         >
           <ChevronLeft />
         </Link>
-        <h1 className="flex-1 font-medium">
+        <h1 className="min-w-0 flex-1 truncate font-title text-heading2 font-semibold text-foreground">
           <Trans>Plugin submissions</Trans>
         </h1>
       </header>
