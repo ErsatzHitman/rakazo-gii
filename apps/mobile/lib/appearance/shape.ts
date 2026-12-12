@@ -1,4 +1,15 @@
+import { mobileLayout, touchTarget } from "@rakazo/ui-tokens/layout";
 import type { ViewStyle } from "react-native";
+
+const { radius } = mobileLayout;
+
+function circle(size: number) {
+  return { width: size, height: size, borderRadius: size / 2 };
+}
+
+function rounded(borderRadius: number) {
+  return { borderRadius, borderCurve: "continuous" } as const;
+}
 
 /**
  * Mobile's sizes and corner radii in points, ready to spread into a style. Containers are few and
@@ -7,35 +18,35 @@ import type { ViewStyle } from "react-native";
  */
 export const shape = {
   /** A floating glass button: back, close, menu, a header action. */
-  circle: { width: 44, height: 44, borderRadius: 22 },
+  circle: circle(touchTarget),
   /** A circle inside a card or the composer: attach, dictate, send. */
-  circleCompact: { width: 36, height: 36, borderRadius: 18 },
+  circleCompact: circle(mobileLayout.compactCircle),
   /** The mark of an empty, loading or failed screen. */
-  circleLarge: { width: 72, height: 72, borderRadius: 36 },
+  circleLarge: circle(mobileLayout.stateMark),
   /** A card, a grouped list, a catalog row's card, a card in the transcript. */
-  card: { borderRadius: 22, borderCurve: "continuous" },
+  card: rounded(radius.card),
   /** A row inside a grouped card. Its hairline separator starts at the text's leading edge. */
-  row: { minHeight: 56, paddingHorizontal: 16 },
+  row: { minHeight: mobileLayout.rowHeight, paddingHorizontal: mobileLayout.inset },
   /** An option row inside a card: a choice, an approval's option. */
-  option: { borderRadius: 14, borderCurve: "continuous" },
+  option: rounded(radius.option),
   /** The person's message bubble. */
-  bubble: { borderRadius: 22, borderCurve: "continuous", maxWidth: "82%" },
+  bubble: { ...rounded(radius.bubble), maxWidth: "82%" },
   /** The composer's card around the text and its tool row. */
-  composer: { borderRadius: 28, borderCurve: "continuous" },
+  composer: rounded(radius.composer),
   /** A sheet's top corners. */
   sheet: {
-    borderTopLeftRadius: 32,
-    borderTopRightRadius: 32,
+    borderTopLeftRadius: radius.sheet,
+    borderTopRightRadius: radius.sheet,
     borderCurve: "continuous",
   },
   /** A dialog floating over the page. */
-  dialog: { borderRadius: 28, borderCurve: "continuous" },
+  dialog: rounded(radius.dialog),
   /** A text field on the card fill, without a border; focus draws `fieldFocusRing` in ink. */
-  field: { minHeight: 52, borderRadius: 18, borderCurve: "continuous" },
+  field: { minHeight: mobileLayout.fieldHeight, ...rounded(radius.field) },
   /** A full-width primary action: an ink pill. */
-  button: { minHeight: 52, borderRadius: 26 },
+  button: { minHeight: mobileLayout.fieldHeight, borderRadius: mobileLayout.fieldHeight / 2 },
   /** A logo or type symbol at the start of a row. */
-  tile: { width: 40, height: 40, borderRadius: 12, borderCurve: "continuous" },
+  tile: { width: mobileLayout.tile, height: mobileLayout.tile, ...rounded(radius.tile) },
   /** A chip, a status pill, a search pill: rounds by half its height, whatever that is. */
   pill: { borderRadius: 999 },
 } as const satisfies Record<string, ViewStyle>;

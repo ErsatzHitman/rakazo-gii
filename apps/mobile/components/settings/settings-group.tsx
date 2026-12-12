@@ -1,4 +1,5 @@
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import { touchTarget } from "@rakazo/ui-tokens/layout";
 import type { ReactElement, ReactNode } from "react";
 import { Children, Fragment, isValidElement, useContext } from "react";
 import type { PressableProps, TextInputProps } from "react-native";
@@ -393,7 +394,9 @@ export function SettingsSwitch({
     </View>
   );
   return (
-    <View style={[styles.row, stacked && styles.compactRow]}>
+    <View
+      style={[styles.row, !stacked && !detail && styles.switchRow, stacked && styles.compactRow]}
+    >
       <RowLeading leading={leading} />
       <View style={styles.titleColumn}>
         <Text style={styles.title}>{label}</Text>
@@ -450,6 +453,7 @@ function createSettingsStyles() {
     compactSeparator: { marginStart: COMPACT_INSET },
     compactRow: { paddingHorizontal: COMPACT_INSET, gap: COMPACT_GAP },
     titleColumn: { flex: 1, flexShrink: 1, gap: 2 },
+    switchRow: { paddingVertical: (shape.row.minHeight - touchTarget) / 2 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
     title: { color: native.label, ...typeScale.body },
     // No line height: Android draws a single-line field's text off centre with one.
@@ -457,7 +461,7 @@ function createSettingsStyles() {
     prominent: { ...typeScale.headline },
     detail: { color: native.secondaryLabel, ...typeScale.secondary },
     destructive: { color: tokens.destructive },
-    tinted: { color: tokens.link },
+    tinted: { color: tokens.link, fontWeight: fontWeight.semibold },
     value: { flexShrink: 1, color: native.secondaryLabel, ...typeScale.secondary },
     valueEmphasis: { color: native.label, fontWeight: fontWeight.semibold },
     valueSuccess: { color: tokens.success },
