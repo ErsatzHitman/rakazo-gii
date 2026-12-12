@@ -61,13 +61,12 @@ export function ChatHeaderTitle({ routeKey }: { routeKey: string }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityValue={
+      accessibilityLabel={
         title?.composing
-          ? { text: t`Writing` }
+          ? t`${label}, Writing`
           : isRunWorking(title?.status)
-            ? { text: t`Working` }
-            : undefined
+            ? t`${label}, Working`
+            : label
       }
       accessibilityHint={opens ? t`Opens the assistant profile` : undefined}
       testID="chat-profile"

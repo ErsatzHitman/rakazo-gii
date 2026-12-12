@@ -1,5 +1,6 @@
 import { touchTarget } from "@rakazo/ui-tokens/layout";
 import type { ComponentProps } from "react";
+import { useRef } from "react";
 import { View } from "react-native";
 import { useMobileTokens } from "../../lib/native/native";
 import { GlassSurface } from "../native/glass-surface";
@@ -43,6 +44,7 @@ export function ComposerCircleButton({
   onPress: () => void;
 }) {
   const tokens = useMobileTokens();
+  const touchedAction = useRef<string | null>(null);
   const circle = circleStyle(size);
   const glyph = (
     <NativeSymbol
@@ -59,7 +61,14 @@ export function ComposerCircleButton({
       accessibilityState={{ disabled }}
       disabled={disabled}
       haptic={haptic}
-      onPress={onPress}
+      onTouchStart={() => {
+        touchedAction.current = label;
+      }}
+      onPress={({ nativeEvent }) => {
+        // Stop can become Call under a finger. Accessibility clicks have no touch sequence.
+        if (nativeEvent.touches && touchedAction.current !== label) return;
+        onPress();
+      }}
       style={{ ...circleStyle(touchTarget), opacity: disabled ? 0.45 : 1 }}
     >
       {tone === "ink" ? (

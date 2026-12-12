@@ -54,7 +54,6 @@ import type { ComposerSnapshot } from "../../lib/thread/send/thread-feedback";
 import { GlassSurface } from "../native/glass-surface";
 import { NativeSymbol } from "../native/native-symbol";
 import { ComposerAccessory } from "./composer-accessory";
-import { ComposerActionSwap } from "./composer-action-swap";
 import { ComposerCircleButton } from "./composer-circle-button";
 import { ComposerKeyboard } from "./composer-keyboard";
 import { ComposerMentionPicker } from "./composer-mention-picker";
@@ -820,31 +819,28 @@ export function ThreadComposer({
                     onPress={toggleDictation}
                   />
                 )}
-                <ComposerActionSwap
-                  kind={!canSend && !onCall ? (stop ? "stop" : botId ? "call" : "send") : "send"}
-                >
-                  {!canSend && stop && !onCall ? (
-                    <ComposerCircleButton
-                      tone="ink"
-                      label={t`Stop`}
-                      ios="stop.fill"
-                      android="stop"
-                      glyphSize={14}
-                      disabled={stop.pending}
-                      onPress={stop.onPress}
-                    />
-                  ) : !canSend && botId && !onCall ? (
-                    <ComposerCircleButton
-                      tone="ink"
-                      label={t`Call`}
-                      ios="waveform"
-                      android="pulse-outline"
-                      onPress={() => void startVoiceCall()}
-                    />
-                  ) : (
-                    sendButton
-                  )}
-                </ComposerActionSwap>
+                {/* Keep the pressable and its native symbol mounted as the action changes. */}
+                {!canSend && stop && !onCall ? (
+                  <ComposerCircleButton
+                    tone="ink"
+                    label={t`Stop`}
+                    ios="stop.fill"
+                    android="stop"
+                    glyphSize={14}
+                    disabled={stop.pending}
+                    onPress={stop.onPress}
+                  />
+                ) : !canSend && botId && !onCall ? (
+                  <ComposerCircleButton
+                    tone="ink"
+                    label={t`Call`}
+                    ios="waveform"
+                    android="pulse-outline"
+                    onPress={() => void startVoiceCall()}
+                  />
+                ) : (
+                  sendButton
+                )}
               </>
             )}
           </ComposerToolRow>

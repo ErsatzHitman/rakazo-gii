@@ -23,9 +23,6 @@ const input = vi.hoisted(() => ({
   select: (_event: { nativeEvent: { selection: { start: number; end: number } } }) => {},
 }));
 const mentionApi = vi.hoisted(() => ({ rpc: vi.fn(), capture: vi.fn(), generation: 1 }));
-vi.mock("./composer-action-swap", () => ({
-  ComposerActionSwap: ({ children }: { children: ReactNode }) => children,
-}));
 vi.mock("./composer-tool-row", () => ({
   ComposerToolRow: ({ children, style }: { children: ReactNode; style?: object }) =>
     createElement("div", { "data-style": JSON.stringify(style) }, children),
@@ -142,6 +139,7 @@ vi.mock("react-native", () => {
     Pressable: ({
       children,
       onPress,
+      onTouchStart,
       accessibilityLabel,
       accessible,
       disabled,
@@ -149,6 +147,7 @@ vi.mock("react-native", () => {
     }: {
       children?: ReactNode;
       onPress: () => void;
+      onTouchStart?: () => void;
       accessibilityLabel?: string;
       accessible?: boolean;
       disabled?: boolean;
@@ -159,6 +158,7 @@ vi.mock("react-native", () => {
         {
           type: "button",
           onClick: onPress,
+          onTouchStart,
           "aria-label": accessibilityLabel,
           "data-accessible": accessible,
           disabled,
@@ -1492,12 +1492,40 @@ describe("thread composer isolation", () => {
     expect(props.startVoiceCall).toHaveBeenCalledOnce();
   });
 
+  it("keeps the same primary target through sending and reply completion", () => {
+    const target = container.querySelector(labelled("Call"));
+    type("Hello");
+    expect(container.querySelector(labelled("Send"))).toBe(target);
+    render({ stop: { onPress: vi.fn(), pending: false } });
+    act(() => composer.current!.reset());
+    expect(container.querySelector(labelled("Stop"))).toBe(target);
+    render();
+    expect(container.querySelector(labelled("Call"))).toBe(target);
+  });
+
   it("offers Stop in place of Call while the bot replies", () => {
     const onPress = vi.fn();
     render({ stop: { onPress, pending: false } });
     expect(container.querySelector(labelled("Call"))).toBeNull();
     press("Stop");
     expect(onPress).toHaveBeenCalledOnce();
+  });
+
+  it("does not start a call when the reply finishes under a held Stop button", () => {
+    render({ stop: { onPress: vi.fn(), pending: false } });
+    const button = container.querySelector<HTMLButtonElement>(labelled("Stop"))!;
+    act(() => {
+      button.dispatchEvent(new Event("touchstart", { bubbles: true }));
+    });
+    render();
+    act(() => {
+      button.dispatchEvent(
+        Object.assign(new MouseEvent("click", { bubbles: true }), { touches: [] }),
+      );
+    });
+    expect(props.startVoiceCall).not.toHaveBeenCalled();
+    press("Call");
+    expect(props.startVoiceCall).toHaveBeenCalledOnce();
   });
 
   it("adds dictated words after the draft, and drops them once the draft is edited", () => {
