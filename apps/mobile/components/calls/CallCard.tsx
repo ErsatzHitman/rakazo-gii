@@ -6,13 +6,13 @@ import { useQuery } from "@tanstack/react-query";
 import { AudioModule } from "expo-audio";
 import { useKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
-import type { ComponentProps } from "react";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { currentSessionGeneration, subscribeSessionGeneration } from "../../lib/api/session";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { startCallBackground, stopCallBackground } from "../../lib/calls/call-background";
 import type { CallPhase } from "../../lib/calls/call-session";
 import {
@@ -22,17 +22,16 @@ import {
   toggleMute,
   useCallSession,
 } from "../../lib/calls/call-session";
+import { FORM_COLUMN_WIDTH } from "../../lib/layout/adaptive-layout";
 import { useMobileTokens } from "../../lib/native/native";
 import { accountRpcQuery, queryClient } from "../../lib/query/query";
 import { BotAvatar } from "../bots/bot-avatar";
 import { GlassIconButton } from "../native/glass-icon-button";
-import { GlassSurface } from "../native/glass-surface";
-import type { NativeSymbol } from "../native/native-symbol";
 
 // Only a live call draws the orb, so a turn-based call never loads it or its drawing library.
 const LiveOrb = lazy(() => import("./orb/LiveOrb").then((module) => ({ default: module.LiveOrb })));
 
-const BARS = [9, 15, 21, 15, 9];
+const BARS = [9, 17, 26, 14, 21, 11, 7];
 const START_RETRY_MS = 3000;
 const START_ATTEMPTS = 20;
 
@@ -124,153 +123,92 @@ export function CallCard() {
       : { text: call.heard || call.caption, bot: !call.heard }
     : null;
   return (
-    <GlassSurface
-      shape="roundedRectangle"
-      style={[styles.card, { marginBottom: insets.bottom + 8 }]}
-      fallbackStyle={[
-        styles.cardFallback,
-        {
-          backgroundColor: tokens.glassFill,
-          borderColor: tokens.glassStroke,
-          shadowColor: tokens.foreground,
-        },
-      ]}
-    >
+    <View style={[styles.dock, { marginBottom: insets.bottom + 8 }]}>
       {Platform.OS !== "android" || !serviceStarted ? <KeepCallAwake /> : null}
-      <View style={styles.row}>
-        <BotAvatar
-          color={call.botColor}
-          avatarSet={call.botAvatarSet}
-          identity={call.botId}
-          size={28}
-          motion="live"
-        />
+      <View style={[styles.card, { backgroundColor: tokens.card }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t`On a call with ${ph({ name: call.botName })}`}
           onPress={() => router.dismissTo("/")}
-          style={dimOnPress()}
+          style={dimOnPress(styles.row)}
         >
+          <BotAvatar
+            color={call.botColor}
+            avatarSet={call.botAvatarSet}
+            identity={call.botId}
+            size={shape.circleCompact.width}
+            motion="live"
+          />
           <Text numberOfLines={1} style={[styles.name, { color: tokens.foreground }]}>
             {call.botName}
           </Text>
-        </Pressable>
-        {live ? (
-          <View style={styles.orbSlot}>
-            <Suspense fallback={null}>
-              <LiveOrb
-                state={live.orb}
-                color={resolvePersonaColorDef(call.botId, call.botColor).hex}
-              />
-            </Suspense>
+          <View style={styles.signal}>
+            {live ? (
+              <Suspense fallback={null}>
+                <LiveOrb
+                  state={live.orb}
+                  color={resolvePersonaColorDef(call.botId, call.botColor).hex}
+                />
+              </Suspense>
+            ) : (
+              <Waveform phase={call.phase} muted={call.muted} />
+            )}
           </View>
-        ) : (
-          <Waveform phase={call.phase} />
-        )}
-        <View style={[styles.initial, { backgroundColor: tokens.muted }]}>
-          <Text style={[styles.initialText, { color: tokens.mutedForeground }]}>{initial}</Text>
+          <View style={[styles.initial, { backgroundColor: tokens.muted }]}>
+            <Text numberOfLines={1} style={[typeScale.label, { color: tokens.foreground }]}>
+              {initial}
+            </Text>
+          </View>
+        </Pressable>
+        <View style={styles.actions}>
+          <GlassIconButton
+            accessibilityLabel={stoppable ? t`Stop` : t`Settings`}
+            ios={stoppable ? "stop.fill" : "gearshape"}
+            android={stoppable ? "stop" : "settings-outline"}
+            fallbackStyle={{ backgroundColor: tokens.glassFill }}
+            onPress={stoppable ? (live ? stopLiveWork : stopReply) : () => router.push("/voice")}
+          />
+          <GlassIconButton
+            accessibilityLabel={call.muted ? t`Unmute` : t`Mute`}
+            ios={call.muted ? "mic.slash" : "mic"}
+            android={call.muted ? "mic-off-outline" : "mic-outline"}
+            selected={call.muted}
+            fallbackStyle={{ backgroundColor: tokens.glassFill }}
+            onPress={toggleMute}
+          />
+          <GlassIconButton
+            accessibilityLabel={t`Hang up`}
+            ios="phone.down.fill"
+            android={{ material: "phone-hangup" }}
+            color={tokens.destructiveForeground}
+            tint={tokens.destructiveFill}
+            fallbackStyle={{ backgroundColor: tokens.destructiveFill }}
+            onPress={hangUp}
+          />
         </View>
+        {liveLine?.text ? (
+          <Text
+            numberOfLines={2}
+            style={[
+              styles.line,
+              { color: liveLine.bot ? tokens.foreground : tokens.mutedForeground },
+            ]}
+          >
+            {liveLine.text}
+          </Text>
+        ) : !live && call.phase === "listening" && call.caption ? (
+          <Text style={[styles.line, { color: tokens.mutedForeground }]}>{call.caption}</Text>
+        ) : null}
       </View>
-      <View style={styles.actions}>
-        {stoppable ? (
-          <RoundButton
-            label={t`Stop`}
-            ios="stop.fill"
-            android="stop-outline"
-            color={tokens.foreground}
-            border={tokens.border}
-            onPress={live ? stopLiveWork : stopReply}
-          />
-        ) : (
-          <RoundButton
-            label={t`Settings`}
-            ios="gearshape"
-            android="settings-outline"
-            color={tokens.foreground}
-            border={tokens.border}
-            onPress={() => router.push("/voice")}
-          />
-        )}
-        <RoundButton
-          label={call.muted ? t`Unmute` : t`Mute`}
-          ios={call.muted ? "mic.slash" : "mic"}
-          android={call.muted ? "mic-off-outline" : "mic-outline"}
-          selected={call.muted}
-          color={call.muted ? tokens.mutedForeground : tokens.foreground}
-          border={tokens.border}
-          onPress={toggleMute}
-        />
-        <RoundButton
-          label={t`Hang up`}
-          ios="phone.down.fill"
-          android={{ material: "phone-hangup" }}
-          color={tokens.destructiveForeground}
-          border={tokens.destructiveFill}
-          background={tokens.destructiveFill}
-          onPress={hangUp}
-        />
-      </View>
-      {liveLine?.text ? (
-        <Text
-          numberOfLines={2}
-          style={[
-            styles.line,
-            { color: liveLine.bot ? tokens.foreground : tokens.mutedForeground, marginTop: 12 },
-          ]}
-        >
-          {liveLine.text}
-        </Text>
-      ) : !live && call.phase === "listening" && call.caption ? (
-        <Text style={[styles.line, { color: tokens.mutedForeground, marginTop: 12 }]}>
-          {call.caption}
-        </Text>
-      ) : null}
-    </GlassSurface>
+    </View>
   );
 }
 
-function RoundButton({
-  label,
-  ios,
-  android,
-  color,
-  border,
-  background,
-  selected,
-  onPress,
-}: {
-  label: string;
-  ios: string;
-  android: ComponentProps<typeof NativeSymbol>["android"];
-  color: string;
-  border: string;
-  background?: string;
-  selected?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <GlassIconButton
-      accessibilityLabel={label}
-      ios={ios}
-      android={android}
-      size={44}
-      color={color}
-      tint={background}
-      selected={selected}
-      onPress={onPress}
-      fallbackStyle={[
-        styles.buttonFallback,
-        { borderColor: border, backgroundColor: background ?? "transparent" },
-      ]}
-    />
-  );
-}
-
-function Waveform({ phase }: { phase: CallPhase }) {
+function Waveform({ phase, muted }: { phase: CallPhase; muted: boolean }) {
   const tokens = useMobileTokens();
   const reduceMotion = useReducedMotion();
   const values = useRef(BARS.map(() => new Animated.Value(0.35))).current;
-  const still = phase === "thinking" || reduceMotion;
+  const still = phase === "thinking" || (phase === "listening" && muted) || reduceMotion;
 
   useEffect(() => {
     if (still) {
@@ -312,40 +250,19 @@ function Waveform({ phase }: { phase: CallPhase }) {
 }
 
 const styles = StyleSheet.create({
-  card: {
+  dock: {
     alignSelf: "center",
-    width: 320,
-    maxWidth: "100%",
+    width: "100%",
+    maxWidth: FORM_COLUMN_WIDTH,
     marginTop: 8,
-    padding: 12,
+    paddingHorizontal: shape.row.paddingHorizontal,
   },
-  cardFallback: {
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowOpacity: 0.18,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
-  },
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  name: { ...typeScale.cardTitle, maxWidth: 110, writingDirection: "auto" },
-  orbSlot: { flex: 1, alignItems: "center", justifyContent: "center" },
-  waveform: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 3,
-  },
-  initial: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  initialText: { fontSize: 13, fontWeight: "600" },
-  actions: { flexDirection: "row", justifyContent: "center", gap: 12, marginTop: 12 },
-  buttonFallback: { borderWidth: StyleSheet.hairlineWidth },
-  line: { ...typeScale.secondary, writingDirection: "auto" },
+  card: { ...shape.card, gap: 8, paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12 },
+  row: { minHeight: shape.circle.height, flexDirection: "row", alignItems: "center", gap: 8 },
+  name: { ...typeScale.cardTitle, flex: 1, writingDirection: "auto" },
+  signal: { width: 40, alignItems: "center" },
+  waveform: { flexDirection: "row", alignItems: "center", gap: 3 },
+  initial: { ...shape.circleCompact, alignItems: "center", justifyContent: "center" },
+  actions: { flexDirection: "row", justifyContent: "space-evenly", flexWrap: "wrap", gap: 8 },
+  line: { ...typeScale.secondary, writingDirection: "auto", textAlign: "center" },
 });

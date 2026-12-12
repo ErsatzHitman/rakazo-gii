@@ -5,8 +5,8 @@ import android.content.*
 import android.media.AudioAttributes
 import android.media.RingtoneManager
 import android.os.*
-import android.view.Gravity
-import android.widget.*
+import android.widget.Button
+import android.widget.TextView
 import com.google.firebase.messaging.RemoteMessage
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
 import org.json.JSONObject
@@ -187,11 +187,13 @@ class IncomingCallActivity : Activity() {
     // A tap can race the push that ended the call; only a call still ringing here may open.
     if (call == null || !IncomingCalls.fresh(call) || !IncomingCalls.exists(this, call.optString("callId"))) { if (call != null) IncomingCalls.end(this, call.optString("callId")); finish(); return }
     if (intent.getBooleanExtra("answer", false)) { IncomingCalls.answer(this, call); return }
-    val layout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(32, 32, 32, 32) }
-    layout.addView(TextView(this).apply { text = call.optString("botName"); textSize = 28f; gravity = Gravity.CENTER })
-    layout.addView(Button(this).apply { setText(R.string.rakazo_call_decline); setOnClickListener { IncomingCalls.decline(this@IncomingCallActivity, call) {}; finish() } })
-    layout.addView(Button(this).apply { setText(R.string.rakazo_call_answer); setOnClickListener { IncomingCalls.answer(this@IncomingCallActivity, call) } })
-    setContentView(layout)
+    setContentView(R.layout.rakazo_incoming_call)
+    findViewById<TextView>(R.id.rakazo_caller).text = call.optString("botName")
+    findViewById<Button>(R.id.rakazo_decline).setOnClickListener {
+      IncomingCalls.decline(this, call) {}
+      finish()
+    }
+    findViewById<Button>(R.id.rakazo_answer).setOnClickListener { IncomingCalls.answer(this, call) }
     val closed = object : BroadcastReceiver() {
       override fun onReceive(context: Context, intent: Intent) {
         if (!IncomingCalls.exists(context, call.optString("callId"))) finish()

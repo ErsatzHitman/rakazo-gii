@@ -135,6 +135,14 @@ name: Settings
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 09-voice
+- tapOn: ".*This device.*"
+- extendedWaitUntil:
+    visible: "This device"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 09-voice-provider
+- tapOn: "This device"
 - openLink: "rakazo:///ai-data-sharing"
 - extendedWaitUntil:
     visible: "AI data sharing"

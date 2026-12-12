@@ -18,12 +18,11 @@ import {
 } from "@rakazo/contracts";
 import { fetchFresh, writeSaved } from "@rakazo/core/query";
 import { bestEffort } from "@rakazo/logging/best-effort";
-import { typeScale } from "@rakazo/ui-tokens";
 import { isCancelledError } from "@tanstack/react-query";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLiveCallSwitch } from "../../components/calls/live-call-switch";
 import { DisclosureRow } from "../../components/models/model-connection-fields";
@@ -32,6 +31,7 @@ import { VoiceModelConnectionActions } from "../../components/models/voice-model
 import { NativeActionButton } from "../../components/native/native-action-button";
 import {
   SettingsGroup,
+  SettingsLabel,
   SettingsRow,
   SettingsSwitch,
 } from "../../components/settings/settings-group";
@@ -39,6 +39,7 @@ import { MenuPicker } from "../../components/ui/menu-picker";
 import { RowIcon } from "../../components/ui/row-accessories";
 import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
+import { shape } from "../../lib/appearance/shape";
 import {
   loadCallAutoLanguage,
   saveCallAutoLanguage,
@@ -646,33 +647,6 @@ export default function VoiceSettings() {
   const speechModelMenu = supportsSpeechModel && listsSpeechModels && speechModelChoices.length > 0;
   const connectionForm = managesConnection && !linked && showKeyForm;
   const liveCallSwitch = useLiveCallSwitch(deviceSettings);
-  const callSwitches = [
-    {
-      label: t`Call sounds`,
-      icon: <RowIcon ios="bell" android="notifications-outline" />,
-      value: callSounds,
-      change: toggleCallSounds,
-    },
-    {
-      label: t`Waiting sound`,
-      icon: <RowIcon ios="hourglass" android="hourglass-outline" />,
-      value: waitSound,
-      change: toggleWaitSound,
-    },
-    {
-      label: t`Call greeting`,
-      icon: <RowIcon ios="hand.wave" android="hand-left-outline" />,
-      value: callGreeting,
-      change: toggleCallGreeting,
-    },
-    {
-      label: t`Detect call language automatically`,
-      icon: <RowIcon ios="character.bubble" android="language-outline" />,
-      value: autoLanguage,
-      change: (next: boolean) => saveCallPref(next, setAutoLanguage, saveCallAutoLanguage),
-    },
-  ];
-
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
       <ScrollView
@@ -680,6 +654,7 @@ export default function VoiceSettings() {
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
       >
         {loading && !providerChoices.length ? <LoadingState inline style={styles.loading} /> : null}
         {failure && !status ? (
@@ -698,62 +673,61 @@ export default function VoiceSettings() {
           </SettingsGroup>
         ) : null}
         {providerChoices.length ? (
-          // What speaks, then how it sounds: the choices people change most, in one card.
-          <SettingsGroup>
-            <MenuPicker
-              key="provider"
-              label={t`Provider`}
-              leading={<RowIcon ios="waveform" android="pulse-outline" />}
-              disabled={pending !== null || !deviceVoiceReady}
-              choices={providerChoices}
-              value={deviceVoice ? DEVICE_CHOICE : provider}
-              onChange={(key) => {
-                if (key === (deviceVoice ? DEVICE_CHOICE : provider)) return;
-                void (key === DEVICE_CHOICE ? toggleDeviceVoice() : chooseProvider(key));
-              }}
-            />
-            {showsProvider && voices.length ? (
+          <View style={styles.section}>
+            <SettingsGroup>
               <MenuPicker
-                key="voice"
-                label={t`Voice`}
-                leading={<RowIcon ios="person.wave.2" android="person-outline" />}
-                disabled={pending !== null}
-                choices={voices.map((voice) => ({ key: voice.id, label: voice.label }))}
-                value={voiceId}
-                onChange={(key) => void chooseVoice(key)}
-              />
-            ) : null}
-            {showsProvider && speechModelMenu ? (
-              <MenuPicker
-                key="speech-model"
-                label={t`Speech model`}
-                leading={<RowIcon ios="cpu" android="hardware-chip-outline" />}
-                disabled={pending !== null}
-                choices={[
-                  { key: "", label: t`Default` },
-                  ...(speechModel && !speechModelChoices.some((model) => model.id === speechModel)
-                    ? [{ key: speechModel, label: speechModel }]
-                    : []),
-                  ...speechModelChoices.map((model) => ({ key: model.id, label: model.label })),
-                ]}
-                value={speechModel}
+                key="provider"
+                label={t`Provider`}
+                leading={<RowIcon ios="waveform" android="pulse-outline" />}
+                disabled={pending !== null || !deviceVoiceReady}
+                choices={providerChoices}
+                value={deviceVoice ? DEVICE_CHOICE : provider}
                 onChange={(key) => {
-                  edit("speechModel", setSpeechModel)(key);
-                  void saveSpeechModel(key);
+                  if (key === (deviceVoice ? DEVICE_CHOICE : provider)) return;
+                  void (key === DEVICE_CHOICE ? toggleDeviceVoice() : chooseProvider(key));
                 }}
               />
-            ) : null}
+              {showsProvider && voices.length ? (
+                <MenuPicker
+                  key="voice"
+                  label={t`Voice`}
+                  leading={<RowIcon ios="person.wave.2" android="person-outline" />}
+                  disabled={pending !== null}
+                  choices={voices.map((voice) => ({ key: voice.id, label: voice.label }))}
+                  value={voiceId}
+                  onChange={(key) => void chooseVoice(key)}
+                />
+              ) : null}
+              {showsProvider && speechModelMenu ? (
+                <MenuPicker
+                  key="speech-model"
+                  label={t`Speech model`}
+                  leading={<RowIcon ios="cpu" android="hardware-chip-outline" />}
+                  disabled={pending !== null}
+                  choices={[
+                    { key: "", label: t`Default` },
+                    ...(speechModel && !speechModelChoices.some((model) => model.id === speechModel)
+                      ? [{ key: speechModel, label: speechModel }]
+                      : []),
+                    ...speechModelChoices.map((model) => ({ key: model.id, label: model.label })),
+                  ]}
+                  value={speechModel}
+                  onChange={(key) => {
+                    edit("speechModel", setSpeechModel)(key);
+                    void saveSpeechModel(key);
+                  }}
+                />
+              ) : null}
+            </SettingsGroup>
             {deviceSettings && (deviceVoice || status?.ready) ? (
-              <SettingsRow
-                key="sample"
-                title={t`Hear a sample`}
-                dimmed={pending !== null}
+              <NativeActionButton
+                label={t`Hear a sample`}
+                icon={{ ios: "play.fill", android: "play" }}
                 disabled={pending !== null}
                 onPress={() => void testVoice()}
-                leading={<RowIcon ios="play.circle" android="play-circle-outline" />}
               />
             ) : null}
-          </SettingsGroup>
+          </View>
         ) : null}
         {/* Connections belong to the account, so a space never removes them. */}
         {hiddenSelfHosted && scope === "account" ? (
@@ -804,25 +778,27 @@ export default function VoiceSettings() {
               />
             ) : null}
             {connectionForm && !keyless ? (
-              <ModelTextField
-                accessibilityLabel={t`API key`}
-                autoCapitalize="none"
-                autoComplete="off"
-                autoCorrect={false}
-                importantForAutofill="no"
-                value={apiKey}
-                // The key belongs to this address, so a refresh must not swap it.
-                onChangeText={edit("baseUrl", setApiKey)}
-                placeholder={
-                  selfHosted
-                    ? t`Optional`
-                    : credential
-                      ? t`Paste a replacement key`
-                      : t`Paste your API key`
-                }
-                secureTextEntry
-                textContentType="none"
-              />
+              <LabeledField label={t`API key`}>
+                <ModelTextField
+                  accessibilityLabel={t`API key`}
+                  autoCapitalize="none"
+                  autoComplete="off"
+                  autoCorrect={false}
+                  importantForAutofill="no"
+                  value={apiKey}
+                  // The key belongs to this address, so a refresh must not swap it.
+                  onChangeText={edit("baseUrl", setApiKey)}
+                  placeholder={
+                    selfHosted
+                      ? t`Optional`
+                      : credential
+                        ? t`Paste a replacement key`
+                        : t`Paste your API key`
+                  }
+                  secureTextEntry
+                  textContentType="none"
+                />
+              </LabeledField>
             ) : null}
             {managesConnection && selfHosted ? (
               <>
@@ -879,7 +855,9 @@ export default function VoiceSettings() {
                     placeholder={baseUrl.trim() || "http://192.168.1.10:8880/v1"}
                     textContentType="URL"
                   />
-                  {sttBaseUrl.trim() ? (
+                </LabeledField>
+                {sttBaseUrl.trim() ? (
+                  <LabeledField label={t`Transcription API key`}>
                     <ModelTextField
                       accessibilityLabel={t`Transcription API key`}
                       autoCapitalize="none"
@@ -893,8 +871,8 @@ export default function VoiceSettings() {
                       secureTextEntry
                       textContentType="none"
                     />
-                  ) : null}
-                </LabeledField>
+                  </LabeledField>
+                ) : null}
               </>
             ) : null}
             {connectionForm && !(keyless && credential) ? (
@@ -953,31 +931,51 @@ export default function VoiceSettings() {
           </View>
         ) : null}
         {deviceSettings ? (
-          <SettingsGroup label={t`Calls`}>
-            {liveCallSwitch}
-            {callSwitches.map(({ label, icon, value, change }) => (
+          <>
+            <SettingsGroup label={t`Calls`}>
+              {liveCallSwitch}
               <SettingsSwitch
-                key={label}
-                label={label}
-                leading={icon}
-                value={value === true}
-                disabled={value === null}
-                onChange={(next) => void change(next)}
+                label={t`Call greeting`}
+                leading={<RowIcon ios="hand.wave" android="hand-left-outline" />}
+                value={callGreeting === true}
+                disabled={callGreeting === null}
+                onChange={(next) => void toggleCallGreeting(next)}
               />
-            ))}
-          </SettingsGroup>
+              <SettingsSwitch
+                label={t`Detect call language automatically`}
+                leading={<RowIcon ios="character.bubble" android="language-outline" />}
+                value={autoLanguage === true}
+                disabled={autoLanguage === null}
+                onChange={(next) => void saveCallPref(next, setAutoLanguage, saveCallAutoLanguage)}
+              />
+            </SettingsGroup>
+            <SettingsGroup label={t`Sounds`}>
+              <SettingsSwitch
+                label={t`Call sounds`}
+                leading={<RowIcon ios="bell" android="notifications-outline" />}
+                value={callSounds === true}
+                disabled={callSounds === null}
+                onChange={(next) => void toggleCallSounds(next)}
+              />
+              <SettingsSwitch
+                label={t`Waiting sound`}
+                leading={<RowIcon ios="hourglass" android="hourglass-outline" />}
+                value={waitSound === true}
+                disabled={waitSound === null}
+                onChange={(next) => void toggleWaitSound(next)}
+              />
+            </SettingsGroup>
+          </>
         ) : null}
       </ScrollView>
     </SafeAreaView>
   );
 }
 
-/** A field, or a pair of fields, under the sentence-case label that names it. */
 function LabeledField({ label, children }: { label: string; children: ReactNode }) {
-  const styles = useThemedStyles(createStyles);
   return (
-    <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+    <View style={{ gap: 8 }}>
+      <SettingsLabel>{label}</SettingsLabel>
       {children}
     </View>
   );
@@ -986,10 +984,13 @@ function LabeledField({ label, children }: { label: string; children: ReactNode 
 function createStyles() {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: native.page },
-    content: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 40, gap: 16 },
-    loading: { minHeight: 44, paddingVertical: 0, justifyContent: "center" },
+    content: {
+      paddingHorizontal: shape.row.paddingHorizontal,
+      paddingTop: 8,
+      paddingBottom: 40,
+      gap: 24,
+    },
+    loading: { minHeight: shape.row.minHeight, paddingVertical: 0, justifyContent: "center" },
     section: { gap: 12 },
-    field: { gap: 8 },
-    fieldLabel: { color: native.secondaryLabel, ...typeScale.label, paddingStart: 16 },
   });
 }
