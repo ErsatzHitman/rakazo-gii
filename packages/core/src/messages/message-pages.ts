@@ -14,6 +14,11 @@ export function mergeThreadHistory<
   TSnapshot extends ThreadHistory<TMessage>,
 >(previous: TSnapshot | null, recent: TSnapshot, preserveLoadedHistory = false): TSnapshot {
   if (!previous || previous.threadId !== recent.threadId || !preserveLoadedHistory) return recent;
+  if (recent.olderCursor !== null) {
+    // The cursor includes filtered rows. If the pages don't meet, keep the cursor that can fetch the gap.
+    const through = newestSeq(previous.messages);
+    if (through === null || recent.olderCursor > through + 1) return recent;
+  }
   return {
     ...recent,
     messages: mergeMessagePages(previous.messages, recent.messages),
