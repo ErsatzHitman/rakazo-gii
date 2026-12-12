@@ -5,6 +5,7 @@ import {
   Text,
 } from "@expo/ui/jetpack-compose";
 import { alpha, fillMaxWidth, height, weight } from "@expo/ui/jetpack-compose/modifiers";
+import { touchTarget } from "@rakazo/ui-tokens/layout";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useMobileTokens, useResolvedAppearance } from "../../lib/native/native";
 import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
@@ -35,11 +36,11 @@ export default function ComposeSegmentedControl<T extends string>({
     disabledInactiveBorderColor: tokens.border,
   };
   return (
-    <View style={{ alignSelf: "stretch", height: 40 }}>
+    <View style={{ alignSelf: "stretch", height: touchTarget }}>
       <View importantForAccessibility="no-hide-descendants" pointerEvents="none">
-        <Host colorScheme={scheme} seedColor={tokens.foreground} style={{ height: 40 }}>
+        <Host colorScheme={scheme} seedColor={tokens.foreground} style={{ height: touchTarget }}>
           <SingleChoiceSegmentedButtonRow
-            modifiers={[fillMaxWidth(), height(40), alpha(disabled ? 0.38 : 1)]}
+            modifiers={[fillMaxWidth(), height(touchTarget), alpha(disabled ? 0.38 : 1)]}
           >
             {options.map((option) => (
               <SegmentedButton

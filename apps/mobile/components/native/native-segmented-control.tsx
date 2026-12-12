@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import { isComposeViewAvailable } from "../../lib/native/compose-available";
 import { selectionChangeHandler } from "../../lib/native/native-control-actions";
 import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
+import { useStackedSettings } from "../settings/leading-width";
 import type ComposeSegmentedControlComponent from "./native-segmented-control-compose";
 import { SegmentedPills } from "./segmented-pills";
 
@@ -21,6 +22,7 @@ const requiredViews = [
 /** Android segmented control. iOS uses a SwiftUI segmented picker. */
 export function NativeSegmentedControl<T extends string>(props: NativeSegmentedControlProps<T>) {
   const select = selectionChangeHandler(props.value, props.disabled, props.onChange);
+  if (useStackedSettings()) return <SegmentedPills {...props} onChange={select} stacked />;
   const fallback = <SegmentedPills {...props} onChange={select} />;
   if (
     props.options.length >= 4 ||

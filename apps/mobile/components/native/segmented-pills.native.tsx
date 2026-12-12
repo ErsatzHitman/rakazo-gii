@@ -9,6 +9,7 @@ import Animated, {
 import { motion } from "../../lib/appearance/motion";
 import { shape } from "../../lib/appearance/shape";
 import type { NativeSegmentedControlProps } from "../../lib/native/native-controls";
+import type { SegmentedPillsProps } from "./segmented-track";
 import { SegmentedTrack, TRACK_PADDING, useSelectedPillStyle } from "./segmented-track";
 
 /**
@@ -16,7 +17,12 @@ import { SegmentedTrack, TRACK_PADDING, useSelectedPillStyle } from "./segmented
  * thread. With Reduce Motion, or when the track resizes, it moves there at once. No selection
  * hides the pill.
  */
-export function SegmentedPills<T extends string>(props: NativeSegmentedControlProps<T>) {
+export function SegmentedPills<T extends string>(props: SegmentedPillsProps<T>) {
+  if (props.stacked) return <SegmentedTrack {...props} />;
+  return <SlidingPills {...props} />;
+}
+
+function SlidingPills<T extends string>(props: NativeSegmentedControlProps<T>) {
   const reducedMotion = useReducedMotion();
   const selectedPill = useSelectedPillStyle();
   const [trackWidth, setTrackWidth] = useState(0);
