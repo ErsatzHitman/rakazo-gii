@@ -1,4 +1,5 @@
 import { fontWeight, typeScale } from "@rakazo/ui-tokens";
+import { touchTarget } from "@rakazo/ui-tokens/layout";
 import type { ReactElement, ReactNode } from "react";
 import { Children, Fragment, isValidElement, useContext } from "react";
 import type { PressableProps, TextInputProps } from "react-native";
@@ -409,7 +410,9 @@ export function SettingsSwitch({
     </View>
   );
   return (
-    <View style={[styles.row, stacked && styles.compactRow]}>
+    <View
+      style={[styles.row, !stacked && !detail && styles.switchRow, stacked && styles.compactRow]}
+    >
       <RowLeading leading={leading} />
       <View style={styles.titleColumn}>
         <Text style={styles.title}>{label}</Text>
@@ -466,6 +469,7 @@ function createSettingsStyles() {
     labelBeside: { color: native.secondaryLabel, ...typeScale.label, flexShrink: 1 },
     compactSeparator: { marginStart: COMPACT_INSET },
     compactRow: { paddingHorizontal: COMPACT_INSET, gap: COMPACT_GAP },
+    switchRow: { paddingVertical: (shape.row.minHeight - touchTarget) / 2 },
     titleColumn: { flex: 1, minWidth: 0, gap: 3 },
     stackedSwitch: { alignSelf: "flex-start", marginTop: 6 },
     title: { color: native.label, ...typeScale.body },
@@ -474,7 +478,7 @@ function createSettingsStyles() {
     prominent: { ...typeScale.headline },
     detail: { color: native.secondaryLabel, ...typeScale.secondary },
     destructive: { color: tokens.destructive },
-    tinted: { color: tokens.link },
+    tinted: { color: tokens.link, fontWeight: fontWeight.semibold },
     value: {
       flexShrink: 1,
       color: native.secondaryLabel,
