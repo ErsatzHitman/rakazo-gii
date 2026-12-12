@@ -31,7 +31,6 @@ export function MessageCaption({
   const openPage = useContext(OpenPageContext);
   const textColor = received ? tokens.foreground : tokens.chatUserForeground;
   // User messages keep literal Markdown; only explicit URLs, email addresses and page links link.
-  // Links stay the bubble's text colour (underlined): link blue is too faint on chatUser.
   return role === "user" ? (
     <LinkifiedText
       color={textColor}

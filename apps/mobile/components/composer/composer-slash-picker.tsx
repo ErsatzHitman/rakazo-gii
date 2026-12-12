@@ -8,6 +8,7 @@ import type { Ref } from "react";
 import type { ScrollViewInstance } from "react-native";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { dimOnPress } from "../../lib/appearance/press";
+import { shape } from "../../lib/appearance/shape";
 import { useMobileTokens } from "../../lib/native/native";
 import { NativeSymbol } from "../native/native-symbol";
 import { composerPickerStyle } from "./composer-mention-picker";
@@ -16,7 +17,7 @@ const ROW = {
   flexDirection: "row",
   gap: 12,
   minHeight: 48,
-  paddingHorizontal: 16,
+  paddingHorizontal: shape.row.paddingHorizontal,
   paddingVertical: 10,
 } as const;
 
@@ -73,7 +74,7 @@ export function ComposerSlashPicker({
             />
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={{ ...typeScale.body, lineHeight: 22, color: tokens.foreground }}>
+            <Text numberOfLines={2} style={{ ...typeScale.body, color: tokens.foreground }}>
               {skill.name}
             </Text>
             <Text

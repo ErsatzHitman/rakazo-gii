@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import { expect, it, vi } from "vitest";
 import { NativeSymbol } from "./native-symbol";
 
+vi.mock("react-native", () => ({ useWindowDimensions: () => ({ fontScale: 1 }) }));
 vi.mock("expo-symbols", () => ({
   SymbolView: ({ fallback }: { fallback: ReactNode }) => fallback,
 }));

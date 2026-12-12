@@ -99,6 +99,21 @@ it("shows what the open conversation publishes and opens its profile", () => {
   expect(avatar()?.getAttribute("data-color")).toBe("slot");
 });
 
+it("clears the announced activity when the conversation goes idle", () => {
+  act(() => root.render(<ChatHeaderTitle routeKey="active" />));
+  const title = published(chief.color);
+  let clear = () => {};
+  act(() => {
+    publishChatTitle("active", { ...title, status: "running" });
+  });
+  expect(button().getAttribute("aria-label")).toBe("Chief of Staff, Working");
+  act(() => {
+    clear = publishChatTitle("active", title);
+  });
+  expect(button().getAttribute("aria-label")).toBe("Chief of Staff");
+  act(() => clear());
+});
+
 it("keeps each screen's title its own, even for two screens of the same conversation", () => {
   act(() =>
     root.render(

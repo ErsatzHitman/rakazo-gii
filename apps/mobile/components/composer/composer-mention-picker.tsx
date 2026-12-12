@@ -6,7 +6,7 @@ import type { ColorTokens } from "@rakazo/ui-tokens";
 import { typeScale } from "@rakazo/ui-tokens";
 import type { Ref } from "react";
 import type { ScrollViewInstance, ViewStyle } from "react-native";
-import { I18nManager, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { dimOnPress } from "../../lib/appearance/press";
 import { shape } from "../../lib/appearance/shape";
 import { useMobileTokens } from "../../lib/native/native";
@@ -14,7 +14,7 @@ import { BotAvatar } from "../bots/bot-avatar";
 import { NativeSymbol } from "../native/native-symbol";
 
 const MENTION_ROW_HEIGHT = 48;
-const MENTION_ROW_PADDING = 16;
+const MENTION_ROW_PADDING = shape.row.paddingHorizontal;
 const MENTION_ROW_GAP = 12;
 const MENTION_AVATAR_SIZE = 24;
 
@@ -24,9 +24,10 @@ const MENTION_AVATAR_SIZE = 24;
  */
 export function composerPickerStyle(tokens: ColorTokens): ViewStyle {
   return {
+    maxHeight: MENTION_ROW_HEIGHT * 4,
     flexGrow: 0,
     flexShrink: 1,
-    marginTop: 12,
+    marginTop: 8,
     ...shape.card,
     borderWidth: 0.5,
     borderColor: tokens.glassStroke,
@@ -88,25 +89,19 @@ export function ComposerMentionPicker({
             })}
           >
             <MentionOptionIcon mention={mention} />
-            <Text
-              numberOfLines={1}
-              style={{ ...typeScale.body, flexShrink: 1, color: tokens.foreground }}
-            >
-              {mention.name}
-            </Text>
-            {mention.kind === "routine" || mention.kind === "connector" ? (
-              <Text
-                numberOfLines={1}
-                style={{
-                  ...typeScale.caption,
-                  flex: 1,
-                  textAlign: I18nManager.isRTL ? "left" : "right",
-                  color: tokens.mutedForeground,
-                }}
-              >
-                {mention.subtitle}
+            <View style={{ flex: 1, gap: 2, paddingVertical: 8 }}>
+              <Text numberOfLines={1} style={{ ...typeScale.body, color: tokens.foreground }}>
+                {mention.name}
               </Text>
-            ) : null}
+              {(mention.kind === "routine" || mention.kind === "connector") && mention.subtitle ? (
+                <Text
+                  numberOfLines={1}
+                  style={{ ...typeScale.caption, color: tokens.mutedForeground }}
+                >
+                  {mention.subtitle}
+                </Text>
+              ) : null}
+            </View>
           </Pressable>
         </View>
       ))}

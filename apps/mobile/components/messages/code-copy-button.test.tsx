@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { deferred } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -27,11 +28,10 @@ vi.mock("react-native", () => ({
         role: accessibilityRole,
         "aria-label": accessibilityLabel,
         onClick: onPress,
-        "data-style": JSON.stringify(Object.assign({}, ...(style({ pressed: false }) as object[]))),
+        "data-style": JSON.stringify(style({ pressed: false })),
       },
       children,
     ),
-  StyleSheet: { create: (styles: unknown) => styles },
 }));
 vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({ mutedForeground: "muted" }),
@@ -45,18 +45,22 @@ vi.mock("../native/native-symbol", () => ({
     }),
 }));
 
-import { CodeCopyButton } from "./code-copy-button";
+import { ChatCopyButton, CodeCopyButton } from "./code-copy-button";
 
 afterEach(() => {
   vi.useRealTimers();
   clipboard.setStringAsync.mockClear();
 });
 
-async function renderButton(code: string) {
+async function renderButton(code: string, reply = false) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const container = document.createElement("div");
   const root = createRoot(container);
-  await act(async () => root.render(<CodeCopyButton code={code} />));
+  await act(async () =>
+    root.render(
+      reply ? <ChatCopyButton text={code} kind="reply" /> : <CodeCopyButton code={code} />,
+    ),
+  );
   return {
     button: () => container.querySelector("rn-pressable"),
     symbol: () => container.querySelector("native-symbol"),
@@ -86,7 +90,7 @@ it("copies the exact code, shows a check named Copied, then turns back", async (
   expect(view.symbol()?.getAttribute("data-ios")).toBe("checkmark");
 
   await act(async () => {
-    vi.advanceTimersByTime(1999);
+    vi.advanceTimersByTime(1499);
   });
   expect(view.button()?.getAttribute("aria-label")).toBe("Copied");
   await act(async () => {
@@ -105,6 +109,28 @@ it("stays a copy button when the clipboard refuses", async () => {
   });
   expect(view.button()?.getAttribute("aria-label")).toBe("Copy code");
   expect(view.symbol()?.getAttribute("data-ios")).toBe("doc.on.doc");
+  await view.unmount();
+});
+
+it("keeps the reply action named Copy when the clipboard reports false", async () => {
+  clipboard.setStringAsync.mockResolvedValueOnce(false);
+  const view = await renderButton("Reply", true);
+  await act(async () => {
+    (view.button() as HTMLElement).click();
+  });
+  expect(view.button()?.getAttribute("aria-label")).toBe("Copy");
+  await view.unmount();
+});
+
+it("keeps the latest reply confirmation when an earlier clipboard write fails late", async () => {
+  const pending = deferred<boolean>();
+  clipboard.setStringAsync.mockReturnValueOnce(pending.promise);
+  const view = await renderButton("Reply", true);
+  const button = view.button() as HTMLElement;
+  await act(async () => button.click());
+  await act(async () => button.click());
+  await act(async () => pending.resolve(false));
+  expect(button.getAttribute("aria-label")).toBe("Copied");
   await view.unmount();
 });
 

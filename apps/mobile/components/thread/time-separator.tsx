@@ -14,12 +14,12 @@ export function TimeSeparator({ createdAt }: { createdAt?: string }) {
       accessibilityRole="header"
       selectable={false}
       style={{
-        color: mobileTokens().foreground,
-        opacity: 0.64,
+        color: mobileTokens().mutedForeground,
         ...typeScale.caption,
         fontVariant: ["tabular-nums"],
         textAlign: "center",
-        marginVertical: 12,
+        marginTop: 24,
+        marginBottom: 16,
       }}
     >
       {formatTimeSeparator(createdAt, dateLocale, {

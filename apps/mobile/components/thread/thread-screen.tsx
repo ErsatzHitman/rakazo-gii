@@ -5,7 +5,6 @@ import {
   ACTIVE_RUN_STATUSES,
   activeThreadRuns,
   buildComposerMentionOptions,
-  chatUserBubbleColors,
   isRunWorking,
   liveActivityLine,
   liveMessageComposing,
@@ -258,10 +257,6 @@ export function Thread({
     save: (stoppedBotId: string, send) => send("threads/stop", { botId: stoppedBotId }),
     onFailed: (failure) => Alert.alert(t`Could not stop`, errorText(failure, t`Try again.`)),
   });
-  const userBubble = useMemo(
-    () => (titleBot ? chatUserBubbleColors(titleBot.color, titleBot.id) : undefined),
-    [titleBot?.color, titleBot?.id],
-  );
 
   const speakFinishedReplyRef = useAutoSpeakReply({
     botId,
@@ -441,7 +436,6 @@ export function Thread({
     bots,
     currentBot,
     currentBotStatus,
-    userBubble,
     columnWidth,
     readSeq: readBoundary?.visit === readVisit.current.visit ? readBoundary.seq : null,
     markedUnreadMessageId,
@@ -490,7 +484,6 @@ export function Thread({
       needsModel={needsModel}
       onRetry={() => composer.retry(attempt)}
       onDelete={() => feedback.discard(attempt)}
-      userBubble={userBubble}
     />
   ));
 
@@ -506,6 +499,7 @@ export function Thread({
       retry={visibleRunError ? retry : null}
     />
   );
+  const [emptyLayout, setEmptyLayout] = useState<"full" | "compact" | "hidden">("full");
   const emptyThread =
     snap?.botId === botId &&
     !showingSaved &&
@@ -558,6 +552,14 @@ export function Thread({
           {emptyThread ? (
             <View
               pointerEvents="none"
+              onLayout={({
+                nativeEvent: {
+                  layout: { height },
+                },
+              }) => {
+                // The keyboard can leave less than two lines on a landscape phone.
+                setEmptyLayout(height < 80 ? "hidden" : height < 208 ? "compact" : "full");
+              }}
               style={{
                 position: "absolute",
                 top: headerClearance.padding,
@@ -570,28 +572,34 @@ export function Thread({
                 overflow: "hidden",
               }}
             >
-              {titleBot ? (
+              {titleBot && emptyLayout === "full" ? (
                 <View
                   accessibilityElementsHidden
                   importantForAccessibility="no-hide-descendants"
-                  style={{ marginBottom: 12 }}
+                  style={{ marginBottom: 20 }}
                 >
-                  <BotHalo color={titleBot.color} size={48}>
+                  <BotHalo color={titleBot.color} size={56}>
                     <BotAvatar
                       identity={titleBot.id}
                       color={titleBot.color}
                       avatarSet={titleBot.avatarSet}
-                      size={48}
+                      size={56}
                     />
                   </BotHalo>
                 </View>
               ) : null}
-              <Text
-                accessibilityRole="header"
-                style={{ ...typeScale.display, color: tokens.foreground, textAlign: "center" }}
-              >
-                {t`Start a conversation`}
-              </Text>
+              {emptyLayout !== "hidden" ? (
+                <Text
+                  accessibilityRole="header"
+                  style={{
+                    ...(emptyLayout === "full" ? typeScale.title : typeScale.headline),
+                    color: tokens.foreground,
+                    textAlign: "center",
+                  }}
+                >
+                  {t`Start a conversation`}
+                </Text>
+              ) : null}
             </View>
           ) : null}
           {headerHeight > 0 ? (
@@ -601,8 +609,8 @@ export function Thread({
               style={{ height: headerHeight - THREAD_HEADER_PILL_BOTTOM_INSET - 22 }}
             />
           ) : null}
-          {/* Shrinks (the suggestion lists scroll) so the input and Send stay above the keyboard. */}
           <ThreadComposerDock
+            headerHeight={headerHeight}
             keyboardProgress={keyboard.progress}
             columnPadding={columnPadding}
             notice={<ThreadFetchErrorNotice error={error} showingSaved={showingSaved} />}
