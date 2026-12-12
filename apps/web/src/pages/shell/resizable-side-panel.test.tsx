@@ -231,6 +231,14 @@ describe("ResizableSidePanel keyboard", () => {
     expect(panelOpen()).toBe(true);
   });
 
+  it("leaves Escape to the page while its share popover returns focus through the body", () => {
+    openFromButton("settings");
+    host.setAttribute("aria-hidden", "true");
+    byId("close").blur();
+    expect(pressEscape(document.body).defaultPrevented).toBe(false);
+    expect(panelOpen()).toBe(true);
+  });
+
   it("ignores Escape while focus is outside the panel", () => {
     openFromButton("settings");
     byId("elsewhere").focus();

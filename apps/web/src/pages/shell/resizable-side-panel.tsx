@@ -96,6 +96,9 @@ export function ResizableSidePanel({
   useEventListener(open && onEscape ? document : null, "keydown", (event) => {
     if (!onEscape) return;
     if (event.key !== "Escape" || event.defaultPrevented || isComposingKey(event)) return;
+    // Closing a nested popover can temporarily move focus to the body. Its modal
+    // still owns Escape until the underlying application is accessible again.
+    if (panelRef.current?.closest('[aria-hidden="true"], [inert]')) return;
     const focused = document.activeElement;
     if (focused && focused !== document.body && !panelRef.current?.contains(focused)) return;
     // A field saves when it loses focus, and closing the panel would unmount it before that.
