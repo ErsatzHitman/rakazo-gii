@@ -408,7 +408,10 @@ function SessionApp() {
                   user ? (
                     <Outlet />
                   ) : (
-                    <Navigate to={`/sign-in?next=${encodeURIComponent(pathname)}`} replace />
+                    <Navigate
+                      to={`/sign-in?next=${encodeURIComponent(signInNext(pathname + search) ?? pathname)}`}
+                      replace
+                    />
                   )
                 }
               >
