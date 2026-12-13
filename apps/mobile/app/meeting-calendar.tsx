@@ -4,6 +4,7 @@ import {
   MeetingCalendarOAuthErrorSchema,
   MOBILE_MEETING_CALENDAR_CALLBACK_URL,
 } from "@rakazo/contracts";
+import { isRetryableError } from "@rakazo/core";
 import type { MeetingCalendarAction } from "@rakazo/i18n/meeting";
 import {
   meetingCalendarActionLabel,
@@ -36,11 +37,13 @@ type Action =
 type UpcomingEvent = RpcOutput<"meetingCalendar/upcoming">["events"][number];
 
 export default function MeetingCalendarScreen() {
-  const { botId = "" } = useLocalSearchParams<{ botId: string }>();
+  const { botId = "" } = useLocalSearchParams<{ botId?: string }>();
   const { t } = useLingui();
   const dateLocale = useDateLocale();
   const read = rpcQuery("meetingCalendar/upcoming", { botId });
   const { data, error, refetch } = useScreenQuery(read, { enabled: Boolean(botId) });
+  const stale = Boolean(error && data?.events.length && isRetryableError(error));
+  const retry = () => void refetch({ cancelRefetch: false });
   const focused = useIsFocused();
   useSpaceChanges(
     "meetingCalendar",
@@ -142,15 +145,15 @@ export default function MeetingCalendarScreen() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
     >
-      {error ? (
-        <ErrorState inline message={t`Could not load calendar`} onRetry={() => void refetch()} />
-      ) : !data ? (
-        <SkeletonList rows={4} />
-      ) : !data.available ? (
+      {error && !stale ? (
+        <ErrorState inline message={t`Could not load calendar`} onRetry={retry} />
+      ) : !botId || data?.available === false ? (
         <EmptyState
           symbol={{ ios: "calendar", android: "calendar-outline" }}
           title={t`Calendar scheduling is unavailable.`}
         />
+      ) : !data ? (
+        <SkeletonList rows={4} />
       ) : data.disconnecting || data.connecting ? (
         <SettingsGroup
           label={data.disconnecting ? t`Disconnecting calendar…` : t`Connecting calendar…`}
@@ -179,6 +182,9 @@ export default function MeetingCalendarScreen() {
         </SettingsGroup>
       ) : (
         <>
+          {stale ? (
+            <ErrorState inline message={t`Could not refresh calendar`} onRetry={retry} />
+          ) : null}
           {data.events.length ? (
             <SettingsGroup label={t`Upcoming meetings`}>
               {data.events.map((event) => {
@@ -190,8 +196,8 @@ export default function MeetingCalendarScreen() {
                     title={title}
                     detail={`${format.format(event.startsAt)} (${meetingPlatformLabel(event.platform)})`}
                     value={value}
-                    chevron="right"
-                    disabled={save.pending}
+                    chevron={stale ? undefined : "right"}
+                    disabled={save.pending || stale}
                     onPress={() => pick(event, title)}
                   />
                 );
@@ -208,7 +214,7 @@ export default function MeetingCalendarScreen() {
             <SettingsRow
               destructive
               title={t`Disconnect calendar`}
-              disabled={save.pending}
+              disabled={save.pending || stale}
               onPress={() =>
                 Alert.alert(
                   t`Disconnect calendar?`,
