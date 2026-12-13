@@ -2,10 +2,12 @@ import { useLingui } from "@lingui/react/macro";
 import type { AppIcon } from "@rakazo/contracts";
 import { APP_ICONS } from "@rakazo/contracts";
 import { appIconLabel } from "@rakazo/i18n/app-icon";
+import { Redirect } from "expo-router";
 import { Image, ScrollView, StyleSheet, Text } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { SettingsGroup, SettingsRow } from "../../components/settings/settings-group";
 import { Checkmark } from "../../components/ui/row-accessories";
+import { ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { APP_ICON_IMAGES, appIconRead, setAppIcon } from "../../lib/appearance/app-icon";
 import { shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
@@ -19,7 +21,7 @@ export default function AppIconSettings() {
   const { t } = useLingui();
   const styles = useThemedStyles(createSettingsPageStyles);
   const local = useThemedStyles(createStyles);
-  const { data } = useScreenQuery(appIconRead);
+  const { data, isError, isFetching, refetch } = useScreenQuery(appIconRead);
   const change = useSave({
     save: async (icon: AppIcon) => {
       await setAppIcon(icon);
@@ -27,7 +29,21 @@ export default function AppIconSettings() {
     },
     stale: [appIconRead.queryKey],
   });
-  const shown = change.pending ? change.input : data?.icon;
+  if (isError || !data) {
+    return (
+      <SafeAreaView edges={["bottom"]} style={styles.screen}>
+        {isError ? (
+          <ErrorState message={t`Could not load the app icon`} onRetry={() => void refetch()} />
+        ) : (
+          <LoadingState />
+        )}
+      </SafeAreaView>
+    );
+  }
+  if (!data.supported) return <Redirect href="/general" />;
+
+  const shown = change.pending ? change.input : data.icon;
+  const disabled = change.pending || isFetching;
 
   return (
     <SafeAreaView edges={["bottom"]} style={styles.screen}>
@@ -45,10 +61,10 @@ export default function AppIconSettings() {
                 key={icon}
                 accessibilityRole="button"
                 accessibilityLabel={label}
-                accessibilityState={{ selected, disabled: change.pending }}
-                disabled={change.pending || !data}
+                accessibilityState={{ selected, disabled }}
+                disabled={disabled}
                 onPress={() => {
-                  if (icon !== data?.icon) change.run(icon);
+                  if (icon !== data.icon) change.run(icon);
                 }}
                 leading={<Image source={APP_ICON_IMAGES[icon]} style={local.icon} />}
                 title={label}

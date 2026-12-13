@@ -11,6 +11,7 @@ import { createRoot } from "react-dom/client";
 import { Alert } from "react-native";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import Account from "../../app/(settings)/account";
+import AppIconSettings from "../../app/(settings)/app-icon";
 import General from "../../app/(settings)/general";
 import Labs from "../../app/(settings)/labs";
 import Profile from "../../app/(settings)/profile";
@@ -19,6 +20,7 @@ import { rpc } from "../api/api";
 import type * as ApiServer from "../api/api-server";
 import type * as Session from "../api/session";
 import { currentSessionGeneration } from "../api/session";
+import { appIconRead } from "../appearance/app-icon";
 import { setAppearancePreference } from "../appearance/appearance";
 import type * as ApiAuth from "../auth/api-auth";
 import {
@@ -59,6 +61,7 @@ const { element, account } = vi.hoisted(() => ({
       unknown
     >,
     push: vi.fn(),
+    redirect: vi.fn(),
     approvals: { mode: "ask", enabled: false, skipApprovals: false, checkerAvailable: true },
     rules: [] as { id: string }[],
     messaging: { enabled: true },
@@ -93,6 +96,7 @@ vi.mock("react-native", () => ({
   ActivityIndicator: () => null,
   Alert: { alert: vi.fn() },
   AppState: { addEventListener: () => ({ remove: () => undefined }) },
+  Image: () => null,
   KeyboardAvoidingView: element("div"),
   Modal: ({ children, visible = true }: { children?: ReactNode; visible?: boolean }) =>
     visible ? createElement("section", null, children) : null,
@@ -154,6 +158,10 @@ vi.mock("@expo/ui/community/menu", () => ({
 vi.mock("expo-router", () => {
   const router = { push: account.push, back: () => undefined };
   return {
+    Redirect: ({ href }: { href: string }) => {
+      account.redirect(href);
+      return null;
+    },
     useFocusEffect: (effect: () => undefined | (() => void)) => useEffect(effect, [effect]),
     useIsFocused: () => true,
     useLocalSearchParams: () => ({}),
@@ -319,7 +327,11 @@ vi.mock("../platform/store-update", () => ({
   useStoreUpdateAvailable: () => storeUpdate.available,
 }));
 vi.mock("../appearance/app-icon", () => ({
-  appIconRead: { queryKey: ["device", "app-icon"], queryFn: async () => ({ supported: false }) },
+  APP_ICON_IMAGES: {},
+  appIconRead: {
+    queryKey: ["device", "app-icon"],
+    queryFn: vi.fn(async () => ({ supported: false, icon: "default" })),
+  },
 }));
 vi.mock("../appearance/appearance", () => ({
   getCachedAppearancePreference: () => "system",
@@ -463,6 +475,31 @@ it("keeps bot style visible when the account has no saved style", async () => {
   expect(container.textContent).not.toContain("Avatars");
   expect(container.textContent).not.toContain("Robot");
   expect(container.textContent).not.toContain("Organic");
+});
+
+it("waits for device support before redirecting an unsupported app icon link to General", async () => {
+  const read = deferred<Awaited<ReturnType<typeof appIconRead.queryFn>>>();
+  vi.mocked(appIconRead.queryFn).mockReturnValueOnce(read.promise);
+  const { screen } = await renderAccount(AppIconSettings);
+  expect(account.redirect).not.toHaveBeenCalled();
+  expect(screen.querySelector("[data-row]:enabled")).toBeNull();
+
+  await act(async () => read.resolve({ supported: false, icon: "default" }));
+  expect(account.redirect).toHaveBeenCalledWith("/general");
+  expect(screen.querySelector("[data-row]")).toBeNull();
+});
+
+it("withholds cached app icon choices after a failed read until retry confirms support", async () => {
+  const supported = { supported: true, icon: "default" } as const;
+  queryClient.setQueryData(appIconRead.queryKey, supported);
+  vi.mocked(appIconRead.queryFn)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce(supported);
+  const { screen, press } = await renderAccount(AppIconSettings);
+  expect(screen.querySelector("[data-row]:enabled")).toBeNull();
+  await press("Retry");
+  expect(screen.querySelector("[data-row]:enabled")).not.toBeNull();
+  expect(account.redirect).not.toHaveBeenCalled();
 });
 
 it("lets a narrow pane change appearance from the native menu", async () => {
