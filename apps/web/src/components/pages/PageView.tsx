@@ -70,7 +70,7 @@ export function PageView({
   const closeLeadingInsetPx = 11;
   const closeButtonClass = cn(
     "app-no-drag absolute z-10 grid place-items-center rounded-full border border-foreground/[0.06] text-foreground outline-none print:hidden hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring",
-    compact ? "top-[6px] left-[6px] size-11" : "size-9",
+    compact ? "top-1.5 start-1.5 size-11" : "size-9",
     !compact && (macChrome ? "top-[42px]" : "top-[6px]"),
   );
   const closeButtonStyle = compact
@@ -139,10 +139,16 @@ export function PageView({
           >
             <X className={compact ? "size-6" : "size-[18px]"} strokeWidth={compact ? 2.2 : 1.7} />
           </DialogClose>
+          {/* On touch screens, center the title until the actions need more room than Close. */}
           <div
-            className={`pointer-events-none absolute inset-x-0 z-10 flex justify-center print:hidden ${compact ? "top-[6px] px-[106px]" : `${macChrome ? "top-[38px]" : "top-[2px]"} px-[140px]`}`}
+            className={cn(
+              "pointer-events-none absolute inset-x-0 z-10 print:hidden",
+              compact
+                ? "top-1.5 grid grid-cols-[minmax(44px,1fr)_minmax(0,max-content)_1fr] gap-1.5 px-1.5"
+                : `flex justify-center px-[140px] ${macChrome ? "top-[38px]" : "top-[2px]"}`,
+            )}
           >
-            <div className="flex min-w-0 flex-col items-center gap-1">
+            <div className="col-start-2 flex min-w-0 flex-col items-center gap-1">
               {title ? (
                 <TitlePill title={title} onRename={onRename} />
               ) : (
@@ -154,19 +160,21 @@ export function PageView({
                 </p>
               ) : null}
             </div>
-          </div>
-          {/* Touch controls sit 6px in from the sheet's 28px corners: 22px round plus 6 is 28. */}
-          <div
-            className={`app-no-drag absolute z-10 flex items-center gap-1.5 print:hidden ${compact ? "top-[6px] right-[6px]" : `${macChrome ? "top-[42.5px]" : "top-[6.5px]"} right-3`}`}
-          >
-            {drawing.drawn && !drawing.stalled && notice === null ? (
-              <DownloadPdfButton
-                className={control}
-                iconClassName={compact ? "size-5" : "size-[18px]"}
-                labelClassName="sr-only"
-              />
-            ) : null}
-            {share}
+            <div
+              className={cn(
+                "app-no-drag pointer-events-auto flex items-center gap-1.5",
+                compact ? "justify-self-end self-start" : "absolute top-[4.5px] right-3",
+              )}
+            >
+              {drawing.drawn && !drawing.stalled && notice === null ? (
+                <DownloadPdfButton
+                  className={control}
+                  iconClassName={compact ? "size-5" : "size-[18px]"}
+                  labelClassName="sr-only"
+                />
+              ) : null}
+              {share}
+            </div>
           </div>
           {/* After the controls, so Tab reaches Close, Download PDF and Share before the page's stops. */}
           <section
@@ -201,7 +209,7 @@ function TitlePill({ title, onRename }: { title: string; onRename?: (title: stri
   const [draft, setDraft] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const pill =
-    "app-no-drag pointer-events-auto flex h-11 max-w-full min-w-0 items-center gap-3 rounded-full ring-[0.5px] ring-foreground/[0.06] pr-[15px] pl-[11px] text-body font-medium text-foreground";
+    "app-no-drag pointer-events-auto flex h-11 max-w-full min-w-0 items-center gap-3 rounded-full ring-[0.5px] ring-foreground/[0.06] pr-[15px] pl-[11px] text-body font-medium text-foreground max-sm:px-2 max-sm:[&>svg]:hidden";
 
   function commit() {
     const next = draft?.trim() ?? "";
