@@ -65,21 +65,17 @@ export function PageView({
   // its top row starts below them, as the main window's rows do.
   const macChrome = !compact && windowChromeKind(desktopBridge()) === "darwin";
   const control = `grid place-items-center rounded-full p-0 border border-foreground/[0.06] text-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring ${compact ? "size-11" : "size-[35px]"}`;
-  // The browser close control sits 11px in. On macOS that inset starts after the traffic-light
-  // strip. The sum is a style because Tailwind only emits `left-[…]` from a complete literal.
-  const closeLeadingInsetPx = 11;
+  const windowInset = macChrome ? DARWIN_WINDOW_CONTROLS_WIDTH_PX : 0;
+  const closeLeadingInsetPx = windowInset + 11;
   const closeButtonClass = cn(
-    "app-no-drag absolute z-10 grid place-items-center rounded-full border border-foreground/[0.06] text-foreground outline-none print:hidden hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring",
+    "app-no-drag pointer-events-auto absolute grid place-items-center rounded-full border border-foreground/[0.06] text-foreground outline-none hover:bg-foreground/[0.06] focus-visible:ring-2 focus-visible:ring-ring",
     compact ? "top-1.5 start-1.5 size-11" : "size-9",
     !compact && (macChrome ? "top-[42px]" : "top-[6px]"),
   );
+  // With a fixed width, the leading inset wins in either writing direction.
   const closeButtonStyle = compact
     ? undefined
-    : {
-        left: macChrome
-          ? DARWIN_WINDOW_CONTROLS_WIDTH_PX + closeLeadingInsetPx
-          : closeLeadingInsetPx,
-      };
+    : { left: closeLeadingInsetPx, right: closeLeadingInsetPx };
   return (
     <Dialog
       open={open}
@@ -118,9 +114,9 @@ export function PageView({
       >
         {/* On a tablet the page is a sheet over the chat, covering all but the chat's edges. */}
         <div
-          className={`absolute inset-0 overflow-hidden print:static print:overflow-visible print:bg-transparent ${
+          className={`absolute inset-0 flex flex-col overflow-hidden print:static print:block print:overflow-visible print:bg-transparent ${
             compact
-              ? "min-[900px]:inset-x-[70px] min-[900px]:bottom-[33px] min-[900px]:rounded-[28px] min-[900px]:bg-background"
+              ? "@container/page min-[900px]:inset-x-[70px] min-[900px]:bottom-[33px] min-[900px]:rounded-[28px] min-[900px]:bg-background"
               : ""
           }`}
         >
@@ -131,24 +127,29 @@ export function PageView({
             aria-hidden="true"
             className={`app-drag absolute inset-x-0 top-0 print:hidden ${compact ? "h-[50px]" : macChrome ? "h-[70px]" : "h-[34px]"}`}
           />
-          <DialogClose
-            ref={closeButton}
-            aria-label={t`Close page`}
-            className={closeButtonClass}
-            style={closeButtonStyle}
-          >
-            <X className={compact ? "size-6" : "size-[18px]"} strokeWidth={compact ? 2.2 : 1.7} />
-          </DialogClose>
-          {/* On touch screens, center the title until the actions need more room than Close. */}
+          {/* Let actions wrap before squeezing out Rename. Touch uses an icon for Share,
+              so its row fits down to 20rem, measured against the reader's text size. */}
           <div
             className={cn(
-              "pointer-events-none absolute inset-x-0 z-10 print:hidden",
-              compact
-                ? "top-1.5 grid grid-cols-[minmax(44px,1fr)_minmax(0,max-content)_1fr] gap-1.5 px-1.5"
-                : `flex justify-center px-[140px] ${macChrome ? "top-[38px]" : "top-[2px]"}`,
+              "pointer-events-none relative z-10 grid shrink-0 grid-cols-[1fr_minmax(0,max-content)_1fr] flex-wrap justify-end gap-1.5 px-1.5 print:hidden",
+              compact ? "pt-1.5 @max-xs/page:flex" : "max-sm:flex sm:px-3",
+              !compact && (macChrome ? "pt-[38px]" : "pt-[2px]"),
             )}
           >
-            <div className="col-start-2 flex min-w-0 flex-col items-center gap-1">
+            <div className="min-w-11" style={{ marginInlineStart: windowInset }}>
+              <DialogClose
+                ref={closeButton}
+                aria-label={t`Close page`}
+                className={closeButtonClass}
+                style={closeButtonStyle}
+              >
+                <X
+                  className={compact ? "size-6" : "size-[18px]"}
+                  strokeWidth={compact ? 2.2 : 1.7}
+                />
+              </DialogClose>
+            </div>
+            <div className="flex min-w-0 flex-[1_0_4rem] flex-col items-center gap-1">
               {title ? (
                 <TitlePill title={title} onRename={onRename} />
               ) : (
@@ -162,8 +163,10 @@ export function PageView({
             </div>
             <div
               className={cn(
-                "app-no-drag pointer-events-auto flex items-center gap-1.5",
-                compact ? "justify-self-end self-start" : "absolute top-[4.5px] right-3",
+                "app-no-drag pointer-events-auto flex min-h-11 items-center gap-1.5 justify-self-end self-start",
+                compact
+                  ? "@max-xs/page:flex-wrap @max-xs/page:justify-end"
+                  : "max-sm:flex-wrap max-sm:justify-end",
               )}
             >
               {drawing.drawn && !drawing.stalled && notice === null ? (
@@ -179,7 +182,7 @@ export function PageView({
           {/* After the controls, so Tab reaches Close, Download PDF and Share before the page's stops. */}
           <section
             aria-label={title || undefined}
-            className={`absolute inset-x-0 bottom-0 print:static ${compact ? "top-[50px]" : macChrome ? "top-[70px]" : "top-[34px]"}`}
+            className={cn("relative min-h-0 flex-1 print:static", !compact && "-mt-3 print:mt-0")}
           >
             {notice ?? (
               <PageDrawing
