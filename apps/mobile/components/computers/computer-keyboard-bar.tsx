@@ -225,12 +225,14 @@ export function ComputerKeyboardBar({
 }
 
 const target = { minWidth: shape.circle.width, minHeight: shape.circle.height };
+// Compact Android buttons extend their hit area by 8dp. Keep it off the adjacent key.
+const keyGap = Platform.OS === "android" ? 8 : 4;
 const styles = StyleSheet.create({
   // The desktop above sits on the card fill, so the bar is set apart by the canvas alone.
   bar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: keyGap,
     paddingHorizontal: 8,
     paddingTop: 10,
   },
@@ -243,7 +245,7 @@ const styles = StyleSheet.create({
     left: 0,
   },
   toggle: target,
-  keys: { flexGrow: 1, gap: 4 },
+  keys: { flexGrow: 1, gap: keyGap },
   key: { ...target, flexGrow: 1 },
   wordKey: {
     ...target,
