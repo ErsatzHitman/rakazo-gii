@@ -14,6 +14,15 @@ describe("messageRowLayout", () => {
     expect(row.menuFullWidth).toBe(true);
   });
 
+  it("gives tool activity the full column even when the finished reply is short", () => {
+    const row = layout([
+      { kind: "steps", steps: [{ label: "List files", count: 1 }], durationMs: 1200 },
+      { kind: "text", text: "Done." },
+    ]);
+    expect(row.width).toBe("100%");
+    expect(row.menuFullWidth).toBe(true);
+  });
+
   it("keeps an ordinary text bubble to its content", () => {
     expect(layout([{ kind: "text", text: "Hi" }]).menuFullWidth).toBe(false);
   });

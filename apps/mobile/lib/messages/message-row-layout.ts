@@ -22,6 +22,7 @@ export function messageRowLayout(
     blocks.some(
       (block) =>
         isSecretAskBlock(block) ||
+        block.kind === "steps" ||
         block.kind === "subagent" ||
         block.kind === "cloud_agent" ||
         block.kind === "app_connect" ||
