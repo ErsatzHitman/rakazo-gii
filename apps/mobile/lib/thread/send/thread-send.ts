@@ -34,7 +34,7 @@ import type { ThreadHistory } from "../thread-history";
 import { previewMessageText } from "../thread-message-text";
 import type { useThreadAttachments } from "./thread-attachments";
 import type { SendAttempt, useThreadFeedback } from "./thread-feedback";
-import { subscribeDelivered } from "./thread-feedback";
+import { settleComposer, subscribeDelivered } from "./thread-feedback";
 import { prepareUnsentSends } from "./unsent-sends";
 
 /**
@@ -155,21 +155,18 @@ export function useThreadSend({
     if (plan.isNoOp) return;
     preparingSend.current = true;
     hapticImpact();
+    let preparationFailure: string | undefined;
     try {
       await prepareUnsentSends();
     } catch (error) {
-      return {
-        message: errorText(error, t`The message was not sent. Check your connection.`),
-        retryable: true,
-      };
+      preparationFailure = errorText(error, t`The message was not sent. Check your connection.`);
     } finally {
       preparingSend.current = false;
     }
-    if (
-      !isCurrentTarget(initialBotTarget, initialGroupTarget) ||
-      JSON.stringify(submitted) !== JSON.stringify(composerRef.current?.snapshot())
-    )
-      return;
+    if (!isCurrentTarget(initialBotTarget, initialGroupTarget)) return;
+    const current = composerRef.current?.snapshot();
+    if (!current || !settleComposer(submitted, current).clearComposer) return;
+    if (preparationFailure !== undefined) return { message: preparationFailure, retryable: true };
     const reroutedToGroup = Boolean(
       plan.rerouteGroupId && plan.rerouteGroupId !== initialGroupTarget,
     );
