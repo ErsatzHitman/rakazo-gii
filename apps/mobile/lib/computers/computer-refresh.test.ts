@@ -60,6 +60,26 @@ describe("computer refresh lifecycle", () => {
     fixture.controller.dispose();
   });
 
+  it("keeps a known status when resume is refused during the first screen read", async () => {
+    vi.useFakeTimers();
+    const fixture = setup();
+    const screen = deferred<string | null>();
+    fixture.readScreen.mockReturnValueOnce(screen.promise);
+    fixture.controller.start();
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.controller.pause();
+    fixture.readStatus.mockRejectedValueOnce(Object.assign(new Error("HTTP 404"), { status: 404 }));
+    fixture.controller.resume();
+    screen.resolve(null);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(fixture.readStatus).toHaveBeenCalledTimes(2);
+    expect(fixture.onStatus).toHaveBeenCalledExactlyOnceWith(running);
+    expect(fixture.onInitialError).not.toHaveBeenCalled();
+    expect(fixture.onReady).not.toHaveBeenCalled();
+    fixture.controller.dispose();
+  });
+
   it("lets an explicit refresh supersede an older screen read and retain its retry count", async () => {
     vi.useFakeTimers();
     const fixture = setup();

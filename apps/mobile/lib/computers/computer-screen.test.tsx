@@ -723,6 +723,20 @@ describe("computer screen", () => {
     await settle();
   }
 
+  it("shows a refused first status on resume without starting the computer", async () => {
+    const original = deferred<ComputerStatus>();
+    const refusal = Object.assign(new Error("Computer not found"), { status: 404 });
+    rpc.mockReturnValueOnce(original.promise).mockRejectedValueOnce(refusal);
+    const view = await render();
+    await setForeground(false);
+    await setForeground(true);
+    await act(async () => original.resolve(botWorking));
+
+    expect(view.querySelector('[role="progressbar"]')).toBeNull();
+    expect(view.textContent).toContain(refusal.message);
+    expect(calls("computer/boot")).toHaveLength(0);
+  });
+
   it.each([false, true])(
     "unmounts the screen in the background and mounts fresh on return (full window: %s)",
     async (fullWindow) => {

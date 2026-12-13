@@ -225,13 +225,13 @@ function ComputerScreen({ botId }: { botId: string }) {
   }, [botId, foreground, refreshController]);
 
   useEffect(() => {
-    if (!botId || readyBotId !== botId || switching) return;
-    if (computer?.state === "booting" || computer?.state === "suspended") return;
+    if (!botId || readyBotId !== botId || switching || !computer) return;
+    if (computer.state === "booting" || computer.state === "suspended") return;
     if (autoBooted.current === botId) return;
     autoBooted.current = botId;
     void bootComputer({
       takeControl: false,
-      showProgress: computer?.state !== "running",
+      showProgress: computer.state !== "running",
       force: true,
     }).catch(() => undefined);
   }, [readyBotId, botId, computer?.state, switching]);
