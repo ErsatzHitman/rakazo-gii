@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 
-import { deferred } from "@rakazo/core/test-async";
+import { deferred, flush } from "@rakazo/core/test-async";
 import type { EffectCallback, ReactNode } from "react";
 import { act, createElement, useEffect } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import NewTicketScreen from "../../app/new-ticket";
-import { queryClient } from "../query/query";
+import { accountRpcQuery, queryClient } from "../query/query";
 
 vi.mock(
   "../../components/ui/screen-state",
@@ -18,6 +18,8 @@ type HeaderAction = { label: string; disabled?: boolean; busy?: boolean; onPress
 const state = vi.hoisted(() => ({
   rpc: vi.fn(),
   back: vi.fn(),
+  dismissTo: vi.fn(),
+  focused: true,
   header: undefined as unknown,
 }));
 const { rpc } = state;
@@ -34,9 +36,11 @@ vi.mock("../api/api", () => ({
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("expo-router", () => ({
-  Redirect: ({ href }: { href: string }) => href,
-  useFocusEffect: (effect: EffectCallback) => useEffect(effect, [effect]),
-  useRouter: () => ({ back: state.back }),
+  useFocusEffect: (effect: EffectCallback) => {
+    const { focused } = state;
+    useEffect(() => (focused ? effect() : undefined), [effect, focused]);
+  },
+  useRouter: () => ({ back: state.back, dismissTo: state.dismissTo }),
 }));
 vi.mock("../navigation/screen-header", () => ({
   useScreenHeader: ({ action }: { action: unknown }) => {
@@ -88,6 +92,8 @@ beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   rpc.mockReset();
   state.back.mockReset();
+  state.dismissTo.mockReset();
+  state.focused = true;
   state.header = undefined;
   host = document.createElement("div");
   document.body.append(host);
@@ -109,13 +115,42 @@ async function type(text: string) {
   });
 }
 
-it("redirects a direct new-ticket link without loading owners or showing the form when Board is off", async () => {
+it("dismisses a disabled ticket link to the existing chat only when focused", async () => {
+  state.focused = false;
   rpc.mockResolvedValue({ labs: [] });
   await act(async () => root.render(createElement(NewTicketScreen)));
-  await vi.waitFor(() => expect(host.textContent).toBe("/"));
+  await act(flush);
+  expect(state.dismissTo).not.toHaveBeenCalled();
   expect(rpc.mock.calls.map(([proc]) => proc)).toEqual(["me"]);
   expect(host.querySelector("input")).toBeNull();
   expect(state.header).toBeUndefined();
+  state.focused = true;
+  await act(async () => root.render(createElement(NewTicketScreen)));
+  await vi.waitFor(() => expect(state.dismissTo).toHaveBeenCalledExactlyOnceWith("/"));
+});
+
+it("keeps the draft while a later Labs refresh is pending and after it fails", async () => {
+  const refresh = deferred<never>();
+  rpc.mockImplementation(async (proc: string) =>
+    proc === "me" ? { labs: ["board"] } : [{ id: "bot-1" }],
+  );
+  await act(async () => root.render(createElement(NewTicketScreen)));
+  await vi.waitFor(() => expect(host.querySelector("input")).not.toBeNull());
+  await type("Draft ticket");
+  rpc.mockReturnValueOnce(refresh.promise);
+  const key = accountRpcQuery("me").queryKey;
+  await act(async () => {
+    void queryClient.invalidateQueries({ queryKey: key });
+    await flush();
+  });
+  expect(host.querySelector("input")?.value).toBe("Draft ticket");
+  await act(async () => {
+    refresh.reject(new Error("Offline"));
+    await vi.waitFor(() => expect(queryClient.getQueryState(key)?.status).toBe("error"));
+    await flush();
+  });
+  expect(host.querySelector("input")?.value).toBe("Draft ticket");
+  expect(state.dismissTo).not.toHaveBeenCalled();
 });
 
 it("creates the ticket for the Space's bot and returns to the board", async () => {
