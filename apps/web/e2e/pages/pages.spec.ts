@@ -1452,7 +1452,15 @@ test("specific people review a version and lose access when removed", async ({
     await captureScreenshot(reviewer, testInfo, "shared-pages-retry");
     await reviewer.unroute(listRequest);
     await retry.click();
-    await expect(reviewer.getByRole("link", { name: title, exact: true })).toBeVisible();
+    const sharedPage = reviewer.getByRole("link", { name: title, exact: true });
+    await sharedPage.click();
+    const preview = pageFrame(reviewer, title).locator("html");
+    await expect(preview).toHaveAttribute("data-theme", "light");
+    await reviewer.emulateMedia({ colorScheme: "dark" });
+    await expect(preview).toHaveAttribute("data-theme", "dark");
+    await reviewer.getByRole("button", { name: "Close page", exact: true }).click();
+    await expect(sharedPage).toBeVisible();
+    await reviewer.emulateMedia({ colorScheme: "light" });
 
     await reviewer.goto(detail.shareUrl);
     await expect(
