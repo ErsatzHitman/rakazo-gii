@@ -368,6 +368,7 @@ function ComputerScreen({ botId }: { botId: string }) {
   /** Open the full window. Only an explicit Take control asks for the lease. */
   async function openComputer({ takeControl }: { takeControl: boolean }) {
     if (!botId) return;
+    autoBooted.current = botId;
     const needsTakeover = takeControl && !hasControl;
     try {
       const opened = await bootComputer({

@@ -1257,6 +1257,19 @@ describe("computer screen", () => {
       expect(picker.props?.disabled).toBe(false);
     });
 
+    it("does not boot again when Take control recovers from a failed first status", async () => {
+      rpc.mockRejectedValueOnce(Object.assign(new Error("Computer not found"), { status: 404 }));
+      const view = await render();
+      expect(calls("computer/boot")).toHaveLength(0);
+
+      await act(async () => takeControlButtons(view)[0]?.click());
+      await finishBoot({ ...idle, controlHolder: "user", controlBotId: "bot-1" });
+
+      expect(view.querySelector("section iframe")).not.toBeNull();
+      expect(calls("computer/takeover")).toHaveLength(1);
+      expect(calls("computer/boot")).toHaveLength(1);
+    });
+
     it("opens the full window once a tapped boot finishes", async () => {
       status = { ...stopped, state: "suspended" };
       const view = await render();
@@ -1270,6 +1283,7 @@ describe("computer screen", () => {
       await finishBoot(idle);
 
       expect(view.querySelector("section")).not.toBeNull();
+      expect(calls("computer/boot")).toHaveLength(1);
       expect(calls("computer/takeover")).toEqual([]);
     });
 
