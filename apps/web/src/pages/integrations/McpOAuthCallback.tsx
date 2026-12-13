@@ -34,7 +34,7 @@ export function McpOAuthCallbackPage() {
     const code = params.get("code");
     const state = params.get("state");
     if (!code || !state) {
-      fail(params.get("error_description") ?? t`OAuth authorization was cancelled.`);
+      fail(params.get("error_description")?.trim() || t`OAuth authorization was cancelled.`);
       return;
     }
     if (handledState.current === state) return;
@@ -76,7 +76,7 @@ export function McpOAuthCallbackPage() {
   }, [navigate, params, t]);
   const showReturn = Boolean(error) && !window.name.startsWith(`${POPUP_NAME}:`);
   return (
-    <div className="grid min-h-screen place-items-center bg-background p-6 text-center">
+    <div className="grid min-h-screen place-items-center bg-background p-4 text-center wrap-anywhere sm:p-6">
       <div>
         <div className="text-heading3 text-foreground">
           {error ? (
@@ -89,7 +89,12 @@ export function McpOAuthCallbackPage() {
         </div>
         {error ? <p className="mt-2 max-w-md text-body text-muted-foreground">{error}</p> : null}
         {showReturn ? (
-          <Button type="button" className="mt-5" onClick={() => navigate("/app")}>
+          <Button
+            type="button"
+            size={null}
+            className="mt-5 max-w-full px-4 py-2 text-balance whitespace-normal"
+            onClick={() => navigate("/app")}
+          >
             <Trans>Return to GII Atlas</Trans>
           </Button>
         ) : (

@@ -205,6 +205,58 @@ test("connects an MCP server through the OAuth popup callback", async ({ page },
   await captureScreenshot(page, testInfo, "mcp-oauth-expired");
 });
 
+test.describe("MCP OAuth error return", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test.beforeEach(async ({ page }) => {
+    await signup(page, `mcp-return-${crypto.randomUUID()}@example.test`, "password12", "MCP OAuth");
+  });
+
+  test("blank descriptions still offer a way back after cancellation", async ({
+    page,
+  }, testInfo) => {
+    for (const description of ["", "   "]) {
+      const params = new URLSearchParams({
+        error: "access_denied",
+        error_description: description,
+      });
+      await page.goto(`/mcp/oauth/callback?${params}`);
+      await expect(page.getByText("OAuth authorization was cancelled.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Return to GII Atlas" })).toBeVisible();
+    }
+    await captureScreenshot(page, testInfo, "mcp-oauth-cancelled");
+  });
+
+  test("long descriptions fit a phone without horizontal scrolling", async ({ page }, testInfo) => {
+    const description = "Permission_to_connect_was_declined_by_the_administrator";
+    await page.goto(`/mcp/oauth/callback?error=access_denied&error_description=${description}`);
+    await expect(page.getByText(description, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    await captureScreenshot(page, testInfo, "mcp-oauth-long-error");
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(async () => {
+      document.documentElement.style.fontSize = "200%";
+      await document.fonts.ready;
+    });
+    const back = page.getByRole("button", { name: "Return to GII Atlas" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
+    const clearance = await back.evaluate((button) => {
+      const label = document.createRange();
+      label.selectNodeContents(button);
+      const text = label.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      return Math.min(text.top - box.top, box.bottom - text.bottom);
+    });
+    expect(clearance).toBeGreaterThanOrEqual(8);
+    await captureScreenshot(page, testInfo, "mcp-oauth-large-text");
+  });
+});
+
 test("a malformed MCP address keeps the draft and identifies the URL", async ({
   page,
 }, testInfo) => {
