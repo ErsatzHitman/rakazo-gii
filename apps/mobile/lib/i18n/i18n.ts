@@ -1,5 +1,6 @@
 import type { Messages } from "@lingui/core";
 import { i18n } from "@lingui/core";
+import { compileMessage } from "@lingui/message-utils/compileMessage";
 import { messages as de } from "@rakazo/i18n/locales/de/messages.po";
 import { messages as en } from "@rakazo/i18n/locales/en/messages.po";
 import { messages as es } from "@rakazo/i18n/locales/es/messages.po";
@@ -42,6 +43,9 @@ const catalogs: Record<UiLocale, Messages> = {
 };
 
 installPluralRules();
+// Release builds keep English source strings for new messages, but Lingui only
+// installs their ICU compiler automatically in development.
+i18n.setMessagesCompiler(compileMessage);
 i18n.load(catalogs);
 i18n.activate("en");
 
