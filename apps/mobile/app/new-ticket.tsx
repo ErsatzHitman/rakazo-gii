@@ -8,6 +8,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { FormField } from "../components/settings/form-field";
 import { errorText } from "../lib/api/user-error";
 import { mobileTokens } from "../lib/appearance/appearance";
+import { BoardRoute } from "../lib/board/board-route";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { FORM_COLUMN_WIDTH } from "../lib/layout/adaptive-layout";
 import { useSideInsets } from "../lib/layout/side-insets";
@@ -19,6 +20,14 @@ import { useScreenQuery } from "../lib/query/screen-query";
 
 /** A new ticket on the Space's board, owned by its first bot as the web board's form starts. */
 export default function NewTicketScreen() {
+  return (
+    <BoardRoute>
+      <NewTicketForm />
+    </BoardRoute>
+  );
+}
+
+function NewTicketForm() {
   const { t } = useLingui();
   const router = useRouter();
   const sideInsets = useSideInsets();

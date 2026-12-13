@@ -9,6 +9,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import NewTicketScreen from "../../app/new-ticket";
 import { queryClient } from "../query/query";
 
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+
 type HeaderAction = { label: string; disabled?: boolean; busy?: boolean; onPress: () => void };
 const state = vi.hoisted(() => ({
   rpc: vi.fn(),
@@ -29,6 +34,7 @@ vi.mock("../api/api", () => ({
 vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 vi.mock("expo-router", () => ({
+  Redirect: ({ href }: { href: string }) => href,
   useFocusEffect: (effect: EffectCallback) => useEffect(effect, [effect]),
   useRouter: () => ({ back: state.back }),
 }));
@@ -103,11 +109,21 @@ async function type(text: string) {
   });
 }
 
+it("redirects a direct new-ticket link without loading owners or showing the form when Board is off", async () => {
+  rpc.mockResolvedValue({ labs: [] });
+  await act(async () => root.render(createElement(NewTicketScreen)));
+  await vi.waitFor(() => expect(host.textContent).toBe("/"));
+  expect(rpc.mock.calls.map(([proc]) => proc)).toEqual(["me"]);
+  expect(host.querySelector("input")).toBeNull();
+  expect(state.header).toBeUndefined();
+});
+
 it("creates the ticket for the Space's bot and returns to the board", async () => {
   const creation = deferred<unknown>();
-  rpc.mockImplementation(async (proc: string) =>
-    proc === "bots/list" ? [{ id: "bot-1" }] : creation.promise,
-  );
+  rpc.mockImplementation(async (proc: string) => {
+    if (proc === "me") return { labs: ["board"] };
+    return proc === "bots/list" ? [{ id: "bot-1" }] : creation.promise;
+  });
   await act(async () => root.render(createElement(NewTicketScreen)));
   await vi.waitFor(() => expect(action().label).toBe("Create"));
   expect(action().disabled).toBe(true);
@@ -128,6 +144,7 @@ it("creates the ticket for the Space's bot and returns to the board", async () =
 
 it("shows why a ticket was not created and stays on the form", async () => {
   rpc.mockImplementation(async (proc: string) => {
+    if (proc === "me") return { labs: ["board"] };
     if (proc === "bots/list") return [{ id: "bot-1" }];
     throw new Error("Offline");
   });

@@ -16,6 +16,7 @@ vi.mock(
 );
 
 const state = vi.hoisted(() => ({
+  me: vi.fn(),
   rpc: vi.fn(),
   foreground: true,
   push: vi.fn(),
@@ -23,7 +24,8 @@ const state = vi.hoisted(() => ({
 }));
 const { rpc } = state;
 vi.mock("../api/api", () => ({
-  rpc: state.rpc,
+  rpc: (proc: string, ...args: unknown[]) =>
+    proc === "me" ? state.me() : state.rpc(proc, ...args),
   currentApiBase: () => "http://api.test",
   selectedSpaceId: () => "space-1",
   captureApiRequestContext: async (spaceId: string | null = "space-1") => ({
@@ -36,6 +38,7 @@ vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
 vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => state.foreground }));
 vi.mock("../settings/back-to-settings", () => ({ useBackToSettings: () => undefined }));
 vi.mock("expo-router", () => ({
+  Redirect: ({ href }: { href: string }) => href,
   useFocusEffect: (effect: EffectCallback) => useEffect(effect, [effect]),
   useRouter: () => ({ push: state.push }),
 }));
@@ -121,6 +124,7 @@ let root: Root;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   state.foreground = true;
+  state.me.mockReset().mockResolvedValue({ labs: ["board"] });
   rpc.mockReset();
   state.push.mockReset();
   state.header = undefined;
@@ -139,6 +143,30 @@ const button = (label: string) =>
     (element) => (element.getAttribute("aria-label") ?? element.textContent) === label,
   );
 const render = () => act(async () => root.render(createElement(BoardScreen)));
+
+it("waits for Labs and redirects a disabled board link without reading tickets or offering creation", async () => {
+  const account = deferred<{ labs: string[] }>();
+  state.me.mockReturnValueOnce(account.promise);
+  rpc.mockRejectedValue(new Error("Not Found"));
+  await render();
+  expect(host.querySelector('[role="progressbar"]')).not.toBeNull();
+  expect(state.header).toBeUndefined();
+  await act(async () => account.resolve({ labs: [] }));
+  await vi.waitFor(() => expect(host.textContent).toBe("/"));
+  expect(rpc).not.toHaveBeenCalled();
+  expect(state.header).toBeUndefined();
+});
+
+it("retries a failed account lookup before opening the board", async () => {
+  state.me.mockRejectedValueOnce(new Error("Offline"));
+  rpc.mockResolvedValue({ tickets: [ticket] });
+  await render();
+  await vi.waitFor(() => expect(button("Retry")).toBeDefined());
+  expect(host.textContent).toContain("Offline");
+  expect(rpc).not.toHaveBeenCalled();
+  await act(async () => button("Retry")?.click());
+  await vi.waitFor(() => expect(host.textContent).toContain("Example ticket"));
+});
 
 it("opens the new ticket form from the header, also on an empty board", async () => {
   rpc.mockResolvedValueOnce({ tickets: [] });
