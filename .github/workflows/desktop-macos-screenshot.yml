@@ -8,6 +8,7 @@ on:
       - "apps/desktop/package.json"
       - "apps/desktop/assets/**"
       - "packages/ui-tokens/assets/**"
+      - "packages/ui-tokens/src/tokens.css"
       - "apps/desktop/scripts/copy-static.mjs"
       - "apps/desktop/src/setup-renderer/**"
       - "apps/desktop/src/main/setup/**"
