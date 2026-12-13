@@ -1,5 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, signup } from "../helpers/helpers";
+import {
+  activeBotId,
+  captureScreenshot,
+  completeOnboarding,
+  rpc,
+  signup,
+} from "../helpers/helpers";
 
 test("sidebar search opens from its icon and closes without moving chats mid-click", async ({
   page,
@@ -58,6 +64,35 @@ test("sidebar search opens from its icon and closes without moving chats mid-cli
   // Escape clears the run search and closes it, as it does for the space search.
   await runSearch.press("Escape");
   await expect(runSearch).toHaveCount(0);
+});
+
+test("selecting a message in the current chat dismisses the mobile drawer", async ({
+  page,
+}, testInfo) => {
+  const stamp = Date.now();
+  await signup(page, `mobile-search-${stamp}@rakazo.test`, "password12", "Mobile Search");
+  await completeOnboarding(page);
+  const text = "marigold checklist";
+  await rpc(page, "threads/send", {
+    botId: activeBotId(page),
+    text,
+    clientNonce: `mobile-search-${stamp}`,
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  const sidebar = page.getByTestId("bots-sidebar");
+  await sidebar.getByTestId("sidebar-search-trigger").click();
+  await sidebar.getByRole("textbox", { name: "Search", exact: true }).fill(text);
+  await sidebar
+    .getByRole("button", { name: /message/i })
+    .filter({ hasText: text })
+    .first()
+    .click();
+
+  await expect(page.getByRole("button", { name: "Close navigation" })).toHaveCount(0);
+  await expect(page.getByTestId("transcript").getByText(text, { exact: true })).toBeInViewport();
+  await captureScreenshot(page, testInfo, "mobile-sidebar-search-message");
 });
 
 test("a failed space search says so instead of No results", async ({ page }, testInfo) => {
