@@ -371,9 +371,13 @@ test("wheel scrolling within a Page preview keeps the chat following new message
       {Array.from({ length: 24 }, (_, i) => <Text key={i}>Check the soil in garden bed {i + 1}.</Text>)}
     </Page>;
   }`;
-  await send(
-    page,
+  // Sending in this tab can hold a tall reply at its first line or snap the chat to the end.
+  // Send both messages from outside the composer so only the wheel can change follow mode.
+  const sendElsewhere = (text: string, nonce: string) =>
+    rpc(page, "threads/send", { botId, text, clientNonce: `${nonce}-${stamp}` });
+  await sendElsewhere(
     `call save_page with ${JSON.stringify({ title, source })}\nthen say Checklist ready.`,
+    "page-preview",
   );
   await expect(page.getByText("Checklist ready.", { exact: true }).last()).toBeVisible();
 
@@ -396,13 +400,11 @@ test("wheel scrolling within a Page preview keeps the chat following new message
   expect(await previewTop()).toBeGreaterThan(0);
   expect(await chatTop()).toBe(initialChatTop);
 
-  // A send outside this tab exercises follow mode without the composer's own-send snap.
   const note = `Fresh garden notes ${stamp}`;
-  await rpc(page, "threads/send", {
-    botId,
-    text: `work for 1 second ${note}\nWatering schedule\nTool check\nSeed count\nMulch delivery`,
-    clientNonce: `page-follow-${stamp}`,
-  });
+  await sendElsewhere(
+    `work for 1 second ${note}\nWatering schedule\nTool check\nSeed count\nMulch delivery`,
+    "page-follow",
+  );
   await expect(page.getByTestId("message-user-bubble").filter({ hasText: note })).toBeInViewport();
   await expect.poll(gapToEnd).toBeLessThan(2);
 
