@@ -45,8 +45,14 @@ export default function PageReviewHost() {
     [subscribe],
   );
   const onClose = () => {
-    if (state?.returnToPrevious === true) void navigate(-1);
-    else void navigate(pageId ? "/review" : "/app", { replace: true });
+    if (state?.returnToPrevious !== true) {
+      void navigate(pageId ? "/review" : "/app", { replace: true });
+      return;
+    }
+    // A theme change reloads the preview iframe. Step back in the app's history,
+    // skipping those frame navigations that a history.go(-1) would visit first.
+    if (window.navigation?.canGoBack) window.navigation.back();
+    else void navigate(-1);
   };
   return pageId ? (
     <ReviewPage key={pageId} pageId={pageId} onClose={onClose} />
