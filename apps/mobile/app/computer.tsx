@@ -45,6 +45,7 @@ import { ComputerKeyboardBar } from "../components/computers/computer-keyboard-b
 import { ComputerModePicker } from "../components/computers/computer-mode-picker";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
+import { LoadingState } from "../components/ui/screen-state";
 import { currentApiBase, rpc } from "../lib/api/api";
 import { errorText } from "../lib/api/user-error";
 import { dimOnPress } from "../lib/appearance/press";
@@ -192,7 +193,7 @@ function ComputerScreen({ botId }: { botId: string }) {
   }
 
   const label = computerLabel(computer?.mode, name);
-  const status = controlLabel(computer, name);
+  const status = booting && computer?.state === "suspended" ? label : controlLabel(computer, name);
   const stackActions = stacked || status === label;
 
   useScreenHeader({ title: label });
@@ -561,6 +562,8 @@ function ComputerScreen({ botId }: { botId: string }) {
           </View>
         ) : failedPreview ? (
           failure
+        ) : !computer && !bootPending && !screenProblem ? (
+          <LoadingState inline style={{ flex: 1 }} />
         ) : foreground && computer?.state === "running" && embeddedScreenUrl && !screenError ? (
           <ScreenWebView
             key={screenReload}

@@ -42,6 +42,10 @@ const picker = vi.hoisted(() => ({
 }));
 
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
 vi.mock("react-native", () => {
   function MockView(props: {
     children?: ReactNode;
@@ -1190,6 +1194,31 @@ describe("computer screen", () => {
       await act(async () => boots.at(-1)?.resolve());
       await settle();
     }
+
+    it("waits for a confirmed stopped status before showing it in the preview", async () => {
+      const firstStatus = deferred<ComputerStatus>();
+      const firstScreen = deferred<{ url: null }>();
+      rpc.mockReturnValueOnce(firstStatus.promise).mockReturnValueOnce(firstScreen.promise);
+      const view = await render();
+
+      expect(view.textContent).not.toContain("Computer is stopped");
+      expect(view.querySelector('[role="progressbar"]')).not.toBeNull();
+
+      await act(async () => firstStatus.resolve(stopped));
+      expect(view.querySelector('[role="progressbar"]')).toBeNull();
+      expect(view.textContent).toContain("Computer is stopped");
+      await act(async () => firstScreen.resolve({ url: null }));
+    });
+
+    it("replaces the asleep status with boot progress when Take control wakes the computer", async () => {
+      status = { ...stopped, state: "suspended" };
+      const view = await render();
+      expect(view.textContent).toContain("Computer is asleep. Take control to wake it.");
+
+      await act(async () => takeControlButtons(view)[0]?.click());
+      expect(view.textContent).toContain("Booting live desktop…");
+      expect(view.textContent).not.toContain("Asleep");
+    });
 
     it("shows the boot in the preview, without covering Back, and blocks a second start", async () => {
       const view = await render();
