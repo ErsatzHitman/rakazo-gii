@@ -371,10 +371,12 @@ test("wheel scrolling within a Page preview keeps the chat following new message
       {Array.from({ length: 24 }, (_, i) => <Text key={i}>Check the soil in garden bed {i + 1}.</Text>)}
     </Page>;
   }`;
-  await send(
-    page,
-    `call save_page with ${JSON.stringify({ title, source })}\nthen say Checklist ready.`,
-  );
+  // An own send can hold a tall reply at its first line. Start this wheel test in follow mode.
+  await rpc(page, "threads/send", {
+    botId,
+    text: `call save_page with ${JSON.stringify({ title, source })}\nthen say Checklist ready.`,
+    clientNonce: `page-preview-${stamp}`,
+  });
   await expect(page.getByText("Checklist ready.", { exact: true }).last()).toBeVisible();
 
   const transcript = page.getByTestId("transcript");
