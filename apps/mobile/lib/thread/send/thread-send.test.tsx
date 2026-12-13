@@ -9,7 +9,9 @@ import { rpc } from "../../api/api";
 import { hapticImpact, hapticSuccess } from "../../native/haptics";
 import { registerPushTokenInContext } from "../../notifications/push";
 import { startWorkActivity } from "../../notifications/work-activity";
+import type { PendingAttachment } from "./thread-attachments";
 import * as feedbackModule from "./thread-feedback";
+import { prepareUnsentSends } from "./unsent-sends";
 
 const navigation = vi.hoisted(() => ({
   focused: true,
@@ -34,7 +36,7 @@ vi.mock("../../notifications/live-notifications", () => ({
 }));
 vi.mock("../../notifications/push", () => ({ registerPushTokenInContext: vi.fn() }));
 vi.mock("../../notifications/focus-prompt", () => ({ cancelFocusPrompt: () => undefined }));
-vi.mock("./unsent-sends", () => ({ prepareUnsentSends: async () => undefined }));
+vi.mock("./unsent-sends", () => ({ prepareUnsentSends: vi.fn(async () => undefined) }));
 vi.mock("../../api/session", () => ({
   loadSessionToken: async () => "token",
 
@@ -64,6 +66,7 @@ const said = (id: string, text: string) => ({
 async function chat(messages: object[], bots: object[] = []) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const payloads: unknown[] = [];
+  const pendingAttachments: PendingAttachment[] = [];
   let sender!: Sender;
   let draft = "";
   const feedback = {
@@ -87,7 +90,7 @@ async function chat(messages: object[], bots: object[] = []) {
       scroll: { follow: () => undefined, behavior: { current: { onOwnSend: () => undefined } } },
       feedback,
       attachments: {
-        pendingAttachments: [],
+        pendingAttachments,
         setPendingAttachments: () => undefined,
         setAttachmentNotice: () => undefined,
         importingShare: { current: false },
@@ -112,7 +115,7 @@ async function chat(messages: object[], bots: object[] = []) {
       skill: null,
       replyTargetId: sender.replyTarget?.id,
       replyQuote: sender.replyQuote,
-      attachmentIds: [],
+      attachmentIds: pendingAttachments.map(({ id }) => id),
     }),
     addReply: (text: string) => {
       draft = draft ? `${draft} ${text}` : text;
@@ -134,6 +137,7 @@ async function chat(messages: object[], bots: object[] = []) {
   };
   return {
     sender: () => sender,
+    pendingAttachments,
     root,
     sent,
     tapOnPage: (pageId: string, title: string, text: string) =>
@@ -324,6 +328,39 @@ it("forgets the page once the user clears its reply from the composer", async ()
   await act(async () => cleared.sender().composerRef.current?.addReply("now"));
   expect(await cleared.sent()).toMatchObject({ replyToMessageId: "m1", fromPage: true });
   await act(async () => cleared.root.unmount());
+});
+
+it("drops a late preparation failure if the attachment was removed", async () => {
+  const preparing = deferred();
+  vi.mocked(prepareUnsentSends).mockReturnValueOnce(preparing.promise);
+  const view = await chat([]);
+  try {
+    view.pendingAttachments.push({
+      threadKey: "bot-1",
+      id: "file-1",
+      name: "photo.png",
+      mimeType: "image/png",
+      contentBase64: "fake",
+    });
+    const sending = view.sender().send();
+    view.pendingAttachments.pop();
+    preparing.reject(new Error("Offline"));
+    expect(await sending).toBeUndefined();
+  } finally {
+    await act(async () => view.root.unmount());
+  }
+});
+
+it("allows the unchanged draft to retry after preparation fails", async () => {
+  vi.mocked(prepareUnsentSends).mockRejectedValueOnce(new Error("Offline"));
+  const view = await chat([]);
+  try {
+    view.sender().composerRef.current?.addReply("Hello");
+    expect(await view.sender().send()).toMatchObject({ retryable: true });
+    expect(await view.sent()).toMatchObject({ text: "Hello" });
+  } finally {
+    await act(async () => view.root.unmount());
+  }
 });
 
 it("reports over-limit text for correction and keeps the draft", async () => {
