@@ -233,7 +233,10 @@ export function ShellSidebar({
               loading={searchLoading}
               error={searchError}
               onRetry={retrySearch}
-              onSelect={(hit) => jumpToSearchHit(hit)}
+              onSelect={(hit) => {
+                setMobileOpen(false);
+                jumpToSearchHit(hit);
+              }}
             />
           ) : activityMode && !mini ? (
             <ActivityList
