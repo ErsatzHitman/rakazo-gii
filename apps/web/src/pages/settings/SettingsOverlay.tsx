@@ -246,19 +246,11 @@ export function SettingsOverlay({
           ? t`Close voice settings`
           : t`Close user settings`;
 
-  async function refreshVoiceStatus() {
-    await onVoiceStatusMaybeChanged?.();
-  }
-
   // Leaving is immediate, so the URL updates in the same tick; voice readiness refreshes behind it.
-  function leaveSettings(next: () => void) {
-    if (panelBusy) return;
-    void refreshVoiceStatus();
-    next();
-  }
-
   function requestClose() {
-    leaveSettings(onClose);
+    if (panelBusy) return;
+    void onVoiceStatusMaybeChanged?.();
+    onClose();
   }
 
   return (
@@ -417,7 +409,7 @@ export function SettingsOverlay({
                     <SpacesSettingsPanel
                       spaces={spaces}
                       onOpenSpace={(spaceId) => onOpenSpace?.(spaceId)}
-                      onNewSpace={onNewSpace && (() => leaveSettings(onNewSpace))}
+                      onNewSpace={onNewSpace}
                     />
                   ) : null}
                   {section === "space" && space ? (
