@@ -3,13 +3,13 @@
 import type { Deferred } from "@rakazo/core/test-async";
 import { deferred, flush } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
-import { act } from "react";
+import { act, useEffect } from "react";
 import type { Root } from "react-dom/client";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import TeamConversationSettings from "../../app/(settings)/team-conversation";
 import { rpc } from "../api/api";
-import { queryClient, rpcQuery } from "../query/query";
+import { queryClient, refreshRpcQueries, rpcQuery } from "../query/query";
 
 vi.mock(
   "../../components/ui/screen-state",
@@ -17,9 +17,13 @@ vi.mock(
 );
 
 const back = vi.fn();
+const replace = vi.fn();
+const canGoBack = vi.fn(() => true);
 const alert = vi.hoisted(() => vi.fn());
 const navigation = vi.hoisted(() => ({ options: {} as Record<string, unknown> }));
 const route = vi.hoisted(() => ({ conversationId: "room-1" }));
+const foreground = vi.hoisted(() => ({ active: true }));
+vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => foreground.active }));
 vi.mock("../api/api", () => ({
   rpc: vi.fn(),
   currentApiBase: () => "https://app.example.test",
@@ -42,11 +46,12 @@ vi.mock("../api/user-error", () => ({
 }));
 vi.mock("../native/native-controls", () => ({ iosAtLeast: () => false }));
 vi.mock("expo-router", () => ({
+  useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
   useNavigation: () => ({
     setOptions: (options: Record<string, unknown>) => Object.assign(navigation.options, options),
   }),
   useLocalSearchParams: () => ({ conversationId: route.conversationId }),
-  useRouter: () => ({ back }),
+  useRouter: () => ({ back, replace, canGoBack }),
 }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
 vi.mock("../../components/native/native-action-button", () => ({
@@ -196,6 +201,8 @@ afterEach(async () => {
   await act(async () => root.unmount());
   navigation.options = {};
   route.conversationId = "room-1";
+  foreground.active = true;
+  canGoBack.mockReturnValue(true);
   vi.clearAllMocks();
   vi.unstubAllGlobals();
 });
@@ -347,6 +354,52 @@ it("offers a retry when the room fails to load, then shows its settings", async 
   expect(vi.mocked(rpc).getMockImplementation()).toBe(load);
   expect(container.textContent).toContain("Replies to");
   expect(container.textContent).not.toContain("Something went wrong. Try again.");
+});
+
+it("lets a stale direct link leave for Messaging without a previous screen", async () => {
+  route.conversationId = "removed";
+  canGoBack.mockReturnValue(false);
+  await render();
+  expect(container.textContent).toContain("This conversation is unavailable");
+  expect(navigation.options.headerRight).toBeUndefined();
+  expect(replace).not.toHaveBeenCalled();
+  await click("Back");
+  expect(replace).toHaveBeenCalledExactlyOnceWith("/messaging");
+  expect(back).not.toHaveBeenCalled();
+});
+
+it("withdraws Save when a fresh read loses the room's bot during editing", async () => {
+  await render();
+  await click("Replies to: Every message");
+  vi.mocked(rpc).mockResolvedValueOnce([]);
+  await act(async () => refreshRpcQueries("bots/list"));
+  await settle();
+  expect(container.textContent).toContain("This conversation is unavailable");
+  expect(navigation.options.headerRight).toBeUndefined();
+  await click("Back");
+  expect(back).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(rpc).mock.calls.map(([path]) => path)).not.toContain(
+    "externalConversations/updatePolicy",
+  );
+});
+
+it("ignores a late save when the room has disappeared on return to the app", async () => {
+  await render();
+  const held = holdSave();
+  await save();
+  foreground.active = false;
+  await render();
+  const answer = vi.mocked(rpc).getMockImplementation()!;
+  vi.mocked(rpc).mockImplementation(((path: string) =>
+    path === "spaces/list"
+      ? Promise.resolve({ current: { externalConversations: [] } })
+      : (answer as (path: string) => Promise<unknown>)(path)) as never);
+  foreground.active = true;
+  await render();
+  await held.finish();
+  expect(back).not.toHaveBeenCalled();
+  expect(container.textContent).toContain("This conversation is unavailable");
+  expect(navigation.options.headerRight).toBeUndefined();
 });
 
 it("reads the room again on a later visit instead of showing the earlier copy", async () => {
