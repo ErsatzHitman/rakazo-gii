@@ -2,10 +2,11 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { SpecialistDetail, ThreadMessage } from "@rakazo/contracts";
 import { isSpecialistNotFound } from "@rakazo/core";
-import { Button } from "@rakazo/ui-web";
+import { Button, Spinner } from "@rakazo/ui-web";
 import { X } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { QueryFailure } from "../../../components/ErrorNotice";
 import { followStream } from "../../../lib/query/follow-stream";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
 import type { RpcClient } from "../../../lib/query/rpc";
@@ -60,12 +61,16 @@ export function SpecialistInspector({
     <div data-testid="specialist-inspector" className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-2">
         <h2 dir="auto" className="min-w-0 text-heading3 font-medium text-foreground wrap-anywhere">
-          {specialist?.name}
+          {specialist?.name ?? t`Specialist`}
         </h2>
         <Button variant="floating" size="icon" aria-label={t`Close panel`} onClick={onClose}>
           <X className="size-4.5" strokeWidth={1.75} />
         </Button>
       </div>
+      {detail.isPending ? <Spinner aria-label={t`Loading specialist…`} /> : null}
+      {detail.error && !gone ? (
+        <QueryFailure query={detail} fallback={t`Could not load specialist.`} />
+      ) : null}
       {specialist ? <SpecialistBody specialist={specialist} statusWord={statusWord} /> : null}
       {specialist && specialistIsActive(specialist.status) ? (
         <div>

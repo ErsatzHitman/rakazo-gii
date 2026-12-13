@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import type { SpecialistDetail } from "@rakazo/contracts";
-import { flush } from "@rakazo/core/test-async";
+import { deferred, flush } from "@rakazo/core/test-async";
 import { QueryClient } from "@tanstack/react-query";
-import type { ComponentProps, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { act } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createQueryRoot } from "../../../lib/query/query-root.test-support";
@@ -12,13 +12,6 @@ import { SpecialistInspector } from "./specialist-inspector";
 vi.mock("@lingui/react/macro", () => ({
   Trans: ({ children }: { children: ReactNode }) => children,
   useLingui: () => ({ t: (strings: TemplateStringsArray) => strings.join("") }),
-}));
-vi.mock("@rakazo/ui-web", () => ({
-  Button: ({
-    variant: _v,
-    size: _s,
-    ...props
-  }: ComponentProps<"button"> & Record<string, unknown>) => <button type="button" {...props} />,
 }));
 vi.mock("@rakazo/chat-ui/web", () => ({
   ChatMarkdown: ({ children }: { children: ReactNode }) => <div>{children}</div>,
@@ -107,6 +100,37 @@ const show = async () => {
 const text = (testId: string) => host.querySelector(`[data-testid="${testId}"]`)?.textContent;
 const button = (label: string) =>
   [...host.querySelectorAll("button")].find((node) => node.textContent === label);
+
+it("shows a loading status until the first detail arrives", async () => {
+  const read = deferred<SpecialistDetail>();
+  specialists.get.mockReturnValueOnce(read.promise);
+  await show();
+  expect(host.querySelector('[role="status"]')).not.toBeNull();
+  await act(async () => read.resolve(detail()));
+  await settle();
+  expect(host.querySelector('[role="status"]')).toBeNull();
+  expect(host.querySelector("h2")?.textContent).toBe("Researcher");
+});
+
+it("retries a failed first read in the open panel", async () => {
+  specialists.get.mockRejectedValueOnce(new Error("Service unavailable"));
+  await show();
+  expect(host.querySelector('[role="alert"]')).not.toBeNull();
+  await act(async () => button("Try again")!.click());
+  await settle();
+  expect(text("specialist-progress")).toBe("Reading the filing");
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+it("keeps the previous detail visible with a warning when a refresh fails", async () => {
+  await show();
+  specialists.get.mockRejectedValueOnce(new Error("Service unavailable"));
+  await act(async () => stream.onFrame?.({ type: "change" }));
+  await settle();
+  expect(host.querySelector('[role="status"]')?.textContent).toContain("May be out of date");
+  expect(text("specialist-progress")).toBe("Reading the filing");
+});
 
 it("shows the working specialist's name, status, task and progress", async () => {
   await show();
