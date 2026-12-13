@@ -141,7 +141,13 @@ export function VoiceChatCard({
         ) : null}
       </div>
       {!open && summary ? (
-        <p className="truncate px-3 pb-2 text-body text-muted-foreground" dir="auto">
+        <p
+          className={cn(
+            "px-3 pb-2 text-body text-muted-foreground",
+            !expandable && (missed || ringing) ? "wrap-anywhere" : "truncate",
+          )}
+          dir="auto"
+        >
           {summary}
         </p>
       ) : null}

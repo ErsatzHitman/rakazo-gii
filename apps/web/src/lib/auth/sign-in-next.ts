@@ -15,7 +15,18 @@ const PAGE_APP_PATH = /^\/page\/[A-Za-z0-9_-]{1,200}(?:\?space=[A-Za-z0-9_-]{1,2
 // A Space invite link or an organization invitation's Join page.
 const INVITE_PATH = /^\/(?:invite|join)\/[A-Za-z0-9_-]{1,200}$/;
 
-const BOT_CHAT_PREFIX = "/app/";
+const WORKSPACE_DETAIL = /^\/app\/(?:artifacts|x)\/[A-Za-z0-9_-]{1,200}$/;
+const CHAT_TARGET =
+  /^\?(?:(?:m|routine|specialist|page|mcp)=[A-Za-z0-9_-]{1,200}|settings=[a-z]+(?:&space=[A-Za-z0-9_-]{1,200})?|skills|integrations|mcp|messaging|meeting-calendar=1)$/;
+
+function isWorkspaceDestination(next: string) {
+  if (next === "/app/board?view=table" || WORKSPACE_DETAIL.test(next)) return true;
+  const query = next.indexOf("?");
+  const path = query < 0 ? next : next.slice(0, query);
+  if (query >= 0 && !CHAT_TARGET.test(next.slice(query))) return false;
+  if (path === "/app") return query >= 0;
+  return path.startsWith("/app/") && isBotChatRouteId(path.slice("/app/".length));
+}
 
 function isMcpConsentDestination(next: string) {
   return next.startsWith(`${BOT_MCP_CONSENT_PATH}?`);
@@ -38,7 +49,7 @@ export function signInNext(next: string | null): string | null {
     next.startsWith(`${SLACK_INSTALL_CALLBACK_PATH}?`) ||
     next.startsWith(`${COMPUTER_SIGN_IN_CALLBACK_PATH}?`) ||
     INVITE_PATH.test(next) ||
-    (next.startsWith(BOT_CHAT_PREFIX) && isBotChatRouteId(next.slice(BOT_CHAT_PREFIX.length))) ||
+    isWorkspaceDestination(next) ||
     PAGE_REVIEW_PATH.test(next) ||
     PAGE_APP_PATH.test(next)
   ) {

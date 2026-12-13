@@ -266,6 +266,7 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
   const {
     chatPanelOpen,
     toggleChatPanel,
+    requestRoutineClose,
     focusComposer,
     registerQuoteShortcut,
     shortcutsOpen,
@@ -633,7 +634,9 @@ function SpaceShell({ sidebarScrollRef }: { sidebarScrollRef: Ref<HTMLDivElement
           ) : null
         }
         routineList={routineList}
-        routineEditorProps={routineEditorProps}
+        routineEditorProps={
+          routineEditorProps && { ...routineEditorProps, requestCloseRef: requestRoutineClose }
+        }
         modelFocusRequest={modelFocusRequest}
       />
 

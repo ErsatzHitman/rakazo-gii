@@ -423,7 +423,7 @@ export function PluginDetail({
 
   return (
     <div data-testid="plugin-detail" className="space-y-7">
-      <div className="flex items-start gap-4">
+      <div className="flex flex-wrap items-start gap-x-4 gap-y-2">
         <Button
           type="button"
           variant="ghost"
@@ -441,8 +441,8 @@ export function PluginDetail({
           site={selection.site}
           large
         />
-        <div className="min-w-0 flex-1 pt-1">
-          <h2 className="truncate text-heading2 font-semibold text-foreground">
+        <div className="min-w-0 flex-1 basis-32 pt-1">
+          <h2 className="wrap-anywhere text-heading2 font-semibold text-foreground">
             {managed?.name ?? selection.name}
           </h2>
           <a
@@ -456,7 +456,7 @@ export function PluginDetail({
             <ArrowUpRight size={14} />
           </a>
         </div>
-        <div className="flex shrink-0 gap-2 pt-2">{headerAction()}</div>
+        <div className="ms-auto flex flex-wrap justify-end gap-2 sm:pt-2">{headerAction()}</div>
       </div>
 
       {detail?.description || selection.description ? (
@@ -533,17 +533,19 @@ export function PluginDetail({
                 <li
                   key={server.id}
                   aria-label={server.name}
-                  className="flex items-center gap-3 px-4 py-3"
+                  className="flex flex-wrap items-center justify-end gap-3 px-4 py-3"
                 >
-                  <Plug size={16} className="shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-body-lg font-medium">
-                      {server.name.startsWith(prefix)
-                        ? server.name.slice(prefix.length)
-                        : server.name}
-                    </span>
-                    <span className="block truncate text-body-sm text-muted-foreground">
-                      {server.endpoint}
+                  <span className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-64">
+                    <Plug size={16} className="shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 wrap-anywhere">
+                      <span className="block text-body-lg font-medium">
+                        {server.name.startsWith(prefix)
+                          ? server.name.slice(prefix.length)
+                          : server.name}
+                      </span>
+                      <span className="block text-body-sm text-muted-foreground">
+                        {server.endpoint}
+                      </span>
                     </span>
                   </span>
                   {mcpServerConnection(server) === "connected" ? (
@@ -590,7 +592,7 @@ export function PluginDetail({
                   <Plug size={16} className="shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-body-lg font-medium">{server.name}</span>
-                    <span className="block truncate text-body-sm text-muted-foreground">
+                    <span className="block wrap-anywhere text-body-sm text-muted-foreground">
                       {server.endpoint}
                     </span>
                   </span>

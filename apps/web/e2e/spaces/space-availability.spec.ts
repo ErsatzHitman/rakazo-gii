@@ -3,9 +3,28 @@ import {
   captureScreenshot,
   completeOnboarding,
   openNewSpace,
+  openUserSettings,
   rpc,
   signup,
 } from "../helpers/helpers";
+
+test("cancelling a new private space returns to Spaces settings", async ({ page }, testInfo) => {
+  await signup(page, `cancel-space-${Date.now()}@rakazo.test`, "password12", "Space Owner");
+  await completeOnboarding(page);
+  const settings = await openUserSettings(page);
+  await settings.getByTestId("settings-nav-spaces").click();
+  const trigger = settings.getByRole("button", { name: "New private space" });
+  await expect(trigger).toBeVisible();
+  const origin = page.url();
+  await trigger.click();
+  const create = page.getByRole("dialog", { name: "New space" });
+  await create.getByLabel("Name").fill("Discard me");
+  await create.getByRole("button", { name: "Cancel" }).click();
+  await expect(create).toHaveCount(0);
+  await expect(page).toHaveURL(origin);
+  await expect(trigger).toBeFocused();
+  await captureScreenshot(page, testInfo, "spaces-after-cancel");
+});
 
 test("a new space chooses what it can use, and a skill can be limited to some spaces", async ({
   page,

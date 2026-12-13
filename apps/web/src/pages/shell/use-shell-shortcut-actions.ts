@@ -54,12 +54,8 @@ export function useShellShortcutActions({
   };
   refreshThread: (botId: string) => Promise<unknown>;
 }) {
-  const chatPanelOpen =
-    panel === "routines" ||
-    panel === "pages" ||
-    panel === "settings" ||
-    panel === "routine" ||
-    panel === "specialist";
+  const chatPanelOpen = panel !== null;
+  const requestRoutineClose = useRef<(() => void) | null>(null);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const findInputRef = useRef<HTMLInputElement>(null);
@@ -77,7 +73,8 @@ export function useShellShortcutActions({
     return Boolean(composer);
   }, []);
   function toggleChatPanel() {
-    if (chatPanelOpen) setPanel(null);
+    if (panel === "routine") requestRoutineClose.current?.();
+    else if (chatPanelOpen) setPanel(null);
     else if (active) {
       setPanel("settings");
       // Refresh run/computer so Take control isn't stuck on a stale busyBotName.
@@ -126,8 +123,6 @@ export function useShellShortcutActions({
           setOverlay({ kind: "integrations" });
           return true;
         case "chat-panel":
-          // A form in the side panel (a routine) keeps its unsaved input.
-          if (panel && !chatPanelOpen) return false;
           return toggleChatPanel();
         case "focus-composer":
           return focusComposer();
@@ -169,6 +164,7 @@ export function useShellShortcutActions({
   return {
     chatPanelOpen,
     toggleChatPanel,
+    requestRoutineClose,
     focusComposer,
     registerQuoteShortcut,
     shortcutsOpen,

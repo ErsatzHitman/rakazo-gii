@@ -332,7 +332,10 @@ function ChartCanvas({
           ))}
         </div>
       ) : null}
-      <div ref={ref} className="overflow-hidden [contain:paint] [&_svg]:max-w-full" />
+      <div
+        ref={ref}
+        className="overflow-hidden [contain:paint] [&_svg]:max-w-full dark:[&_g[aria-label=tip]]:fill-popover dark:[&_g[aria-label=tip]]:text-popover-foreground"
+      />
       {linkDialog}
     </div>
   );

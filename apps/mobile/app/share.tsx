@@ -1,17 +1,16 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import { useTimeout } from "@rakazo/chat-ui/hooks";
-import { bestEffort } from "@rakazo/logging/best-effort";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useNavigation, usePreventRemove } from "expo-router";
 import { StackActions } from "expo-router/react-navigation";
 import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
-import { ActivityIndicator, Image, ScrollView, Text, View } from "react-native";
+import { Image, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { RowTile } from "../components/ui/row-accessories";
+import { ErrorState, LoadingState } from "../components/ui/screen-state";
 import { shape } from "../lib/appearance/shape";
-import { loadChiefId } from "../lib/chief/chief-id";
 import {
   cancelIncomingShare,
   chooseIncomingShareThread,
@@ -22,6 +21,8 @@ import { sharePreview } from "../lib/composer/share-preview";
 import { useSideInsets } from "../lib/layout/side-insets";
 import { useMobileTokens } from "../lib/native/native";
 import { recordMobileShareAction, reportMobileError } from "../lib/platform/monitoring";
+import { rpcQuery } from "../lib/query/query";
+import { useScreenQuery } from "../lib/query/screen-query";
 
 type LeaveAttempt = {
   action: "select" | "close" | "sign_in";
@@ -98,16 +99,8 @@ export default function ShareRoute() {
   }, [share, focused]);
 
   // The Chief of Staff is the only conversation, so a share goes straight to it.
-  const [chiefId, setChiefId] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void bestEffort("find the Chief of Staff to share to", loadChiefId()).then((id) => {
-      if (!cancelled && id) setChiefId(id);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const bots = useScreenQuery(rpcQuery("bots/list"), { enabled: focused && Boolean(share) });
+  const chiefId = bots.isSuccess ? bots.data[0]?.id : undefined;
   const open = (botId: string) => {
     if (leaving.current) return;
     const releaseChoice = chooseIncomingShareThread(botId);
@@ -128,8 +121,8 @@ export default function ShareRoute() {
   };
   const openOnce = useEffectEvent(open);
   useEffect(() => {
-    if (share && chiefId && focused) openOnce(chiefId);
-  }, [share, chiefId, focused]);
+    if (share && bots.isFetchedAfterMount && chiefId && focused) openOnce(chiefId);
+  }, [share, bots.isFetchedAfterMount, chiefId, focused]);
   const preview = share ? sharePreview(share) : null;
 
   return (
@@ -216,7 +209,15 @@ export default function ShareRoute() {
             ) : null}
           </View>
         ) : null}
-        <ActivityIndicator color={tokens.mutedForeground} style={{ marginTop: 24 }} />
+        {share && bots.isFetchedAfterMount && !chiefId && !bots.isFetching ? (
+          <ErrorState
+            inline
+            message={t`Could not open the chat`}
+            onRetry={() => void bots.refetch({ cancelRefetch: false })}
+          />
+        ) : (
+          <LoadingState inline />
+        )}
       </ScrollView>
     </View>
   );

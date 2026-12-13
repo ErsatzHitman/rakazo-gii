@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { deferred } from "@rakazo/core/test-async";
+import { notifyManager } from "@tanstack/react-query";
 import {
   PreventRemovalProvider,
   RemovalPreventionProvider,
@@ -12,7 +14,7 @@ import type {
   ParamListBase,
 } from "expo-router/build/react-navigation/routers/types";
 import type { ComponentProps, ReactNode } from "react";
-import { act, createElement, useLayoutEffect, useState } from "react";
+import { act, createElement, useEffect, useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -30,7 +32,7 @@ const state = vi.hoisted(() => {
     prevented: new Set<string>() as ReadonlySet<string>,
     listener: undefined as undefined | ((event: { data: { action: NavigationAction } }) => void),
     reportBlocked: undefined as undefined | ((action: NavigationAction) => void),
-    chief: vi.fn(() => new Promise<string>(() => undefined)),
+    bots: vi.fn<() => Promise<{ id: string }[]>>(),
   };
 });
 const stackRouter = StackRouter({ initialRouteName: "index" });
@@ -88,6 +90,7 @@ vi.mock("expo-router", async () => {
     "expo-router/build/react-navigation/core/usePreventRemove"
   );
   return {
+    useFocusEffect: (effect: () => void) => useEffect(effect, [effect]),
     useIsFocused: () => navigation.isFocused(),
     useNavigation: () => navigation,
     usePreventRemove,
@@ -136,17 +139,29 @@ vi.mock("react-native", () => ({
   Text: ({ children }: { children: ReactNode }) => createElement("span", null, children),
   ScrollView: ({ children }: { children: ReactNode }) => createElement("div", null, children),
   Image: () => null,
-  ActivityIndicator: () => null,
 }));
 vi.mock("../../components/native/glass-icon-button", () => ({
   GlassIconButton: ({ onPress }: { onPress: () => void }) =>
     createElement("button", { type: "button", onClick: onPress }, "Close"),
 }));
 vi.mock("../../components/native/native-symbol", () => ({ NativeSymbol: () => null }));
-vi.mock("../chief/chief-id", () => ({ loadChiefId: () => state.chief() }));
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
+vi.mock("../api/api", () => ({
+  currentApiBase: () => "https://app.example.test",
+  selectedSpaceId: () => "space-1",
+  captureApiRequestContext: async () => ({ headers: {} }),
+  rpc: state.bots,
+}));
+vi.mock("../api/session", () => ({ currentSessionGeneration: () => 1 }));
+vi.mock("../platform/app-foreground", () => ({ useAppForeground: () => true }));
 
 import ShareRoute from "../../app/share";
+import { queryClient, rpcQuery } from "../query/query";
 
+notifyManager.setScheduler((callback) => callback());
 const container = document.createElement("div");
 let root: ReturnType<typeof createRoot>;
 async function render() {
@@ -158,21 +173,22 @@ async function render() {
 const routeNames = () => stack.routes.map((route) => route.name);
 const click = (index: number) => container.querySelectorAll("button")[index]?.click();
 const chiefArrives = (id = "chief-1") => {
-  state.chief.mockResolvedValue(id);
+  state.bots.mockResolvedValue([{ id }]);
 };
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  state.bots.mockReset().mockImplementation(() => deferred<{ id: string }[]>().promise);
   shareOnStack("index");
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
+  queryClient.clear();
   state.pending = { text: "https://example.com", files: [], arrivedAt: 0, generation: 1 };
   state.protect.clear();
   state.dropNextAction = false;
   vi.useRealTimers();
   vi.clearAllMocks();
-  state.chief.mockImplementation(() => new Promise<string>(() => undefined));
   vi.unstubAllGlobals();
 });
 describe("share route", () => {
@@ -227,6 +243,48 @@ describe("share route", () => {
     expect(state.choose).not.toHaveBeenCalled();
     await act(async () => click(0));
     expect(state.cancel).toHaveBeenCalledOnce();
+    expect(routeNames()).toEqual(["index"]);
+  });
+  it("keeps the share after a failed lookup and opens it once on a double retry", async () => {
+    state.bots.mockRejectedValueOnce(new Error("offline"));
+    await render();
+    expect(container.textContent).toContain("https://example.com");
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(routeNames()).toEqual(["index", "share"]);
+    chiefArrives();
+    await act(async () => {
+      click(1);
+      click(1);
+    });
+    expect(state.bots).toHaveBeenCalledTimes(2);
+    expect(state.cancel).not.toHaveBeenCalled();
+    expect(state.choose).toHaveBeenCalledExactlyOnceWith("chief-1");
+    expect(state.breadcrumb).toHaveBeenCalledExactlyOnceWith("select");
+    expect(routeNames()).toEqual(["index"]);
+  });
+  it("does not select a stale cached destination before the lookup finishes", async () => {
+    const key = rpcQuery("bots/list").queryKey;
+    queryClient.setQueryData([...key], [{ id: "old-chief" }], { updatedAt: 1 });
+    chiefArrives();
+    await render();
+    expect(state.choose).toHaveBeenCalledExactlyOnceWith("chief-1");
+  });
+  it("rechecks an empty list immediately and ignores the result after cancellation", async () => {
+    const retry = deferred<{ id: string }[]>();
+    state.bots.mockResolvedValueOnce([]).mockReturnValueOnce(retry.promise);
+    await render();
+    expect(container.querySelectorAll("button")[1]?.textContent).toBe("Retry");
+    await act(async () => {
+      click(1);
+      click(1);
+    });
+    expect(state.bots).toHaveBeenCalledTimes(2);
+    expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
+    await act(async () => click(0));
+    await act(async () => retry.resolve([{ id: "chief-1" }]));
+    expect(state.cancel).toHaveBeenCalledOnce();
+    expect(state.choose).not.toHaveBeenCalled();
+    expect(state.breadcrumb).toHaveBeenCalledExactlyOnceWith("close");
     expect(routeNames()).toEqual(["index"]);
   });
   it("reports dropped navigation and lets the user close the picker", async () => {
