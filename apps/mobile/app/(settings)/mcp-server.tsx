@@ -1,6 +1,6 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import { mcpServerConnection } from "@rakazo/contracts";
+import { McpRemoteEndpointSchema, mcpServerConnection } from "@rakazo/contracts";
 import type { McpServerAccess } from "@rakazo/core";
 import { mcpHeaderEditValid, sameMcpServerAccess } from "@rakazo/core";
 import { mcpServerStatusLabel } from "@rakazo/i18n/plugin-catalog";
@@ -150,12 +150,13 @@ function McpServerScreen({ id }: { id: string }) {
           : null;
   // Access is saved whole, so it waits for every bot and assignment to load.
   const ready = Boolean(server && botsQuery.data && assignments.data);
+  const invalidEndpoint =
+    remote && !McpRemoteEndpointSchema.safeParse(draft.endpoint.trim()).success;
   const valid =
     Boolean(draft.name.trim()) &&
+    !invalidEndpoint &&
     (!remote ||
-      (Boolean(draft.endpoint.trim()) &&
-        !!server &&
-        mcpHeaderEditValid(server.headerKeys, draft.headerName, draft.headerValue)));
+      (!!server && mcpHeaderEditValid(server.headerKeys, draft.headerName, draft.headerValue)));
 
   useScreenHeader({
     title: server?.name ?? "",
@@ -265,7 +266,10 @@ function McpServerScreen({ id }: { id: string }) {
               <SettingsRow key="address" title={server.endpoint ?? server.command ?? server.slug} />
             </SettingsGroup>
           ) : remote ? (
-            <SettingsGroup label={t`Server`}>
+            <SettingsGroup
+              label={t`Server`}
+              footer={invalidEndpoint ? t`Enter a valid server URL.` : undefined}
+            >
               <SettingsInputRow
                 key="name"
                 label={t`Name`}

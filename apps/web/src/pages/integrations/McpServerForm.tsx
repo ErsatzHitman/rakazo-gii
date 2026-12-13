@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { Bot, McpServer, McpTransport } from "@rakazo/contracts";
+import { McpRemoteEndpointSchema } from "@rakazo/contracts";
 import {
   deriveMcpSlug,
   mcpHeaderEditValid,
@@ -220,6 +221,10 @@ export function McpServerForm({
 }) {
   const { t } = useLingui();
   const duplicateNames = duplicateEnvNames(draft.envRows);
+  const invalidEndpoint =
+    draft.transport !== "stdio" &&
+    draft.endpoint.length > 0 &&
+    !McpRemoteEndpointSchema.safeParse(draft.endpoint.trim()).success;
 
   function update(patch: Partial<McpServerDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
@@ -326,11 +331,18 @@ export function McpServerForm({
             <Input
               id="mcp-endpoint"
               type="url"
+              aria-invalid={invalidEndpoint || undefined}
+              aria-describedby={invalidEndpoint ? "mcp-endpoint-error" : undefined}
               autoComplete="off"
               value={draft.endpoint}
               onChange={(e) => update({ endpoint: e.target.value })}
               placeholder="https://api.mobbin.com/mcp"
             />
+            {invalidEndpoint ? (
+              <FieldError id="mcp-endpoint-error">
+                <Trans>Enter a valid server URL.</Trans>
+              </FieldError>
+            ) : null}
           </Field>
         )}
         <Disclosure
@@ -577,6 +589,7 @@ export function McpServerForm({
         className="w-full"
         disabled={
           saving ||
+          invalidEndpoint ||
           (draft.transport === "stdio" && duplicateNames.size > 0) ||
           (editing !== null &&
             !mcpHeaderEditValid(editing.headerKeys, draft.headerName, draft.headerValue))

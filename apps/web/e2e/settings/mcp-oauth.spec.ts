@@ -205,6 +205,27 @@ test("connects an MCP server through the OAuth popup callback", async ({ page },
   await captureScreenshot(page, testInfo, "mcp-oauth-expired");
 });
 
+test("a malformed MCP address keeps the draft and identifies the URL", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `mcp-address-${Date.now()}@rakazo.test`, "password12", "MCP Address");
+  await completeOnboarding(page);
+  await page.getByRole("button", { name: "Connect apps", exact: true }).click();
+  await openIntegrationsAdd(page, "Manage MCP servers");
+  await page.getByLabel("Server name").fill("Calendar");
+  await page.getByLabel("Server URL").fill("not-a-url");
+  const add = page.getByRole("button", { name: "Add server", exact: true });
+  await expect(add).toBeDisabled();
+  await expect(page.getByLabel("Server URL")).toHaveAccessibleDescription(
+    "Enter a valid server URL.",
+  );
+  await expect(page.getByLabel("Server name")).toHaveValue("Calendar");
+  await expect(page.getByLabel("Server URL")).toHaveValue("not-a-url");
+  await captureScreenshot(page, testInfo, "mcp-invalid-address");
+  await page.getByLabel("Server URL").fill("https://calendar.example.test/mcp");
+  await expect(add).toBeEnabled();
+});
+
 test("adds an MCP server with a pre-registered OAuth client", async ({ page }, testInfo) => {
   const stamp = Date.now();
   await signup(page, `mcp-oauth-client-${stamp}@rakazo.test`, "password12", "MCP OAuth");

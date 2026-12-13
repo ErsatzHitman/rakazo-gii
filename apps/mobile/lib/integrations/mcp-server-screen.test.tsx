@@ -291,6 +291,17 @@ it("keeps a server field label visible when the input has a saved value", async 
   expect(endpoint?.parentElement?.textContent).toContain("Server URL");
 });
 
+it("blocks saving a malformed remote URL until it is corrected", async () => {
+  await render();
+  await type("Server URL", "not a URL");
+  expect(await save()).toBe(false);
+  expect(writes()).toEqual([]);
+  expect(container.textContent).toContain("Enter a valid server URL.");
+  await type("Server URL", " https://tracker.example.test/new ");
+  expect(container.textContent).not.toContain("Enter a valid server URL.");
+  expect(await save()).toBe(true);
+});
+
 it("keeps a failed connection's full reason below its controls", async () => {
   const message =
     "Could not reach tracker.example.test. The server closed the connection before returning a response.";
