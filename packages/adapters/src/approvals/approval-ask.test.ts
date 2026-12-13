@@ -141,6 +141,26 @@ describe("buildApprovalAskBlock", () => {
     });
   });
 
+  it.each([
+    [["SEND_NOTE", "ARCHIVE"], "Always allow these actions"],
+    [["SEND_NOTE", "SEND_NOTE"], "Always allow this tool"],
+    [["SEND_NOTE", ""], undefined],
+  ] as const)("offers standing approval for the distinct actions in %j", (names, label) => {
+    const block = buildApprovalAskBlock(
+      "effect-1",
+      "MULTI_EXECUTE",
+      { tools: names.map((action) => ({ action })) },
+      [],
+      { batch: { items: "tools", action: "action", arguments: "arguments" } },
+    );
+    if (block.kind !== "ask") throw new Error("expected ask block");
+    expect(block.actions).toEqual([
+      { id: "allow", label: "Allow once" },
+      ...(label ? [{ id: "always", label }] : []),
+      { id: "deny", label: "Deny" },
+    ]);
+  });
+
   it("bounds model-controlled summaries and details", () => {
     const block = buildApprovalAskBlock(
       "effect-1",

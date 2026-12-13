@@ -212,7 +212,11 @@ const batchedAppAction: Scenario = {
         detail:
           "Googledrive create file\nFile name: Workshop notes.txt\n\nGmail send email\nTo email: sam@example.test\n\nGoogledrive create file\nText content: The workshop starts at ten on Friday. We will review the sample designs and choose two to prototype. Please bring a sketch and one question for the group. After the session, we will collect feedback and share the next steps.",
         status: "pending",
-        actions: approvalActions,
+        actions: [
+          { id: "allow", label: "Allow once" },
+          { id: "always", label: "Always allow these actions" },
+          { id: "deny", label: "Deny" },
+        ],
       },
     ]),
   ],
