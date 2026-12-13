@@ -11,7 +11,7 @@ body {
     sans-serif;
 }
 
-iframe {
+iframe:not([hidden]) {
   display: block;
   width: 100%;
   height: 100%;
