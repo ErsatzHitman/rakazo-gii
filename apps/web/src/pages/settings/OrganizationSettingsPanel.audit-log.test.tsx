@@ -172,8 +172,8 @@ it("lists the organization's audit log and loads older events on request", async
   const rowText = () => [...log.querySelectorAll("li span")].map((span) => span.textContent);
   expect(rowText()).toEqual(
     expect.arrayContaining([
-      "connection.used",
-      "denied",
+      "Connection used",
+      "Denied",
       "Helper",
       "Calendar",
       "calendar",
@@ -188,7 +188,7 @@ it("lists the organization's audit log and loads older events on request", async
   )!;
   await act(async () => more.click());
   await vi.waitFor(() =>
-    expect(rowText()).toEqual(expect.arrayContaining(["credential.created", "Ada"])),
+    expect(rowText()).toEqual(expect.arrayContaining(["Credential created", "Ada"])),
   );
   expect(api.events).toHaveBeenLastCalledWith(
     { limit: 50, cursor: "e2" },
@@ -388,7 +388,7 @@ it("names what a credential change touched when the event has no target label", 
   expect(rows[1]).toContain("mcp");
   expect(rows[1]).toContain("server-7");
   // Nothing recorded: the row shows the action and the actor and no empty detail.
-  expect(rows[2]).toContain("audit_log.exported");
+  expect(rows[2]).toContain("Activity log exported");
 });
 
 it("names the actor by id when the event has no label, and by type only when it has neither", async () => {
