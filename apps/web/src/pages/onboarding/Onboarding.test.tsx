@@ -199,18 +199,21 @@ it.each([
   expect(router.pathname).toBe("/sign-in");
 });
 
-it("opens the app once nothing else is needed", async () => {
+it("opens the app without leaving completed onboarding in Back history", async () => {
   const host = document.body.appendChild(document.createElement("div"));
   const root = mountRoot(host);
   let pathname = "";
+  let navigate: NavigateFunction;
   function Location() {
     pathname = useLocation().pathname;
+    navigate = useNavigate();
     return null;
   }
   await act(async () =>
     root.render(
-      <MemoryRouter initialEntries={["/onboarding"]}>
+      <MemoryRouter initialEntries={["/review", "/onboarding"]}>
         <Routes>
+          <Route path="/review" element={null} />
           <Route path="/onboarding/:step?" element={<OnboardingPage />} />
           <Route path="/app/*" element={null} />
         </Routes>
@@ -220,6 +223,8 @@ it("opens the app once nothing else is needed", async () => {
   );
   await act(async () => account.resolve({ needsModel: false }));
   await vi.waitFor(() => expect(pathname).toBe("/app"));
+  await act(async () => navigate(-1));
+  expect(pathname).toBe("/review");
 });
 
 it("skips a stale survey step and drops plan selection when onboarding opens the app", async () => {

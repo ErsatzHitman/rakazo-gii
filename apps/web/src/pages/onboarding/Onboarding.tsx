@@ -48,7 +48,7 @@ export function OnboardingPage() {
   function goTo(next: "model" | "app") {
     if (next === "app") {
       setOpening(true);
-      navigate("/app");
+      navigate("/app", { replace: true });
       return;
     }
     navigate("/onboarding/model", { replace: true });
