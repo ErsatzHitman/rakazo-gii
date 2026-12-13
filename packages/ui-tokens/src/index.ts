@@ -189,15 +189,44 @@ export const lightTokens = {
 /** Shared application palette. The alpha client still consumes the original base roles. */
 export const webDarkOverrides = atlasColors("dark");
 export const webLightOverrides = atlasColors("light");
-export const mobileDarkOverrides = webDarkOverrides;
-export const mobileLightOverrides = webLightOverrides;
+// Native grouped rows and glass controls need separate steps above the canvas.
+// Native focus outlines also sit inside the inverted composer.
+export const mobileDarkOverrides = {
+  ...webDarkOverrides,
+  sidebar: "#111111",
+  dialog: "#151515",
+  card: "#1C1C1C",
+  muted: "#222222",
+  popover: "#262626",
+  glassFill: "#323232",
+  glassStroke: "#FFFFFF19",
+  chatUser: "#2C2C2C",
+  sidebarAccent: "#292929",
+  secondary: "#FFFFFF17",
+  accent: "#FFFFFF20",
+  ring: "#2B83BB",
+  overlay: "#0000007A",
+};
+export const mobileLightOverrides = {
+  ...webLightOverrides,
+  sidebar: "#F7F7F7",
+  card: "#F1F1F1",
+  muted: "#E9E9E9",
+  chatUser: "#E7E7E7",
+  chatUserForeground: lightTokens.foreground,
+  sidebarAccent: "#E6E6E6",
+  secondary: "#0000000F",
+  accent: "#0000001A",
+  ring: "#1172AA",
+  overlay: "#00000030",
+};
 
 export type ColorTokens = BaseColors & ReturnType<typeof atlasColors>;
 export type WebColorTokens = ColorTokens;
 export const webDarkTokens: WebColorTokens = { ...darkTokens, ...webDarkOverrides };
 export const webLightTokens: WebColorTokens = { ...lightTokens, ...webLightOverrides };
-export const mobileDarkTokens = webDarkTokens;
-export const mobileLightTokens = webLightTokens;
+export const mobileDarkTokens: ColorTokens = { ...darkTokens, ...mobileDarkOverrides };
+export const mobileLightTokens: ColorTokens = { ...lightTokens, ...mobileLightOverrides };
 
 /** Dark palette. Prefer `tokensForAppearance` when theme-aware. */
 export const tokens = darkTokens;

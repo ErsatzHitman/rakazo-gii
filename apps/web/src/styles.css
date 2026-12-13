@@ -160,8 +160,11 @@ body,
 /* Find in chat (pages/shell/chat-find-bar.tsx) paints its matches without touching the transcript.
    Only while it is open: a highlight rule slows styling every element, and a page-wide one makes
    any style change on <html>, such as a space switch's view transition, restyle all of them. */
+[data-finding] .bg-chat-user {
+  --find-ink: var(--chat-user-foreground);
+}
 [data-finding] ::highlight(rk-find) {
-  background-color: color-mix(in oklab, var(--foreground) 18%, transparent);
+  background-color: color-mix(in oklab, var(--find-ink, var(--foreground)) 18%, transparent);
 }
 [data-finding] ::highlight(rk-find-current) {
   background-color: var(--primary);

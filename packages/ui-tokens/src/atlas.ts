@@ -1,8 +1,8 @@
 import { contrastRatio, hexToOklch, oklchToHex } from "@rakazo/ui-tokens/color";
 
 const accent = "#006BA1";
-const teal = "#0C343A";
-const sand = "#F7F6F0";
+const ink = "#1C1C1C";
+const paper = "#F5F5F5";
 
 function mix(a: string, b: string, ratio: number) {
   const [l, c, h] = hexToOklch(a);
@@ -16,26 +16,26 @@ export function atlasColors(mode: "light" | "dark", accentSeed = accent) {
   const dark = mode === "dark";
   const [, chroma, hue] = hexToOklch(accentSeed);
   const primary = dark ? oklchToHex(0.692, chroma * 1.2, hue - 0.055) : accentSeed;
-  const primaryForeground = dark ? "#0A2C30" : "#FFFFFF";
-  const foreground = dark ? "#EAF6F0" : teal;
-  const background = dark ? teal : "#F7F9F9";
-  const card = dark ? "#0F3E44" : "#FFFEFA";
-  const popover = dark ? "#134349" : "#FFFEFC";
-  const border = dark ? "#29545A" : "#DFDFD7";
-  const mutedForeground = dark ? "#B3C9C6" : "#495B5B";
+  const primaryForeground = dark ? "#121212" : "#FFFFFF";
+  const foreground = dark ? paper : ink;
+  const background = dark ? "#0A0A0A" : "#FFFFFF";
+  const card = dark ? "#232323" : "#F2F2F2";
+  const popover = dark ? card : "#FFFFFF";
+  const border = dark ? "#F5F5F51A" : "#1C1C1C1F";
+  const mutedForeground = dark ? "#B8B8B8" : "#505050";
   const link = mix(primary, foreground, dark ? 0.58 : 0.88);
   const citeBg = mix(primary, card, dark ? 0.16 : 0.11);
-  const secondary = dark ? "#214D52" : "#E8EAE6";
+  const secondary = dark ? "#F5F5F514" : "#1C1C1C0F";
   return {
     background,
     foreground,
     card,
     cardForeground: foreground,
-    dialog: dark ? "#0D383E" : "#FBFAF6",
+    dialog: dark ? "#161616" : "#FFFFFF",
     popover,
     popoverForeground: foreground,
-    glassFill: dark ? "#18464C" : "#FFFEFC",
-    glassStroke: dark ? "#366268" : "#D4DDD7",
+    glassFill: dark ? "#2C2C2E" : "#FFFFFF",
+    glassStroke: dark ? "#FCFCFC26" : "#14141416",
     accentSeed,
     primary,
     primaryForeground,
@@ -43,23 +43,23 @@ export function atlasColors(mode: "light" | "dark", accentSeed = accent) {
     primaryDisabled: mix(primary, card, 0.26),
     secondary,
     secondaryForeground: foreground,
-    chatUser: dark ? "#1A494F" : "#EBEDE8",
-    chatUserForeground: foreground,
-    muted: dark ? "#0A2F34" : "#EDEDE7",
+    chatUser: dark ? "#3E3E3E" : ink,
+    chatUserForeground: dark ? foreground : "#FFFFFF",
+    muted: card,
     mutedForeground,
-    faintForeground: dark ? "#A0B6B4" : "#586768",
-    accent: dark ? "#204B50" : "#E8ECE9",
+    faintForeground: dark ? "#9C9C9C" : "#656565",
+    accent: dark ? "#F5F5F51A" : secondary,
     accentForeground: foreground,
     destructive: dark ? "#FFAAA3" : "#AC343B",
     destructiveFill: dark ? "#B53743" : "#B22E3D",
     destructiveForeground: "#FFFFFF",
     border,
-    input: dark ? "#71999B" : "#748381",
+    input: dark ? "#929292" : "#777777",
     ring: primary,
-    sidebar: dark ? "#0A2C30" : "#EBF1EE",
+    sidebar: dark ? background : paper,
     sidebarForeground: foreground,
-    sidebarBorder: dark ? "#21464C" : "#D9E3DE",
-    sidebarAccent: dark ? "#18464B" : "#E4EEEA",
+    sidebarBorder: dark ? "#F5F5F50F" : border,
+    sidebarAccent: dark ? secondary : "#1C1C1C14",
     sidebarAccentForeground: foreground,
     link,
     success: dark ? "#56D298" : "#00795A",
@@ -67,24 +67,24 @@ export function atlasColors(mode: "light" | "dark", accentSeed = accent) {
     statusWorking: mutedForeground,
     unread: foreground,
     workingDot: mutedForeground,
-    overlay: dark ? "#031F24AD" : "#092E355C",
-    scrollbar: dark ? "#416970" : "#BAC8C5",
-    scrollbarHover: dark ? "#779A9D" : "#8A9D9C",
+    overlay: dark ? "#000000B2" : "#00000080",
+    scrollbar: dark ? "#F5F5F538" : "#1C1C1C3D",
+    scrollbarHover: dark ? "#F5F5F580" : "#1C1C1C85",
     approvalBg: mix(primary, card, dark ? 0.1 : 0.055),
     approvalEdge: mix(primary, card, dark ? 0.57 : 0.46),
     citeFg: link,
     citeBg,
     citeBgHover: mix(primary, card, 0.2),
-    surfaceHeader: dark ? "#0E3B40" : "#F3F3ED",
-    controlEdge: dark ? "#709397" : "#B6C1BE",
+    surfaceHeader: dark ? "#1C1C1C" : paper,
+    controlEdge: dark ? "#888888" : "#808080",
     dangerBg: dark ? "#523839" : "#FDEBEB",
     dangerEdge: dark ? "#92575B" : "#EDC6C7",
     successBg: dark ? "#124D47" : "#E3F5EC",
     warningBg: dark ? "#49412D" : "#FCF1D8",
-    composer: dark ? sand : teal,
-    composerForeground: dark ? teal : sand,
-    composerMuted: dark ? "#55696A" : "#BBCFCB",
-    composerHover: dark ? "#E2E6DF" : "#245056",
+    composer: foreground,
+    composerForeground: dark ? ink : paper,
+    composerMuted: dark ? "#606060" : "#BEBEBE",
+    composerHover: dark ? "#E3E3E3" : "#383838",
     mark: foreground,
   };
 }
