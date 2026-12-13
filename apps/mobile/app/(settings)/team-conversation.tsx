@@ -3,6 +3,8 @@ import { useLingui } from "@lingui/react/macro";
 import type {
   AutomatedSenderPolicies,
   AutomatedSenderPolicyMode,
+  ExternalConversation,
+  ListedBot,
   RpcInput,
 } from "@rakazo/contracts";
 import type { ListenMode } from "@rakazo/core";
@@ -16,9 +18,8 @@ import {
   withSenderMode,
 } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
-import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { NativeActionButton } from "../../components/native/native-action-button";
 import { NativeSymbol } from "../../components/native/native-symbol";
@@ -30,13 +31,14 @@ import {
 import { GrowingTextInput } from "../../components/ui/growing-text-input";
 import { InlineInput } from "../../components/ui/inline-input";
 import { MenuPickerMenu } from "../../components/ui/menu-picker";
-import { ErrorState } from "../../components/ui/screen-state";
+import { EmptyState, ErrorState, LoadingState } from "../../components/ui/screen-state";
 import { errorText } from "../../lib/api/user-error";
 import { shape } from "../../lib/appearance/shape";
 import { useSideInsets } from "../../lib/layout/side-insets";
 import { native, useMobileTokens, useThemedStyles } from "../../lib/native/native";
 import { useScreenHeader } from "../../lib/navigation/screen-header";
-import { formRead, queryClient, rpcQuery, useSave } from "../../lib/query/query";
+import { formRead, rpcQuery, useSave } from "../../lib/query/query";
+import { useScreenQuery } from "../../lib/query/screen-query";
 import { settingsPageContent, useSettingsKeyboard } from "../../lib/settings/settings-page-layout";
 
 /** Reply mode, instructions, and automated-sender handling for one team chat room. */
@@ -49,22 +51,64 @@ export default function TeamConversationSettings() {
 function RoomSettings({ conversationId }: { conversationId: string }) {
   const { t } = useLingui();
   const router = useRouter();
-  const keyboard = useSettingsKeyboard();
-  const sideInsets = useSideInsets();
-  const tokens = useMobileTokens();
-  const styles = useThemedStyles(createStyles);
-  const spacesQuery = useQuery(formRead(rpcQuery("spaces/list")), queryClient);
-  const botsQuery = useQuery(formRead(rpcQuery("bots/list")), queryClient);
+  const spacesQuery = useScreenQuery(formRead(rpcQuery("spaces/list")));
+  const botsQuery = useScreenQuery(formRead(rpcQuery("bots/list")));
   const room = spacesQuery.data?.current.externalConversations.find(
     (candidate) => candidate.id === conversationId,
   );
   const roomBot = botsQuery.data?.find((candidate) => candidate.id === room?.botId);
   // A copy read for the room shown before this one is not what Save may start from.
   const fresh = spacesQuery.isFetchedAfterMount && botsQuery.isFetchedAfterMount;
-  const loaded = fresh && room && roomBot ? { conversation: room, bot: roomBot } : null;
-  const ready = Boolean(loaded);
-  const failedRead = [spacesQuery, botsQuery].find((read) => read.isError && !read.isFetching);
-  const loadError = failedRead ? errorText(failedRead.error) : null;
+  const ready = fresh && room !== undefined && roomBot !== undefined;
+  useScreenHeader({
+    title: ready ? room.displayName || t`External conversation` : "",
+    action: ready ? undefined : null,
+  });
+
+  function close() {
+    if (router.canGoBack()) router.back();
+    else router.replace("/messaging");
+  }
+
+  // Removing the form also retires its draft and any pending save.
+  if (ready) {
+    return <RoomForm conversation={room} bot={roomBot} close={close} />;
+  }
+  const reads = [spacesQuery, botsQuery];
+  const failedRead = reads.find((read) => read.isError && !read.isFetching);
+  if (failedRead) {
+    return (
+      <ErrorState
+        message={errorText(failedRead.error)}
+        onRetry={() => {
+          for (const read of reads) if (read.isError) void read.refetch();
+        }}
+      />
+    );
+  }
+  if (!fresh || reads.some((read) => !read.isSuccess || read.isFetching)) return <LoadingState />;
+  return (
+    <EmptyState
+      title={t`This conversation is unavailable`}
+      action={{ label: t`Back`, onPress: close }}
+    />
+  );
+}
+
+function RoomForm({
+  conversation,
+  bot,
+  close,
+}: {
+  conversation: ExternalConversation;
+  bot: ListedBot;
+  close: () => void;
+}) {
+  const { t } = useLingui();
+  const keyboard = useSettingsKeyboard();
+  const sideInsets = useSideInsets();
+  const tokens = useMobileTokens();
+  const styles = useThemedStyles(createStyles);
   // Each stays unset until edited, so what is shown and saved for the rest is what was read.
   const [modeEdit, setMode] = useState<ListenMode>();
   const [rulesEdit, setRules] = useState<string | null>();
@@ -74,31 +118,11 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
   const change = useSave({
     save: (policy: RpcInput<"externalConversations/updatePolicy">, send) =>
       send("externalConversations/updatePolicy", policy),
-    onSaved: () => router.back(),
+    onSaved: close,
     closesScreen: true,
     // Save sits in the header, so a failure needs to show where the person is looking.
     onFailed: (err) => Alert.alert(errorText(err, t`Could not save`)),
   });
-  const saving = change.pending;
-  const saveRef = useRef(() => {});
-  const title = loaded ? loaded.conversation.displayName || t`External conversation` : "";
-
-  useScreenHeader({
-    title,
-    action: ready ? { label: t`Save`, busy: saving, onPress: () => saveRef.current() } : null,
-  });
-
-  if (!loaded) {
-    return loadError ? (
-      <ErrorState
-        message={loadError}
-        onRetry={() => {
-          for (const read of [spacesQuery, botsQuery]) if (read.isError) void read.refetch();
-        }}
-      />
-    ) : null;
-  }
-  const { conversation, bot } = loaded;
   const mode = modeEdit ?? listenMode(conversation.teamChatAmbientEnabled);
   const rules = rulesEdit === undefined ? conversation.teamChatRules || null : rulesEdit;
   const policies = policiesEdit ?? conversation.automatedSenderPolicies;
@@ -116,7 +140,7 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
     user: t`Treat like a person`,
   };
 
-  saveRef.current = () =>
+  function save() {
     change.run({
       externalConversationId: conversation.id,
       teamChatAmbientEnabled: ambientValue(mode),
@@ -129,6 +153,9 @@ function RoomSettings({ conversationId }: { conversationId: string }) {
         policies,
       ),
     });
+  }
+
+  useScreenHeader({ action: { label: t`Save`, busy: change.pending, onPress: save } });
 
   return (
     <ScrollView
