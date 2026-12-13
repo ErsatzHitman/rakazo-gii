@@ -1,3 +1,4 @@
+import { errorCode } from "@rakazo/core";
 import { useIsFocused } from "expo-router";
 import { useSpaceChanges } from "../api/roster-signals";
 import { rpcQuery, useSave } from "../query/query";
@@ -20,7 +21,21 @@ export function useSpecialist({
   const list = useScreenQuery(rpcQuery("specialists/list"), { enabled: !runId });
   const resolvedRunId = runId || specialistForCard(list.data, cardMessageId)?.runId;
   const read = rpcQuery("specialists/get", { runId: resolvedRunId ?? "" });
-  const detail = useScreenQuery(read, { enabled: Boolean(resolvedRunId) });
+  const detail = useScreenQuery(
+    {
+      queryKey: [...read.queryKey, "optional"],
+      async queryFn(context) {
+        try {
+          return await read.queryFn(context);
+        } catch (error) {
+          // Replace the cached report so a later failed refresh cannot bring it back.
+          if (errorCode(error) === "NOT_FOUND") return null;
+          throw error;
+        }
+      },
+    },
+    { enabled: Boolean(resolvedRunId) },
+  );
   const refetch = () => detail.refetch({ cancelRefetch: false });
   const live = focused && Boolean(resolvedRunId);
   useSpaceChanges("specialists", refetch, live);
@@ -34,7 +49,6 @@ export function useSpecialist({
     list,
     stop,
     runId: resolvedRunId,
-    /** The list has answered and holds no specialist for this card. */
-    missing: !runId && list.isSuccess && !resolvedRunId,
+    missing: resolvedRunId ? detail.isSuccess && detail.data === null : list.isSuccess,
   };
 }
