@@ -7,6 +7,13 @@ appId: com.rakazo.app
         id: "server-address"
     commands:
       - tapOn: "Use a custom server|Custom server.*"
+- runFlow:
+    when:
+      true: ${typeof CAPTURE_AUTH !== "undefined" && CAPTURE_AUTH === "true"}
+    commands:
+      - assertVisible:
+          id: "server-address"
+      - takeScreenshot: "03-server"
 - tapOn:
     id: "server-address"
 - eraseText
