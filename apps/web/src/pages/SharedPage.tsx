@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import type { PageImageSource, SharedPage } from "@rakazo/contracts";
 import { pageShareTokenFromSlug, SHARED_PAGE_PATH_PREFIX } from "@rakazo/contracts";
-import { Button, buttonVariants, Spinner } from "@rakazo/ui-web";
+import { Button, buttonVariants, GiiMark, Spinner } from "@rakazo/ui-web";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useParams } from "react-router-dom";
@@ -64,7 +64,7 @@ function SharedPageBody() {
     return (
       <main className="grid min-h-dvh place-items-center bg-background px-6 text-center">
         <div className="flex max-w-[360px] flex-col items-center gap-3">
-          <img src="/favicon-32x32.png" alt="" className="size-8 rounded-full" />
+          <GiiMark size={28} />
           <h1 className="min-w-0 truncate font-title text-heading2 font-semibold text-foreground">
             <Trans>This page isn't available</Trans>
           </h1>
@@ -72,7 +72,7 @@ function SharedPageBody() {
             <Trans>The owner may have turned off its link or deleted it.</Trans>
           </p>
           <a href="/" className={`${buttonVariants({ variant: "outline", size: "sm" })} mt-1`}>
-            <Trans>Open Rakazo</Trans>
+            <Trans>Open GII Atlas</Trans>
           </a>
         </div>
       </main>
