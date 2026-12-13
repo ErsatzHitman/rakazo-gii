@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PasskeySignIn, usePasskeySignIn } from "../../components/account/PasskeySignIn";
 import { SocialSignInButtons } from "../../components/account/SocialSignInButtons";
+import { Notice } from "../../components/Notice";
 import { WindowChrome } from "../../components/WindowChrome";
 import { authClient } from "../../lib/auth/auth";
 import type { AuthCapabilities } from "../../lib/auth/auth-capabilities";
@@ -636,18 +637,34 @@ export function AuthPage({
 export function PasswordResetPage() {
   const { t } = useLingui();
   const [params] = useSearchParams();
+  const token = params.get("token");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [pending, setPending] = useState(false);
-  const [complete, setComplete] = useState(false);
-  const [error, setError] = useState<string | null>(
-    params.get("error") || !params.get("token") ? t`This reset link is invalid or expired` : null,
-  );
+  const [outcome, setOutcome] = useState<"invalid" | "disabled" | "complete" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [canRequest, setCanRequest] = useState(false);
+  const invalid = !token || params.has("error") || outcome === "invalid";
+
+  useEffect(() => {
+    if (!invalid) return;
+    let active = true;
+    void fetchAuthCapabilities().then(
+      ({ passwordAuth, passwordReset, resetUrl }) => {
+        if (active) setCanRequest(passwordAuth && passwordReset && Boolean(resetUrl));
+      },
+      () => {
+        if (active) setCanRequest(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [invalid]);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    const token = params.get("token");
-    if (!token) return;
+    if (!token || invalid || outcome || pending) return;
     if (password !== confirmation) {
       setError(t`Passwords do not match`);
       return;
@@ -657,10 +674,15 @@ export function PasswordResetPage() {
     try {
       const result = await authClient.resetPassword({ newPassword: password, token });
       if (result.error) {
+        if (result.error.code === "INVALID_TOKEN") {
+          setOutcome("invalid");
+          return;
+        }
+        if (result.error.code === "PASSWORD_AUTH_DISABLED") setOutcome("disabled");
         setError(authErrorText(result.error, t`Could not reset password`));
         return;
       }
-      setComplete(true);
+      setOutcome("complete");
     } catch {
       setError(t`Could not reach the server`);
     } finally {
@@ -668,9 +690,25 @@ export function PasswordResetPage() {
     }
   }
 
+  if (invalid || outcome === "disabled") {
+    return (
+      <AuthFrame onSubmit={submit} title={<Trans>Reset your password</Trans>}>
+        <Notice tone="error">
+          {invalid ? <Trans>This reset link is invalid or expired</Trans> : error}
+        </Notice>
+        <Link
+          to={canRequest ? "/forgot-password" : "/sign-in"}
+          className="mt-6 font-medium text-link underline-offset-4 hover:underline"
+        >
+          {canRequest ? <Trans>Request a new link</Trans> : <Trans>Back to sign in</Trans>}
+        </Link>
+      </AuthFrame>
+    );
+  }
+
   return (
     <AuthFrame onSubmit={submit} title={<Trans>Choose a new password</Trans>}>
-      {complete ? (
+      {outcome === "complete" ? (
         <div role="status" className="w-full text-center">
           <p className="text-heading3">
             <Trans>Password updated</Trans>
@@ -705,7 +743,7 @@ export function PasswordResetPage() {
           <Button
             type="submit"
             size="xl"
-            disabled={pending || !params.get("token")}
+            disabled={pending}
             className={submitClass}
             pendingLabel={pending ? t`Working…` : undefined}
           >

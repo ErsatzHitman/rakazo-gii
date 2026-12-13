@@ -304,6 +304,17 @@ test("logout protects bot deep links and sign-in restores the session", async ({
   await expect(page.getByTestId("transcript").getByText(message, { exact: true })).toBeVisible();
 });
 
+test("an expired reset link leads back to email recovery", async ({ page }, testInfo) => {
+  await page.goto("/reset-password?error=INVALID_TOKEN");
+  const request = page.getByRole("link", { name: "Request a new link" });
+  await expect(request).toBeVisible();
+  await expect(page.getByLabel("New password")).toHaveCount(0);
+  await captureScreenshot(page, testInfo, "password-reset-expired");
+  await request.click();
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send reset link" })).toBeVisible();
+});
+
 test("changes and recovers an email password", async ({ page }, testInfo) => {
   const stamp = Date.now();
   const email = `password-recovery-${stamp}@rakazo.test`;

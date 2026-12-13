@@ -10,7 +10,7 @@ import { fetchAuthCapabilities } from "../../lib/auth/auth-capabilities";
 import type * as Passkeys from "../../lib/auth/passkeys";
 import { usePasskeysSupported } from "../../lib/auth/passkeys";
 import { clearSpaceSelection } from "../../lib/query/rpc";
-import { AuthPage } from "./Auth";
+import { AuthPage, PasswordResetPage } from "./Auth";
 
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
@@ -72,6 +72,7 @@ vi.mock("@rakazo/ui-web", () => ({
 vi.mock("../../lib/auth/auth-capabilities", () => ({ fetchAuthCapabilities: vi.fn() }));
 vi.mock("../../lib/auth/auth", () => ({
   authClient: {
+    resetPassword: vi.fn(),
     signIn: {
       social: vi.fn(async () => ({})),
       email: vi.fn(),
@@ -96,6 +97,7 @@ const capabilities: AuthCapabilities = {
 let host: HTMLDivElement;
 let root: ReturnType<typeof createRoot>;
 beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.clearAllMocks();
   host = document.createElement("div");
   document.body.append(host);
@@ -103,6 +105,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await act(async () => root.unmount());
+  vi.unstubAllGlobals();
   host.remove();
   vi.restoreAllMocks();
   delete window.rakazoDesktop;
@@ -136,6 +139,79 @@ async function submit() {
     host.querySelector("form")!.requestSubmit();
   });
 }
+
+async function renderReset(query: string) {
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={[`/reset-password${query}`]}>
+        <PasswordResetPage />
+      </MemoryRouter>,
+    ),
+  );
+}
+
+async function submitReset() {
+  await renderReset("?token=test-link");
+  await enter(host.querySelector("#new-password"), "example-password12");
+  await enter(host.querySelector("#confirm-password"), "example-password12");
+  await submit();
+}
+
+it("replaces a rejected reset form with a link to request another email", async () => {
+  vi.mocked(fetchAuthCapabilities).mockResolvedValue({
+    ...capabilities,
+    passwordAuth: true,
+    passwordReset: true,
+    resetUrl: "https://example.test/reset-password",
+  });
+  vi.mocked(authClient.resetPassword).mockResolvedValueOnce({
+    data: null,
+    error: { code: "INVALID_TOKEN", message: "Invalid token", status: 400, statusText: "" },
+  });
+  await submitReset();
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe(
+    "This reset link is invalid or expired",
+  );
+  expect(host.querySelector("input")).toBeNull();
+  expect(host.querySelector('a[href="/forgot-password"]')?.textContent).toBe("Request a new link");
+});
+
+it("offers sign-in for a missing token when recovery email is disabled", async () => {
+  vi.mocked(fetchAuthCapabilities).mockResolvedValue({ ...capabilities, passwordAuth: true });
+  await renderReset("");
+  expect(host.querySelector("input")).toBeNull();
+  expect(host.querySelector('a[href="/forgot-password"]')).toBeNull();
+  expect(host.querySelector('a[href="/sign-in"]')).not.toBeNull();
+});
+
+it("keeps sign-in available on a reset callback error if capabilities fail", async () => {
+  vi.mocked(fetchAuthCapabilities).mockRejectedValueOnce(new Error());
+  await renderReset("?error=INVALID_TOKEN&token=test-link");
+  expect(host.querySelector("input")).toBeNull();
+  expect(host.querySelector('a[href="/sign-in"]')).not.toBeNull();
+});
+
+it("stops offering a password reset when the server disables password sign-in", async () => {
+  vi.mocked(authClient.resetPassword).mockResolvedValueOnce({
+    data: null,
+    error: { code: "PASSWORD_AUTH_DISABLED", status: 403, statusText: "" },
+  });
+  await submitReset();
+  expect(host.querySelector("input")).toBeNull();
+  expect(host.querySelector('a[href="/sign-in"]')).not.toBeNull();
+});
+
+it("keeps both passwords for a retry after a network failure", async () => {
+  vi.mocked(authClient.resetPassword).mockRejectedValueOnce(new Error());
+  await submitReset();
+  expect(host.querySelector('[role="alert"]')?.textContent).toBe("Could not reach the server");
+  expect(host.querySelector<HTMLInputElement>("#new-password")?.value).toBe("example-password12");
+  expect(host.querySelector<HTMLInputElement>("#confirm-password")?.value).toBe(
+    "example-password12",
+  );
+  expect(button("Reset password").disabled).toBe(false);
+});
+
 it.each(["in", "up", "forgot"] as const)(
   "stays blank while capabilities load on %s",
   async (mode) => {
