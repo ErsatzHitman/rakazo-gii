@@ -1,6 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/native";
-import { errorCode } from "@rakazo/core";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams } from "expo-router";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -33,12 +32,12 @@ export default function SpecialistScreen() {
     list,
     stop,
     runId: resolvedRunId,
-    missing,
+    missing: notFound,
   } = useSpecialist({ runId, cardMessageId });
   const specialist = detail.data;
   const active = specialist ? specialistIsActive(specialist.status) : false;
   useScreenHeader({
-    title: specialist?.name,
+    title: specialist?.name ?? t`Specialists`,
     action:
       specialist && active && resolvedRunId
         ? {
@@ -49,11 +48,11 @@ export default function SpecialistScreen() {
           }
         : null,
   });
-  const notFound = missing || errorCode(detail.error) === "NOT_FOUND";
-  const failed = (notFound ? null : detail.error) ?? list.error;
+  // The list only resolves a card to a run. Once resolved, the run owns its refresh state.
+  const failed = notFound ? null : resolvedRunId ? detail.error : list.error;
   const retry = () => {
-    if (!notFound && detail.error) void detail.refetch({ cancelRefetch: false });
-    else if (list.error) void list.refetch({ cancelRefetch: false });
+    if (resolvedRunId) void detail.refetch({ cancelRefetch: false });
+    else void list.refetch({ cancelRefetch: false });
   };
   return (
     <ScrollView
@@ -96,10 +95,9 @@ export default function SpecialistScreen() {
         <LoadingState inline />
       )}
       {failed ? (
-        specialist && !notFound ? (
-          // A failure beside what is already shown stays a quiet line under it.
+        specialist ? (
           <LoadFailure
-            lastSyncedAt={detail.error ? detail.dataUpdatedAt : list.dataUpdatedAt}
+            lastSyncedAt={detail.dataUpdatedAt}
             message={errorText(failed)}
             onRetry={retry}
           />
@@ -107,7 +105,7 @@ export default function SpecialistScreen() {
           <ErrorState inline message={errorText(failed)} onRetry={retry} />
         )
       ) : null}
-      {stop.error ? (
+      {specialist && stop.error ? (
         <EmptyState
           inline
           alert

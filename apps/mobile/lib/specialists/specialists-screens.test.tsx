@@ -381,6 +381,32 @@ describe("specialist detail", () => {
     expect(text()).toContain("Reading the second quote");
   });
 
+  it("opens an up-to-date run without carrying over a failed list refresh", async () => {
+    await render(() => createElement(SpecialistsScreen));
+    mocks.rpc.mockRejectedValueOnce(new Error("Offline"));
+    await signal("specialists");
+    mocks.params.current = { runId: "run-1" };
+    await render(() => createElement(SpecialistScreen));
+    expect(text()).toContain("Reading the second quote");
+    expect(text()).not.toContain("Retry sync");
+  });
+
+  it("retires the cached report and Stop action when the run disappears", async () => {
+    mocks.params.current = { runId: "run-1" };
+    await render(() => createElement(SpecialistScreen));
+    mocks.rpc.mockRejectedValueOnce(
+      Object.assign(new Error("Gone"), { code: "specialist_not_found" }),
+    );
+    await signal("specialists");
+    expect(text()).toBe("Specialist not found");
+    expect(mocks.header.current).toEqual({ title: "Specialists", action: null });
+
+    mocks.rpc.mockRejectedValueOnce(new Error("Offline"));
+    await signal("specialists");
+    expect(text()).toBe("OfflineRetry");
+    expect(mocks.header.current?.action).toBeNull();
+  });
+
   it("says so when the specialist is no longer there, instead of waiting", async () => {
     mocks.params.current = { cardMessageId: "card-gone" };
     await render(() => createElement(SpecialistScreen));

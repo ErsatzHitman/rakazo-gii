@@ -11,6 +11,12 @@ export function errorCode(error: unknown): unknown {
   return error && typeof error === "object" && "code" in error ? error.code : undefined;
 }
 
+/** A specialist read can report the domain code or the generic RPC code. */
+export function isSpecialistNotFound(error: unknown): boolean {
+  const code = errorCode(error);
+  return code === "specialist_not_found" || code === "NOT_FOUND";
+}
+
 /** A stable error code opts into troubleshooting without depending on message wording. */
 export function errorHelpUrl(error: unknown): string | undefined {
   const code = errorCode(error);

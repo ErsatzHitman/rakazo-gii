@@ -1,6 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { ChatMarkdown } from "@rakazo/chat-ui/web";
 import type { SpecialistDetail, ThreadMessage } from "@rakazo/contracts";
+import { isSpecialistNotFound } from "@rakazo/core";
 import { Button } from "@rakazo/ui-web";
 import { X } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
@@ -8,7 +9,6 @@ import { useEffect, useRef } from "react";
 import { followStream } from "../../../lib/query/follow-stream";
 import { useSave, useSpaceQueries } from "../../../lib/query/query";
 import type { RpcClient } from "../../../lib/query/rpc";
-import { errorCode } from "../../../lib/query/user-error";
 import { specialistIsActive, specialistStatusClass } from "./specialist-status";
 import { useSpecialistStatusWord } from "./use-specialist-status-word";
 
@@ -47,7 +47,7 @@ export function SpecialistInspector({
       ),
     [rpc, runId],
   );
-  const gone = errorCode(detail.error) === "NOT_FOUND";
+  const gone = isSpecialistNotFound(detail.error);
   useEffect(() => {
     if (gone) onClose();
   }, [gone]);
@@ -55,7 +55,7 @@ export function SpecialistInspector({
     save: (_: undefined, client) => client.specialists.stop({ runId }),
     stale: [queries.specialists.list.key(), queries.specialists.get.key()],
   });
-  const specialist = detail.data;
+  const specialist = gone ? undefined : detail.data;
   return (
     <div data-testid="specialist-inspector" className="flex flex-col gap-4">
       <div className="flex items-start justify-between gap-2">

@@ -7,6 +7,22 @@ import {
   signup,
 } from "../helpers/helpers";
 
+test("a link to a missing specialist returns to the conversation", async ({ page }, testInfo) => {
+  await signup(page, `specialist-link-${Date.now()}@rakazo.test`, "password12", "Chat Owner");
+  await completeOnboarding(page);
+  const link = new URL(page.url());
+  link.searchParams.set("specialist", "missing-run");
+  const [detail] = await Promise.all([
+    page.waitForResponse((response) => new URL(response.url()).pathname === "/rpc/specialists/get"),
+    page.goto(link.href),
+  ]);
+  expect(detail.status()).toBe(404);
+  await expect(page).not.toHaveURL(/specialist=/);
+  await expect(page.getByTestId("specialist-inspector")).toBeHidden();
+  await expect(page.getByRole("combobox", { name: /^Message/ })).toBeVisible();
+  await captureScreenshot(page, testInfo, "missing-specialist-return");
+});
+
 test("a completed subagent card folds, opens from its header, and fills its width", async ({
   page,
 }, testInfo) => {
