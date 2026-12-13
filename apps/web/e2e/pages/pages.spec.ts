@@ -598,6 +598,9 @@ test("a bot's page shows in its reply, opens full screen, is shared by link and 
   await expect(
     pageFrame(page, title).getByRole("heading", { name: "Test dashboard", level: 1 }),
   ).toBeVisible();
+  await expect
+    .poll(() => view.evaluate((el) => el.getBoundingClientRect().bottom))
+    .toBe(page.viewportSize()?.height);
   await captureScreenshot(page, testInfo, "page-full-screen");
   // Opening lands on Close, and Tab reaches the title, Download PDF, Install app and Share before
   // anything in the page.
