@@ -34,6 +34,18 @@ test("closing an edited new routine asks before discarding changes", async ({ pa
   await cancel.click();
   await expect(dialog).toBeHidden();
   await expect(name).toHaveValue("Morning report");
+
+  await name.press("ControlOrMeta+Shift+,");
+  await expect(dialog).toBeVisible();
+  await cancel.click();
+  await expect(dialog).toBeHidden();
+  await expect(name).toHaveValue("Morning report");
+
+  const header = page.getByTestId("bot-settings-trigger");
+  await header.click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(header).toHaveAttribute("aria-expanded", "false");
 });
 
 async function addScheduleTrigger(page: Page, freq: string) {

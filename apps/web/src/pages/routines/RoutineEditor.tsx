@@ -22,7 +22,8 @@ import {
 } from "@rakazo/ui-web";
 import { ChevronLeft, X } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import type { Ref } from "react";
+import { useId, useImperativeHandle, useState } from "react";
 import { useIdentityConfirmation } from "../../components/account/ConfirmIdentityDialog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { useSpaceQueries } from "../../lib/query/query";
@@ -58,6 +59,7 @@ export function RoutineEditor({
   error,
   onBack,
   onClose,
+  requestCloseRef,
   onSave,
   onSetActive,
   onCopy,
@@ -81,6 +83,7 @@ export function RoutineEditor({
   error: string | null;
   onBack: () => void;
   onClose: () => void;
+  requestCloseRef?: Ref<() => void>;
   onSave: () => void;
   /** Turns another member's routine on or off at once, since nothing else in it can be saved. */
   onSetActive: (active: boolean) => void;
@@ -105,6 +108,8 @@ export function RoutineEditor({
   if (opened.editing !== editing) setOpened({ editing, runAtLocal: openedRunAt() });
   const leave = (exit: () => void) =>
     routineDraftDirty(draft, editing, opened.runAtLocal) ? setLeaving(() => exit) : exit();
+  const requestClose = () => leave(onClose);
+  useImperativeHandle(requestCloseRef, () => requestClose);
   const { withIdentityConfirmation, identityDialog } = useIdentityConfirmation();
   // Closing the confirmation is a choice, and other failures show as the editor's error.
   const revealWebhook = () => void withIdentityConfirmation(onRevealWebhook).catch(() => undefined);
@@ -166,7 +171,7 @@ export function RoutineEditor({
         <Button
           variant="ghost"
           size="icon"
-          onClick={() => leave(onClose)}
+          onClick={requestClose}
           className="text-muted-foreground"
           aria-label={t`Close`}
         >
