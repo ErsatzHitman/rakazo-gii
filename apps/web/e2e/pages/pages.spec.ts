@@ -207,6 +207,10 @@ test("a day calendar fits a phone-width page while a week calendar scrolls", asy
   await card.getByRole("button", { name: `Open ${title}` }).click();
   const frame = pageFrame(page, title);
   await expect(frame.locator(".rk-cal-timed")).toHaveCount(3);
+  // The second section mirrors the layout, but its timestamps are still in English.
+  const mirrored = frame.locator('[dir="rtl"] .rk-cal-timed');
+  await expect(mirrored.locator(".rk-cal-hours span").first()).toHaveCSS("direction", "ltr");
+  await expect(mirrored.locator(".rk-cal-event-time")).toHaveCSS("direction", "ltr");
   const layout = await frame.locator(".rk-page").evaluate((root) => {
     const inside = (outer: Element, inner: Element) => {
       const a = outer.getBoundingClientRect();
