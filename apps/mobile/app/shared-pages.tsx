@@ -9,7 +9,6 @@ import { EmptyState, Reveal, SkeletonList, useLoadedLate } from "../components/u
 import { errorText } from "../lib/api/user-error";
 import { shape } from "../lib/appearance/shape";
 import { useSideInsets } from "../lib/layout/side-insets";
-import { useScreenHeader } from "../lib/navigation/screen-header";
 import { PageLoadFailure } from "../lib/pages/page-load-failure";
 import { usePageReviewSignals } from "../lib/pages/page-review-reads";
 import { targetRpcQuery } from "../lib/query/query";
@@ -27,7 +26,6 @@ export default function SharedPagesScreen() {
   const [cursor, setCursor] = useState<string>();
   const list = useScreenQuery(targetRpcQuery(ACCOUNT_SETTINGS, "pageReviews/list", { cursor }));
   usePageReviewSignals();
-  useScreenHeader({ title: t`Pages shared with you` });
   const loadedLate = useLoadedLate(!list.isPending);
   const items = list.isError ? [] : (list.data?.items ?? []);
   const next = list.isError ? null : list.data?.nextCursor;

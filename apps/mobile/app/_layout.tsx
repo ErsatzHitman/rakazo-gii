@@ -12,7 +12,7 @@ import {
 } from "@rakazo/chat-ui/native";
 import { analyticsScreen } from "@rakazo/core";
 import { useFonts } from "expo-font";
-import { DarkTheme, Stack, ThemeProvider, useIsFocused, usePathname, useRouter } from "expo-router";
+import { DarkTheme, Stack, ThemeProvider, usePathname, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
@@ -59,7 +59,6 @@ import { fonts } from "../lib/appearance/fonts";
 import { shape } from "../lib/appearance/shape";
 import { capTextScaling } from "../lib/appearance/text-scale";
 import { replaceWithSignIn } from "../lib/auth/auth-routing";
-import { AvatarScreenFocus } from "../lib/bots/avatar-life";
 import { CallKeyboardContext } from "../lib/calls/call-keyboard-context";
 import { useCallActive } from "../lib/calls/call-session";
 import { startIncomingCalls } from "../lib/calls/incoming-calls";
@@ -74,6 +73,7 @@ import { loadHapticsPreference } from "../lib/native/haptics";
 import { native, useMobileTokens, useResolvedAppearance } from "../lib/native/native";
 import { ActionProgressContext } from "../lib/native/native-controls";
 import { useNavigatorMounted } from "../lib/navigation/navigator-mounted";
+import { RootScreen, useRouteSession } from "../lib/navigation/root-screen";
 import { clearAppBadge } from "../lib/notifications/app-badge";
 import {
   configureForegroundNotifications,
@@ -188,12 +188,6 @@ function ChatContentProviders({
 
 export const unstable_settings = { anchor: "index" };
 
-/** Use the route context published by Expo Router, including when the screen is covered. */
-function ScreenAvatars({ children }: { children: ReactNode }) {
-  const focused = useIsFocused();
-  return <AvatarScreenFocus value={focused}>{children}</AvatarScreenFocus>;
-}
-
 function LayoutContent() {
   const call = useCallActive();
   const { t } = useLingui();
@@ -247,15 +241,16 @@ function LayoutContent() {
       unsubscribeSpace();
     };
   }, []);
-  const callSession = useSyncExternalStore(
+  const readySession = useSyncExternalStore(
     subscribeSessionGeneration,
     currentReadySessionGeneration,
   );
+  const pathname = usePathname();
+  const signedIn = useRouteSession(ready ? readySession : null, pathname);
   useEffect(() => {
     if (!ready) return;
     return startIncomingCalls();
-  }, [ready, callSession]);
-  const pathname = usePathname();
+  }, [ready, readySession]);
   const screen = analyticsScreen(pathname);
   const monitoringScreen = pathname === "/share" ? "share" : screen;
   useEffect(() => setMobileMonitoringScreen(monitoringScreen), [monitoringScreen]);
@@ -372,8 +367,8 @@ function LayoutContent() {
                 <DrawerHost active={pathname === "/"}>
                   <KeyboardAvoidingView enabled={call} behavior="padding" style={{ flex: 1 }}>
                     <Stack
-                      screenLayout={({ options, children }) => (
-                        <ScreenAvatars>
+                      screenLayout={({ route, options, children }) => (
+                        <RootScreen name={route.name} signedIn={signedIn}>
                           {options.presentation && options.presentation !== "card" ? (
                             <CallKeyboardContext.Provider
                               value={Platform.OS === "ios" ? false : call}
@@ -389,7 +384,7 @@ function LayoutContent() {
                           ) : (
                             children
                           )}
-                        </ScreenAvatars>
+                        </RootScreen>
                       )}
                       screenOptions={{
                         headerStyle: { backgroundColor: navigationTheme.colors.background },
@@ -487,7 +482,10 @@ function LayoutContent() {
                       <Stack.Screen name="artifacts" options={glassHeaderOptions(t`Artifacts`)} />
                       <Stack.Screen name="artifact" options={{ title: t`Artifact` }} />
                       <Stack.Screen name="pages" options={glassHeaderOptions(t`Pages`)} />
-                      <Stack.Screen name="shared-pages" />
+                      <Stack.Screen
+                        name="shared-pages"
+                        options={glassHeaderOptions(t`Pages shared with you`)}
+                      />
                       <Stack.Screen name="page-review" options={glassHeaderOptions(t`Page`)} />
                       <Stack.Screen
                         name="page"
