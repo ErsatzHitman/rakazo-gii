@@ -45,6 +45,7 @@ import { ComputerKeyboardBar } from "../components/computers/computer-keyboard-b
 import { ComputerModePicker } from "../components/computers/computer-mode-picker";
 import { GlassIconButton } from "../components/native/glass-icon-button";
 import { NativeActionButton } from "../components/native/native-action-button";
+import { LoadingState } from "../components/ui/screen-state";
 import { currentApiBase, rpc } from "../lib/api/api";
 import { errorText } from "../lib/api/user-error";
 import { dimOnPress } from "../lib/appearance/press";
@@ -192,7 +193,7 @@ function ComputerScreen({ botId }: { botId: string }) {
   }
 
   const label = computerLabel(computer?.mode, name);
-  const status = controlLabel(computer, name);
+  const status = booting && computer?.state === "suspended" ? label : controlLabel(computer, name);
   const stackActions = stacked || status === label;
 
   useScreenHeader({ title: label });
@@ -224,13 +225,13 @@ function ComputerScreen({ botId }: { botId: string }) {
   }, [botId, foreground, refreshController]);
 
   useEffect(() => {
-    if (!botId || readyBotId !== botId || switching) return;
-    if (computer?.state === "booting" || computer?.state === "suspended") return;
+    if (!botId || readyBotId !== botId || switching || !computer) return;
+    if (computer.state === "booting" || computer.state === "suspended") return;
     if (autoBooted.current === botId) return;
     autoBooted.current = botId;
     void bootComputer({
       takeControl: false,
-      showProgress: computer?.state !== "running",
+      showProgress: computer.state !== "running",
       force: true,
     }).catch(() => undefined);
   }, [readyBotId, botId, computer?.state, switching]);
@@ -367,6 +368,7 @@ function ComputerScreen({ botId }: { botId: string }) {
   /** Open the full window. Only an explicit Take control asks for the lease. */
   async function openComputer({ takeControl }: { takeControl: boolean }) {
     if (!botId) return;
+    autoBooted.current = botId;
     const needsTakeover = takeControl && !hasControl;
     try {
       const opened = await bootComputer({
@@ -561,6 +563,8 @@ function ComputerScreen({ botId }: { botId: string }) {
           </View>
         ) : failedPreview ? (
           failure
+        ) : !computer && !bootPending && !screenProblem ? (
+          <LoadingState inline style={{ flex: 1 }} />
         ) : foreground && computer?.state === "running" && embeddedScreenUrl && !screenError ? (
           <ScreenWebView
             key={screenReload}

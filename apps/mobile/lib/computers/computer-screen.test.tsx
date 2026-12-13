@@ -42,6 +42,10 @@ const picker = vi.hoisted(() => ({
 }));
 
 vi.mock("../layout/side-insets", () => ({ useSideInsets: () => ({}) }));
+vi.mock(
+  "../../components/ui/screen-state",
+  () => import("../../components/ui/screen-state.test-support"),
+);
 vi.mock("react-native", () => {
   function MockView(props: {
     children?: ReactNode;
@@ -719,6 +723,20 @@ describe("computer screen", () => {
     await settle();
   }
 
+  it("shows a refused first status on resume without starting the computer", async () => {
+    const original = deferred<ComputerStatus>();
+    const refusal = Object.assign(new Error("Computer not found"), { status: 404 });
+    rpc.mockReturnValueOnce(original.promise).mockRejectedValueOnce(refusal);
+    const view = await render();
+    await setForeground(false);
+    await setForeground(true);
+    await act(async () => original.resolve(botWorking));
+
+    expect(view.querySelector('[role="progressbar"]')).toBeNull();
+    expect(view.textContent).toContain(refusal.message);
+    expect(calls("computer/boot")).toHaveLength(0);
+  });
+
   it.each([false, true])(
     "unmounts the screen in the background and mounts fresh on return (full window: %s)",
     async (fullWindow) => {
@@ -1191,6 +1209,31 @@ describe("computer screen", () => {
       await settle();
     }
 
+    it("waits for a confirmed stopped status before showing it in the preview", async () => {
+      const firstStatus = deferred<ComputerStatus>();
+      const firstScreen = deferred<{ url: null }>();
+      rpc.mockReturnValueOnce(firstStatus.promise).mockReturnValueOnce(firstScreen.promise);
+      const view = await render();
+
+      expect(view.textContent).not.toContain("Computer is stopped");
+      expect(view.querySelector('[role="progressbar"]')).not.toBeNull();
+
+      await act(async () => firstStatus.resolve(stopped));
+      expect(view.querySelector('[role="progressbar"]')).toBeNull();
+      expect(view.textContent).toContain("Computer is stopped");
+      await act(async () => firstScreen.resolve({ url: null }));
+    });
+
+    it("replaces the asleep status with boot progress when Take control wakes the computer", async () => {
+      status = { ...stopped, state: "suspended" };
+      const view = await render();
+      expect(view.textContent).toContain("Computer is asleep. Take control to wake it.");
+
+      await act(async () => takeControlButtons(view)[0]?.click());
+      expect(view.textContent).toContain("Booting live desktop…");
+      expect(view.textContent).not.toContain("Asleep");
+    });
+
     it("shows the boot in the preview, without covering Back, and blocks a second start", async () => {
       const view = await render();
 
@@ -1214,6 +1257,19 @@ describe("computer screen", () => {
       expect(picker.props?.disabled).toBe(false);
     });
 
+    it("does not boot again when Take control recovers from a failed first status", async () => {
+      rpc.mockRejectedValueOnce(Object.assign(new Error("Computer not found"), { status: 404 }));
+      const view = await render();
+      expect(calls("computer/boot")).toHaveLength(0);
+
+      await act(async () => takeControlButtons(view)[0]?.click());
+      await finishBoot({ ...idle, controlHolder: "user", controlBotId: "bot-1" });
+
+      expect(view.querySelector("section iframe")).not.toBeNull();
+      expect(calls("computer/takeover")).toHaveLength(1);
+      expect(calls("computer/boot")).toHaveLength(1);
+    });
+
     it("opens the full window once a tapped boot finishes", async () => {
       status = { ...stopped, state: "suspended" };
       const view = await render();
@@ -1227,6 +1283,7 @@ describe("computer screen", () => {
       await finishBoot(idle);
 
       expect(view.querySelector("section")).not.toBeNull();
+      expect(calls("computer/boot")).toHaveLength(1);
       expect(calls("computer/takeover")).toEqual([]);
     });
 

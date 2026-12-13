@@ -38,6 +38,7 @@ export function createComputerRefresh(options: {
 }) {
   let active = false;
   let paused = false;
+  let awaitingFirstStatus = false;
   let revision = 0;
   let lifetime = 0;
   let activeActions = 0;
@@ -79,6 +80,7 @@ export function createComputerRefresh(options: {
     try {
       const status = await options.readStatus();
       if (!current()) return;
+      awaitingFirstStatus = false;
       options.onStatus(status);
       if (screenStale(status, !poll)) {
         try {
@@ -105,6 +107,18 @@ export function createComputerRefresh(options: {
     }
   }
 
+  // A pause can invalidate the first read before it answers. Resume then owns that first answer.
+  function refreshOnForeground() {
+    const read = refresh();
+    const readRevision = revision;
+    void read.catch((error) => {
+      if (!active || revision !== readRevision || !awaitingFirstStatus) return;
+      awaitingFirstStatus = false;
+      options.onInitialError(error);
+      options.onReady();
+    });
+  }
+
   return {
     refresh: (input?: { screenAttempts?: number }) => refresh(input),
     /** The viewer could not use the current URL: read a fresh one on the next poll. */
@@ -119,7 +133,7 @@ export function createComputerRefresh(options: {
     resume() {
       if (!active || !paused) return;
       paused = false;
-      if (activeActions === 0) void refresh().catch(() => undefined);
+      if (activeActions === 0) refreshOnForeground();
       else schedule();
     },
     beginAction() {
@@ -147,14 +161,8 @@ export function createComputerRefresh(options: {
     start() {
       active = true;
       paused = false;
-      const initial = refresh();
-      const initialRevision = revision;
-      void initial.catch((error) => {
-        if (active && revision === initialRevision) {
-          options.onInitialError(error);
-          options.onReady();
-        }
-      });
+      awaitingFirstStatus = true;
+      refreshOnForeground();
     },
     dispose() {
       active = false;
