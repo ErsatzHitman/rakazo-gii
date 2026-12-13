@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { act, createElement, forwardRef, useImperativeHandle } from "react";
 import { createRoot } from "react-dom/client";
+import type { ScrollViewProps } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { NativeActionButtonProps } from "../../lib/native/native-controls";
 import { ComputerKeyboardBar } from "./computer-keyboard-bar";
@@ -37,7 +38,12 @@ vi.mock("react-native", () => ({
     },
   },
   StyleSheet: { create: (styles: unknown) => styles },
-  View: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Platform: { OS: "android" },
+  ScrollView: ({ children, horizontal, keyboardShouldPersistTaps }: ScrollViewProps) => (
+    <div data-horizontal={horizontal} data-persist-taps={keyboardShouldPersistTaps}>
+      {children}
+    </div>
+  ),
   TextInput: forwardRef((props: InputProps, ref) => {
     input.props = props;
     useImperativeHandle(ref, () => ({
@@ -50,7 +56,10 @@ vi.mock("react-native", () => ({
   }),
 }));
 vi.mock("react-native-keyboard-controller", () => ({ useKeyboardState: () => false }));
-vi.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
+vi.mock("react-native-safe-area-context", () => ({
+  SafeAreaView: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  useSafeAreaInsets: () => ({ bottom: 0 }),
+}));
 vi.mock("../../lib/native/native", () => ({
   useMobileTokens: () => ({}),
   useResolvedAppearance: () => "light",
@@ -121,6 +130,27 @@ async function renderBar() {
 
 describe("computer keyboard accessory", () => {
   afterEach(() => vi.restoreAllMocks());
+
+  it("keeps Hide keyboard in reach while all remote keys scroll and accept the first tap", async () => {
+    const bar = await renderBar();
+    try {
+      await bar.click("Show keyboard");
+      const strip = bar.view.querySelector('[data-horizontal="true"]');
+      expect(strip?.getAttribute("data-persist-taps")).toBe("always");
+      expect(bar.button("Hide keyboard")?.closest('[data-horizontal="true"]')).toBeNull();
+      expect(Array.from(strip!.querySelectorAll("button"), (key) => key.textContent)).toEqual([
+        "Esc",
+        "Tab",
+        "Ctrl",
+        "←",
+        "↓",
+        "↑",
+        "→",
+      ]);
+    } finally {
+      await bar.unmount();
+    }
+  });
 
   it("toggles focus and consumes Ctrl once for keys, typing and Return", async () => {
     const bar = await renderBar();
