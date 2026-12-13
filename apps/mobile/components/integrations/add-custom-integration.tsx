@@ -1,6 +1,7 @@
 import { ph } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
 import type { McpSourcePreset } from "@rakazo/contracts";
+import { McpRemoteEndpointSchema } from "@rakazo/contracts";
 import type { ConnectionOwnerChoice } from "@rakazo/core";
 import { Text, View } from "react-native";
 import { iconSize } from "../../lib/appearance/shape";
@@ -105,6 +106,8 @@ export function AddCustomForm({
 }) {
   const styles = useThemedStyles(createIntegrationsStyles);
   const { t } = useLingui();
+  const invalidMcpUrl =
+    sourceKind === "mcp" && !McpRemoteEndpointSchema.safeParse(url.trim()).success;
   return (
     <View style={styles.detail}>
       <BackPill onPress={onClose} />
@@ -158,6 +161,11 @@ export function AddCustomForm({
                     : t`https://example.com/openapi.json`)
               }
             />
+          ) : null}
+          {invalidMcpUrl && url ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {t`Enter a valid server URL.`}
+            </Text>
           ) : null}
           {organizationName || !sourcePreset ? (
             <SettingsGroup>
@@ -227,6 +235,7 @@ export function AddCustomForm({
           <View style={styles.formActions}>
             <NativeActionButton
               busy={busy}
+              disabled={invalidMcpUrl}
               label={
                 sourcePreset?.featured && sourceAuth === "oauth"
                   ? t`Save and sign in`

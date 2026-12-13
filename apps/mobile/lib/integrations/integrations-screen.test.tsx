@@ -365,8 +365,8 @@ const appRow = (name = "Example app") =>
   );
 const button = (label: string) =>
   [...container.querySelectorAll("button")].find((entry) => entry.textContent === label);
-async function typeLabel(value: string) {
-  const input = container.querySelector("input")!;
+async function typeLabel(value: string, selector = "input") {
+  const input = container.querySelector<HTMLInputElement>(selector)!;
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
     input.dispatchEvent(new Event("input", { bubbles: true }));
@@ -1234,7 +1234,10 @@ it.each([
   },
 );
 
-async function openMcpSource() {
+const typeMcpUrl = (url = "https://tracker.example.test/mcp") =>
+  typeLabel(url, 'input[aria-label="Server URL"]');
+
+async function openMcpSource(url?: string) {
   await render();
   await act(async () => catalog.resolve([]));
   await settle();
@@ -1244,7 +1247,18 @@ async function openMcpSource() {
       ?.click();
   });
   expect(container.querySelector('input[placeholder="https://example.com/mcp"]')).not.toBeNull();
+  await typeMcpUrl(url);
 }
+
+it("blocks adding an MCP server until its URL is corrected", async () => {
+  await openMcpSource("https://tracker.example.test/mcp#fragment");
+  await press("Verify and add");
+  expect(state.rpc.mock.calls.some(([proc]) => proc === "capabilities/install")).toBe(false);
+  expect(container.textContent).toContain("Enter a valid server URL.");
+  await typeMcpUrl();
+  expect(container.textContent).not.toContain("Enter a valid server URL.");
+  expect(button("Verify and add")?.disabled).toBe(false);
+});
 
 it("adds an MCP server for the organization when its admin chooses it", async () => {
   state.organization = { name: "Acme", role: "admin", memberCount: 3 };
@@ -1261,8 +1275,6 @@ it("adds an MCP server for the organization when its admin chooses it", async ()
     container.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement;
   await act(async () => {
     const setValue = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
-    setValue?.call(input("Server URL"), "https://tracker.example.test/mcp");
-    input("Server URL").dispatchEvent(new Event("input", { bubbles: true }));
     setValue?.call(input("Bearer token"), "demo-secret-not-real");
     input("Bearer token").dispatchEvent(new Event("input", { bubbles: true }));
   });
@@ -1632,6 +1644,7 @@ it("adds a source once when tapped again while a sign-in is still starting", asy
   await settle();
   await press("Reconnect");
   await press("MCP server");
+  await typeMcpUrl();
   await press("Verify and add");
   await press("Verify and add");
   expect(state.rpc.mock.calls.filter(([proc]) => proc === "capabilities/install")).toHaveLength(1);
@@ -1652,6 +1665,7 @@ it("keeps a failed MCP sign-in through a refresh until Retry", async () => {
   await press("Reconnect");
   expect(container.textContent).toContain("Could not start MCP OAuth");
   await press("MCP server");
+  await typeMcpUrl();
   await press("Verify and add");
   expect(container.querySelector('input[placeholder="https://example.com/mcp"]')).toBeNull();
   expect(container.textContent).toContain("Expired server");
@@ -1824,6 +1838,7 @@ it("clears a failed add when another type is picked from the header menu", async
   await act(async () => catalog.resolve([]));
   await settle();
   await pick("MCP server");
+  await typeMcpUrl();
   await press("Verify and add");
   expect(container.textContent).toContain("Could not add source");
   await pick("OpenAPI");
