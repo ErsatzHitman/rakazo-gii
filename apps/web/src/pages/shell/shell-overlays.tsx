@@ -127,10 +127,7 @@ export function SettingsOverlays({
             void leftSpace(spaceId, activeSpaceId);
           }}
           onOpenSpace={(spaceId) => setOverlay({ ...overlay, section: "space", spaceId })}
-          onNewSpace={() => {
-            setOverlay(null);
-            openNewSpace();
-          }}
+          onNewSpace={openNewSpace}
           name={user?.name ?? ""}
           onNameSaved={async () => {
             await refetchSession();
