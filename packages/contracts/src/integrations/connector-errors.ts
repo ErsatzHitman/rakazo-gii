@@ -7,6 +7,9 @@ export const MCP_OAUTH_CLIENT_REQUIRED = "MCP_OAUTH_CLIENT_REQUIRED";
 
 export const MCP_OAUTH_REDIRECT_MISMATCH = "MCP_OAUTH_REDIRECT_MISMATCH";
 
+/** The upstream MCP server refused tool discovery, not the user's app session. */
+export const MCP_TOOL_ACCESS_DENIED = "MCP_TOOL_ACCESS_DENIED";
+
 /** The organization already shares an MCP server at this address, so adding it again is refused. */
 export const MCP_SERVER_IN_ORGANIZATION = "MCP_SERVER_IN_ORGANIZATION";
 

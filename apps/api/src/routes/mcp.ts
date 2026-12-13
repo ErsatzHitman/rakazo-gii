@@ -9,7 +9,11 @@ import {
   writeMcpServerHealth,
 } from "@rakazo/adapters";
 import type { Actor, McpOAuthClientKind } from "@rakazo/contracts";
-import { MCP_OAUTH_REDIRECT_MISMATCH, McpServerConfigInput } from "@rakazo/contracts";
+import {
+  MCP_OAUTH_REDIRECT_MISMATCH,
+  MCP_TOOL_ACCESS_DENIED,
+  McpServerConfigInput,
+} from "@rakazo/contracts";
 import { ClientError, customMcpServerInput } from "@rakazo/core";
 import type { Prisma } from "@rakazo/db";
 import {
@@ -684,8 +688,15 @@ export function mcpRoutes(ctx: RouterContext) {
             throw new ClientError("NOT_FOUND", "Resource not found");
           }
           if (!probe.tools) {
-            // The server failing to start or list is its own state, already in the message.
             markExpectedFailure();
+            // A denial is upstream, not a rejection of the user's app session. Keep the 503.
+            if (probe.accessDenied) {
+              throw new ClientError(
+                "SERVICE_UNAVAILABLE",
+                "The MCP server denied access. Check your sign-in and permissions.",
+                MCP_TOOL_ACCESS_DENIED,
+              );
+            }
             throw new ClientError(
               "SERVICE_UNAVAILABLE",
               probe.message ?? "Could not check this MCP server",

@@ -87,13 +87,14 @@ import {
   mcpToolAllowed,
   mcpToolName,
 } from "./mcp-tool-permissions.js";
-import { McpSession, mcpStdioRefusal } from "./mcp-transport.js";
+import { McpSession, McpSseToolAccessDenied, mcpStdioRefusal } from "./mcp-transport.js";
 import type { RemoteTransportDependencies } from "./remote-mcp.js";
 import { ConnectorRedirectError, isMcpSessionGoneError, mcpToolFields } from "./remote-mcp.js";
 
 /** A probe's health plus, when the server answered, the tools it listed under their approval names. */
 export type McpServerProbe = McpServerHealthUpdate & {
   tools?: ReturnType<typeof mcpPermissionTools>;
+  accessDenied?: boolean;
 };
 
 type SessionEntry = {
@@ -250,10 +251,24 @@ class McpConnectFailure extends Error {
   constructor(
     message: string,
     readonly expected: ExpectedFailure | undefined,
+    readonly accessDenied = false,
   ) {
     super(message);
     this.name = "McpConnectFailure";
   }
+}
+
+/** A refusal can happen during the handshake (already redacted) or while listing tools. */
+function mcpAccessDenied(error: unknown): boolean {
+  if (error instanceof McpConnectFailure) return error.accessDenied;
+  return (
+    error instanceof McpSseToolAccessDenied ||
+    error instanceof McpReauthorizationRequiredError ||
+    error instanceof UnauthorizedError ||
+    isRejectedTokenError(error) ||
+    ((error instanceof StreamableHTTPError || error instanceof SseError) &&
+      (error.code === 401 || error.code === 403))
+  );
 }
 
 /** Whether a check after `since` (by this or another process) found the server working. */
@@ -938,7 +953,11 @@ export class McpConnector implements ConnectorProvider {
     } catch (error) {
       // Like discovery: a shared session that cannot list its tools is dropped.
       if (shared) await this.evict(key).catch(() => undefined);
-      update = { status: "error", message: sanitizeConnectorError(error, secrets) };
+      update = {
+        status: "error",
+        message: sanitizeConnectorError(error, secrets),
+        accessDenied: mcpAccessDenied(error),
+      };
     }
     return update;
   }
@@ -1497,6 +1516,7 @@ export class McpConnector implements ConnectorProvider {
       throw new McpConnectFailure(
         sanitizeConnectorError(error, [...oauthMaterialSecrets(material), ...launchSecrets]),
         isRejectedTokenError(error) ? "reconnect" : expectedFailure(error),
+        mcpAccessDenied(error),
       );
     }
   }

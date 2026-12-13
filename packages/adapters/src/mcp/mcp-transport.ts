@@ -38,6 +38,12 @@ import {
 
 export type McpRemoteTransport = "streamable-http" | "sse";
 
+export class McpSseToolAccessDenied extends Error {
+  constructor(readonly status: 401 | 403) {
+    super("The MCP server denied access to its tools.");
+  }
+}
+
 export interface McpUrlPolicy {
   maxUrlLength?: number;
   /** Permit plain HTTP only on the configured loopback resource's exact origin.
@@ -445,7 +451,22 @@ export class McpSession {
               authProvider: options.authProvider,
             })
           : new SSEClientTransport(url, {
-              fetch,
+              // The legacy SDK flattens a failed POST into plain text. Keep the status of a
+              // refused tools/list, leaving OAuth challenges to the SDK so it can retry.
+              fetch: async (input, init) => {
+                const response = await fetch(input, init);
+                if (
+                  (response.status === 403 || (response.status === 401 && !options.authProvider)) &&
+                  init?.method === "POST" &&
+                  typeof init.body === "string" &&
+                  new Headers(init.headers).get("content-type") === "application/json" &&
+                  JSON.parse(init.body)?.method === "tools/list"
+                ) {
+                  cancelResponseBody(response);
+                  throw new McpSseToolAccessDenied(response.status);
+                }
+                return response;
+              },
               requestInit,
               authProvider: options.authProvider,
               eventSourceInit: { fetch: fetch as never },

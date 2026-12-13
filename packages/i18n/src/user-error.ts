@@ -4,6 +4,7 @@ import {
   CONNECTOR_AUTH_UNAVAILABLE,
   isVoiceAccountErrorCode,
   MCP_OAUTH_CLIENT_REQUIRED,
+  MCP_TOOL_ACCESS_DENIED,
 } from "@rakazo/contracts";
 import type { CredentialField } from "@rakazo/core";
 import {
@@ -34,6 +35,8 @@ export function errorText(error: unknown, fallback = t`Something went wrong. Try
   if (errorCode(error) === CONNECTOR_AUTH_UNAVAILABLE)
     return t`This app needs its own sign-in setup to connect.`;
   if (errorCode(error) === MCP_OAUTH_CLIENT_REQUIRED) return t`Needs an OAuth client ID`;
+  if (errorCode(error) === MCP_TOOL_ACCESS_DENIED)
+    return t`The MCP server denied access. Check your sign-in and permissions.`;
   if (errorCode(error) === COMPUTER_RUNNING_ERROR) return t`Stop the computer first.`;
   return (
     skillValidationText(error) ??
