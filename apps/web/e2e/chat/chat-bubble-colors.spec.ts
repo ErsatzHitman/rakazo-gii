@@ -17,8 +17,11 @@ test("the bubble and composer keep their theme colors independently of the avata
   await page.reload();
 
   const message = "Let's plan the week ahead.";
+  await page.route("**/rpc/links/favicon", (route) =>
+    route.fulfill({ json: { json: { icon: null } } }),
+  );
   const composer = page.getByRole("combobox", { name: /^Message/ });
-  await composer.fill(message);
+  await composer.fill(`${message} https://docs.example.test/plan`);
   // The bubble shows before the server stores the send; wait for that before reloading.
   const stored = page.waitForResponse(
     (response) => response.url().includes("/rpc/threads/send") && response.ok(),
@@ -32,7 +35,14 @@ test("the bubble and composer keep their theme colors independently of the avata
     await page.evaluate((theme) => localStorage.setItem("rakazo.uiAppearance", theme), theme);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
-    await expect(bubble).toHaveCSS("color", await themeColor(page, "chat-user-foreground"));
+    const ink = await themeColor(page, "chat-user-foreground");
+    await expect(bubble).toHaveCSS("color", ink);
+    const link = bubble.getByRole("link");
+    await expect(link).toHaveCSS("color", ink);
+    await expect(link.locator(".rk-chat-link-label")).toHaveCSS(
+      "text-decoration-line",
+      "underline",
+    );
     await expect(bubble).toHaveCSS("background-color", await themeColor(page, "chat-user"));
     const bar = page.getByTestId("composer-bar");
     const send = bar.getByRole("button", { name: "Send message", exact: true });

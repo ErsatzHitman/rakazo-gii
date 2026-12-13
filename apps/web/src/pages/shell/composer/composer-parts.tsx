@@ -255,7 +255,7 @@ export function ComposerActions({
             disabled={stop ? stopDisabled : sendDisabled}
             onClick={stop ? onStop : onSend}
             data-composer-action=""
-            className="shrink-0 disabled:pointer-events-auto bg-composer-foreground text-composer hover:bg-composer-foreground hover:text-composer disabled:opacity-40"
+            className="shrink-0 disabled:pointer-events-auto bg-composer-foreground text-composer hover:bg-composer-foreground hover:text-composer disabled:opacity-40 group-data-[disabled]/composer:data-[disabled]:text-background group-data-[disabled]/composer:data-[disabled]:opacity-60"
           >
             {stop ? (
               <span key="stop" className="block size-3 rounded-[2px] bg-current" />

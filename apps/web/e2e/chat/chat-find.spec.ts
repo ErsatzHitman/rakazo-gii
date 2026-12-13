@@ -4,6 +4,7 @@ import { captureScreenshot, completeOnboarding, signup } from "../helpers/helper
 test("the desktop app finds text in the open chat", async ({ page }, testInfo) => {
   // Browsers keep Cmd/Ctrl+F for their own find, so the bar belongs to the desktop app.
   await page.addInitScript(() => {
+    localStorage.setItem("rakazo.uiAppearance", "light");
     Object.defineProperty(window, "rakazoDesktop", {
       value: {
         platform: "linux",
@@ -23,7 +24,7 @@ test("the desktop app finds text in the open chat", async ({ page }, testInfo) =
   await page.waitForURL(/\/app\/[^/]+$/);
 
   const composer = page.getByRole("combobox", { name: /^Message / });
-  await composer.fill("Remember the zephyrine launch window");
+  await composer.fill("Remember the zephyrine launch window and the zephyrine checklist");
   await page.keyboard.press("Enter");
   const transcript = page.getByTestId("transcript");
   await expect(transcript.getByText(/zephyrine launch window/).first()).toBeVisible();
@@ -37,6 +38,17 @@ test("the desktop app finds text in the open chat", async ({ page }, testInfo) =
   await expect
     .poll(() => page.evaluate(() => CSS.highlights.get("rk-find-current")?.size ?? 0))
     .toBe(1);
+  // A translucent match can be invisible when its ink is the same as the bubble fill.
+  const match = await transcript.getByTestId("message-user-bubble").evaluate((bubble) => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    ctx.fillStyle = getComputedStyle(bubble).backgroundColor;
+    ctx.fillRect(0, 0, 2, 1);
+    ctx.fillStyle = getComputedStyle(bubble, "::highlight(rk-find)").backgroundColor;
+    ctx.fillRect(1, 0, 1, 1);
+    const pixels = ctx.getImageData(0, 0, 2, 1).data;
+    return pixels[4]! - pixels[0]!;
+  });
+  expect(match).toBeGreaterThan(0);
   await captureScreenshot(page, testInfo, "chat-find");
 
   await page.keyboard.press("Escape");

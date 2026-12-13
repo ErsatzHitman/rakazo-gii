@@ -455,6 +455,10 @@ a.rk-chat-link .rk-chat-link-tile > svg {
 }
 
 /* In a user bubble the link is the bubble's text colour, so its underline is what marks it. */
+a.rk-chat-link-in-bubble {
+  color: inherit;
+}
+
 a.rk-chat-link-in-bubble .rk-chat-link-label {
   text-decoration-color: currentColor;
 }
