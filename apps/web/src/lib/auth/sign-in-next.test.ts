@@ -48,6 +48,24 @@ it("returns to a bot's chat", () => {
   expect(signInNext("/app/bot/../../admin")).toBeNull();
 });
 
+it("keeps supported workspace destinations through sign-in", () => {
+  for (const next of [
+    "/app/board?view=table",
+    "/app/artifacts/file-1",
+    "/app/x/clients",
+    "/app/chat_1?m=msg-1",
+    "/app?settings=space&space=team-1",
+  ])
+    expect(signInNext(next)).toBe(next);
+  for (const next of [
+    "/app/artifacts/../admin",
+    "/app/x/clients/other",
+    "/app/chat_1?next=//example.test",
+    "/app/board?view=table&other=value",
+  ])
+    expect(signInNext(next)).toBeNull();
+});
+
 it("returns to the admin page after sign-in", () => {
   expect(signInNext("/admin")).toBe("/admin");
 });
