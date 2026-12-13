@@ -1,9 +1,46 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import type { Me } from "@rakazo/contracts";
-import { captureScreenshot, completeOnboarding, rpc, signup } from "../helpers/helpers";
+import {
+  captureScreenshot,
+  completeOnboarding,
+  openUserSettings,
+  rpc,
+  signup,
+} from "../helpers/helpers";
 
 test.use({ timezoneId: "Asia/Tokyo" });
+
+test("the timezone picker opens with the selected row clear of both scroll arrows", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `timezone-picker-${Date.now()}@rakazo.test`, "password12", "Traveller");
+  await completeOnboarding(page);
+  await expect.poll(() => accountZone(page)).toBe("Asia/Tokyo");
+  const settings = await openUserSettings(page);
+  for (const [width, height] of [
+    [1440, 960],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await settings.getByTestId("timezone-select").click();
+    const selected = page.getByRole("option", { name: "Asia/Tokyo", selected: true });
+    await expect(selected).toBeVisible();
+    // A row behind an overlaid arrow still counts as visible to Playwright.
+    await expect
+      .poll(() =>
+        selected.evaluate((row) => {
+          const { x, width, top, bottom } = row.getBoundingClientRect();
+          return [top + 1, bottom - 1].every((y) =>
+            row.contains(document.elementFromPoint(x + width / 2, y)),
+          );
+        }),
+      )
+      .toBe(true);
+    await captureScreenshot(page, testInfo, `timezone-picker-${width}`);
+    await page.keyboard.press("Escape");
+  }
+});
 
 async function accountZone(page: Page) {
   return (await rpc<Me>(page, "me", {})).timezone;
