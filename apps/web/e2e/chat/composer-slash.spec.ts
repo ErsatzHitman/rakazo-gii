@@ -1,6 +1,25 @@
 import { expect, test } from "@playwright/test";
 import { captureScreenshot, completeOnboarding, rpc, signup } from "../helpers/helpers";
 
+test("arrow keys keep the selected command in view in a short window", async ({
+  page,
+}, testInfo) => {
+  await signup(page, `slash-scroll-${Date.now()}@rakazo.test`, "password12", "Slash Owner");
+  await completeOnboarding(page);
+  await page.setViewportSize({ width: 1024, height: 300 });
+  const composer = page.getByRole("combobox", { name: /^Message/ });
+  await composer.fill("/settings");
+  const commands = page.getByTestId("slash-picker").getByRole("option");
+  await expect(commands.first()).toHaveAttribute("aria-selected", "true");
+  await composer.press("ArrowUp");
+  await expect(commands.last()).toHaveAttribute("aria-selected", "true");
+  await expect(commands.last()).toBeInViewport({ ratio: 0.98 });
+  await expect(composer).toBeFocused();
+  await captureScreenshot(page, testInfo, "composer-slash-scroll");
+  await composer.press("ArrowDown");
+  await expect(commands.first()).toBeInViewport({ ratio: 0.98 });
+});
+
 test("Enter picks the highlighted slash skill instead of sending", async ({ page }, testInfo) => {
   await signup(page, `slash-enter-${Date.now()}@rakazo.test`, "password12", "Slash Owner");
   await completeOnboarding(page);

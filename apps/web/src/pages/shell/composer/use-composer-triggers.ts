@@ -17,7 +17,7 @@ import {
   removeComposerSlashQuery,
 } from "@rakazo/core";
 import type { RefObject } from "react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import { slashActionLabel } from "./composer-mentions";
 
 type Composition = { text: string; bindings: ComposerMentionBinding[] };
@@ -196,6 +196,12 @@ export function useComposerTriggers({
     : showSlashPicker
       ? `${slashListboxId}-option-${activeSlashIndex}`
       : undefined;
+
+  // Focus stays in the composer, so the browser won't scroll the active descendant for us.
+  useLayoutEffect(() => {
+    if (activeOptionId)
+      document.getElementById(activeOptionId)?.scrollIntoView?.({ block: "nearest" });
+  }, [activeOptionId]);
 
   function pickSlashOption(index: number) {
     const skill = slashSkillOptions[index];
