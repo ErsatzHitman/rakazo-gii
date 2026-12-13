@@ -84,6 +84,7 @@ export const MessageView = memo(function MessageView({
   onJumpToMessage,
   onRefresh,
   onBotChanged,
+  onChoiceDismissed,
   onAddRoutine,
   voiceReady,
   speaking,
@@ -131,6 +132,7 @@ export const MessageView = memo(function MessageView({
   onJumpToMessage?: (messageId: string) => void;
   onRefresh: () => Promise<void>;
   onBotChanged: () => Promise<void>;
+  onChoiceDismissed?: (messageId: string) => void;
   onAddRoutine: (name: string, prompt: string) => void;
   voiceReady: boolean;
   speaking: boolean;
@@ -477,7 +479,15 @@ export const MessageView = memo(function MessageView({
           if (block.kind === "choice") {
             const botId = "botId" in artifactTarget ? artifactTarget.botId : message.botId;
             if (!botId) return null;
-            return <ChoiceCard key={i} botId={botId} block={block} onBotChanged={onBotChanged} />;
+            return (
+              <ChoiceCard
+                key={i}
+                botId={botId}
+                block={block}
+                onBotChanged={onBotChanged}
+                onDismissed={() => onChoiceDismissed?.(message.id)}
+              />
+            );
           }
           if (block.kind === "app_connect") {
             const botId = "botId" in artifactTarget ? artifactTarget.botId : message.botId;

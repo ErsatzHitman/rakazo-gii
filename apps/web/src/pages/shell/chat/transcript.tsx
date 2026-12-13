@@ -283,9 +283,11 @@ export const Transcript = memo(function Transcript({
     () => separateAskAnswers(reactionView.visibleMessages),
     [reactionView.visibleMessages],
   );
-  const visibleReceipts = reactionView.visibleMessages.filter((message) =>
-    messageHasVisibleBlocks(message.blocks, showToolActivity),
-  );
+  // A saved dismissal can arrive before the updated thread does.
+  const [dismissedChoiceId, setDismissedChoiceId] = useState<string>();
+  const isVisible = (message: ThreadMessage) =>
+    messageHasVisibleBlocks(message.blocks, showToolActivity, message.id === dismissedChoiceId);
+  const visibleReceipts = reactionView.visibleMessages.filter(isVisible);
   const exchanges = peerExchangeLines({ ...transcript, messages: visibleReceipts });
   const shownMessages = visibleReceipts.filter(
     (message) => !exchanges.lineOf.has(message.id) || exchanges.lines.has(message.id),
@@ -299,8 +301,7 @@ export const Transcript = memo(function Transcript({
   if (tailOnly && scrollRequest) setTailOnly(false);
   const showTail = tailOnly && !scrollRequest;
   const items = groupVoiceChats(reactionView.visibleMessages).filter(
-    (item) =>
-      item.kind === "voiceChat" || messageHasVisibleBlocks(item.message.blocks, showToolActivity),
+    (item) => item.kind === "voiceChat" || isVisible(item.message),
   );
   const shownItems = showTail ? items.slice(-FIRST_FRAME_ROWS) : items;
   const continuedSenderIds = continuedSenderMessageIds(shownItems, separatorIds, unreadDividerId);
@@ -788,6 +789,7 @@ export const Transcript = memo(function Transcript({
                         onJumpToMessage={jumpToMessage}
                         onRefresh={onRefresh}
                         onBotChanged={onBotChanged}
+                        onChoiceDismissed={setDismissedChoiceId}
                         onAddRoutine={onAddRoutine}
                         voiceReady={voiceReady}
                         speaking={speakingMessageId === message.id}

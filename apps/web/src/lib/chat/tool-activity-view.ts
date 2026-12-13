@@ -17,7 +17,10 @@ export function renderableMessageBlocks(
   return blocks.filter((block) => isShown(block, showToolActivity));
 }
 
+export const DISMISSED_CHOICE_ANSWER_ID = "_dismissed";
+
 function isShown(block: MessageBlock, showToolActivity: boolean): boolean {
+  if (block.kind === "choice" && block.answerId === DISMISSED_CHOICE_ANSWER_ID) return false;
   if (isRetiredImportSetup(block)) return false;
   return !isToolActivityBlock(block) || shouldRenderToolCard(block, showToolActivity);
 }
@@ -39,6 +42,10 @@ export function isToolOnlyNarration(
 export function messageHasVisibleBlocks(
   blocks: readonly MessageBlock[],
   showToolActivity: boolean,
+  choiceDismissed = false,
 ): boolean {
-  return blocks.some((block) => isShown(block, showToolActivity));
+  return blocks.some((block) => {
+    if (choiceDismissed && block.kind === "choice" && !block.answerId) return false;
+    return isShown(block, showToolActivity);
+  });
 }

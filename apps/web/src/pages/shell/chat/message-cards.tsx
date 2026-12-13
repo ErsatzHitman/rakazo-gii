@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { BuiCard, SuccessPop } from "../../../components/ai/primitives";
 import { ErrorNotice } from "../../../components/ErrorNotice";
 import { OptionRow } from "../../../components/messages/OptionRow";
+import { DISMISSED_CHOICE_ANSWER_ID } from "../../../lib/chat/tool-activity-view";
 import { connectMcpOauth } from "../../../lib/integrations/mcp-connect";
 import type { ArtifactTarget } from "../../../lib/pages/artifact-open";
 import { chartViewport } from "../../../lib/pages/chart-viewport";
@@ -27,14 +28,16 @@ export function ChoiceCard({
   botId,
   block,
   onBotChanged,
+  onDismissed,
 }: {
   botId: string;
   block: Extract<MessageBlock, { kind: "choice" }>;
   onBotChanged: () => Promise<void>;
+  onDismissed?: () => void;
 }) {
   const { t } = useLingui();
   const [locallyDismissed, setLocallyDismissed] = useState(false);
-  const dismissed = locallyDismissed || block.answerId === "_dismissed";
+  const dismissed = locallyDismissed || block.answerId === DISMISSED_CHOICE_ANSWER_ID;
   const answer = useSave({
     save: (input: { optionId: string } | { dismiss: true }, rpc) =>
       "optionId" in input
@@ -45,6 +48,7 @@ export function ChoiceCard({
     onSaved: async (_saved, input) => {
       if ("optionId" in input) return onBotChanged();
       setLocallyDismissed(true);
+      onDismissed?.();
       void onBotChanged().catch(() => undefined);
     },
   });

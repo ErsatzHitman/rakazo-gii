@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { ThreadMessage } from "@rakazo/contracts";
 import { foldPeerReplies } from "@rakazo/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentProps, ReactNode, RefObject } from "react";
 import { act } from "react";
 import { flushSync } from "react-dom";
@@ -24,7 +25,10 @@ vi.mock("@lingui/core/macro", () => ({
     (count === 1 ? forms.one : forms.other).replace("#", String(count)),
 }));
 
-vi.mock("../../../lib/query/rpc", () => ({ rpc: {} }));
+vi.mock("../../../lib/query/rpc", () => {
+  const rpc = { onboarding: { dismissFocus: async () => ({ ok: true }) } };
+  return { rpc, selectedSpaceId: () => null, createSpaceRpc: () => rpc };
+});
 
 let container: HTMLDivElement;
 let root: Root;
@@ -393,6 +397,41 @@ it("paints a chat's latest rows first, then mounts its history", async () => {
   expect(first).toEqual(messages.slice(-20).map((message) => message.id));
   expect(container.querySelectorAll("[data-message-id]")).toHaveLength(30);
 });
+
+it.each(["reopened", "just dismissed"])(
+  "omits the onboarding row and its timestamp (%s)",
+  async (state) => {
+    const welcome: ThreadMessage = {
+      ...textMessage("welcome", "bot", ""),
+      createdAt: at(0),
+      blocks: [
+        {
+          kind: "choice",
+          question: "Where should we start?",
+          options: [{ id: "plan", letter: "A", label: "Make a plan" }],
+          answerId: state === "reopened" ? "_dismissed" : undefined,
+        },
+      ],
+    };
+    const sent = { ...textMessage("sent", "user", "Hello"), createdAt: at(30) };
+    const props = baseProps([welcome, sent]);
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={new QueryClient()}>
+          <Transcript {...props} running={false} onBotChanged={async () => {}} />
+        </QueryClientProvider>,
+      ),
+    );
+    if (state === "just dismissed") {
+      await act(async () =>
+        container.querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]')!.click(),
+      );
+    }
+    expect(container.querySelector('[data-message-id="welcome"]')).toBeNull();
+    expect(container.querySelectorAll('[data-testid="time-separator"]')).toHaveLength(1);
+    expect(container.querySelector('[data-message-id="sent"]')?.textContent).toContain("Hello");
+  },
+);
 
 it("does not spend the first frame on rows hidden tool activity would leave blank", async () => {
   const shown = Array.from({ length: 3 }, (_, index) =>
