@@ -4,6 +4,7 @@ import type { AgentSkill, AgentSkillCatalogEntry, MemoryDocument } from "@rakazo
 import { isDeletableMemoryDocument, isEmptyBotMemory } from "@rakazo/contracts";
 import { activeOrganizationForSpace, canShareWithOrganization } from "@rakazo/core";
 import { fetchFresh, writeSaved } from "@rakazo/core/query";
+import { skillValidationText } from "@rakazo/i18n/user-error";
 import {
   Badge,
   Button,
@@ -24,6 +25,7 @@ import {
   reachesOtherSpaces,
   useOwnSpaces,
 } from "../../components/integrations/space-availability";
+import { Notice } from "../../components/Notice";
 import { downloadArtifactBytes } from "../../lib/pages/artifact-open";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import { useSpaceRpc } from "../../lib/query/space-rpc";
@@ -341,6 +343,7 @@ export function AgentSkills() {
   const organizationList = useOrganizations();
   const canShare = canShareWithOrganization(activeOrganizationForSpace(organizationList));
   const organizationScopeId = useId();
+  const skillErrorId = useId();
   const [forOrganization, setForOrganization] = useState(false);
 
   const rpc = useSpaceRpc();
@@ -356,8 +359,10 @@ export function AgentSkills() {
   const [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const [actionError, setError] = useState<string | null>(null);
-  const error = actionError ?? (listQuery.isError ? t`Could not load` : null);
+  const [actionError, setError] = useState<string | { validation: string } | null>(null);
+  const validation = typeof actionError === "string" ? null : actionError?.validation;
+  const error =
+    typeof actionError === "string" ? actionError : listQuery.isError ? t`Could not load` : null;
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const selection = useRef(0);
   const spaceCount = useOwnSpaces().length;
@@ -412,8 +417,9 @@ export function AgentSkills() {
       } catch {
         setError(t`Could not load`);
       }
-    } catch {
-      setError(t`Could not save skill`);
+    } catch (failure) {
+      const validation = skillValidationText(failure);
+      setError(validation ? { validation } : t`Could not save skill`);
     } finally {
       setBusy(false);
     }
@@ -449,7 +455,11 @@ export function AgentSkills() {
   const editorOpen = creating || open;
   return (
     <div data-testid="bot-knowledge-skills">
-      {error ? <div className="px-2.5 pb-2 text-body-sm text-destructive">{error}</div> : null}
+      {error ? (
+        <Notice tone="error" className="mb-2">
+          {error}
+        </Notice>
+      ) : null}
       {loading ? <Skeleton className="h-10 w-full" /> : null}
       {!loading && skills.length === 0 && !editorOpen && !error ? (
         <div className="px-2.5 py-1 text-body text-muted-foreground">
@@ -538,14 +548,24 @@ export function AgentSkills() {
           ) : null}
           <Textarea
             aria-label="SKILL.md"
+            aria-invalid={validation ? true : undefined}
+            aria-describedby={validation ? skillErrorId : undefined}
             disabled={busy}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              if (validation) setError(null);
+            }}
             rows={Math.min(20, Math.max(8, draft.split("\n").length + 1))}
             readOnly={Boolean(open?.readOnly)}
             className={fieldClass}
             dir="auto"
           />
+          {validation ? (
+            <Notice tone="error" className="mt-2">
+              <span id={skillErrorId}>{validation}</span>
+            </Notice>
+          ) : null}
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {!open?.readOnly ? (
               <Button
@@ -566,6 +586,7 @@ export function AgentSkills() {
                 selection.current += 1;
                 setOpen(null);
                 setCreating(false);
+                setError(null);
                 setConfirmingDelete(false);
               }}
               className="px-3 py-1.5 text-body-sm text-muted-foreground"

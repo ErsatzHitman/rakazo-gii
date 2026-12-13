@@ -16,6 +16,7 @@ import {
   isSkillReadOnly,
   mergeBuiltinSkills,
   parseSkillMd,
+  skillValidationCode,
 } from "@rakazo/core";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
 import {
@@ -109,7 +110,10 @@ export function resolveSkillContent(input: {
   if (input.content?.trim()) {
     const parsed = parseSkillMd(input.content);
     if ("error" in parsed) {
-      throw new ORPCError("BAD_REQUEST", { message: parsed.error });
+      // YAML diagnostics can quote the submitted document.
+      const message =
+        parsed.code === skillValidationCode.yaml ? "Invalid SKILL.md YAML." : parsed.error;
+      throw new ClientError("BAD_REQUEST", message, parsed.code);
     }
     return {
       name: parsed.name,

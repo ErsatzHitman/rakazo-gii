@@ -249,7 +249,34 @@ describe("renaming a skill", () => {
   });
 });
 
+async function rpc(
+  prisma: PrismaClient,
+  path: string,
+  input: unknown,
+  caller: Actor | null = actor,
+) {
+  const response = await handle(
+    appHandler({ prisma, env: {}, dataDir: "/tmp" } as RouterDeps),
+    new Request(`http://127.0.0.1/rpc/agentSkills/${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ json: input }),
+    }),
+    { prefix: "/rpc", context: { actor: caller } },
+  );
+  return { status: response.status, json: (await response.json()).json };
+}
+
 describe("skill fields the caller wrote", () => {
+  it("identifies malformed YAML without returning the submitted lines", async () => {
+    const { prisma } = setup();
+    const result = await rpc(prisma, "create", {
+      content: "---\nname: example\ndescription: Test\ntags: [private-note\n---",
+    });
+    expect(result).toMatchObject({ status: 400, json: { code: "SKILL_INVALID_YAML" } });
+    expect(JSON.stringify(result.json)).not.toContain("private-note");
+  });
+
   it("refuses an overlong name as the caller's to fix, with the same message", () => {
     expect(() =>
       resolveSkillContent({ name: "N".repeat(81), description: "Review recipe", body: "Steps" }),
@@ -300,24 +327,6 @@ describe("skill fields the caller wrote", () => {
 describe("personal skill attachments", () => {
   const skillId = "saved-1";
   const file = { path: "references/example.md", content: "Fictitious checklist.\n" };
-
-  async function rpc(
-    prisma: PrismaClient,
-    path: string,
-    input: unknown,
-    caller: Actor | null = actor,
-  ) {
-    const response = await handle(
-      appHandler({ prisma, env: {}, dataDir: "/tmp" } as RouterDeps),
-      new Request(`http://127.0.0.1/rpc/agentSkills/${path}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ json: input }),
-      }),
-      { prefix: "/rpc", context: { actor: caller } },
-    );
-    return { status: response.status, json: (await response.json()).json };
-  }
 
   it("adds and replaces one file through the update RPC and only reads it by its path", async () => {
     const row = {

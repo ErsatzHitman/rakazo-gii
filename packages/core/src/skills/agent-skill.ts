@@ -66,12 +66,29 @@ export function isSkillReadOnly(source: SkillSource): boolean {
   return source === "builtin" || source === "plugin";
 }
 
+export const skillValidationCode = {
+  frontmatter: "SKILL_FRONTMATTER_REQUIRED",
+  yaml: "SKILL_INVALID_YAML",
+  name: "SKILL_NAME_REQUIRED",
+  description: "SKILL_DESCRIPTION_REQUIRED",
+  nameLength: "SKILL_NAME_TOO_LONG",
+  descriptionLength: "SKILL_DESCRIPTION_TOO_LONG",
+} as const;
+
+type SkillParseFailure = {
+  error: string;
+  code: (typeof skillValidationCode)[keyof typeof skillValidationCode];
+};
+
 /** Requires YAML frontmatter with `name` and `description`; extra keys are kept in `frontmatter`. */
-export function parseSkillMd(content: string): ParsedSkillMd | { error: string } {
+export function parseSkillMd(content: string): ParsedSkillMd | SkillParseFailure {
   const trimmed = content.replace(/^\uFEFF/, "");
   const match = FRONTMATTER_FENCE.exec(trimmed);
   if (!match) {
-    return { error: "SKILL.md must start with YAML frontmatter (--- ... ---)." };
+    return {
+      code: skillValidationCode.frontmatter,
+      error: "SKILL.md must start with YAML frontmatter (--- ... ---).",
+    };
   }
   const frontmatterText = match[1] ?? "";
   const body = trimmed.slice(match[0].length).replace(/^\r?\n/, "");
@@ -84,16 +101,29 @@ export function parseSkillMd(content: string): ParsedSkillMd | { error: string }
     frontmatter = parsed as Record<string, unknown>;
   } catch (error) {
     return {
+      code: skillValidationCode.yaml,
       error: error instanceof Error ? error.message : "Invalid SKILL.md frontmatter.",
     };
   }
   const name = stringifySkillField(frontmatter.name);
   const description = stringifySkillField(frontmatter.description);
-  if (!name) return { error: "SKILL.md frontmatter requires name." };
-  if (!description) return { error: "SKILL.md frontmatter requires description." };
-  if (name.length > 80) return { error: "Skill name must be at most 80 characters." };
+  if (!name)
+    return { code: skillValidationCode.name, error: "SKILL.md frontmatter requires name." };
+  if (!description)
+    return {
+      code: skillValidationCode.description,
+      error: "SKILL.md frontmatter requires description.",
+    };
+  if (name.length > 80)
+    return {
+      code: skillValidationCode.nameLength,
+      error: "Skill name must be at most 80 characters.",
+    };
   if (description.length > 2000) {
-    return { error: "Skill description must be at most 2000 characters." };
+    return {
+      code: skillValidationCode.descriptionLength,
+      error: "Skill description must be at most 2000 characters.",
+    };
   }
   return { name, description, body, frontmatter };
 }

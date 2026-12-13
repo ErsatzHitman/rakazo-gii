@@ -276,6 +276,7 @@ detail: ${detail}---
 
   it("requires name and description", () => {
     expect(parseSkillMd("---\nname: x\n---\nbody")).toEqual({
+      code: "SKILL_DESCRIPTION_REQUIRED",
       error: "SKILL.md frontmatter requires description.",
     });
     expect(parseSkillMd("no frontmatter")).toMatchObject({ error: expect.any(String) });
@@ -284,6 +285,7 @@ detail: ${detail}---
   it("rejects overlong names", () => {
     const name = "N".repeat(81);
     expect(parseSkillMd(`---\nname: ${name}\ndescription: ok\n---\nbody`)).toEqual({
+      code: "SKILL_NAME_TOO_LONG",
       error: "Skill name must be at most 80 characters.",
     });
   });
