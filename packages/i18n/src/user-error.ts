@@ -13,6 +13,7 @@ import {
   MAX_PASSWORD_LENGTH,
   MODEL_IMAGE_INPUT_ERROR,
   MODEL_IMAGE_INPUT_UNKNOWN,
+  skillValidationCode,
   userErrorMessage,
 } from "@rakazo/core";
 
@@ -35,9 +36,28 @@ export function errorText(error: unknown, fallback = t`Something went wrong. Try
   if (errorCode(error) === MCP_OAUTH_CLIENT_REQUIRED) return t`Needs an OAuth client ID`;
   if (errorCode(error) === COMPUTER_RUNNING_ERROR) return t`Stop the computer first.`;
   return (
+    skillValidationText(error) ??
     voiceAccountErrorText(error) ??
     userErrorMessage(error, { fallback, offline: t`Could not reach the server` })
   );
+}
+
+/** Only known skill errors belong beside the draft. Parser diagnostics can include its contents. */
+export function skillValidationText(error: unknown): string | undefined {
+  switch (errorCode(error)) {
+    case skillValidationCode.frontmatter:
+      return t`Start SKILL.md with a YAML header between two lines of ---.`;
+    case skillValidationCode.yaml:
+      return t`Check the YAML syntax between the --- lines.`;
+    case skillValidationCode.name:
+      return t`Add a name to the YAML header.`;
+    case skillValidationCode.description:
+      return t`Add a description to the YAML header.`;
+    case skillValidationCode.nameLength:
+      return t`Shorten the skill name to 80 characters or fewer.`;
+    case skillValidationCode.descriptionLength:
+      return t`Shorten the description to 2,000 characters or fewer.`;
+  }
 }
 
 /** Text for an error or `/api/voice` body whose code says the voice account needs attention. */

@@ -187,6 +187,49 @@ it("submits the chosen shared scope after losing management permission", async (
   }
 });
 
+it("links skill validation feedback to the draft without repeating YAML diagnostics", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  api.list.mockResolvedValue([]);
+  api.create
+    .mockRejectedValueOnce(
+      new ORPCError("SKILL_INVALID_YAML", { status: 400, message: "private-note" }),
+    )
+    .mockRejectedValueOnce(new ORPCError("BAD_REQUEST", { message: "private-note" }));
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const button = (name: string) =>
+    [...host.querySelectorAll("button")].find((entry) => entry.textContent === name)!;
+  try {
+    await show(root, <AgentSkills />);
+    await act(async () => button("New skill").click());
+    const field = host.querySelector("textarea")!;
+    const draft = "---\nname: example\ndescription: Example\ntags: [private-note\n---";
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(
+        field,
+        draft,
+      );
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => button("Save").click());
+    const alert = host.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain("YAML");
+    expect(alert?.textContent).not.toContain("private-note");
+    expect(host.querySelector("textarea")?.value).toBe(draft);
+    expect(field.getAttribute("aria-invalid")).toBe("true");
+    const description = host.querySelector(`[id="${field.getAttribute("aria-describedby")}"]`);
+    expect(description?.textContent).toBe(alert?.textContent);
+    await act(async () => button("Save").click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("Could not save skill");
+    expect(field.hasAttribute("aria-invalid")).toBe(false);
+    await act(async () => button("Cancel").click());
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it("badges built-in skills and leaves plugin skills to their plugin", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   const catalog: AgentSkillCatalogEntry[] = [
