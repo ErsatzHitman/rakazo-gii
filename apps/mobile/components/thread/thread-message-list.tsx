@@ -57,12 +57,13 @@ export function ThreadMessageList({
   workingFooter,
   loadingNewer,
   showLatest,
+  children,
 }: {
   scroll: ThreadListScroll;
   pinnedListHandlers: ReturnType<typeof useThreadPaging>["pinnedListHandlers"];
   threadKey: string | undefined;
   headerClearance: { padding: number; minHeight: number };
-  /** Measured dock height, including its resting safe area. */
+  /** Resting height of a floating dock. */
   bottomInset: number;
   /** Message inset. Applied to the content, never the scroll view frame. */
   columnPadding: ThreadColumnPadding;
@@ -79,6 +80,7 @@ export function ThreadMessageList({
   workingFooter: ReactNode;
   loadingNewer: boolean;
   showLatest: () => void;
+  children?: ReactNode;
 }) {
   const tokens = mobileTokens();
   const { showPinnedPage, pinnedTarget, pinnedNewerCursor, behavior, state } = scroll;
@@ -103,10 +105,7 @@ export function ThreadMessageList({
       mediaViewport.requestRefresh();
     },
   };
-  // On Android keep the dock outside the viewport. Content padding scrolls away and
-  // moving it when the composer grows also shifts the inverted list's native anchor.
   const isAndroid = Platform.OS === "android";
-  const overlayInset = isAndroid ? 0 : bottomInset;
   // Android compares this threshold to scrollY in physical pixels, unlike onScroll's dp.
   const autoscrollToTopThreshold = isAndroid
     ? PixelRatio.getPixelSizeForLayoutSize(LIVE_FOLLOW_DISTANCE)
@@ -118,12 +117,12 @@ export function ThreadMessageList({
   const listContentStyle = useMemo(
     () => ({
       paddingBottom: headerClearance.padding,
-      paddingTop: overlayInset + 16,
+      paddingTop: bottomInset + 16,
       // An inverted Android list mirrors with scale: -1, so asymmetric padding swaps sides.
       paddingStart: isAndroid ? columnPadding.paddingEnd : columnPadding.paddingStart,
       paddingEnd: isAndroid ? columnPadding.paddingStart : columnPadding.paddingEnd,
     }),
-    [headerClearance.padding, overlayInset, columnPadding, isAndroid],
+    [headerClearance.padding, bottomInset, columnPadding, isAndroid],
   );
 
   return (
@@ -135,7 +134,7 @@ export function ThreadMessageList({
         flex: 1,
         minHeight: headerClearance.minHeight,
         position: "relative",
-        ...(isAndroid && { marginBottom: bottomInset, overflow: "hidden" }),
+        ...(isAndroid && { overflow: "hidden" }),
       }}
     >
       <ThreadMediaViewportIdleCheck viewport={mediaViewport} />
@@ -150,7 +149,7 @@ export function ThreadMessageList({
               // bottom), so its last message must be able to scroll clear of it.
               contentContainerStyle={{
                 paddingTop: headerClearance.padding,
-                paddingBottom: overlayInset + 12 + 44 + 16,
+                paddingBottom: bottomInset + 12 + 44 + 16,
                 ...columnPadding,
               }}
               keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
@@ -209,9 +208,10 @@ export function ThreadMessageList({
           </ThreadScrollSurface>
         )}
       </ThreadMediaViewportContext>
+      {children}
       {showPinnedPage || state.detached ? (
         <JumpToLatestButton
-          bottomInset={overlayInset}
+          bottomInset={bottomInset}
           insetEnd={columnPadding.paddingEnd}
           unread={state.unread}
           onPress={() => {

@@ -63,7 +63,7 @@ export function ThreadComposerDock({
   columnPadding: ThreadColumnPadding;
   /** Shown above the reply, as part of the dock. */
   notice: ReactNode;
-  /** The space the list must keep clear: the dock at rest, not following the keyboard. */
+  /** Resting height for platforms where this dock overlays the transcript. */
   onHeight: (height: number) => void;
   replyTarget: MobileMessage | null;
   replyAuthor: string;
@@ -88,6 +88,7 @@ export function ThreadComposerDock({
   const chipExit = FadeOut.duration(motion.duration.press);
   const chipMove = LinearTransition.duration(motion.duration.quick).easing(motion.easing.out);
   const rootOwnsBottom = useContext(CallKeyboardContext);
+  const isAndroid = Platform.OS === "android";
   // An iPhone window that runs the screen's full height, status bar to home indicator, rests the
   // input on the safe area as system apps do. Other iOS windows (landscape, iPad, one pane of a
   // dual-screen phone) keep it just above the indicator.
@@ -117,8 +118,9 @@ export function ThreadComposerDock({
   const controlsShown = !hidden || Boolean(selectionBar);
   const [noticeHeight, setNoticeHeight] = useState(0);
   useLayoutEffect(() => {
+    if (isAndroid) return;
     onHeight(noticeHeight + (controlsShown ? controlsHeight + composerRestingPadding : 0));
-  }, [composerRestingPadding, controlsHeight, controlsShown, noticeHeight, onHeight]);
+  }, [isAndroid, composerRestingPadding, controlsHeight, controlsShown, noticeHeight, onHeight]);
 
   const accessory =
     replyTarget || attachmentNotice || attachments.length ? (
@@ -226,31 +228,17 @@ export function ThreadComposerDock({
       </View>
     ) : null;
 
-  return (
-    // Only the dock controls take touches.
-    <View
-      pointerEvents="box-none"
-      style={[
-        {
-          position: "absolute",
-          left: 0,
-          right: 0,
-          top: headerHeight,
-          bottom: 0,
-          justifyContent: "flex-end",
-        },
-        columnPadding,
-      ]}
-    >
-      {controlsShown && Platform.OS !== "android" ? (
-        <ThreadEdgeFade edge="bottom" style={fadeHeight} />
-      ) : null}
+  const columnMargins = isAndroid
+    ? { marginStart: columnPadding.paddingStart, marginEnd: columnPadding.paddingEnd }
+    : undefined;
+  const dock = (
+    <>
       <ScrollView
-        style={{ flexGrow: 0, flexShrink: 1, maxHeight: "25%" }}
+        style={[{ flexGrow: 0, flexShrink: 1, maxHeight: "25%" }, columnMargins]}
         keyboardShouldPersistTaps="handled"
-        onLayout={(event) => {
-          setNoticeHeight(event.nativeEvent.layout.height);
-        }}
+        onLayout={
+          isAndroid ? undefined : (event) => setNoticeHeight(event.nativeEvent.layout.height)
+        }
       >
         {notice}
       </ScrollView>
@@ -258,15 +246,16 @@ export function ThreadComposerDock({
         pointerEvents="box-none"
         style={[
           { display: controlsShown ? "flex" : "none", flexShrink: 1, justifyContent: "flex-end" },
+          columnMargins,
           composerKeyboardPadding,
         ]}
       >
         <View
           pointerEvents="box-none"
           style={{ flexShrink: 1, justifyContent: "flex-end" }}
-          onLayout={(event) => {
-            setControlsHeight(event.nativeEvent.layout.height);
-          }}
+          onLayout={
+            isAndroid ? undefined : (event) => setControlsHeight(event.nativeEvent.layout.height)
+          }
         >
           {selectionBar}
           <View
@@ -281,6 +270,28 @@ export function ThreadComposerDock({
           </View>
         </View>
       </Animated.View>
+    </>
+  );
+  // Direct siblings let the list follow the animated padding and keep the notice's
+  // percentage cap relative to the entire keyboard-adjusted pane, even in landscape.
+  if (isAndroid) return dock;
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[
+        {
+          position: "absolute",
+          left: 0,
+          right: 0,
+          top: headerHeight,
+          bottom: 0,
+          justifyContent: "flex-end",
+        },
+        columnPadding,
+      ]}
+    >
+      {controlsShown ? <ThreadEdgeFade edge="bottom" style={fadeHeight} /> : null}
+      {dock}
     </View>
   );
 }
