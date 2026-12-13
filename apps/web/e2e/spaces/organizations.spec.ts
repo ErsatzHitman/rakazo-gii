@@ -246,7 +246,7 @@ auditTest("owner activity log uses the UI language", async ({ page }, testInfo) 
   const log = settings.getByTestId("audit-log");
   await expect(log.getByRole("heading", { name: "Activity log" })).toBeVisible();
   await expect(log.getByRole("button", { name: "Export" })).toBeEnabled();
-  const creation = log.getByRole("listitem").filter({ hasText: "space.created" });
+  const creation = log.getByRole("listitem").filter({ hasText: "Space created" });
   await expect(creation).toContainText("Audited space");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   const time = creation.locator("time");

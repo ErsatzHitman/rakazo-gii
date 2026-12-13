@@ -1,5 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { AuditEvent } from "@rakazo/contracts";
+import { humanizeToolName } from "@rakazo/core";
 import { Button } from "@rakazo/ui-web";
 import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -8,6 +9,7 @@ import { queryClient } from "../../lib/query/query";
 import { recheckSessionOnUnauthorized, rpc, withSpaceHeaders } from "../../lib/query/rpc";
 import { errorCode, errorText } from "../../lib/query/user-error";
 import { SettingsPageHeader } from "../settings/SettingsPageHeader";
+import { useAuditActionLabels } from "./audit-action-labels";
 
 const PAGE_SIZE = 50;
 
@@ -65,6 +67,7 @@ export function AuditLog({
   onBack: () => void;
 }) {
   const { t, i18n } = useLingui();
+  const actionLabels = useAuditActionLabels();
   const log = useInfiniteQuery(
     {
       queryKey: ["audit-log", organizationId, spaceId],
@@ -130,9 +133,14 @@ export function AuditLog({
           {events.map((event) => (
             <li key={event.id} className="px-4 py-3 text-body">
               <div className="flex flex-wrap justify-between gap-x-4">
-                <span className="min-w-0 break-words">{event.action}</span>
+                <span className="min-w-0 break-words">
+                  {actionLabels.get(event.action) ??
+                    humanizeToolName(event.action.replaceAll(".", " "))}
+                </span>
                 {event.outcome === "success" ? null : (
-                  <span className="text-muted-foreground">{event.outcome}</span>
+                  <span className="text-muted-foreground">
+                    {event.outcome === "denied" ? t`Denied` : t`Failed`}
+                  </span>
                 )}
               </div>
               <div className="flex flex-wrap justify-between gap-x-4 text-body-sm text-muted-foreground">
