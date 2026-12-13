@@ -21,7 +21,7 @@ import {
 } from "@rakazo/ui-web/components/ui/table";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { RefObject } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useSpaceQueries } from "../../lib/query/query";
 import { usageModelKey, usageModelLabels } from "./usage-model-labels";
 
@@ -182,7 +182,7 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
         </Field>
       </div>
 
-      <dl className="grid grid-cols-3 gap-3">
+      <dl className="flex flex-wrap gap-2 sm:grid sm:grid-cols-3 sm:gap-3">
         {[
           { label: t`Runs`, value: number(totals?.runs) },
           {
@@ -191,9 +191,12 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
           },
           { label: t`Cost`, value: cost(totals?.costUsd) },
         ].map((stat) => (
-          <div key={stat.label} className="rounded-xl border border-border px-4 py-3">
+          <div
+            key={stat.label}
+            className="max-w-full flex-auto wrap-anywhere rounded-xl border border-border px-3 py-3 sm:px-4"
+          >
             <dt className="text-body-sm text-muted-foreground">{stat.label}</dt>
-            <dd className="mt-1 text-heading3 font-medium tabular-nums text-foreground">
+            <dd className="mt-1 text-body-lg font-medium tabular-nums text-foreground sm:text-heading3">
               {stat.value}
             </dd>
           </div>
@@ -215,33 +218,20 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
                   ? 0
                   : Math.max(4, Math.round((value / maxTokens) * 100));
               const label = t`${dayLabel(point.date)}: ${number(point.totalTokens)} tokens, ${cost(point.costUsd)}`;
-              return (
-                <Tooltip key={point.date}>
-                  <TooltipTrigger
-                    aria-label={label}
-                    className="flex h-full min-w-0 flex-1 items-end rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
-                  >
-                    <span
-                      className={`w-full rounded-sm ${unknown ? "bg-muted" : "bg-foreground/70"}`}
-                      style={{ height: `${height}%` }}
-                    />
-                  </TooltipTrigger>
-                  <TooltipContent>{label}</TooltipContent>
-                </Tooltip>
-              );
+              return <UsageBar key={point.date} label={label} height={height} unknown={unknown} />;
             })}
           </div>
           <div
             data-testid="usage-axis"
             aria-hidden="true"
-            className={`mt-1 flex text-caption text-muted-foreground ${every ? "gap-1" : "justify-between"}`}
+            className={`mt-1 text-caption text-muted-foreground ${every ? "grid auto-cols-fr grid-flow-col justify-items-center gap-1" : "flex justify-between"}`}
           >
             {axisPoints.map((point, index) => (
               <span
                 key={point.date}
                 className={
                   every
-                    ? "min-w-0 flex-1 truncate text-center"
+                    ? `max-w-full break-words text-center ${axisPoints.length > 4 ? "max-sm:w-min" : ""}`
                     : `whitespace-nowrap ${index === 0 ? "text-start" : "text-end"}`
                 }
               >
@@ -366,6 +356,42 @@ export function UsageSettingsPanel({ panelRef }: { panelRef?: RefObject<HTMLDivE
         </div>
       ) : null}
     </div>
+  );
+}
+
+function UsageBar({ label, height, unknown }: { label: string; height: number; unknown: boolean }) {
+  const id = useId();
+  const [open, setOpen] = useState<"preview" | "pressed" | null>(null);
+  const openOnTap = useRef(false);
+  return (
+    <Tooltip
+      open={open !== null}
+      triggerId={id}
+      onOpenChange={(next, details) => {
+        if (open === "pressed" && details.reason === "trigger-hover") return;
+        setOpen(next ? "preview" : null);
+      }}
+    >
+      <TooltipTrigger
+        id={id}
+        aria-label={label}
+        onPointerDown={(event) => {
+          // Base UI dismisses on pointer down. Only a tap that started closed should open it.
+          openOnTap.current = event.pointerType !== "mouse" && !open;
+        }}
+        onClick={() => {
+          if (openOnTap.current) setOpen("pressed");
+          openOnTap.current = false;
+        }}
+        className="flex h-full min-w-0 flex-1 items-end rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <span
+          className={`w-full rounded-sm ${unknown ? "bg-muted" : "bg-foreground/70"}`}
+          style={{ height: `${height}%` }}
+        />
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   );
 }
 

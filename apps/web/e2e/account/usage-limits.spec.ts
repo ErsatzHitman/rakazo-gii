@@ -337,4 +337,68 @@ test("account menu shows the usage hint and Usage shows provider allowances", as
   await expect(tooltip).toContainText("Nov 12: 330,000 tokens, $1.40");
   await page.keyboard.press("Escape");
   await captureScreenshot(page, testInfo, "usage-limits-chart");
+
+  await page.clock.install();
+  await bar.hover();
+  await expect(tooltip).toBeVisible();
+  await bar.click();
+  await expect(tooltip).toBeHidden();
+  // Let the hover delay expire without leaving the dismissed bar.
+  await page.clock.fastForward(1000);
+  await bar.hover({ position: { x: 20, y: 20 } });
+  await page.clock.fastForward(1000);
+  await expect(tooltip).toBeHidden();
+  await page.mouse.move(1, 1);
+  await bar.hover();
+  await expect(tooltip).toBeVisible();
+});
+
+test.describe("Usage on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+  test("shows full totals and dates and reveals daily usage on tap", async ({ page }, testInfo) => {
+    const overTime = Array.from({ length: 7 }, (_, i) => ({
+      ...breakdown.overTime[2]!,
+      date: `2026-11-${10 + i}`,
+    }));
+    const week = {
+      ...breakdown,
+      range: "7d",
+      totals: { ...breakdown.totals, totalTokens: 2_310_000, costUsd: 9.8 },
+      overTime,
+    };
+    await page.route("**/rpc/usage/breakdown", (route) => {
+      const { json: input } = route.request().postDataJSON() as { json: UsageBreakdownInput };
+      return route.fulfill({ json: { json: input.range === "7d" ? week : breakdown } });
+    });
+    await signup(page, `usage-phone-${Date.now()}@rakazo.test`, "password12", "Usage");
+    await completeOnboarding(page);
+    await page.goto("/app?settings=usage");
+    const panel = page.getByTestId("usage-settings");
+    await panel.getByRole("button", { name: "7 days" }).tap();
+    const tokens = panel.getByText("2,310,000", { exact: true });
+    await expect(tokens).toBeVisible();
+    const dates = panel.getByTestId("usage-axis").locator(":scope > span");
+    await expect(dates).toHaveCount(7);
+    await page.evaluate(() => document.fonts.ready);
+    expect(
+      await tokens
+        .or(dates)
+        .evaluateAll((labels) =>
+          labels
+            .filter((label) => label.scrollWidth > label.clientWidth)
+            .map((label) => label.textContent),
+        ),
+    ).toEqual([]);
+
+    const point = "Nov 12: 330,000 tokens, $1.40";
+    const bar = panel.getByRole("button", { name: point });
+    await bar.tap();
+    const tooltip = page.locator('[data-slot="tooltip-content"]');
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText(point);
+    await captureScreenshot(page, testInfo, "usage-phone-daily-detail");
+    await bar.tap();
+    await expect(tooltip).toBeHidden();
+  });
 });
