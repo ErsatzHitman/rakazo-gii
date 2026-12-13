@@ -49,6 +49,24 @@ describe("mobile i18n", () => {
     expect(t("Not a real {thing}", { thing: "string" })).toBe("Not a real string");
   });
 
+  it("formats usage counts in release builds before the catalog includes them", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const lingui = await import("@lingui/core");
+    const i18n = lingui.setupI18n();
+    vi.doMock("@lingui/core", () => ({ ...lingui, i18n }));
+    try {
+      await import("./i18n");
+      i18n.loadAndActivate({ locale: "en", messages: {} });
+      const t = await translator();
+      const runs = t("{0, plural, one {# run} other {# runs}}", { 0: 0 });
+      const tokens = t("{tokens} tokens", { tokens: "1,234" });
+      expect(`${runs}, ${tokens}`).toBe("0 runs, 1,234 tokens");
+      expect(t("{0, plural, one {# call} other {# calls}}", { 0: 1 })).toBe("1 call");
+    } finally {
+      vi.doUnmock("@lingui/core");
+    }
+  });
+
   it.each([
     ["zh-CN", "账户", "要删除 Scout 吗？"],
     ["zh-TW", "帳號", "要刪除 Scout 嗎？"],
