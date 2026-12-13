@@ -32,8 +32,10 @@ export function PersonRow({
         )}
       </span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate text-body text-foreground">{display.label}</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="max-w-max grow basis-20 truncate text-body text-foreground">
+            {display.label}
+          </span>
           {badge}
         </div>
         {display.label !== person.email ? (
