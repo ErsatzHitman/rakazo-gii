@@ -101,12 +101,34 @@ describe("appearance preference", () => {
     expect(lightTokens.statusWorking).not.toBe(lightTokens.primary);
   });
 
-  it("keeps user message surfaces muted, not cream invert", () => {
+  it("keeps secondary controls distinct from primary actions", () => {
     const dark = tokensForAppearance("dark");
     const light = tokensForAppearance("light");
     expect(dark.secondary).not.toBe(dark.primary);
     expect(light.secondary).not.toBe(light.primary);
     expect(dark.secondaryForeground).not.toBe(dark.primaryForeground);
+  });
+
+  it.each([
+    ["web", webLightTokens, webDarkTokens],
+    ["mobile", mobileLightTokens, mobileDarkTokens],
+  ] as const)("keeps the %s workspace neutral in both themes", (_, light, dark) => {
+    expect(light.background).toBe("#FFFFFF");
+    expect(dark.background).toBe("#0A0A0A");
+    for (const palette of [dark, light]) {
+      for (const role of [
+        "sidebar",
+        "dialog",
+        "card",
+        "muted",
+        "popover",
+        "composer",
+        "chatUser",
+        "foreground",
+      ] as const) {
+        expect(palette[role], role).toMatch(/^#([\da-f]{2})\1\1$/i);
+      }
+    }
   });
 
   it.each([
@@ -159,6 +181,15 @@ function contrastRatio(a: string, b: string): number {
   const lb = luminance(backdrop);
   return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
 }
+
+it.each([mobileLightTokens, mobileDarkTokens])(
+  "keeps native focus visible on both the page and inverted composer",
+  (palette) => {
+    for (const surface of [palette.background, palette.glassFill, palette.composer]) {
+      expect(contrastRatio(palette.ring, surface)).toBeGreaterThanOrEqual(3);
+    }
+  },
+);
 
 it.each([mobileLightTokens, mobileDarkTokens])(
   "separates mobile progress tracks from the panels holding them",
