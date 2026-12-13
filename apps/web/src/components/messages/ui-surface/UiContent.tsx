@@ -134,11 +134,7 @@ function UiProgress({ component, scope }: { component: Of<"Progress">; scope: Sc
     typeof value === "number" && Number.isFinite(value) ? Math.min(Math.max(value, 0), top) : 0;
   const label = component.label === undefined ? "" : text(component.label, scope);
   return (
-    <Progress
-      value={done}
-      max={top}
-      className="gap-1.5 [&_[data-slot=progress-track]]:bg-foreground/50 [&_[data-slot=progress-indicator]]:bg-foreground"
-    >
+    <Progress value={done} max={top} className="gap-1.5">
       <div className="flex w-full items-baseline justify-between gap-3">
         {label ? <ProgressLabel>{label}</ProgressLabel> : <span />}
         <span className="text-body-sm text-muted-foreground tabular-nums">

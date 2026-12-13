@@ -139,7 +139,7 @@ export function SharePopover({
             value={visibility}
             disabled={pending}
             onValueChange={(value) => onVisibilityChange(value as PageVisibility)}
-            className="-mx-1.5 gap-0.5"
+            className="-mx-1.5 grid-cols-1 gap-0.5"
           >
             {options.map((option) => (
               // biome-ignore lint/a11y/noLabelWithoutControl: the radio inside is the control.
@@ -148,12 +148,10 @@ export function SharePopover({
                 className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl p-2 hover:bg-muted has-data-checked:bg-accent has-disabled:cursor-default"
               >
                 <span className={TILE}>{option.icon}</span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-body">{option.title}</span>
+                <span className="flex min-w-0 flex-1 flex-col wrap-anywhere">
+                  <span className="text-body">{option.title}</span>
                   {option.detail ? (
-                    <span className="truncate text-label text-muted-foreground">
-                      {option.detail}
-                    </span>
+                    <span className="text-label text-muted-foreground">{option.detail}</span>
                   ) : null}
                 </span>
                 <RadioGroupItem value={option.value} className="me-1.5" />

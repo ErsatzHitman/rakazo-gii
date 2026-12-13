@@ -90,7 +90,8 @@ function SelectContent({
           data-slot="select-content"
           data-align-trigger={alignItemWithTrigger}
           className={cn(
-            "relative isolate z-50 max-h-(--available-height) w-(--anchor-width) max-w-(--available-width) min-w-[min(9rem,var(--available-width))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl bg-popover text-popover-foreground shadow-overlay",
+            // When aligned over the trigger, Base UI sizes the list across both sides of it.
+            "relative isolate z-50 max-h-(--available-height) data-[side=none]:max-h-none w-(--anchor-width) max-w-(--available-width) min-w-[min(9rem,var(--available-width))] origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-xl bg-popover text-popover-foreground shadow-overlay",
             className,
           )}
           {...props}
