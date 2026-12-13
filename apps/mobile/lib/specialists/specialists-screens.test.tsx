@@ -394,7 +394,9 @@ describe("specialist detail", () => {
   it("retires the cached report and Stop action when the run disappears", async () => {
     mocks.params.current = { runId: "run-1" };
     await render(() => createElement(SpecialistScreen));
-    mocks.rpc.mockRejectedValueOnce(Object.assign(new Error("Gone"), { code: "NOT_FOUND" }));
+    mocks.rpc.mockRejectedValueOnce(
+      Object.assign(new Error("Gone"), { code: "specialist_not_found" }),
+    );
     await signal("specialists");
     expect(text()).toBe("Specialist not found");
     expect(mocks.header.current).toEqual({ title: "Specialists", action: null });

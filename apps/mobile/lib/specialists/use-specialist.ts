@@ -1,4 +1,4 @@
-import { errorCode } from "@rakazo/core";
+import { isSpecialistNotFound } from "@rakazo/core";
 import { useIsFocused } from "expo-router";
 import { useSpaceChanges } from "../api/roster-signals";
 import { rpcQuery, useSave } from "../query/query";
@@ -29,7 +29,7 @@ export function useSpecialist({
           return await read.queryFn(context);
         } catch (error) {
           // Replace the cached report so a later failed refresh cannot bring it back.
-          if (errorCode(error) === "NOT_FOUND") return null;
+          if (isSpecialistNotFound(error)) return null;
           throw error;
         }
       },

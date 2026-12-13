@@ -181,7 +181,9 @@ it("leaves the conversation out for a person whose run it is not", async () => {
 });
 
 it("closes itself when the specialist is gone", async () => {
-  specialists.get.mockRejectedValue(Object.assign(new Error("missing"), { code: "NOT_FOUND" }));
+  specialists.get.mockRejectedValue(
+    Object.assign(new Error("missing"), { code: "specialist_not_found" }),
+  );
   await show();
   await settle();
   expect(onClose).toHaveBeenCalled();
