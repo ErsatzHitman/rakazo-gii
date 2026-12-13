@@ -1310,12 +1310,79 @@ describe("MCP connector session cache", () => {
           userId: "u1",
           recordHealth: false,
         });
-        expect(result.status).toBe("error");
+        expect(result).toMatchObject({ status: "error", accessDenied: true });
         expect(writes).not.toHaveBeenCalled();
       } finally {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
         await connector.close();
+      }
+    });
+
+    it.each([
+      [403, true],
+      [503, false],
+    ] as const)(
+      "identifies tool-list access denial by HTTP status %i, not the body",
+      async (status, accessDenied) => {
+        const fetch = mcpFetch({
+          failNext: false,
+          initializations: 0,
+          sessionNotFound: 1,
+          sessionNotFoundResponse: { status, body: "401 Unauthorized: provider detail" },
+        });
+        const connector = connectorWith(SERVER, { ...TEST_NETWORK, fetch });
+        try {
+          const result = await connector.probe(SERVER as never, {
+            spaceId: "w1",
+            userId: "u1",
+            recordHealth: false,
+          });
+          expect(result).toMatchObject({ status: "error", accessDenied });
+        } finally {
+          await connector.close();
+        }
+      },
+    );
+
+    it("recognizes a denied tools/list POST on a legacy SSE session", async () => {
+      const stream = new TransformStream<Uint8Array, Uint8Array>();
+      const writer = stream.writable.getWriter();
+      const send = (event: string, data: string) =>
+        writer.write(new TextEncoder().encode(`event: ${event}\ndata: ${data}\n\n`));
+      const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+        const request = new Request(input, init);
+        if (request.method === "GET") {
+          void send("endpoint", "/messages");
+          return new Response(stream.readable, {
+            headers: { "content-type": "text/event-stream" },
+          });
+        }
+        const { id, method } = (await request.json()) as { id?: number; method: string };
+        if (method === "tools/list") return new Response("provider detail", { status: 403 });
+        if (method === "initialize") {
+          const result = {
+            protocolVersion: "2025-11-25",
+            capabilities: { tools: {} },
+            serverInfo: { name: "test", version: "1" },
+          };
+          await send("message", JSON.stringify({ jsonrpc: "2.0", id, result }));
+        }
+        return new Response(null, { status: 202 });
+      };
+      const server = { ...SERVER, transport: "sse" };
+      const connector = connectorWith(server, { ...TEST_NETWORK, fetch });
+      try {
+        const result = await connector.probe(server as never, {
+          spaceId: "w1",
+          userId: "u1",
+          recordHealth: false,
+        });
+        expect(result).toMatchObject({ status: "error", accessDenied: true });
+        expect(result.message).not.toContain("provider detail");
+      } finally {
+        await connector.close();
+        await writer.close();
       }
     });
 

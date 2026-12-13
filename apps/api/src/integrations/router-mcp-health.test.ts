@@ -2,13 +2,34 @@ import { createRouterClient } from "@orpc/server";
 import type { McpOAuthSummary } from "@rakazo/adapters";
 import { McpOAuthClientRequiredError, McpOAuthRefusedError } from "@rakazo/adapters";
 import type { Actor } from "@rakazo/contracts";
-import { MCP_OAUTH_CLIENT_REQUIRED, mcpServerConnection } from "@rakazo/contracts";
+import {
+  MCP_OAUTH_CLIENT_REQUIRED,
+  MCP_TOOL_ACCESS_DENIED,
+  mcpServerConnection,
+} from "@rakazo/contracts";
 import { flush } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
 import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { appHandler, createRouter, handle } from "../router-test-support.js";
+
+function actor(isDeploymentOwner: boolean): Actor {
+  return {
+    spaceId: "workspace-1",
+    userId: isDeploymentOwner ? "owner-1" : "member-1",
+    email: "user@rakazo.test",
+    isDeploymentOwner,
+  };
+}
+
+function rpc(path: string, json: unknown) {
+  return new Request(`http://127.0.0.1/rpc/${path}`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ json }),
+  });
+}
 
 describe("MCP server health", () => {
   type Row = Record<string, unknown>;
@@ -451,10 +472,37 @@ describe("MCP server health", () => {
       expect(h.probe).not.toHaveBeenCalled();
     });
 
-    it("says why a server could not list its tools", async () => {
+    it("reports an upstream tool denial without rejecting the app session or relaying provider text", async () => {
+      const h = harness({
+        probe: async () => ({
+          status: "error",
+          accessDenied: true,
+          message: "401 Unauthorized: provider detail",
+        }),
+      });
+
+      const response = await handle(
+        appHandler(h.deps),
+        rpc("mcp/servers/tools", { id: "server-1" }),
+        {
+          prefix: "/rpc",
+          context: { actor: actor(true) },
+        },
+      );
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({
+        json: {
+          code: MCP_TOOL_ACCESS_DENIED,
+          message: "The MCP server denied access. Check your sign-in and permissions.",
+        },
+      });
+    });
+
+    it("keeps an unclassified tool failure unavailable even if its message claims a denial", async () => {
       const h = harness({ probe: async () => ({ status: "error", message: "401 Unauthorized" }) });
 
       await expect(h.client.mcp.servers.tools({ id: "server-1" })).rejects.toMatchObject({
+        kind: "SERVICE_UNAVAILABLE",
         code: "SERVICE_UNAVAILABLE",
         message: "401 Unauthorized",
       });
@@ -1016,23 +1064,6 @@ describe("private API connectors", () => {
       dataDir: "/tmp/rakazo-router-test",
     } as unknown as RouterDeps;
     return { create, handler: appHandler(deps) };
-  }
-
-  function actor(isDeploymentOwner: boolean): Actor {
-    return {
-      spaceId: "workspace-1",
-      userId: isDeploymentOwner ? "owner-1" : "member-1",
-      email: "user@rakazo.test",
-      isDeploymentOwner,
-    };
-  }
-
-  function rpc(path: string, json: unknown) {
-    return new Request(`http://127.0.0.1/rpc/${path}`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ json }),
-    });
   }
 
   const installInput = {
