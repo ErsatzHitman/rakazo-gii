@@ -680,7 +680,10 @@ const rich: Scenario = {
       {
         kind: "chart",
         name: "Revenue by month",
-        spec: { marks: [{ type: "barY", options: { x: "month", y: "revenue" } }] },
+        spec: {
+          x: { domain: ["Jul", "Aug", "Sep"] },
+          marks: [{ type: "barY", options: { x: "month", y: "revenue" } }],
+        },
         data: [
           { month: "Jul", revenue: 410 },
           { month: "Aug", revenue: 465 },
