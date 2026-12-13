@@ -3,6 +3,7 @@ import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
+import MeetingCalendarScreen from "../../app/meeting-calendar";
 import MeetingsScreen from "../../app/meetings";
 
 // Static markup cannot be pressed, so the failure's retry is recorded like the other actions.
@@ -36,8 +37,12 @@ const mocks = vi.hoisted(() => ({
     isFetching: false,
     refetch: vi.fn(),
   },
-  calendar: { isFetching: false, refetch: vi.fn() },
-  calendarRetry: false,
+  calendar: { isFetching: false, isError: false, refetch: vi.fn() },
+  upcoming: {
+    error: null as Error | null,
+    data: undefined as typeof scheduledCalendar | undefined,
+    refetch: vi.fn(),
+  },
   joinError: null as Error | null,
   leaveError: null as Error | null,
   actions: new Map<string, () => void>(),
@@ -46,9 +51,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({ t: (text: TemplateStringsArray) => text[0] }),
 }));
-vi.mock("@rakazo/contracts", () => ({ canLeaveMeeting: () => false }));
-vi.mock("@rakazo/core", () => ({ showCalendarStatusRetry: () => mocks.calendarRetry }));
 vi.mock("@rakazo/i18n/meeting", () => ({
+  meetingCalendarStatusLabel: () => "Joining",
   meetingPlatformLabel: () => "Example meeting",
   meetingStatusLabel: () => "Finished",
   meetingTime: () => "10:00",
@@ -94,13 +98,15 @@ vi.mock("../../components/settings/settings-group", () => ({
   SettingsRow: ({
     title,
     value,
+    disabled,
     onPress,
   }: {
     title: string;
     value?: string;
+    disabled?: boolean;
     onPress?: () => void;
   }) => {
-    if (onPress) mocks.actions.set(title, onPress);
+    if (onPress && !disabled) mocks.actions.set(title, onPress);
     return <div>{value ? `${title} ${value}` : title}</div>;
   },
 }));
@@ -126,12 +132,16 @@ vi.mock("../query/query", () => ({
 }));
 vi.mock("../query/screen-query", () => ({
   useScreenQuery: ({ queryKey: [method] }: { queryKey: string[] }) =>
-    method === "meetings/list" ? mocks.list : mocks.calendar,
+    method === "meetings/list"
+      ? mocks.list
+      : method === "meetingCalendar/upcoming"
+        ? mocks.upcoming
+        : mocks.calendar,
 }));
 
-function render() {
+function render(screen = <MeetingsScreen />) {
   mocks.actions.clear();
-  return renderToStaticMarkup(<MeetingsScreen />);
+  return renderToStaticMarkup(screen);
 }
 
 beforeEach(() => {
@@ -141,9 +151,47 @@ beforeEach(() => {
   mocks.list.isFetching = false;
   mocks.list.refetch.mockReset();
   mocks.calendar.refetch.mockReset();
-  mocks.calendarRetry = false;
+  mocks.upcoming.data = undefined;
+  mocks.upcoming.error = null;
+  mocks.upcoming.refetch.mockReset();
+  mocks.calendar.isError = false;
   mocks.joinError = null;
   mocks.leaveError = null;
+});
+
+it("shows that Auto-join is unavailable for a link without a bot", () => {
+  mocks.botId = "";
+  expect(render(<MeetingCalendarScreen />)).toContain("Calendar scheduling is unavailable.");
+});
+
+const scheduledCalendar = {
+  available: true,
+  connected: true,
+  events: [{ title: "Weekly check-in", id: "event", startsAt: 0 }],
+};
+
+it("hides old calendar events after access is refused", () => {
+  mocks.upcoming.data = scheduledCalendar;
+  mocks.upcoming.error = Object.assign(new Error("Unavailable"), { status: 403 });
+  const result = render(<MeetingCalendarScreen />);
+  expect(result).toContain("Could not load calendar");
+  expect(result).not.toContain("Weekly check-in");
+});
+
+it("keeps cached calendar events read-only after an interrupted refresh until retry succeeds", () => {
+  mocks.upcoming.data = scheduledCalendar;
+  mocks.upcoming.error = new TypeError("Network request failed");
+  const stale = render(<MeetingCalendarScreen />);
+  expect(stale).toContain("Weekly check-in");
+  expect(stale).toContain("Could not refresh calendar");
+  expect(mocks.actions.has("Weekly check-in")).toBe(false);
+  expect(mocks.actions.has("Disconnect calendar")).toBe(false);
+  mocks.actions.get("Retry")?.();
+  expect(mocks.upcoming.refetch).toHaveBeenCalledTimes(1);
+
+  mocks.upcoming.error = null;
+  expect(render(<MeetingCalendarScreen />)).not.toContain("Retry");
+  expect(mocks.actions.has("Weekly check-in")).toBe(true);
 });
 
 it("offers Retry after a failed first read and recovers when it succeeds", async () => {
@@ -229,7 +277,7 @@ it("keeps unavailable state and calendar retry separate from the meetings retry"
 
   mocks.botId = "bot-1";
   mocks.list.data = { enabled: true, meetings: [] };
-  mocks.calendarRetry = true;
+  mocks.calendar.isError = true;
   expect(render()).toContain("Could not load calendar Try again");
   expect(mocks.actions.has("Retry")).toBe(false);
   mocks.actions.get("Could not load calendar")?.();
