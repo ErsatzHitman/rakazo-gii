@@ -73,6 +73,19 @@ tags:
 - takeScreenshot: "43-document-picker"
 - tapOn: "rakazo-fixture.pdf"
 - extendedWaitUntil:
+    visible:
+      id: "chat-composer"
+    timeout: 15000
+# The photo can push the PDF's remove button past the edge of the attachment strip.
+- runFlow:
+    when:
+      notVisible: "Remove rakazo-fixture.pdf"
+    commands:
+      - swipe:
+          from:
+            text: "rakazo-fixture.pdf"
+          direction: LEFT
+- extendedWaitUntil:
     visible: "Remove rakazo-fixture.pdf"
     timeout: 15000
 
