@@ -787,6 +787,49 @@ it("says when reopening could not refresh, while still showing the cached server
   }
 });
 
+function serverForm(host: HTMLElement) {
+  const type = (selector: string, value: string) => {
+    const input = host.querySelector<HTMLInputElement>(selector)!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const addServer = () =>
+    Array.from(host.querySelectorAll("button")).find((item) => item.textContent === "Add server");
+  return { type, addServer };
+}
+
+it("clears required-field alerts when the field is corrected or the draft is discarded", async () => {
+  mocks.list.mockReset().mockResolvedValue([server("existing")]);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const { type, addServer } = serverForm(host);
+  const alert = () => host.querySelector('[role="alert"]');
+  try {
+    await act(async () => root.render(overlay()));
+    await vi.waitFor(() => expect(host.textContent).toContain("existing"));
+    await act(async () => addServer()?.click());
+    await act(async () => addServer()?.click());
+    expect(alert()?.textContent).toBe("Add a server name.");
+    await act(async () => type("#mcp-name", "docs"));
+    expect(alert()).toBeNull();
+    await act(async () => addServer()?.click());
+    expect(alert()?.textContent).toBe("Add an HTTPS server URL.");
+    await act(async () => type("#mcp-endpoint", "https://mcp.example.test/mcp"));
+    expect(alert()).toBeNull();
+
+    await act(async () => type("#mcp-name", ""));
+    await act(async () => addServer()?.click());
+    expect(alert()?.textContent).toBe("Add a server name.");
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('button[aria-label="Back"]')?.click(),
+    );
+    expect(host.textContent).toContain("existing");
+    expect(alert()).toBeNull();
+  } finally {
+    await act(async () => root.unmount());
+  }
+});
+
 it("keeps the first server's form open until saving it has finished", async () => {
   const created = {
     ...server("docs"),
@@ -806,13 +849,7 @@ it("keeps the first server's form open until saving it has finished", async () =
     .mockImplementationOnce(() => new Promise((resolve) => (releaseBots = () => resolve([]))));
   const host = document.createElement("div");
   const root = createRoot(host);
-  const type = (selector: string, value: string) => {
-    const input = host.querySelector<HTMLInputElement>(selector)!;
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  };
-  const addServer = () =>
-    Array.from(host.querySelectorAll("button")).find((item) => item.textContent === "Add server");
+  const { type, addServer } = serverForm(host);
   try {
     await act(async () => root.render(overlay()));
     await vi.waitFor(() => expect(host.querySelector("#mcp-name")).not.toBeNull());
