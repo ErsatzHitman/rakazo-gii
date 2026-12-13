@@ -503,6 +503,27 @@ describe("compact native actions", () => {
 });
 
 describe("Android action feedback", () => {
+  it("explicitly clears the busy state when an action becomes available again", () => {
+    platform.OS = "android";
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const onPress = vi.fn();
+    try {
+      act(() => root.render(<FallbackButton label="Save" busy onPress={onPress} />));
+      const button = host.querySelector("button")!;
+      expect(button.getAttribute("aria-busy")).toBe("true");
+      expect(button.disabled).toBe(true);
+
+      act(() => root.render(<FallbackButton label="Save" busy={false} onPress={onPress} />));
+      expect(button.getAttribute("aria-busy")).toBe("false");
+      expect(button.disabled).toBe(false);
+    } finally {
+      act(() => root.unmount());
+      vi.unstubAllGlobals();
+    }
+  });
+
   it.each(["light", "dark"] as const)(
     "clips custom corners and uses label alpha in %s mode",
     (scheme) => {
