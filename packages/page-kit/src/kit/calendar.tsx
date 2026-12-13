@@ -259,7 +259,7 @@ function TimedEvent({
     >
       <span className="rk-cal-event-title">{name}</span>
       {times && end - start >= 0.75 ? (
-        <span className="rk-cal-event-time">
+        <span className="rk-cal-event-time" dir={words.dir}>
           {hourLabel(words, start)} – {hourLabel(words, end)}
         </span>
       ) : null}
@@ -270,7 +270,7 @@ function TimedEvent({
 function Hours({ from, to }: { from: number; to: number }) {
   const words = useWords();
   return (
-    <div className="rk-cal-hours" aria-hidden="true">
+    <div className="rk-cal-hours" dir={words.dir} aria-hidden="true">
       {Array.from({ length: to - from + 1 }, (_, index) => (
         <span key={index} style={{ top: index * HOUR_HEIGHT }}>
           {hourLabel(words, from + index)}
