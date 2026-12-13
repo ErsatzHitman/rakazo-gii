@@ -227,7 +227,7 @@ export function ThreadComposerDock({
     ) : null;
 
   return (
-    // Floats over the messages, which scroll underneath it; only its controls take touches.
+    // Only the dock controls take touches.
     <View
       pointerEvents="box-none"
       style={[
@@ -242,7 +242,9 @@ export function ThreadComposerDock({
         columnPadding,
       ]}
     >
-      {controlsShown ? <ThreadEdgeFade edge="bottom" style={fadeHeight} /> : null}
+      {controlsShown && Platform.OS !== "android" ? (
+        <ThreadEdgeFade edge="bottom" style={fadeHeight} />
+      ) : null}
       <ScrollView
         style={{ flexGrow: 0, flexShrink: 1, maxHeight: "25%" }}
         keyboardShouldPersistTaps="handled"

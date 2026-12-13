@@ -141,8 +141,7 @@ export function Thread({
   const _contentBottomInset = useContentBottomInset();
   const onCall = Boolean(botId) && call?.botId === botId;
   useDeviceCalendar(botId, focused && !onCall);
-  // The composer floats over the list, which scrolls underneath; this keeps the newest message
-  // clear of it. A read-only chat has no composer.
+  // The dock bounds the Android viewport and overlays the iOS list.
   const [dockHeight, setDockHeight] = useState(0);
   const keyboard = useThreadKeyboard();
   const avoidKeyboard = !rootAvoidsKeyboard && keyboard.avoiding;
@@ -155,7 +154,6 @@ export function Thread({
   const androidKeyboardPadding = useAnimatedStyle(() => ({
     paddingBottom: isAndroid && avoidKeyboard ? -keyboardHeight.value : 0,
   }));
-  const bottomInset = dockHeight;
   const activeBotId = useRef(botId);
   activeBotId.current = botId;
   const {
@@ -267,7 +265,7 @@ export function Thread({
     threadKey,
     botId,
     anchor: headerClearance.anchor,
-    visibleBottomInset: bottomInset,
+    visibleBottomInset: isAndroid ? 0 : dockHeight,
     latestRowKey: latestThreadRowKey(
       latestMessage?.id ?? null,
       feedback.unsentSends.map((attempt) => attempt.clientNonce),
@@ -530,7 +528,7 @@ export function Thread({
               pinnedListHandlers={paging.pinnedListHandlers}
               threadKey={threadKey}
               headerClearance={headerClearance}
-              bottomInset={bottomInset}
+              bottomInset={dockHeight}
               columnPadding={columnPadding}
               visibleMessages={visibleMessages}
               liveItems={liveItems}
@@ -558,7 +556,7 @@ export function Thread({
               style={{
                 position: "absolute",
                 top: headerClearance.padding,
-                bottom: bottomInset,
+                bottom: dockHeight,
                 start: 0,
                 end: 0,
                 ...columnPadding,

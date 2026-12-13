@@ -5,6 +5,8 @@ export type { ThreadScrollState } from "@rakazo/core";
 
 export type ThreadScrollAction = "jump" | "smooth" | null;
 
+export const LIVE_FOLLOW_DISTANCE = 80;
+
 /** The last row that isn't a folded peer reply, so expanding or collapsing a fold isn't an arrival. */
 export function latestArrivalMessage<M extends { id: string }>(
   visible: readonly M[],
@@ -160,7 +162,7 @@ export class ThreadScrollBehavior {
         ? Number.POSITIVE_INFINITY
         : Math.max(0, this.contentHeight - this.viewportHeight);
     this.distanceFromEnd = Math.min(maxDistance, Math.max(0, distanceFromEnd));
-    const detached = this.distanceFromEnd > 80;
+    const detached = this.distanceFromEnd > LIVE_FOLLOW_DISTANCE;
     this.currentState = {
       detached,
       unread: detached ? this.currentState.unread || this.pendingFollow : false,

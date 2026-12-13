@@ -22,6 +22,7 @@ vi.mock("react-native", async () => {
       native.flat = props;
       return createElement("div", { "data-list": "flat" });
     },
+    PixelRatio: { getPixelSizeForLayoutSize: (size: number) => size * 2 },
     Platform: {
       get OS() {
         return native.os;
@@ -32,7 +33,8 @@ vi.mock("react-native", async () => {
       return createElement("div", { "data-list": "scroll" }, props.children);
     },
     StyleSheet: { create: <T,>(styles: T) => styles },
-    View: ({ children }: { children?: ReactNode }) => createElement("div", null, children),
+    View: ({ children, style }: { children?: ReactNode; style?: unknown }) =>
+      createElement("div", { style: flatten(style) }, children),
   };
 });
 
@@ -45,8 +47,8 @@ vi.mock("./thread-scroll-surface", () => ({
 }));
 
 vi.mock("./thread-list-controls", () => ({
-  JumpToLatestButton: ({ insetEnd }: { insetEnd: number }) =>
-    createElement("div", { "data-inset-end": String(insetEnd) }),
+  JumpToLatestButton: ({ insetEnd, bottomInset }: { insetEnd: number; bottomInset: number }) =>
+    createElement("div", { "data-inset-end": String(insetEnd), "data-bottom": bottomInset }),
 }));
 
 vi.mock("../../lib/appearance/appearance", () => ({
@@ -151,5 +153,45 @@ it("swaps the live list's side padding for Android's mirrored inverted list only
   );
   const pinned = flatten(native.scroll?.contentContainerStyle);
   expect(pinned).toMatchObject({ paddingStart: 56, paddingEnd: 24 });
+  await act(async () => root.unmount());
+});
+
+it("keeps the Android viewport and jump button above a resizing dock without padding it twice", async () => {
+  native.os = "android";
+  const root = createRoot(container);
+  for (const showPinnedPage of [false, true]) {
+    const props = listProps({
+      showPinnedPage,
+      detached: true,
+      headerClearance: { padding: 8, minHeight: 0 },
+    });
+    for (const bottomInset of [164, 220]) {
+      await act(async () =>
+        root.render(createElement(ThreadMessageList, { ...props, bottomInset })),
+      );
+      const viewport = container.querySelector("[data-list]")?.parentElement;
+      expect(viewport?.style.marginBottom).toBe(`${bottomInset}px`);
+      expect(viewport?.style.overflow).toBe("hidden");
+      expect(container.querySelector("[data-bottom]")?.getAttribute("data-bottom")).toBe("0");
+      const list = showPinnedPage ? native.scroll : native.flat;
+      expect(flatten(list?.contentContainerStyle)).toMatchObject(
+        showPinnedPage
+          ? { paddingTop: 8, paddingBottom: 72 }
+          : { paddingTop: 16, paddingBottom: 8 },
+      );
+    }
+  }
+  await act(async () => root.unmount());
+});
+
+it("uses physical pixels only on Android for the live list's 80-point follow distance", async () => {
+  const root = createRoot(container);
+  for (const os of ["ios", "android"]) {
+    native.os = os;
+    await act(async () => root.render(createElement(ThreadMessageList, listProps())));
+    expect(native.flat?.maintainVisibleContentPosition).toMatchObject({
+      autoscrollToTopThreshold: os === "android" ? 160 : 80,
+    });
+  }
   await act(async () => root.unmount());
 });
