@@ -231,6 +231,9 @@ test.describe("MCP OAuth error return", () => {
     const description = "Permission_to_connect_was_declined_by_the_administrator";
     await page.goto(`/mcp/oauth/callback?error=access_denied&error_description=${description}`);
     await expect(page.getByText(description, { exact: true })).toBeVisible();
+    const back = page.getByRole("button", { name: "Return to GII Atlas" });
+    const height = await back.evaluate((button) => button.getBoundingClientRect().height);
+    expect(height).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390,
     );
@@ -241,7 +244,6 @@ test.describe("MCP OAuth error return", () => {
       document.documentElement.style.fontSize = "200%";
       await document.fonts.ready;
     });
-    const back = page.getByRole("button", { name: "Return to GII Atlas" });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       320,
     );

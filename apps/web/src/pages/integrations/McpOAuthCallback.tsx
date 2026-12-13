@@ -92,7 +92,7 @@ export function McpOAuthCallbackPage() {
           <Button
             type="button"
             size={null}
-            className="mt-5 max-w-full px-4 py-2 text-balance whitespace-normal"
+            className="mt-5 max-w-full px-4 py-2 text-balance whitespace-normal max-sm:py-2.5"
             onClick={() => navigate("/app")}
           >
             <Trans>Return to GII Atlas</Trans>
