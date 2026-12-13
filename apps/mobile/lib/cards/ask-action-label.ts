@@ -23,7 +23,12 @@ export function askActionLabel(
   // The server's label when approving makes the change itself, as replacing another bot's instructions.
   if (action.id === "allow" && action.label === "Apply now") return t`Apply now`;
   if (action.id === "allow") return t`Allow once`;
-  if (action.id === "always") return site ? t`Always allow ${site}` : t`Always allow this tool`;
+  if (action.id === "always") {
+    if (site) return t`Always allow ${site}`;
+    return action.label === "Always allow these actions"
+      ? t`Always allow these actions`
+      : t`Always allow this tool`;
+  }
   if (action.id === "deny") return t`Deny`;
   return action.label;
 }

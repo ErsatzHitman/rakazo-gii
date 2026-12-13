@@ -59,6 +59,19 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
+it("shows that standing approval covers multiple actions", async () => {
+  await act(async () =>
+    root.render(
+      <AskActions
+        actions={[{ id: "always", label: "Always allow these actions" }]}
+        approval
+        onAnswer={async () => undefined}
+      />,
+    ),
+  );
+  expect(container.querySelector("button")?.textContent).toBe("Always allow these actions");
+});
+
 it("offers Always allow only when the approval card does", async () => {
   const actions = [
     { id: "allow", label: "Allow once" },

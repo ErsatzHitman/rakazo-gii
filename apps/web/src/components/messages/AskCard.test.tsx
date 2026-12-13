@@ -557,6 +557,21 @@ it("says Apply now on the card whose approval replaces a bot's instructions", as
   expect(button("Allow once")).toBeUndefined();
 });
 
+it("shows that standing approval covers multiple actions", async () => {
+  await render({
+    kind: "ask",
+    approvalEffectId: "effect-1",
+    text: "Allow Send note, Archive?",
+    status: "pending",
+    actions: [
+      { id: "allow", label: "Allow once" },
+      { id: "always", label: "Always allow these actions" },
+      { id: "deny", label: "Deny" },
+    ],
+  });
+  expect(button("Always allow these actions")).toBeTruthy();
+});
+
 it("offers Always allow only when the approval card does", async () => {
   const card: AskBlock = {
     kind: "ask",
