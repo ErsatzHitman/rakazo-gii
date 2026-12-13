@@ -389,7 +389,7 @@ describe("helpers", () => {
     const sources = readdirSync(root, { recursive: true, encoding: "utf8" }).filter(
       (file) => /\.tsx?$/.test(file) && !/\.(test|d)\.tsx?$/.test(file),
     );
-    expect(sources).toContain("kit/theme.ts");
+    expect(sources).toContain(join("kit", "theme.ts"));
     const literal = /#[0-9a-f]{3,8}\b|\b(rgb|hsl)a?\(/i;
     expect(sources.filter((file) => literal.test(readFileSync(join(root, file), "utf8")))).toEqual(
       [],
