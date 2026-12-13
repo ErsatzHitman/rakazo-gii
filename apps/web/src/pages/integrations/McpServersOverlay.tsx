@@ -103,6 +103,7 @@ export function McpServersOverlay({
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState<McpServer | null>(null);
   const [draft, setDraft] = useState(() => emptyMcpServerDraft("streamable_http"));
+  const [reportedField, setReportedField] = useState<"name" | "endpoint" | "command" | null>(null);
   const [focusOAuthClient, setFocusOAuthClient] = useState(false);
   const oauthClientIdInput = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<ErrorDetails | null>(null);
@@ -174,8 +175,17 @@ export function McpServersOverlay({
   const accessError = agentsSave.error
     ? errorDetails(agentsSave.error, t`Could not update bot access`)
     : null;
-  const shownError =
-    error ?? accessError ?? (loadFailed ? errorDetails(t`Could not load MCP servers`) : null);
+
+  const address = draft.transport === "stdio" ? "command" : "endpoint";
+
+  function requiredFieldError() {
+    if (!reportedField || draft[reportedField].trim()) return null;
+    if (reportedField === "name") return errorDetails(t`Add a server name.`);
+    if (reportedField !== address) return null;
+    return errorDetails(
+      address === "command" ? t`Add a stdio command.` : t`Add an HTTPS server URL.`,
+    );
+  }
 
   /** Clears what the last action reported, before the next one runs. */
   function clearError() {
@@ -217,6 +227,7 @@ export function McpServersOverlay({
   function resetForm() {
     setEditing(null);
     setAdding(false);
+    setReportedField(null);
     setDraft((current) =>
       emptyMcpServerDraft(stdioEnabled ? current.transport : "streamable_http"),
     );
@@ -239,18 +250,9 @@ export function McpServersOverlay({
   async function saveServer() {
     if (draft.transport === "stdio" && duplicateEnvNames(draft.envRows).size > 0) return;
     clearError();
-    if (!draft.name.trim()) {
-      setError(errorDetails(t`Add a server name.`));
-      return;
-    }
-    if (draft.transport !== "stdio" && !draft.endpoint.trim()) {
-      setError(errorDetails(t`Add an HTTPS server URL.`));
-      return;
-    }
-    if (draft.transport === "stdio" && !draft.command.trim()) {
-      setError(errorDetails(t`Add a stdio command.`));
-      return;
-    }
+    const missing = !draft.name.trim() ? "name" : !draft[address].trim() ? address : null;
+    setReportedField(missing);
+    if (missing) return;
     setSaving(true);
     try {
       const config = mcpServerConfig(draft, editing);
@@ -395,6 +397,11 @@ export function McpServersOverlay({
   // A save refreshes the list before it resets the form, so the form waits for the reset.
   const formOpen =
     saving || adding || editing !== null || (serversQuery.isSuccess && servers.length === 0);
+  const shownError =
+    error ??
+    (formOpen ? requiredFieldError() : null) ??
+    accessError ??
+    (loadFailed ? errorDetails(t`Could not load MCP servers`) : null);
   const toolsServer =
     !formOpen && toolView?.open
       ? servers.find((server) => server.id === toolView.serverId && manageable(server))
