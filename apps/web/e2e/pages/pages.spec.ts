@@ -230,6 +230,70 @@ test("a day calendar fits a phone-width page while a week calendar scrolls", asy
   await captureScreenshot(page, testInfo, "page-day-calendar-phone");
 });
 
+test("a narrow mouse window keeps the page title and its editor clear of the actions", async ({
+  page,
+}) => {
+  await signup(page, `pages-title-${Date.now()}@rakazo.test`, "password12", "Page Owner");
+  await completeOnboarding(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const title = "Calendar for the upcoming design reviews";
+  await send(
+    page,
+    `call save_page with ${JSON.stringify({ title, source: tiny(title) })}\nthen say Done.`,
+  );
+  await page
+    .getByTestId("page-card")
+    .getByRole("button", { name: `Open ${title}` })
+    .click();
+
+  const view = page.getByTestId("page-view");
+  const close = view.getByRole("button", { name: "Close page" });
+  const rename = view.getByRole("button", { name: title });
+  const download = view.getByRole("button", { name: "Download PDF" });
+  await expect(download).toBeVisible();
+  await expect(view.getByRole("button", { name: "Install app" })).toBeVisible();
+  const left = (await close.boundingBox())!;
+  const right = (await download.boundingBox())!;
+  const pill = (await rename.boundingBox())!;
+  expect(pill.x).toBeGreaterThan(left.x + left.width);
+  expect(pill.x + pill.width).toBeLessThan(right.x);
+
+  await rename.press("Enter");
+  const editor = view.getByRole("textbox", { name: "Page title" });
+  await expect(editor).toBeFocused();
+  const input = (await editor.boundingBox())!;
+  expect(input.x).toBeGreaterThan(left.x + left.width);
+  expect(input.x + input.width).toBeLessThan(right.x);
+
+  await editor.press("Escape");
+  await page.setViewportSize({ width: 320, height: 844 });
+  const label = rename.getByText(title, { exact: true });
+  const actions = ["Download PDF", "Install app", "Share", "Review page"].map((name) =>
+    view.getByRole("button", { name, exact: true }),
+  );
+  for (const fontSize of [16, 24]) {
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = `${size}px`;
+    }, fontSize);
+    await expect(rename).toBeInViewport({ ratio: 1 });
+    const wrapped = (await rename.boundingBox())!;
+    const leading = (await close.boundingBox())!;
+    expect(wrapped.x).toBeGreaterThan(leading.x + leading.width);
+    await expect(label).toBeInViewport({ ratio: 1 });
+    expect((await label.boundingBox())!.width).toBeGreaterThan(fontSize * 2);
+    let previous = wrapped;
+    for (const action of actions) {
+      await expect(action).toBeInViewport({ ratio: 1 });
+      const box = (await action.boundingBox())!;
+      expect(box.y).toBeGreaterThan(wrapped.y + wrapped.height);
+      expect(box.x > previous.x + previous.width || box.y > previous.y + previous.height).toBe(
+        true,
+      );
+      previous = box;
+    }
+  }
+});
+
 test("a long Page scrolls in its chat card and opens from the preview", async ({
   page,
 }, testInfo) => {
