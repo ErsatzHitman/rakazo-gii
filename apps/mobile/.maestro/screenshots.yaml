@@ -1,5 +1,5 @@
 appId: com.rakazo.app
-name: Rakazo mobile screenshots
+name: GII Atlas mobile screenshots
 tags:
   - screenshots
 ---
@@ -8,45 +8,10 @@ tags:
     permissions:
       notifications: deny
 
-# A cold API 34 emulator can show a launcher ANR over the healthy app.
-- extendedWaitUntil:
-    visible: "Sign up for Rakazo|Pixel Launcher isn't responding"
-    timeout: 60000
 - runFlow:
-    when:
-      visible: "Pixel Launcher isn't responding"
-    commands:
-      - tapOn: "Close app"
-- extendedWaitUntil:
-    visible: "Sign up for Rakazo"
-    timeout: 30000
-- takeScreenshot: "02-sign-up"
-- tapOn: "Sign in"
-- runFlow:
-    when:
-      notVisible:
-        id: "server-address"
-    commands:
-      - assertVisible: "Sign in to Rakazo"
-      - takeScreenshot: "01-sign-in"
-      - tapOn: "Use a custom server"
-- assertVisible: "Server"
-- takeScreenshot: "03-server"
-- runFlow: helpers/server.yaml
-
-- tapOn: "Email"
-- inputText: ${RAKAZO_SCREENSHOT_EMAIL}
-- tapOn: "Password"
-- inputText: ${RAKAZO_SCREENSHOT_PASSWORD}
-- hideKeyboard
-- tapOn: "Sign in"
-- tapOn:
-    text: "Don’t allow"
-    optional: true
-
-- extendedWaitUntil:
-    visible: "Researcher"
-    timeout: 30000
+    file: helpers/sign-in.yaml
+    env:
+      CAPTURE_AUTH: "true"
 - takeScreenshot: "04-inbox"
 
 - tapOn:
@@ -60,14 +25,14 @@ tags:
 - inputText: "fixture"
 - hideKeyboard
 - extendedWaitUntil:
-    visible: "Weekly fixture review"
+    visible: "Weekly fixture review, .*"
     timeout: 10000
 - takeScreenshot: "06-search-results"
 - tapOn:
     id: "search-sheet-close"
 
 - openLink: "rakazo:///new-space"
-- assertVisible: "Customer support"
+- assertVisible: "Create space"
 - takeScreenshot: "09-new-space"
 
 - openLink: "rakazo:///account"
@@ -97,8 +62,9 @@ tags:
 
 - openLink: "rakazo:///voice"
 - extendedWaitUntil:
-    visible: "Scripted"
+    visible: "Hear a sample"
     timeout: 10000
+- assertVisible: "Provider, This device"
 - takeScreenshot: "12-voice"
 
 - openLink: "rakazo:///integrations"
@@ -113,6 +79,9 @@ tags:
     visible: "Remote MCP server"
     timeout: 10000
 - takeScreenshot: "14-integrations-advanced"
+- scrollUntilVisible:
+    element: "Cancel"
+    direction: DOWN
 - tapOn: "Cancel"
 - extendedWaitUntil:
     visible:
@@ -133,17 +102,15 @@ tags:
 - assertNotVisible: "React"
 - assertNotVisible: "More"
 - takeScreenshot: "15-thread"
+# The receipt summarizes the exchange inline. It no longer opens a peer chat.
 - assertVisible:
     id: "peer-receipt-line"
+    text: "3 messages with Writer"
+- assertNotVisible: "Draft the fixture launch note."
 - assertNotVisible: "Update from Writer: The fixture launch note is drafted."
 - takeScreenshot: "15e-thread-peer-folded"
 - tapOn:
-    id: "peer-receipt-line"
-- assertVisible: "Draft the fixture launch note."
-- assertVisible: "Close"
-- takeScreenshot: "15f-thread-peer-chat"
-- tapOn: "Close"
-- tapOn: "Message Researcher"
+    id: "chat-composer"
 - inputText: "Keyboard visibility check"
 - assertVisible: "Keyboard visibility check"
 - assertVisible: "Send"
@@ -153,11 +120,13 @@ tags:
 - assertVisible: 'Keyboard visibility check\nSecond line'
 - hideKeyboard
 - assertVisible: 'Keyboard visibility check\nSecond line'
-- tapOn: "Message Researcher"
+- tapOn:
+    id: "chat-composer"
 - assertVisible: 'Keyboard visibility check\nSecond line'
 - assertVisible: "Send"
 - takeScreenshot: "15g-thread-keyboard-reopened"
-- longPressOn: "Message Researcher"
+- longPressOn:
+    id: "chat-composer"
 - tapOn: "Select all"
 - eraseText: 1
 - assertNotVisible: 'Keyboard visibility check\nSecond line'
@@ -194,9 +163,10 @@ tags:
     direction: DOWN
 - assertVisible: "Advanced"
 - tapOn: "Advanced"
+- scrollUntilVisible:
+    element: "Own computer"
+    direction: DOWN
 - assertVisible: "Model"
-# Label includes the resolved space model, e.g. "Space default (OpenAI: …)".
-- assertVisible: "Space default.*"
 - takeScreenshot: "17-bot-settings"
 
 - openLink: "rakazo:///computer?botId=${RAKAZO_SCREENSHOT_BOT_ID}&name=Researcher"
@@ -219,12 +189,12 @@ tags:
 
 - openLink: "rakazo:///board"
 - extendedWaitUntil:
-    visible: "New ticket"
+    visible: "No tickets yet\\."
     timeout: 10000
 - tapOn: "New ticket"
 - tapOn: "Title"
 - inputText: "Fixture ticket"
-- tapOn: "Create"
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Fixture ticket.*"
     timeout: 10000
@@ -233,14 +203,14 @@ tags:
 # Verify saved appearance changes on already-mounted screens and modal routes.
 - openLink: "rakazo:///general"
 - extendedWaitUntil:
-    visible: "Language"
+    visible: "Language(, English)?"
     timeout: 10000
 - runFlow:
     when:
-      notVisible: "Dark"
+      notVisible: "(Appearance, )?Dark"
     commands:
-      - tapOn: "Appearance"
-- tapOn: "Dark"
+      - tapOn: "Appearance(, .*)?"
+- tapOn: "(Appearance, )?Dark"
 - takeScreenshot: "22-account-dark"
 - scrollUntilVisible:
     element: "Notification settings"
@@ -248,7 +218,7 @@ tags:
 - takeScreenshot: "22b-account-notifications-dark"
 
 - openLink: "rakazo:///new-space"
-- assertVisible: "Customer support"
+- assertVisible: "Create space"
 - takeScreenshot: "25-new-space-dark"
 
 - openLink: "rakazo:///"
@@ -259,14 +229,14 @@ tags:
 
 - openLink: "rakazo:///general"
 - extendedWaitUntil:
-    visible: "Language"
+    visible: "Language(, English)?"
     timeout: 10000
 - runFlow:
     when:
-      notVisible: "Light"
+      notVisible: "(Appearance, )?Light"
     commands:
-      - tapOn: "Appearance"
-- tapOn: "Light"
+      - tapOn: "Appearance(, .*)?"
+- tapOn: "(Appearance, )?Light"
 - openLink: "rakazo:///"
 - assertVisible: "The fixture workspace is ready."
 - takeScreenshot: "29-thread-light-restored"

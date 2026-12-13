@@ -340,6 +340,7 @@ export function configureEnvironment() {
 
 async function seedFixture(app: App, prisma: PrismaClient) {
   const cookie = await signup(app);
+  await rpc(app, cookie, "preferences/update", { labs: ["board"] });
   // The API refuses a second assistant, so the other bots are written as an older Space holds them.
   const owner = await rpc<{ userId: string; spaceId: string }>(app, cookie, "me");
   // Home shows the Chief of Staff's conversation, so the fixture's main bot is the Chief.

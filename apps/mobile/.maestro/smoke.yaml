@@ -1,17 +1,23 @@
 appId: com.rakazo.app
-name: Rakazo mobile smoke
+name: GII Atlas mobile smoke
 ---
 - launchApp:
     clearState: true
 
-- assertVisible: "Sign up for Rakazo"
-- assertVisible: "Name"
-- tapOn: "Sign in"
 - runFlow:
     when:
       true: ${typeof RAKAZO_MOBILE_API_URL !== "undefined" && RAKAZO_MOBILE_API_URL != null && RAKAZO_MOBILE_API_URL.trim() !== ""}
     file: helpers/server.yaml
-- assertVisible: "Sign in to Rakazo"
+- extendedWaitUntil:
+    visible: "Email"
+    timeout: 15000
+- runFlow:
+    when:
+      visible: "Sign up for GII Atlas"
+    commands:
+      - assertVisible: "Name"
+      - tapOn: "Sign in"
+- assertVisible: "Sign in to GII Atlas"
 - tapOn: "Email"
 - inputText: ${RAKAZO_E2E_EMAIL}
 - tapOn: "Password"
@@ -22,14 +28,15 @@ name: Rakazo mobile smoke
 - extendedWaitUntil:
     visible: "Message .*"
     timeout: 30000
-- tapOn: "Message .*"
+- tapOn:
+    id: "chat-composer"
 - inputText: ${RAKAZO_E2E_MESSAGE}
 - tapOn: "Send"
 - assertVisible: ${RAKAZO_E2E_MESSAGE}
 
 - tapOn:
     id: "chat-profile"
-- tapOn: "Computer"
+- tapOn: "Computer(, (Running|Asleep))?"
 - extendedWaitUntil:
     visible: "Take control"
     timeout: 30000

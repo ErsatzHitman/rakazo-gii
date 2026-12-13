@@ -5,29 +5,7 @@ name: Android live working status demonstration
     clearState: true
     permissions:
       notifications: allow
-# A cold API 34 emulator can show a launcher ANR over the healthy app.
-- extendedWaitUntil:
-    visible: "Sign up for Rakazo|Pixel Launcher isn't responding"
-    timeout: 60000
-- runFlow:
-    when:
-      visible: "Pixel Launcher isn't responding"
-    commands:
-      - tapOn: "Close app"
-- extendedWaitUntil:
-    visible: "Sign up for Rakazo"
-    timeout: 30000
-- tapOn: "Sign in"
-- runFlow: helpers/server.yaml
-- tapOn: "Email"
-- inputText: ${RAKAZO_SCREENSHOT_EMAIL}
-- tapOn: "Password"
-- inputText: ${RAKAZO_SCREENSHOT_PASSWORD}
-- hideKeyboard
-- tapOn: "Sign in"
-- extendedWaitUntil:
-    visible: "Researcher"
-    timeout: 30000
+- runFlow: helpers/sign-in.yaml
 
 # Only the public demo is recorded; sign-in uses disposable fixture credentials.
 - startRecording: ${RAKAZO_NOTIFICATION_VIDEO}
@@ -35,12 +13,20 @@ name: Android live working status demonstration
 - scrollUntilVisible:
     element: "Live working status"
     direction: DOWN
-- tapOn: "Live working status"
+- tapOn:
+    text: "Live working status"
+    rightOf: "Live working status"
+    checked: false
+    enabled: true
+- assertVisible:
+    text: "Live working status"
+    checked: true
 - openLink: "rakazo:///"
 - extendedWaitUntil:
     visible: "Message Researcher"
     timeout: 10000
-- tapOn: "Message Researcher"
+- tapOn:
+    id: "chat-composer"
 - inputText: "Review the launch checklist and keep working until I stop you."
 - hideKeyboard
 - tapOn: "Send"
@@ -74,7 +60,13 @@ name: Android live working status demonstration
 - scrollUntilVisible:
     element: "Live working status"
     direction: DOWN
-- tapOn: "Live working status"
+- tapOn:
+    text: "Live working status"
+    checked: true
+- assertVisible:
+    text: "Live working status"
+    rightOf: "Live working status"
+    checked: false
 - pressKey: HOME
 - evalScript: ${output.expandNotifications = http.get(RAKAZO_EXPAND_NOTIFICATIONS_URL)}
 - assertTrue: ${output.expandNotifications.ok}
