@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import {
   InvalidClientMetadataError,
@@ -9,7 +9,7 @@ import {
 } from "@modelcontextprotocol/sdk/server/auth/errors.js";
 import { deferred, flush } from "@rakazo/core/test-async";
 import { createLogger, createTestSink, getLogger, installLogger } from "@rakazo/logging";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, assert, describe, expect, it, vi } from "vitest";
 import { ConnectorRegistry } from "../integrations/connector-registry.js";
 import { InstalledConnectorProvider } from "../integrations/installed-connectors.js";
 import { IntegrationProviderSettings } from "../integrations/integration-provider-settings.js";
@@ -4109,11 +4109,19 @@ describe("MCP connector stdio credential files", () => {
     const [launch] = launches;
     const file = launch?.files.MAIL_CREDENTIALS;
     expect(launch?.env.MAIL_REGION).toBe("eu");
-    expect(launch?.env.MAIL_CREDENTIALS).toMatch(/\/MAIL_CREDENTIALS$/);
-    expect(file?.dir.startsWith(`${credentialRoot}/rakazo-mcp-`)).toBe(true);
-    expect(file?.dirMode).toBe(0o700);
-    expect(file?.mode).toBe(0o600);
-    expect(JSON.parse(file?.content ?? "")).toEqual({
+    assert.isDefined(file);
+    expect(launch?.env.MAIL_CREDENTIALS).toBe(join(file.dir, "MAIL_CREDENTIALS"));
+    expect(dirname(file.dir)).toBe(credentialRoot);
+    expect(basename(file.dir)).toMatch(/^rakazo-mcp-/);
+    if (process.platform === "win32") {
+      // Windows stat reports read/write bits, not POSIX directory traversal or ACLs.
+      expect(file.dirMode & 0o600).toBe(0o600);
+      expect(file.mode & 0o600).toBe(0o600);
+    } else {
+      expect(file.dirMode).toBe(0o700);
+      expect(file.mode).toBe(0o600);
+    }
+    expect(JSON.parse(file.content)).toEqual({
       token: "access-1",
       expiry: expect.any(Number),
       scope: "mail.read",
