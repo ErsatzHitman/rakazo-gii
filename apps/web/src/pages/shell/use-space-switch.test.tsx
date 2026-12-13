@@ -105,6 +105,26 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("a delayed overlay change keeps the latest query without replaying a consumed jump", () => {
+  window.history.replaceState({ idx: 0 }, "", "/app/old?mcp=notes&m=message");
+  let navigation!: ReturnType<typeof useShellNavigation>;
+  function NavigationHarness() {
+    navigation = useShellNavigation();
+    return null;
+  }
+  act(() =>
+    root.render(
+      <BrowserRouter>
+        <NavigationHarness />
+      </BrowserRouter>,
+    ),
+  );
+  const { setOverlay } = navigation;
+  act(() => navigation.setSearchParams({ mcp: "notes", page: "report" }, { replace: true }));
+  act(() => setOverlay({ kind: "mcp" }));
+  expect(window.location.search).toBe("?page=report&mcp");
+});
+
 describe("pending space switches", () => {
   it("keeps a switch when an empty space automatically redirects to the same route", async () => {
     window.history.replaceState({ idx: 0 }, "", "/app");

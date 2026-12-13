@@ -2,7 +2,7 @@
 
 import type { McpServer } from "@rakazo/contracts";
 import { MCP_OAUTH_CLIENT_REQUIRED } from "@rakazo/contracts";
-import { deferred } from "@rakazo/core/test-async";
+import { deferred, flush } from "@rakazo/core/test-async";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 import { act } from "react";
@@ -10,6 +10,7 @@ import { createRoot } from "react-dom/client";
 import { beforeEach, expect, it, vi } from "vitest";
 import { connectMcpOauth } from "../../lib/integrations/mcp-connect";
 import { SpaceRpcProvider } from "../../lib/query/space-rpc";
+import { AppOverlays } from "../shell/shell-overlays";
 import { McpServersOverlay } from "./McpServersOverlay";
 
 const mocks = vi.hoisted(() => ({
@@ -76,6 +77,16 @@ vi.mock("@rakazo/ui-web", async () => {
   const container = ({ children }: { children: ReactNode }) => createElement("div", null, children);
   return Object.fromEntries([
     ["BotAvatar", () => null],
+    [
+      "Dialog",
+      ({
+        children,
+        onOpenChange,
+      }: {
+        children: ReactNode;
+        onOpenChange: (open: boolean) => void;
+      }) => createElement("dialog", { onClose: () => onOpenChange(false) }, children),
+    ],
     ...[
       "AlertDialog",
       "AlertDialogContent",
@@ -84,7 +95,6 @@ vi.mock("@rakazo/ui-web", async () => {
       "AlertDialogHeader",
       "AlertDialogTitle",
       "AlertDialogCancel",
-      "Dialog",
       "DialogClose",
       "DialogContent",
       "DialogDescription",
@@ -288,6 +298,97 @@ it("disconnecting also empties the server's own sign-in browser", async () => {
     await act(async () => root.unmount());
     delete window.rakazoDesktop;
   }
+});
+
+async function openLinkedServer() {
+  const notes = { ...oauthServer("notes"), envKeys: [], fileKeys: [], headerKeys: [] };
+  mocks.list.mockReset().mockResolvedValue([notes]);
+  const update = deferred<McpServer>();
+  mocks.update.mockReset().mockReturnValue(update.promise);
+  const setOverlay = vi.fn();
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  await act(async () =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <AppOverlays
+          overlay={{ kind: "mcp", serverId: "notes" }}
+          setOverlay={setOverlay}
+          activeBotId={undefined}
+          stdioEnabled={false}
+          messagingEnabled={false}
+          onConnectedAppsChange={() => {}}
+        />
+      </QueryClientProvider>,
+    ),
+  );
+  await vi.waitFor(() =>
+    expect(host.querySelector<HTMLInputElement>("#mcp-name")?.value).toBe("notes"),
+  );
+  expect(setOverlay).not.toHaveBeenCalled();
+  return {
+    host,
+    setOverlay,
+    unmount: () => act(async () => root.unmount()),
+    save: async () => {
+      const save = Array.from(host.querySelectorAll("button")).find(
+        (item) => item.textContent === "Save",
+      );
+      await act(async () => save?.click());
+      expect(mocks.update).toHaveBeenCalledOnce();
+      expect(setOverlay).not.toHaveBeenCalled();
+    },
+    finish: () =>
+      act(async () => {
+        update.resolve(notes);
+        await flush();
+      }),
+  };
+}
+
+it("Back from a linked server replaces the editor link with the MCP list", async () => {
+  const { host, setOverlay, unmount } = await openLinkedServer();
+  try {
+    await act(async () =>
+      host.querySelector<HTMLButtonElement>('button[aria-label="Back"]')?.click(),
+    );
+    expect(setOverlay).toHaveBeenCalledWith({ kind: "mcp" });
+  } finally {
+    await unmount();
+  }
+});
+
+it("replaces a linked editor with the MCP list only after saving succeeds", async () => {
+  const { save, finish, setOverlay, unmount } = await openLinkedServer();
+  try {
+    await save();
+    await finish();
+    expect(setOverlay).toHaveBeenCalledWith({ kind: "mcp" });
+  } finally {
+    await unmount();
+  }
+});
+
+it("does not reopen the MCP list if a save finishes between dismissal and unmount", async () => {
+  const { host, save, finish, setOverlay, unmount } = await openLinkedServer();
+  try {
+    await save();
+    await act(async () => {
+      host.querySelector("dialog")?.dispatchEvent(new Event("close"));
+    });
+    await finish();
+    expect(setOverlay).toHaveBeenCalledExactlyOnceWith(null);
+  } finally {
+    await unmount();
+  }
+});
+
+it("does not reopen the MCP list after navigating away during a save", async () => {
+  const { save, finish, setOverlay, unmount } = await openLinkedServer();
+  await save();
+  await unmount();
+  await finish();
+  expect(setOverlay).not.toHaveBeenCalled();
 });
 
 it("offers stdio only where the deployment runs it, and still shows existing stdio servers", async () => {

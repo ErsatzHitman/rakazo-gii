@@ -60,6 +60,7 @@ export function AppOverlays({
       {overlay?.kind === "mcp" ? (
         <McpServersOverlay
           editServerId={overlay.serverId}
+          onBackToList={overlay.serverId ? () => setOverlay({ kind: "mcp" }) : undefined}
           stdioEnabled={stdioEnabled}
           onClose={() => setOverlay(null)}
         />

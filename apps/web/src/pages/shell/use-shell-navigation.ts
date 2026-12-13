@@ -60,7 +60,7 @@ export function useShellNavigation() {
   function setOverlay(next: ShellOverlay) {
     overlayRevision.current += 1;
     guardedNavigate(
-      { search: searchString(withShellOverlay(searchParams, next)) },
+      { search: searchString(withShellOverlay(searchParamsRef.current, next)) },
       { replace: true },
     );
   }

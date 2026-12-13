@@ -39,7 +39,7 @@ import {
   X,
 } from "@rakazo/ui-web/icons";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { ErrorNotice } from "../../components/ErrorNotice";
 import type { AgentAccess } from "../../components/integrations/agent-access";
@@ -88,11 +88,13 @@ function manageable(server: McpServer): boolean {
 export function McpServersOverlay({
   onClose,
   editServerId,
+  onBackToList,
   stdioEnabled,
 }: {
   onClose: () => void;
   /** Opens with this server's form, as an import's setup checklist does. */
   editServerId?: string;
+  onBackToList?: () => void;
   /** Whether this deployment runs stdio servers. */
   stdioEnabled: boolean;
 }) {
@@ -233,6 +235,21 @@ export function McpServersOverlay({
     );
   }
 
+  // A save can finish after the dialog closes, even before the router unmounts it.
+  const dismissed = useRef(false);
+  useLayoutEffect(() => {
+    dismissed.current = false;
+    return () => {
+      dismissed.current = true;
+    };
+  }, []);
+
+  function returnToList() {
+    if (dismissed.current) return;
+    resetForm();
+    onBackToList?.();
+  }
+
   function startEditing(server: McpServer, showOAuthClient = needsOAuthClient(server)) {
     resetForm();
     clearError();
@@ -270,7 +287,7 @@ export function McpServersOverlay({
           ? rpc.mcp.servers.update(update)
           : rpc.mcp.servers.save({ ...update, access: draft.access }));
         await refresh();
-        resetForm();
+        returnToList();
         return;
       }
       const created = draft.organization
@@ -547,7 +564,10 @@ export function McpServersOverlay({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          dismissed.current = true;
+          onClose();
+        }
       }}
     >
       <DialogContent showCloseButton={false} size="md">
@@ -610,7 +630,7 @@ export function McpServersOverlay({
               assignmentsReady={assignmentsReady}
               organizationName={organizationName}
               oauthClientIdInput={oauthClientIdInput}
-              onBack={resetForm}
+              onBack={returnToList}
               onSave={() => void saveServer()}
             />
           ) : (
