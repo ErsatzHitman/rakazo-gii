@@ -17,7 +17,7 @@ import {
   Label,
 } from "@rakazo/ui-web";
 import { ChevronLeft } from "@rakazo/ui-web/icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { PasskeySignIn, usePasskeySignIn } from "../../components/account/PasskeySignIn";
 import { SocialSignInButtons } from "../../components/account/SocialSignInButtons";
@@ -107,6 +107,11 @@ export function AuthPage({
     ) : (
       <Trans>Reset your password</Trans>
     );
+
+  useLayoutEffect(() => {
+    const page = document.documentElement;
+    if (page.scrollTop > 0) page.scrollTop = 0;
+  }, [location.pathname]);
 
   useEffect(() => {
     setReset(null);

@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { authClient } from "../../lib/auth/auth";
 import type { AuthCapabilities } from "../../lib/auth/auth-capabilities";
@@ -403,6 +403,25 @@ it("keeps an invite as the destination when switching to sign-in", async () => {
   expect(host.querySelector('a[href^="/sign-in"]')?.getAttribute("href")).toBe(
     "/sign-in?next=%2Finvite%2Ftoken-1",
   );
+});
+
+it("starts the next auth form at the top without moving a form being edited", async () => {
+  vi.mocked(fetchAuthCapabilities).mockResolvedValue(codeCapabilities);
+  await act(async () =>
+    root.render(
+      <MemoryRouter initialEntries={["/sign-up"]}>
+        <Routes>
+          <Route path="/sign-up" element={<AuthPage mode="up" />} />
+          <Route path="/sign-in" element={<AuthPage mode="in" />} />
+        </Routes>
+      </MemoryRouter>,
+    ),
+  );
+  document.documentElement.scrollTop = 153;
+  await enter(host.querySelector('input[name="email"]'), "person@example.com");
+  expect(document.documentElement.scrollTop).toBe(153);
+  await act(async () => host.querySelector<HTMLAnchorElement>('a[href="/sign-in"]')!.click());
+  expect(document.documentElement.scrollTop).toBe(0);
 });
 
 it("names a new account and keeps the email when going back from the code", async () => {
