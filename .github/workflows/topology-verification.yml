@@ -17,5 +17,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-workspace
       - run: pnpm test:topology
+      # Replay imports the adapters on the runner, outside the topology image.
+      - run: pnpm db:generate
       - name: Replay computer tools against real Chromium without inference
         run: pnpm test:computer-replay --image=rakazo/computer:topology
