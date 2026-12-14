@@ -80,7 +80,8 @@ export class ScriptedAgentRuntime implements AgentRuntime {
           if (controller.signal.aborted || signal.aborted) break;
           yield { type: "progress", text: "still working…", activity: true };
         }
-        afterWork = /^work for \d+ seconds? then (.+)$/i.exec(prompt)?.[1];
+        // Match the instruction line only. Assembly appends per-turn context below it.
+        afterWork = /^work for \d+ seconds? then (.+)/i.exec(prompt)?.[1];
         if (!afterWork) {
           yield { type: "done", text: Number.isFinite(hangMs) ? "done." : "stopped" };
           return;

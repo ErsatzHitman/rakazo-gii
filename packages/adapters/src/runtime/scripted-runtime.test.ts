@@ -509,10 +509,15 @@ describe("ScriptedAgentRuntime steering", () => {
     expect(events.at(-1)).toEqual({ type: "done", text: "done." });
   });
 
-  it("runs the requested tool after timed work in the same turn", async () => {
-    const events = await collect(
-      request("work for 0 seconds then write a file called proof.txt that says finished"),
+  it.each(["direct", "assembled"])("runs the timed task's tool in a %s turn", async (mode) => {
+    const task = "work for 0 seconds then write a file called proof.txt that says finished";
+    const turn = request(
+      mode === "direct"
+        ? task
+        : `${task}\n\n<current_time>\nCurrent time: fixture\n</current_time>`,
     );
+    const input = mode === "direct" ? turn.input : { ...turn.input, script: inferScript(task) };
+    const events = await collect({ ...turn, input });
     expect(events.filter((event) => event.type === "tool")).toMatchObject([
       { name: "list_files" },
       { name: "write_file", args: { path: "proof.txt", content: "finished\n" } },
