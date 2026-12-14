@@ -12,6 +12,7 @@ import { ThreadMessageList } from "./thread-message-list";
 
 const native = vi.hoisted(() => ({
   os: "ios",
+  density: 2,
   flat: null as Record<string, unknown> | null,
   scroll: null as Record<string, unknown> | null,
 }));
@@ -24,7 +25,7 @@ vi.mock("react-native", async () => {
       native.flat = props;
       return createElement("div", { "data-list": "flat" });
     },
-    PixelRatio: { getPixelSizeForLayoutSize: (size: number) => size * 2 },
+    PixelRatio: { get: () => native.density },
     Platform: {
       get OS() {
         return native.os;
@@ -143,6 +144,7 @@ let container: HTMLDivElement;
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   native.os = "ios";
+  native.density = 2;
   native.flat = null;
   native.scroll = null;
   container = document.createElement("div");
@@ -282,13 +284,18 @@ it("lets the Android list share the available height with the actual animated do
   await act(async () => root.unmount());
 });
 
-it("uses physical pixels only on Android for the live list's 80-point follow distance", async () => {
+it("matches Android's inclusive integer follow threshold to the 80-point scroll boundary", async () => {
   const root = createRoot(container);
-  for (const os of ["ios", "android"]) {
+  for (const [os, dpi, threshold] of [
+    ["ios", 320, 80],
+    ["android", 315, 157], // The next pixel is beyond 80dp.
+    ["android", 408, 204], // A float density can put an exact boundary just below an integer.
+  ] as const) {
     native.os = os;
+    native.density = Math.fround(dpi / 160);
     await act(async () => root.render(createElement(ThreadMessageList, listProps())));
     expect(native.flat?.maintainVisibleContentPosition).toMatchObject({
-      autoscrollToTopThreshold: os === "android" ? 160 : 80,
+      autoscrollToTopThreshold: threshold,
     });
   }
   await act(async () => root.unmount());

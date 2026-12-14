@@ -106,9 +106,10 @@ export function ThreadMessageList({
     },
   };
   const isAndroid = Platform.OS === "android";
-  // Android compares this threshold to scrollY in physical pixels, unlike onScroll's dp.
+  // Android compares integer pixels inclusively. Match onScroll's float32 math
+  // before flooring so a fractional pixel never pulls a detached reader back.
   const autoscrollToTopThreshold = isAndroid
-    ? PixelRatio.getPixelSizeForLayoutSize(LIVE_FOLLOW_DISTANCE)
+    ? Math.floor(Math.fround(LIVE_FOLLOW_DISTANCE * PixelRatio.get()))
     : LIVE_FOLLOW_DISTANCE;
   const liveMessageListPosition = useMemo(
     () => ({ ...messageListPosition, autoscrollToTopThreshold }),
