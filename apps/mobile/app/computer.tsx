@@ -22,6 +22,7 @@ import { typeScale } from "@rakazo/ui-tokens";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ViewStyle } from "react-native";
 import {
   ActivityIndicator,
   AppState,
@@ -519,19 +520,22 @@ function ComputerScreen({ botId }: { botId: string }) {
   const screenRetry =
     unreachableScreen ||
     (computer?.state === "running" && screenOriginError && Boolean(screenError));
-  const retryScreenAction = screenRetry ? (
-    <NativeActionButton
-      style={{ marginBottom: 16 }}
-      label={t`Retry screen`}
-      prominence="primary"
-      size="default"
-      onPress={() => {
-        // A pressed retry starts the screen's reconnects over, with their whole budget.
-        screenReconnect.reset();
-        void reloadScreen();
-      }}
-    />
-  ) : null;
+  function renderScreenRetry(style: ViewStyle) {
+    if (!screenRetry) return null;
+    return (
+      <NativeActionButton
+        style={style}
+        label={t`Retry screen`}
+        prominence="primary"
+        size="default"
+        onPress={() => {
+          // A pressed retry starts the screen's reconnects over, with their whole budget.
+          screenReconnect.reset();
+          void reloadScreen();
+        }}
+      />
+    );
+  }
 
   return (
     // The full window's Modal is a child of this scroll view. A tap there, on Close or on the
@@ -543,7 +547,7 @@ function ComputerScreen({ botId }: { botId: string }) {
       keyboardShouldPersistTaps="always"
     >
       {failure && !failedPreview ? <View style={{ marginBottom: 16 }}>{failure}</View> : null}
-      {retryScreenAction}
+      {renderScreenRetry({ marginBottom: 16 })}
       {failedPreview ? null : retryBootAction}
       <View
         style={{
@@ -785,8 +789,14 @@ function ComputerScreen({ botId }: { botId: string }) {
                   }}
                 />
               ) : (
-                <View
-                  style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 16 }}
+                <ScrollView
+                  keyboardShouldPersistTaps="always"
+                  contentContainerStyle={{
+                    flexGrow: 1,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    padding: 16,
+                  }}
                 >
                   {failedPreview ? (
                     failure
@@ -802,8 +812,8 @@ function ComputerScreen({ botId }: { botId: string }) {
                     </Text>
                   )}
                   {failedPreview ? retryBootAction : null}
-                  {retryScreenAction}
-                </View>
+                  {renderScreenRetry({ marginTop: 16 })}
+                </ScrollView>
               )}
             </View>
             {tabletop ? (
