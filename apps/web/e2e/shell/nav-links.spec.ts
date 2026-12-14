@@ -17,8 +17,18 @@ test("an operator menu link opens its page sandboxed inside the app", async ({
 }, testInfo) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByTestId("user-menu-trigger").click();
+  const frameRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/ext/clients/") frameRequests.push(request.url());
+  });
+  await page.route("**/rpc/me", (route) => route.abort());
   await page.getByRole("button", { name: "Clients", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/x\/clients$/);
+  const retry = page.getByRole("alert").getByRole("button", { name: "Try again" });
+  await expect(retry).toBeEnabled();
+  expect(frameRequests).toHaveLength(0);
+  await page.unroute("**/rpc/me");
+  await retry.click();
   await expect(page.getByRole("heading", { name: "Clients", exact: true })).toBeVisible();
   const frame = page.locator("iframe[title='Clients']");
   await expect(frame).toHaveAttribute(
