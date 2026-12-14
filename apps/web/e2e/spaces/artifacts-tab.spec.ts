@@ -116,6 +116,9 @@ test("opens Artifacts from the account menu and lists created files", async ({
   await captureScreenshot(page, testInfo, "artifacts-preview");
 
   await page.getByRole("link", { name: "Back" }).click();
+  await expect(page).toHaveURL(/\/app\/artifacts$/);
+  await expect(page.getByRole("link", { name: /notes\/artifacts-tab\.md/ })).toBeVisible();
+  await page.getByRole("link", { name: "Back" }).click();
   await expect(page).toHaveURL(/\/app\/(?!artifacts(?:\/|$))[^/]+$/);
   await expect(page.getByTestId("transcript")).toBeVisible();
 
