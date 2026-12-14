@@ -8,6 +8,44 @@ import {
   signupThroughForm,
 } from "../helpers/helpers";
 
+test.describe("narrow auth forms", () => {
+  test.use({ viewport: { width: 320, height: 844 } });
+
+  test.beforeEach(async ({ page }) => {
+    await page.route("**/api/auth/get-session**", (route) =>
+      route.fulfill({ json: { user: { id: "viewer", email: "viewer@example.test" } } }),
+    );
+    await page.route("**/rpc/trustedLinkSites/list", (route) =>
+      route.fulfill({ json: { json: [] } }),
+    );
+  });
+
+  test("keeps the full invitation title and inviter in view", async ({ page }, testInfo) => {
+    const organizationName = "NorthstarStudioInternationalResearchAndDevelopmentOperations";
+    const inviterName =
+      "SampleProjectCoordinatorForInternationalWorkshopsAndTrainingAndCommunityPrograms";
+    await page.route("**/rpc/organizations/invitations/preview", (route) =>
+      route.fulfill({ json: { json: { organizationName, inviterName } } }),
+    );
+    await page.goto("/join/example");
+    await expect(page.getByRole("heading", { name: `Join ${organizationName}` })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(page.getByText(`${inviterName} invited you`)).toBeInViewport({ ratio: 1 });
+    await captureScreenshot(page, testInfo, "org-join-long-names");
+  });
+
+  test("wraps a long MCP client hostname inside the consent card", async ({ page }, testInfo) => {
+    const host = "regionalworkspaceintegrationclientforoperationsandplanning.example";
+    const query = new URLSearchParams({ sig: "demo", redirect_uri: `https://${host}/return` });
+    await page.goto(`/mcp/connect?${query}`);
+    const prompt = page.getByText(host);
+    await expect(prompt).toBeVisible();
+    expect(await prompt.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await captureScreenshot(page, testInfo, "mcp-consent-long-hostname");
+  });
+});
+
 test(
   "sign-up stays blank until session and sign-in options are ready",
   { tag: "@nightly" },

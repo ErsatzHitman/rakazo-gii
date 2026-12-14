@@ -792,7 +792,7 @@ export function AuthFrame({
           <WindowChrome />
         </div>
       ) : null}
-      <div className="flex flex-1 items-center justify-center px-4 pt-8 pb-16 sm:px-6">
+      <div className="flex flex-1 items-center justify-center px-4 pt-8 pb-16 wrap-anywhere sm:px-6">
         <form
           onSubmit={onSubmit}
           className={
