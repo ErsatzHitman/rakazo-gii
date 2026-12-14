@@ -1,6 +1,8 @@
 import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { startWorkerHealth, workerHealthIsFresh } from "./health.js";
+import { startWorkerHealth, WORKER_HEALTH_FILE, workerHealthIsFresh } from "./health.js";
 
 const files = vi.hoisted(() => ({
   writeFile: vi.fn(async (_path: string, _data: string, _options: unknown) => {}),
@@ -13,6 +15,10 @@ afterEach(() => {
 });
 
 describe("worker health", () => {
+  it("shares the system temporary directory with the probe regardless of working drive", () => {
+    expect(dirname(WORKER_HEALTH_FILE)).toBe(tmpdir());
+  });
+
   it("publishes reconciliation freshness and removes its heartbeat on shutdown", async () => {
     vi.useFakeTimers();
     const stop = startWorkerHealth(() => 123);
