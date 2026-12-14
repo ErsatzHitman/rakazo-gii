@@ -59,7 +59,7 @@ async function main() {
     // recover it from Postgres rather than racing the API's first attempt.
     const sent = await rpc<{ runId: string }>(baseUrl, cookie, "threads/send", {
       botId: bot.id,
-      text: "work for 10 seconds",
+      text: "work for 10 seconds then write a file called recovery.txt that says topology-recovery-ok",
     });
     await waitForRun(baseUrl, cookie, bot.id, sent.runId, 30_000, "running");
     compose(["stop", "api"]);
@@ -72,16 +72,19 @@ async function main() {
       );
     }
 
+    const files = await rpc<{ path: string }[]>(baseUrl, cookie, "computer/files", {
+      botId: bot.id,
+      path: "/",
+    });
+    if (files.some((file) => path.posix.basename(file.path) === "recovery.txt")) {
+      throw new Error("API wrote the recovery file before worker restart");
+    }
+
     compose(["start", "worker"]);
     await waitForRun(baseUrl, cookie, bot.id, sent.runId, 90_000);
-    const write = await rpc<{ runId: string }>(baseUrl, cookie, "threads/send", {
-      botId: bot.id,
-      text: "write a file in your home called notes/result.txt that says topology-recovery-ok",
-    });
-    await waitForRun(baseUrl, cookie, bot.id, write.runId, 90_000);
     const file = await rpc<{ content: string }>(baseUrl, cookie, "computer/readFile", {
       botId: bot.id,
-      path: "notes/result.txt",
+      path: "recovery.txt",
     });
     if (file.content !== "topology-recovery-ok\n") {
       throw new Error(`unexpected sandbox file content: ${JSON.stringify(file.content)}`);

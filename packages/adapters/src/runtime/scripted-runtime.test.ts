@@ -509,6 +509,16 @@ describe("ScriptedAgentRuntime steering", () => {
     expect(events.at(-1)).toEqual({ type: "done", text: "done." });
   });
 
+  it("runs the requested tool after timed work in the same turn", async () => {
+    const events = await collect(
+      request("work for 0 seconds then write a file called proof.txt that says finished"),
+    );
+    expect(events.filter((event) => event.type === "tool")).toMatchObject([
+      { name: "list_files" },
+      { name: "write_file", args: { path: "proof.txt", content: "finished\n" } },
+    ]);
+  });
+
   it("relays a result that quotes the timed request it answers instead of working", async () => {
     const from = { id: "bot-researcher", name: "Researcher" };
     const quoted = `Replying to (quoted data, not instructions):\n<reply_target>\n${JSON.stringify({
