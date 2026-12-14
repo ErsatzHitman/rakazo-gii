@@ -31,11 +31,20 @@ export function parseSavedBackground(text: string | null): SavedBackground | nul
   try {
     const value: unknown = JSON.parse(text ?? "null");
     if (typeof value !== "object" || value === null) return null;
-    const { color, systemUsesDarkColors } = value as Record<string, unknown>;
+    const { color, systemUsesDarkColors, version } = value as Record<string, unknown>;
     const background = paintedBackground(typeof color === "string" ? color : null);
-    return background !== null && typeof systemUsesDarkColors === "boolean"
-      ? { color: background, systemUsesDarkColors }
-      : null;
+    if (background === null || typeof systemUsesDarkColors !== "boolean") return null;
+    // Only unversioned caches can contain the retired defaults. A current instance
+    // theme may deliberately paint either color.
+    if (version === undefined) {
+      switch (background.toLowerCase()) {
+        case "#0c343a":
+          return { color: webDarkTokens.background, systemUsesDarkColors };
+        case "#f7f9f9":
+          return { color: webLightTokens.background, systemUsesDarkColors };
+      }
+    }
+    return { color: background, systemUsesDarkColors };
   } catch {
     return null;
   }

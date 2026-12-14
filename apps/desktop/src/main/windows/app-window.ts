@@ -256,7 +256,7 @@ function lastPaintedBackground() {
 /** Written at once: a few bytes, only when the page's colors change, and a quit cannot drop it. */
 function saveBackground(saved: SavedBackground) {
   try {
-    writeFileSync(windowBackgroundFile(), JSON.stringify(saved));
+    writeFileSync(windowBackgroundFile(), JSON.stringify({ ...saved, version: 2 }));
   } catch (error) {
     reportDesktopError(error, "desktop.startup");
   }

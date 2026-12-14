@@ -132,6 +132,24 @@ describe("window background", () => {
     expect(appWindowBackground(null, false)).toBe(webLightTokens.background);
   });
 
+  it("upgrades the previous default backgrounds without dropping a chosen appearance", () => {
+    const dark = parseSavedBackground(
+      JSON.stringify({ color: "#0c343a", systemUsesDarkColors: false }),
+    );
+    const light = parseSavedBackground(
+      JSON.stringify({ color: "#F7F9F9", systemUsesDarkColors: true }),
+    );
+    expect(appWindowBackground(dark, false)).toBe(appWindowBackground(null, true));
+    expect(appWindowBackground(light, true)).toBe(appWindowBackground(null, false));
+  });
+
+  it("keeps a current instance background that matches a previous default", () => {
+    const saved = parseSavedBackground(
+      JSON.stringify({ version: 2, color: "#0c343a", systemUsesDarkColors: true }),
+    );
+    expect(appWindowBackground(saved, true)).toBe("#0c343a");
+  });
+
   it("opens in the background the page last painted while the system appearance is unchanged", () => {
     const saved = parseSavedBackground(
       JSON.stringify({ color: "#0A0A0A", systemUsesDarkColors: false }),
