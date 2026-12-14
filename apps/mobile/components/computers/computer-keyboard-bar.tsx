@@ -1,9 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { TextInputInstance } from "react-native";
-import { StyleSheet, TextInput, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, TextInput } from "react-native";
 import { useKeyboardState } from "react-native-keyboard-controller";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { shape } from "../../lib/appearance/shape";
 import type {
   ComputerKeyboardCommand,
   ComputerKeyName,
@@ -137,7 +138,8 @@ export function ComputerKeyboardBar({
   ];
 
   return (
-    <View
+    <SafeAreaView
+      edges={["left", "right"]}
       style={[
         styles.bar,
         {
@@ -177,51 +179,63 @@ export function ComputerKeyboardBar({
         onPress={toggle}
         style={styles.toggle}
       />
-      {keys.slice(0, 2).map((key) => (
+      <ScrollView
+        horizontal
+        alwaysBounceHorizontal={false}
+        keyboardShouldPersistTaps="always"
+        contentContainerStyle={styles.keys}
+      >
+        {keys.slice(0, 2).map((key) => (
+          <NativeActionButton
+            key={key.name}
+            label={key.label}
+            accessibilityLabel={key.accessibilityLabel}
+            size="compact"
+            prominence="secondary"
+            fill
+            onPress={() => press(key.name)}
+            style={styles.wordKey}
+          />
+        ))}
         <NativeActionButton
-          key={key.name}
-          label={key.label}
-          accessibilityLabel={key.accessibilityLabel}
+          label="Ctrl"
+          accessibilityLabel={t`Control`}
           size="compact"
           prominence="secondary"
           fill
-          onPress={() => press(key.name)}
-          style={styles.key}
+          selected={controlLatched}
+          onPress={() => {
+            if (active) latch(!control.current);
+          }}
+          style={styles.wordKey}
         />
-      ))}
-      <NativeActionButton
-        label="Ctrl"
-        accessibilityLabel={t`Control`}
-        size="compact"
-        prominence="secondary"
-        fill
-        selected={controlLatched}
-        onPress={() => latch(!control.current)}
-        style={styles.key}
-      />
-      {keys.slice(2).map((key) => (
-        <NativeActionButton
-          key={key.name}
-          label={key.label}
-          accessibilityLabel={key.accessibilityLabel}
-          size="compact"
-          prominence="secondary"
-          fill
-          onPress={() => press(key.name)}
-          style={styles.key}
-        />
-      ))}
-    </View>
+        {keys.slice(2).map((key) => (
+          <NativeActionButton
+            key={key.name}
+            label={key.label}
+            accessibilityLabel={key.accessibilityLabel}
+            size="compact"
+            prominence="secondary"
+            fill
+            onPress={() => press(key.name)}
+            style={styles.key}
+          />
+        ))}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
+const target = { minWidth: shape.circle.width, minHeight: shape.circle.height };
+// Compact Android buttons extend their hit area by 8dp. Keep it off the adjacent key.
+const keyGap = Platform.OS === "android" ? 8 : 4;
 const styles = StyleSheet.create({
   // The desktop above sits on the card fill, so the bar is set apart by the canvas alone.
   bar: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
+    gap: keyGap,
+    paddingHorizontal: 8,
     paddingTop: 10,
   },
   input: {
@@ -232,6 +246,13 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
   },
-  toggle: { width: 40 },
-  key: { flex: 1, minWidth: 0 },
+  toggle: target,
+  keys: { flexGrow: 1, gap: keyGap },
+  key: { ...target, flexGrow: 1 },
+  wordKey: {
+    ...target,
+    flexGrow: 1,
+    // A filled SwiftUI host measures only its height. Reserve room for Ctrl and the capsule.
+    ...(Platform.OS === "ios" ? { minWidth: 56 } : { paddingHorizontal: 8 }),
+  },
 });
