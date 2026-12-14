@@ -10,7 +10,7 @@ import type { createApp } from "@rakazo/api/app";
 import { abortableDelay, RESPONSE_STREAMING_STORAGE_KEY } from "@rakazo/core";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import type { PrismaClient, ThreadEvents } from "@rakazo/db";
-import { createThreadEvents, runAsSystem } from "@rakazo/db";
+import { CHIEF_NAME, createThreadEvents, runAsSystem } from "@rakazo/db";
 import type { NumericSummary } from "./performance-report.js";
 import {
   checkBudgets,
@@ -261,7 +261,6 @@ interface BenchThread {
 interface Account {
   storageState: Awaited<ReturnType<BrowserContext["storageState"]>>;
   userId: string;
-  homeBotName: string;
   threads: BenchThread[];
   /** Per thread size, a chat (the Chief of its own Space) never opened before it is timed. */
   unopened: Record<number, BenchThread>;
@@ -282,7 +281,7 @@ async function prepareAccount(bench: Bench, sizes: number[]): Promise<Account> {
     if (!response.ok()) throw new Error(`sign-up ${response.status()}: ${await response.text()}`);
     await page.goto("/onboarding");
     const skip = page.getByRole("button", { name: "Skip", exact: true });
-    const composer = page.getByRole("combobox", { name: "Message Chief" });
+    const composer = page.getByRole("combobox", { name: `Message to ${CHIEF_NAME}`, exact: true });
     await skip.or(composer).first().waitFor({ timeout: 30_000 });
     if (await skip.isVisible()) await skip.click();
     await composer.waitFor({ timeout: 30_000 });
@@ -315,7 +314,6 @@ async function prepareAccount(bench: Bench, sizes: number[]): Promise<Account> {
     return {
       storageState: await context.storageState(),
       userId: user.id,
-      homeBotName: "Chief of Staff",
       threads,
       unopened,
       elsewhere,
@@ -676,8 +674,8 @@ async function measureSwitches(bench: Bench, account: Account, thread: BenchThre
     await waitForPaint(page);
     await settle(page);
     const openChatMs = await timedSidebarOpen(page, account.unopened[thread.size]!);
-    await sidebarRow(page, account.homeBotName).click();
-    await page.getByRole("combobox", { name: `Message ${account.homeBotName}` }).waitFor();
+    await sidebarRow(page, CHIEF_NAME).click();
+    await page.getByRole("combobox", { name: `Message to ${CHIEF_NAME}`, exact: true }).waitFor();
     await settle(page);
     const revisitSpaceMs = await timedSidebarOpen(page, thread);
     const spaceSwitchMs = await timedSidebarOpen(page, account.elsewhere[thread.size]!);
@@ -718,7 +716,7 @@ const TYPED_KEYS = 40;
 
 /** Main-thread time per keystroke typed into the composer with the transcript mounted. */
 async function measureTyping(page: Page, session: CDPSession, thread: BenchThread) {
-  const composer = page.getByRole("combobox", { name: `Message ${thread.name}` });
+  const composer = page.getByRole("combobox", { name: `Message to ${thread.name}`, exact: true });
   await composer.click();
   const before = await cdpMetrics(session);
   // About three frames between keys, so each keystroke's work lands in its own frames.

@@ -12,7 +12,7 @@ import type { createApp } from "@rakazo/api/app";
 import { abortableDelay } from "@rakazo/core";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import type { PrismaClient } from "@rakazo/db";
-import { createThreadMessage } from "@rakazo/db";
+import { CHIEF_NAME, createThreadMessage } from "@rakazo/db";
 import { startPostgres } from "../cli/postgres.js";
 import type { PerformanceReport } from "./performance-report.js";
 import {
@@ -234,14 +234,10 @@ async function prepareAuthenticatedProfile(benchmark: BenchmarkContext, profile:
           { cause: error },
         );
       });
-    const connectHeading = page.getByRole("heading", { name: "Connect a model" });
-    const composer = page.getByRole("combobox", { name: "Message Chief" });
-    await connectHeading.or(composer).waitFor({ timeout: 20_000 });
-    if (await connectHeading.isVisible().catch(() => false)) {
-      throw new Error(
-        "Benchmark sign-up requires a default model; connect-model is unsupported here",
-      );
-    }
+    const skip = page.getByRole("button", { name: "Skip", exact: true });
+    const composer = page.getByRole("combobox", { name: `Message to ${CHIEF_NAME}`, exact: true });
+    await skip.or(composer).first().waitFor({ timeout: 20_000 });
+    if (await skip.isVisible()) await skip.click();
     await expect(composer).toBeVisible({ timeout: 20_000 });
     await waitForShell(page);
   } finally {
@@ -251,7 +247,7 @@ async function prepareAuthenticatedProfile(benchmark: BenchmarkContext, profile:
 
 async function seedBenchmarkThread(prisma: PrismaClient) {
   const bot = await prisma.bot.findFirst({
-    where: { name: "Chief" },
+    where: { name: CHIEF_NAME },
     select: { thread: { select: { id: true } } },
   });
   const threadId = bot?.thread?.id;
@@ -465,13 +461,11 @@ async function measureInteractions(app: ElectronApplication, page: Page) {
   await page.waitForTimeout(200);
 
   const typingBefore = await cdpMetrics(session);
-  const composer = page.getByPlaceholder(/Message Chief/);
+  const composer = page.getByRole("combobox", { name: `Message to ${CHIEF_NAME}`, exact: true });
   await composer.fill("");
   await composer.focus();
   const characterCount = 40;
-  await page.evaluate(() => {
-    const target = document.querySelector<HTMLInputElement>('input[placeholder^="Message "]');
-    if (!target) throw new Error("Composer is missing");
+  await composer.evaluate((target) => {
     const samples: number[] = [];
     (window as typeof window & { __rakazoKeyPaintSamples?: number[] }).__rakazoKeyPaintSamples =
       samples;
@@ -526,8 +520,8 @@ async function measureInteractions(app: ElectronApplication, page: Page) {
   await page.keyboard.press("Enter");
   await page.getByText("still working…").first().waitFor({ timeout: 10_000 });
   const [streamFrameIntervalsMs, streaming] = await Promise.all([streamFrames, streamingMetrics]);
-  await page.getByRole("button", { name: "Stop", exact: true }).click();
-  await page.getByRole("button", { name: "Send" }).waitFor();
+  await page.getByRole("button", { name: "Stop response", exact: true }).click();
+  await page.getByRole("button", { name: "Send message", exact: true }).waitFor();
 
   await session.detach();
   const reopen = process.platform === "darwin" ? await measureReopen(app, page) : null;
