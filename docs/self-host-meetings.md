@@ -43,7 +43,7 @@ Local keyword search works without setup. To enable ranked search, install `@tob
 | `MEETING_SEARCH_NODE` | Absolute path to a compatible Node executable, especially when using native modules installed for Node rather than Electron. |
 | `MEETING_SEARCH_EMBED_MODEL` | Optional absolute path to a local GGUF embedding model for semantic search. No model is downloaded by the app. |
 
-The desktop refreshes a separate `.meeting-index` for each archive on save and deletion. It does not use the user's other QMD collections. When search times out or the index is unavailable, the desktop still checks the authorized local transcripts for matching words. For chat recall, use the meeting owner's direct chat with their own bot in a Space where they are the only member.
+The desktop refreshes a separate `.meeting-index` for each archive on save and deletion. It does not use the user's other QMD collections. When search times out or the index is unavailable, the desktop still checks the authorized local transcripts for matching words. For recall, use the meeting owner's direct chat or voice call with their own bot in a Space where they are the only member. Live calls delegate lookup to the same assistant. The voice provider can receive the spoken answer.
 
 ## Test without joining an external meeting
 

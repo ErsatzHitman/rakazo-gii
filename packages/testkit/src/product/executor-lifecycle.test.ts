@@ -9,6 +9,7 @@ import {
   releaseComputerExecutionLease,
 } from "@rakazo/adapters";
 import type { createApp } from "@rakazo/api/app";
+import { callClientNonce, delegateNonceSuffix } from "@rakazo/core";
 import { approvalEffectKey } from "@rakazo/core/node/approval-effect-key";
 import {
   createDb,
@@ -147,6 +148,47 @@ describeIntegration("run executor lifecycle", () => {
         name: "read_meeting_transcript",
         outcome: "succeeded",
       });
+    } finally {
+      runtime.mockRestore();
+    }
+  });
+
+  it("offers private meeting lookup on an owner's voice turn without preloading the meeting", async () => {
+    const question = "What did we decide about the budget?";
+    const { me, bot, thread, run } = await seedRun("voice-recall", question);
+    const source = await runAsSystem("voice turn fixture", () =>
+      createThreadMessage(handles.prisma, {
+        threadId: thread.id,
+        role: "user",
+        authorUserId: me.userId,
+        clientNonce: callClientNonce("call-1", delegateNonceSuffix("task-1")),
+        blocks: [{ kind: "text", text: question }],
+      }),
+    );
+    await db.run.update({ where: { id: run.id }, data: { sourceMessageId: source.id } });
+    const meeting = await db.meetingSession.create({
+      data: {
+        spaceId: me.spaceId,
+        userId: me.userId,
+        botId: bot.id,
+        provider: "emulator",
+        platform: "microsoft_teams",
+        localDeviceId: "paired-desktop",
+        status: "ready",
+        closedAt: new Date(),
+        expiresAt: new Date(),
+      },
+    });
+    const runtime = vi.spyOn(handles.runtime, "run").mockImplementation(async function* () {
+      yield { type: "done", text: "Done." };
+    });
+    try {
+      await runAsTenant(me, () => handles.executor.continueRun(run.id, "voice-worker"));
+      const request = runtime.mock.calls.find(([turn]) => turn.runId === run.id)?.[0];
+      expect(request?.tools.map(({ name }) => name)).toEqual(
+        expect.arrayContaining(["end_call", "read_meeting_transcript"]),
+      );
+      expect(request?.prompt).not.toContain(meeting.id);
     } finally {
       runtime.mockRestore();
     }

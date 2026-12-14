@@ -13,7 +13,7 @@ On Rakazo's hosted service, participants see the Rakazo logo and the bot's name 
 
 ## Ask about the call and find the transcript
 
-Once the transcript is ready, ask in your private Space’s direct chat. Try “What did Maya say about the valuation reports?” The bot can search across meetings and cite a speaker, meeting date and timestamp. Relevant passages go to the chat model to answer your question. The answer is part of your chat history.
+Once the transcript is ready, keep your desktop connected and ask in your private Space’s direct chat or [call the same bot](./voice-and-calls.md#call-a-bot). Try “What did Maya say about the valuation reports?” The bot can search across meetings and cite a speaker, meeting date and timestamp. Relevant passages go to the chat model. The answer stays in chat history and may be sent to your voice provider to be spoken aloud.
 
 On web, desktop or mobile, open **Meetings** → **View transcript** to read or delete your transcript while that computer is connected. New transcripts are private and do not appear in **Artifacts**. Older transcripts keep their existing sharing settings.
 

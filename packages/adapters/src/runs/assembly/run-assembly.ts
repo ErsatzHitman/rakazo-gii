@@ -57,7 +57,6 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
       ),
     meetingChat &&
       capabilities.ownerStartedRun &&
-      !capabilities.voiceCall &&
       isPersonalMeetingChat(
         hold.run,
         records.thread,
