@@ -55,6 +55,14 @@ describe("TranscriptBook", () => {
     expect(event.text).not.toContain("�");
     expect(book.append("assistant", "a1", "tail").text).toBe(event.text);
   });
+
+  it("does not fill spare bytes with later deltas after cutting a multibyte character", () => {
+    const book = new TranscriptBook();
+    const prefix = "a".repeat(MAX_TRANSCRIPT_ITEM_BYTES - 1);
+    book.append("user", "u1", `${prefix}€`);
+    book.append("user", "u1", "5");
+    expect(book.finish("user", "u1").text.slice(prefix.length)).toBe("");
+  });
 });
 
 describe("TurnSegmenter", () => {
