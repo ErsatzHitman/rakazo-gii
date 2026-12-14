@@ -35,6 +35,7 @@ test("unavailable computers say so plainly and link setup help", async ({ page }
       if (!body.json) return;
       body.json.sandboxProvider = sandboxProvider;
       body.json.computerSettingsEnabled = true;
+      body.json.isAdmin = false;
     });
   });
   await page.route("**/rpc/bootstrap", (route) =>
@@ -43,9 +44,34 @@ test("unavailable computers say so plainly and link setup help", async ({ page }
       if (me) {
         me.sandboxProvider = sandboxProvider;
         me.computerSettingsEnabled = true;
+        me.isAdmin = false;
       }
       const thread = asRecord(body.json?.thread);
       stopComputer(thread?.computer);
+    }),
+  );
+  await page.route("**/rpc/computerProvider/account/get", (route) =>
+    route.fulfill({
+      json: {
+        json: {
+          provider: "default",
+          defaultProvider: sandboxProvider,
+          providers:
+            sandboxProvider === "none"
+              ? []
+              : [
+                  {
+                    id: "test-desktop",
+                    displayName: "Test desktop",
+                    capabilities: { perAccount: true, signIn: false },
+                    fields: [],
+                  },
+                ],
+          values: {},
+          savedSecrets: {},
+          signedIn: null,
+        },
+      },
     }),
   );
   for (const procedure of ["computer/status", "computer/boot"]) {
@@ -126,4 +152,6 @@ test("unavailable computers say so plainly and link setup help", async ({ page }
   await expect(recovered).toBeVisible();
   await expect(recovered).toBeHidden({ timeout: 10_000 });
   await expect(settingsHint).toHaveCount(0);
+  await expect(settings.getByRole("combobox", { name: "My computers run on" })).toBeVisible();
+  await captureScreenshot(page, testInfo, "computers-settings-recovered");
 });

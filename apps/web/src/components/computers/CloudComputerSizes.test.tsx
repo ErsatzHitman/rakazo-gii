@@ -8,7 +8,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { spaceQueries } from "../../lib/query/query";
-import { CloudComputerSizes } from "./CloudComputerSizes";
+import { CloudComputerSizes, useCloudComputers } from "./CloudComputerSizes";
 
 const cloudComputers = vi.hoisted(() => ({ list: vi.fn(), setSize: vi.fn() }));
 vi.mock("@lingui/react/macro", async (importOriginal) => ({
@@ -95,11 +95,15 @@ afterEach(async () => {
   vi.resetAllMocks();
 });
 
+function Sizes() {
+  return <CloudComputerSizes cloud={useCloudComputers()} />;
+}
+
 async function render() {
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <CloudComputerSizes />
+        <Sizes />
       </QueryClientProvider>,
     );
   });

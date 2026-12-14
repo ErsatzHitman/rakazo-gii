@@ -570,8 +570,20 @@ export function ComputerSettingsPanel({
 }) {
   // Once shown, the hint stays mounted so a successful check can show its confirmation.
   const unavailable = computersAreUnavailable(sandboxProvider);
+  const scope = canConfigureComputers ? "deployment" : "account";
+  const queryClient = useQueryClient();
+  const queries = useSpaceQueries();
   const [hintShown, setHintShown] = useState(unavailable);
   if (unavailable && !hintShown) setHintShown(true);
+  function providerChanged(provider: string) {
+    if (unavailable && !computersAreUnavailable(provider)) {
+      // Discard even a pending read from when computers were off, but keep an existing form.
+      const queryKey = queries.computerProvider.account.get.queryKey();
+      if (!queryClient.getQueryData(queryKey)?.providers.length)
+        void queryClient.resetQueries({ queryKey });
+    }
+    onSandboxProviderChange?.(provider);
+  }
   return (
     <div
       data-testid="computers-setup-settings"
@@ -581,16 +593,13 @@ export function ComputerSettingsPanel({
         <ComputersUnavailableHint
           className="text-body-sm leading-relaxed text-muted-foreground"
           sandboxProvider={sandboxProvider}
-          onRecovered={onSandboxProviderChange}
+          onRecovered={providerChanged}
           onRecoveryDismissed={onRecoveryDismissed}
         />
       ) : null}
       {/* The server decides what an account may change, including removing keys it saved. */}
       {computerSettingsEnabled && (canConfigureComputers || sandboxProvider) ? (
-        <ComputerProviderSettings
-          scope={canConfigureComputers ? "deployment" : "account"}
-          onProviderChange={onSandboxProviderChange}
-        />
+        <ComputerProviderSettings key={scope} scope={scope} onProviderChange={providerChanged} />
       ) : null}
     </div>
   );

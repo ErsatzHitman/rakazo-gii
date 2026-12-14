@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import { deferred } from "@rakazo/core/test-async";
 import type * as UiWeb from "@rakazo/ui-web";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  notifyManager,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import type { ComponentProps, ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -28,6 +34,7 @@ vi.mock("@rakazo/ui-web", async (importOriginal) => ({
   ),
   Input: (props: ComponentProps<"input">) => <input {...props} />,
   OptionSelect: (await importOriginal<typeof UiWeb>()).OptionSelect,
+  Spinner: (await importOriginal<typeof UiWeb>()).Spinner,
 }));
 vi.mock("../ai/primitives", () => ({ SuccessPop: () => null }));
 const { deployment, account, me } = vi.hoisted(() => ({
@@ -76,6 +83,7 @@ let root: ReturnType<typeof createRoot>;
 
 beforeEach(() => {
   vi.clearAllMocks();
+  notifyManager.setScheduler((callback) => callback());
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -211,10 +219,46 @@ it("requires credentials again after changing the destination", async () => {
   expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.required).toBe(true);
 });
 
+it("keeps a confirmed desktop when an older reconnect read finishes after the save", async () => {
+  const reconnect = deferred<typeof saved>();
+  account.get.mockResolvedValueOnce(saved).mockReturnValueOnce(reconnect.promise);
+  account.update.mockResolvedValue({
+    ...saved,
+    values: { ...saved.values, desktop: "new-desktop" },
+  });
+  await act(async () => root.render(settings({ scope: "account" })));
+  await act(async () => {
+    paste("Desktop", "new-desktop ");
+    onlineManager.setOnline(false);
+    onlineManager.setOnline(true);
+  });
+  expect(account.get).toHaveBeenCalledTimes(2);
+  await act(async () => host.querySelector("form")?.requestSubmit());
+  expect(account.update).toHaveBeenCalledOnce();
+  await act(async () => reconnect.resolve(saved));
+  expect(host.querySelector<HTMLInputElement>("input:not([aria-hidden])")?.value).toBe(
+    "new-desktop",
+  );
+});
+
 it("hides the account form when no provider supports accounts", async () => {
   account.get.mockResolvedValue({ ...saved, providers: [] });
   await act(async () => root.render(settings({ scope: "account" })));
   expect(host.querySelector("form")).toBeNull();
+});
+
+it("retries a failed account read in place and shows the form when it recovers", async () => {
+  const retry = deferred<typeof saved>();
+  account.get.mockRejectedValueOnce(new Error("offline")).mockReturnValueOnce(retry.promise);
+  await act(async () => root.render(settings({ scope: "account" })));
+  const button = host.querySelector<HTMLButtonElement>('[role="alert"] button');
+  expect(button?.textContent).toBe("Try again");
+  await act(async () => button?.click());
+  expect(host.querySelector('[aria-label="Loading computer settings…"]')).not.toBeNull();
+  await act(async () => retry.resolve(saved));
+  expect(host.querySelector("form")).not.toBeNull();
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(account.get).toHaveBeenCalledTimes(2);
 });
 
 it("blocks the fields while a save is in flight", async () => {

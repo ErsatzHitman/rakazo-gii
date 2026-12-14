@@ -128,18 +128,28 @@ vi.mock("./OrganizationSettingsPanel", () => ({
     </div>
   ),
 }));
-const { cloudComputerCount } = vi.hoisted(() => ({ cloudComputerCount: { current: 0 } }));
+const { cloudComputerCount, refreshCloud, refreshDevices } = vi.hoisted(() => ({
+  cloudComputerCount: { current: 0 },
+  refreshCloud: vi.fn(),
+  refreshDevices: vi.fn(),
+}));
 vi.mock("../../components/computers/CloudComputerSizes", () => ({
   CloudComputerSizes: () => <div data-testid="cloud-computers" />,
   useCloudComputers: () => ({
     data: { computers: Array.from({ length: cloudComputerCount.current }) },
     isError: false,
+    isEnabled: true,
+    isSuccess: true,
+    refetch: refreshCloud,
   }),
 }));
 vi.mock("../../components/computers/ComputerDeviceSettings", () => ({
   ComputerDeviceSettings: () => <div data-testid="computer-devices" />,
-  useThisComputer: () => ({ thisComputer: null, plainHttp: false }),
-  userDevicesQuery: () => ({ queryKey: ["user:", "userDevices"], queryFn: async () => [] }),
+  useComputerDevices: () => ({
+    local: { data: null, isEnabled: false },
+    plainHttp: false,
+    devicesRead: { data: [], isEnabled: true, isSuccess: true, refetch: refreshDevices },
+  }),
 }));
 vi.mock("../../components/computers/ComputersUnavailableHint", () => ({
   computersAreUnavailable: () => false,
@@ -406,6 +416,26 @@ it("offers Computers once the Space has a cloud computer, with its sizes and pai
   } finally {
     cloudComputerCount.current = 0;
     await some.cleanup();
+  }
+});
+
+it("refreshes healthy computer lists, even empty ones, only on returning to Computers", async () => {
+  const computers = {
+    section: "computer",
+    computerSettingsEnabled: true,
+    canConfigureComputers: true,
+  } as const;
+  const { rerender, cleanup } = await render(computers);
+  try {
+    await rerender({ ...computers, section: "general" });
+    expect(refreshCloud).not.toHaveBeenCalled();
+    expect(refreshDevices).not.toHaveBeenCalled();
+    await rerender(computers);
+    await rerender(computers);
+    expect(refreshCloud).toHaveBeenCalledOnce();
+    expect(refreshDevices).toHaveBeenCalledOnce();
+  } finally {
+    await cleanup();
   }
 });
 

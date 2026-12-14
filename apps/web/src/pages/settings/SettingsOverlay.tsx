@@ -8,18 +8,17 @@ import {
   DialogContent,
   DialogDescription,
   DialogTitle,
+  Spinner,
 } from "@rakazo/ui-web";
 import { ChevronLeft, ChevronRight, XIcon } from "@rakazo/ui-web/icons";
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   CloudComputerSizes,
   useCloudComputers,
 } from "../../components/computers/CloudComputerSizes";
 import {
   ComputerDeviceSettings,
-  userDevicesQuery,
-  useThisComputer,
+  useComputerDevices,
 } from "../../components/computers/ComputerDeviceSettings";
 import { computersAreUnavailable } from "../../components/computers/ComputersUnavailableHint";
 import { ApprovalRulesSettings } from "../../components/settings/ApprovalRulesSettings";
@@ -29,7 +28,6 @@ import { SpecialistProfilesSettings } from "../../components/specialists/Special
 import { VaultSettings } from "../../components/vault/VaultSettings";
 import { canChooseOwnComputer } from "../../lib/computers/computer-sandbox";
 import { desktopBridge } from "../../lib/platform/desktop";
-import { useQueryUserId } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
 import { SpaceRpcProvider } from "../../lib/query/space-rpc";
 import { useEventListener } from "../../lib/use-event-listener";
@@ -139,17 +137,35 @@ export function SettingsOverlay({
       canChooseOwnComputer(sandboxProvider) ||
       keepComputerRecovery ||
       computersAreUnavailable(sandboxProvider));
+  // Share these reads with the panel. Mounting another observer on error would start it over.
   const cloud = useCloudComputers();
-  const devices = useQuery(userDevicesQuery(useQueryUserId()));
-  const { thisComputer, plainHttp } = useThisComputer();
+  const computer = useComputerDevices();
+  const devices = computer.devicesRead;
+  // The overlay already reads on mount. Only a later visit refreshes successful lists;
+  // failed reads keep their Retry action and an in-flight read can serve both visits.
+  const refreshComputers = useEffectEvent(() => {
+    for (const read of [cloud, devices, computer.local]) {
+      if (read.isEnabled && read.isSuccess) void read.refetch({ cancelRefetch: false });
+    }
+  });
+  const previousSection = useRef(requestedSection);
+  useEffect(() => {
+    if (requestedSection === "computer" && previousSection.current !== "computer")
+      refreshComputers();
+    previousSection.current = requestedSection;
+  }, [requestedSection]);
+  const checkingComputers =
+    requestedSection === "computer" &&
+    (cloud.isPending || devices.isPending || computer.local.isLoading);
   const showComputer =
     showComputerSetup ||
+    checkingComputers ||
     (cloud.data?.computers.length ?? 0) > 0 ||
     cloud.isError ||
     (devices.data?.length ?? 0) > 0 ||
     devices.isError ||
-    thisComputer !== null ||
-    plainHttp;
+    !!computer.local.data ||
+    computer.plainHttp;
   const showUpdates = Boolean(desktopBridge()?.update);
   const section =
     (requestedSection === "computer" && !showComputer) ||
@@ -460,8 +476,17 @@ export function SettingsOverlay({
                           computerSettingsEnabled={computerSettingsEnabled}
                         />
                       ) : null}
-                      <CloudComputerSizes />
-                      <ComputerDeviceSettings />
+                      <CloudComputerSizes cloud={cloud} />
+                      <ComputerDeviceSettings computer={computer} />
+                      {checkingComputers &&
+                      (!showComputerSetup ||
+                        cloud.errorUpdateCount > 0 ||
+                        devices.errorUpdateCount > 0) ? (
+                        <Spinner
+                          aria-label={t`Loading computers…`}
+                          className="text-muted-foreground"
+                        />
+                      ) : null}
                     </div>
                   ) : null}
                   {section === "labs" ? (
