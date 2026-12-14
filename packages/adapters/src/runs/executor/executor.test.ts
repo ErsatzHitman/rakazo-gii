@@ -3275,6 +3275,7 @@ description: Prepare standup notes
   ])(
     "fails before the model call for $configuration",
     async ({ settings, stored, plaintext, deploymentKey }) => {
+      vi.stubEnv("OPENROUTER_API_KEY", undefined);
       let status = "queued";
       const runtimeRun = vi.fn();
       const finalizeRun = vi.fn(async () => {
@@ -4645,6 +4646,7 @@ description: Prepare standup notes
   it.each(["local", "scripted", "amazon-bedrock"])(
     "preserves intentional keyless authentication for %s",
     async (provider) => {
+      vi.stubEnv("OPENROUTER_API_KEY", "unrelated-fixture-key");
       vi.stubEnv("PI_DEFAULT_PROVIDER", provider);
       vi.stubEnv("PI_DEFAULT_MODEL", "fixture-model");
       vi.stubEnv("PI_DEFAULT_CREDENTIALS", "host");
