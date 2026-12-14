@@ -711,6 +711,12 @@ function connectTargetPort(args: unknown[]): number | undefined {
 }
 
 describe("outbound proxy", () => {
+  function stubProxy(name: "HTTP_PROXY" | "HTTPS_PROXY" | "NO_PROXY", value: string) {
+    vi.stubEnv(name, value);
+    // Windows aliases both spellings. A second stub would restore the first stub on cleanup.
+    if (process.platform !== "win32") vi.stubEnv(name.toLowerCase(), value);
+  }
+
   /**
    * A CONNECT proxy in front of a plain HTTP target. An HTTPS tunnel is recorded and answered
    * with 502: these tests establish where the proxy was asked to connect, so the tunnel's TLS
@@ -750,12 +756,9 @@ describe("outbound proxy", () => {
       ),
     );
     const proxyUrl = `http://127.0.0.1:${(proxy.address() as AddressInfo).port}`;
-    vi.stubEnv("HTTP_PROXY", proxyUrl);
-    vi.stubEnv("http_proxy", proxyUrl);
-    vi.stubEnv("HTTPS_PROXY", proxyUrl);
-    vi.stubEnv("https_proxy", proxyUrl);
-    vi.stubEnv("NO_PROXY", "");
-    vi.stubEnv("no_proxy", "");
+    stubProxy("HTTP_PROXY", proxyUrl);
+    stubProxy("HTTPS_PROXY", proxyUrl);
+    stubProxy("NO_PROXY", "");
     try {
       await run({ proxied, hosts, connectHosts });
     } finally {
@@ -861,8 +864,7 @@ describe("outbound proxy", () => {
   it("does not tunnel a listed host that matches NO_PROXY", async () => {
     vi.stubEnv("RAKAZO_PROXY_CONNECT_BY_HOSTNAME_HOSTS", "example.test");
     await withConnectProxy(async ({ proxied }) => {
-      vi.stubEnv("NO_PROXY", "example.test");
-      vi.stubEnv("no_proxy", "example.test");
+      stubProxy("NO_PROXY", "example.test");
       await expect(
         fetchSafeWebText("https://example.test/page", {
           resolveHostname: publicResolver,
@@ -900,8 +902,7 @@ describe("outbound proxy", () => {
   });
 
   it("refuses a SOCKS proxy, which would resolve the hostname itself", async () => {
-    vi.stubEnv("HTTPS_PROXY", "socks5://127.0.0.1:1080");
-    vi.stubEnv("https_proxy", "socks5://127.0.0.1:1080");
+    stubProxy("HTTPS_PROXY", "socks5://127.0.0.1:1080");
     try {
       await expect(
         fetchSafeWebText("https://example.test/page", { resolveHostname: publicResolver }),
