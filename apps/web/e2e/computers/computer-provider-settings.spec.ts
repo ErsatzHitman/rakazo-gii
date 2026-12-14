@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Route } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { deferred } from "@rakazo/core/test-async";
 import { computerProviderDescriptors } from "../../../../packages/adapters/src/providers/computer/fake/fake-computer-settings.test-support";
 import {
   captureScreenshot,
@@ -150,6 +151,50 @@ for (const enabled of [undefined, false]) {
     await captureScreenshot(page, testInfo, "computer-settings-hidden");
   });
 }
+
+test("a Computers link stays on its only list through loading, failure and retry", async ({
+  page,
+}, testInfo) => {
+  await signup(
+    page,
+    `computer-retry-${randomUUID()}@rakazo.test`,
+    "password12",
+    "Computer settings",
+  );
+  await completeOnboarding(page);
+  const release = deferred();
+  let offline = true;
+  await page.route("**/api/devices", (route) => route.fulfill({ json: { devices: [] } }));
+  await page.route("**/rpc/cloudComputers/list", async (route) => {
+    await release.promise;
+    if (offline) return route.fulfill({ status: 503, json: {} });
+    return route.fulfill({
+      json: {
+        json: {
+          computers: [
+            { id: "team", scope: "team", botName: null, size: "standard", savedSize: "standard" },
+          ],
+          available: ["standard"],
+          canManage: false,
+        },
+      },
+    });
+  });
+  const settings = page.getByTestId("user-settings");
+  try {
+    await page.goto("/app?settings=computer");
+    await expect(settings.getByLabel("Loading computers…")).toBeVisible();
+  } finally {
+    release.resolve();
+  }
+  const cloud = settings.getByTestId("cloud-computers");
+  const retry = cloud.getByRole("button", { name: "Retry" });
+  await expect(retry).toBeVisible();
+  await captureScreenshot(page, testInfo, "computers-cloud-retry");
+  offline = false;
+  await retry.click();
+  await expect(cloud.getByText("Team Computer")).toBeVisible();
+});
 
 test("a Space owner sets a cloud computer size from the available sizes", async ({
   page,

@@ -18,9 +18,9 @@ export function useCloudComputers() {
 }
 
 /** Each of the Space's cloud computers with the size it starts at next. */
-export function CloudComputerSizes() {
-  const { data, error, isFetching, refetch } = useCloudComputers();
-  if (!data && error) {
+export function CloudComputerSizes({ cloud }: { cloud: ReturnType<typeof useCloudComputers> }) {
+  const { data, error, isFetching, refetch } = cloud;
+  if (!data?.computers.length && error) {
     return (
       <SettingsGroup title={<Trans>Cloud computers</Trans>} data-testid="cloud-computers">
         <SettingsRow

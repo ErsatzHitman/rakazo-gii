@@ -1,13 +1,15 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import type { ComputerProviderSettings as Settings } from "@rakazo/contracts";
-import { Button, Field, FieldLabel, Input, OptionSelect } from "@rakazo/ui-web";
+import { writeSaved } from "@rakazo/core/query";
+import { Button, Field, FieldLabel, Input, OptionSelect, Spinner } from "@rakazo/ui-web";
 import { Unplug } from "@rakazo/ui-web/icons";
-import { useEffect, useId, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
 import { useSave, useSpaceQueries } from "../../lib/query/query";
 import type { RpcClient } from "../../lib/query/rpc";
-import { rpc } from "../../lib/query/rpc";
 import { errorText } from "../../lib/query/user-error";
 import { SuccessPop } from "../ai/primitives";
+import { QueryFailure } from "../ErrorNotice";
 
 type Draft = { provider: string; values: Record<string, string> };
 
@@ -56,18 +58,25 @@ export function ComputerProviderSettings({
   const { t } = useLingui();
   const fieldLabel = useFieldLabel();
   const selectId = useId();
-  const [settings, setSettings] = useState<Settings | null>(null);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [edits, setEdits] = useState<Draft | null>(null);
   const [saved, setSaved] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const queries = useSpaceQueries();
+  const queryClient = useQueryClient();
+  const options = (
+    scope === "account" ? queries.computerProvider.account : queries.computerProvider
+  ).get.queryOptions();
+  const query = useQuery({ ...options, gcTime: 0, retry: false });
+  const settings = query.data;
   const save = useSave({
-    save: (next: Draft, client) => settingsApi(client, scope).update(next),
+    save: async (next: Draft, client) => {
+      const updated = await settingsApi(client, scope).update(next);
+      await writeSaved(queryClient, options.queryKey, () => updated);
+      return updated;
+    },
     // The deployment's provider is part of the account read.
     stale: scope === "deployment" ? [queries.me.key()] : [],
     onSaved: (next) => {
-      setSettings(next);
-      setDraft(draftFrom(next));
+      setEdits(null);
       setSaved(true);
       // An account's choice covers only its Team Computers, never what the deployment runs.
       if (scope === "deployment")
@@ -82,37 +91,20 @@ export function ComputerProviderSettings({
   });
   const pending = save.pending || signIn.pending;
 
-  useEffect(() => {
-    let alive = true;
-    settingsApi(rpc, scope)
-      .get()
-      .then((next) => {
-        if (!alive) return;
-        setSettings(next);
-        setDraft(draftFrom(next));
-      })
-      .catch((caught: unknown) => {
-        if (alive) setLoadError(errorText(caught, t`Could not load computer settings`));
-      });
-    return () => {
-      alive = false;
-    };
-  }, [scope, t]);
-
-  if (!draft || !settings) {
-    return loadError ? (
-      <p role="alert" className="mt-3 text-body-sm text-destructive">
-        {loadError}
-      </p>
+  if (!settings?.providers.length) {
+    if (query.isError)
+      return <QueryFailure query={query} fallback={t`Could not load computer settings`} />;
+    return query.isPending || query.isFetching ? (
+      <Spinner aria-label={t`Loading computer settings…`} className="text-muted-foreground" />
     ) : null;
   }
 
+  const draft = edits ?? draftFrom(settings);
   const set = (patch: Partial<Draft>) => {
     setSaved(false);
-    setDraft({ ...draft, ...patch });
+    setEdits({ ...draft, ...patch });
   };
   const descriptor = settings.providers.find((provider) => provider.id === draft.provider);
-  if (settings.providers.length === 0) return null;
   // A provider the account signs in to takes no keys here; signing in saves it.
   const signsIn = scope === "account" && descriptor?.capabilities.signIn;
   const signedIn = draft.provider === settings.provider ? settings.signedIn : null;

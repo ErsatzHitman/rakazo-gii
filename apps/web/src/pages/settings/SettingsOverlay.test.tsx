@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
@@ -128,18 +128,40 @@ vi.mock("./OrganizationSettingsPanel", () => ({
     </div>
   ),
 }));
-const { cloudComputerCount } = vi.hoisted(() => ({ cloudComputerCount: { current: 0 } }));
+const { computersRead, refreshCloud, refreshDevices, refreshLocal } = vi.hoisted(() => ({
+  computersRead: { cloud: 0, devices: 0, failed: false, local: false },
+  refreshCloud: vi.fn(),
+  refreshDevices: vi.fn(),
+  refreshLocal: vi.fn(),
+}));
 vi.mock("../../components/computers/CloudComputerSizes", () => ({
   CloudComputerSizes: () => <div data-testid="cloud-computers" />,
   useCloudComputers: () => ({
-    data: { computers: Array.from({ length: cloudComputerCount.current }) },
-    isError: false,
+    data: { computers: Array.from({ length: computersRead.cloud }) },
+    isError: computersRead.failed,
+    isEnabled: true,
+    isSuccess: !computersRead.failed,
+    refetch: refreshCloud,
   }),
 }));
 vi.mock("../../components/computers/ComputerDeviceSettings", () => ({
   ComputerDeviceSettings: () => <div data-testid="computer-devices" />,
-  useThisComputer: () => ({ thisComputer: null, plainHttp: false }),
-  userDevicesQuery: () => ({ queryKey: ["user:", "userDevices"], queryFn: async () => [] }),
+  useComputerDevices: () => ({
+    local: {
+      data: computersRead.local ? { allowed: false } : null,
+      isEnabled: computersRead.local,
+      isSuccess: !computersRead.failed,
+      refetch: refreshLocal,
+    },
+    plainHttp: false,
+    devicesRead: {
+      data: Array.from({ length: computersRead.devices }),
+      isEnabled: true,
+      isError: computersRead.failed,
+      isSuccess: !computersRead.failed,
+      refetch: refreshDevices,
+    },
+  }),
 }));
 vi.mock("../../components/computers/ComputersUnavailableHint", () => ({
   computersAreUnavailable: () => false,
@@ -149,6 +171,12 @@ import { SettingsOverlay } from "./SettingsOverlay";
 
 const acme = { id: "space-a", name: "Acme" };
 const spaces = [acme, { id: "space-b", name: "Beta" }];
+
+beforeEach(() => {
+  refreshCloud.mockClear();
+  refreshDevices.mockClear();
+  refreshLocal.mockClear();
+});
 
 async function render(props: Partial<React.ComponentProps<typeof SettingsOverlay>>) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -395,7 +423,7 @@ it("offers Computers once the Space has a cloud computer, with its sizes and pai
   } finally {
     await none.cleanup();
   }
-  cloudComputerCount.current = 1;
+  computersRead.cloud = 1;
   const some = await render({ section: "computer" });
   try {
     expect(some.container.querySelector('[data-testid="settings-nav-computer"]')?.textContent).toBe(
@@ -404,8 +432,52 @@ it("offers Computers once the Space has a cloud computer, with its sizes and pai
     expect(some.container.querySelector('[data-testid="cloud-computers"]')).not.toBeNull();
     expect(some.container.querySelector('[data-testid="computer-devices"]')).not.toBeNull();
   } finally {
-    cloudComputerCount.current = 0;
+    computersRead.cloud = 0;
     await some.cleanup();
+  }
+});
+
+it("refreshes healthy computer lists, even empty ones, only on returning to Computers", async () => {
+  const computers = {
+    section: "computer",
+    computerSettingsEnabled: true,
+    canConfigureComputers: true,
+  } as const;
+  const { rerender, cleanup } = await render(computers);
+  try {
+    await rerender({ ...computers, section: "general" });
+    expect(refreshCloud).not.toHaveBeenCalled();
+    expect(refreshDevices).not.toHaveBeenCalled();
+    await rerender(computers);
+    await rerender(computers);
+    expect(refreshCloud).toHaveBeenCalledOnce();
+    expect(refreshDevices).toHaveBeenCalledOnce();
+    expect(refreshLocal).not.toHaveBeenCalled();
+  } finally {
+    await cleanup();
+  }
+});
+
+it("refreshes cached rows after a failed refresh but leaves empty failures for Retry", async () => {
+  Object.assign(computersRead, { cloud: 1, local: true });
+  const { rerender, cleanup } = await render({ section: "computer" });
+  try {
+    computersRead.failed = true;
+    await rerender({ section: "general" });
+    await rerender({ section: "computer" });
+    expect(refreshCloud).toHaveBeenCalledOnce();
+    expect(refreshLocal).toHaveBeenCalledOnce();
+    expect(refreshDevices).not.toHaveBeenCalled();
+
+    await rerender({ section: "general" });
+    computersRead.cloud = 0;
+    computersRead.devices = 1;
+    await rerender({ section: "computer" });
+    expect(refreshCloud).toHaveBeenCalledOnce();
+    expect(refreshDevices).toHaveBeenCalledOnce();
+  } finally {
+    Object.assign(computersRead, { cloud: 0, devices: 0, failed: false, local: false });
+    await cleanup();
   }
 });
 

@@ -10,7 +10,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { listUserDevices, removeUserDevice } from "../../lib/auth/user-devices";
 import { createQueryRoot as createRoot } from "../../lib/query/query-root.test-support";
 import { rpc } from "../../lib/query/rpc";
-import { ComputerDeviceSettings } from "./ComputerDeviceSettings";
+import { ComputerDeviceSettings, useComputerDevices } from "./ComputerDeviceSettings";
 
 vi.mock("@lingui/react/macro", () => ({
   useLingui: () => ({
@@ -90,12 +90,16 @@ function desktopWith(device: NonNullable<RakazoDesktop["device"]>) {
   window.rakazoDesktop = { platform: "darwin", device } as RakazoDesktop;
 }
 
+function Devices() {
+  return <ComputerDeviceSettings computer={useComputerDevices()} />;
+}
+
 /** The web build compiles macros onto the real hook, which throws without this provider. */
 async function renderSettings() {
   await act(async () =>
     root.render(
       <I18nProvider i18n={i18n}>
-        <ComputerDeviceSettings />
+        <Devices />
       </I18nProvider>,
     ),
   );
@@ -135,6 +139,7 @@ it("lists computers with their status and removes one", async () => {
   await act(async () =>
     host.querySelector<HTMLButtonElement>('[aria-label="Remove Desk PC"]')?.click(),
   );
+  await act(flush);
   expect(removeUserDevice).toHaveBeenCalledWith("d2");
   expect(host.textContent).not.toContain("Desk PC");
 });
@@ -157,6 +162,7 @@ it("turns this computer on and off through the desktop app only", async () => {
 
   vi.mocked(listUserDevices).mockResolvedValue([laptop]);
   await act(async () => toggle.click());
+  await act(flush);
   expect(device.setAllowed).toHaveBeenCalledWith(true);
   expect(toggle.checked).toBe(true);
   expect(host.textContent).toContain("LaptopConnected");
@@ -223,10 +229,12 @@ it("turns this computer on and off for the app-managed local server", async () =
   expect(toggle.checked).toBe(false);
 
   await act(async () => toggle.click());
+  await act(flush);
   expect(computer.requestAccess).toHaveBeenCalled();
   expect(toggle.checked).toBe(true);
 
   await act(async () => toggle.click());
+  await act(flush);
   expect(computer.revokeAccess).toHaveBeenCalled();
   expect(toggle.checked).toBe(false);
 });
