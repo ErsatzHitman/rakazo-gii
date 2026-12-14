@@ -14,6 +14,7 @@ import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import type { PrismaClient } from "@rakazo/db";
 import { CHIEF_NAME, createThreadMessage } from "@rakazo/db";
 import { startPostgres } from "../cli/postgres.js";
+import { desktopPackage, openBenchmarkSignup } from "./desktop-launch.js";
 import type { PerformanceReport } from "./performance-report.js";
 import {
   PERFORMANCE_REPORT_SCHEMA_VERSION,
@@ -86,7 +87,11 @@ try {
   preview = await startPreview(benchmarkEnv);
   await waitForUrl(webOrigin);
 
-  const executablePath = await packagedExecutable();
+  const { executablePath, directory } = await desktopPackage(
+    path.join(desktopRoot, "out"),
+    process.platform,
+    process.arch,
+  );
   const benchmark = { executablePath, env: benchmarkEnv };
   const primedProfile = path.join(temporaryRoot, "profile-primed");
   await prepareAuthenticatedProfile(benchmark, primedProfile);
@@ -120,7 +125,7 @@ try {
   }
 
   const environment = environmentFingerprint(coldLaunches[0]!.main.versions);
-  const bundles = await measureBundles();
+  const bundles = await measureBundles(directory);
   const report = {
     schemaVersion: PERFORMANCE_REPORT_SCHEMA_VERSION,
     label: outputLabel,
@@ -176,26 +181,6 @@ function buildProductionArtifacts(env: NodeJS.ProcessEnv) {
   run("pnpm", ["--filter", "@rakazo/desktop", "pack:dir"], env);
 }
 
-async function packagedExecutable() {
-  const out = path.join(desktopRoot, "out");
-  const candidates = process.platform === "darwin" ? await findNamed(out, "Rakazo.app") : [];
-  if (process.platform === "darwin" && candidates[0]) {
-    return path.join(candidates[0], "Contents/MacOS/Rakazo");
-  }
-  const desktopRequire = createRequire(path.join(desktopRoot, "package.json"));
-  return desktopRequire("electron") as string;
-}
-
-async function findNamed(directory: string, name: string): Promise<string[]> {
-  const found: string[] = [];
-  for (const entry of await readdir(directory, { withFileTypes: true }).catch(() => [])) {
-    const target = path.join(directory, entry.name);
-    if (entry.name === name) found.push(target);
-    else if (entry.isDirectory()) found.push(...(await findNamed(target, name)));
-  }
-  return found;
-}
-
 interface BenchmarkContext {
   executablePath: string;
   env: NodeJS.ProcessEnv;
@@ -215,7 +200,7 @@ async function prepareAuthenticatedProfile(benchmark: BenchmarkContext, profile:
   });
   try {
     const stamp = Date.now();
-    await page.goto(`${webOrigin}/sign-up`);
+    await openBenchmarkSignup(page, webOrigin);
     await page.getByPlaceholder("Your name").fill("Benchmark User");
     await page.getByPlaceholder("Your email address").fill(`benchmark-${stamp}@rakazo.test`);
     await page.getByPlaceholder("Password").fill("password12");
@@ -691,10 +676,9 @@ function environmentFingerprint(versions: { electron?: string; chrome?: string }
   };
 }
 
-async function measureBundles() {
+async function measureBundles(directory: string) {
   const web = await directorySize(path.join(webRoot, "dist"));
-  const applications = await findNamed(path.join(desktopRoot, "out"), "Rakazo.app");
-  const desktop = applications[0] ? await directorySize(applications[0]) : null;
+  const desktop = await directorySize(directory);
   return { web, desktop };
 }
 
