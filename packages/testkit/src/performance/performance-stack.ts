@@ -1,9 +1,10 @@
 import type { ChildProcess } from "node:child_process";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, fork } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
+import { once } from "node:events";
 import path from "node:path";
 import type { CDPSession } from "@playwright/test";
-import { abortableDelay } from "@rakazo/core";
+import { abortableDelay, deadlineSignal } from "@rakazo/core";
 import { createPool } from "@rakazo/db";
 import { disposableDatabaseEnv, startPostgres } from "../cli/postgres.js";
 
@@ -105,23 +106,30 @@ export function output(command: string, args: string[]) {
 }
 
 /** The production web build served by `vite preview`, proxying the API like a deployment. */
-export function startPreview(env: NodeJS.ProcessEnv, port: number) {
-  return spawn(
-    "pnpm",
-    [
-      "--filter",
-      "@rakazo/web",
-      "exec",
-      "vite",
-      "preview",
-      "--host",
-      "127.0.0.1",
-      "--port",
-      String(port),
-      "--strictPort",
-    ],
-    { cwd: repositoryRoot, env, stdio: "inherit" },
-  );
+export async function startPreview(
+  env: NodeJS.ProcessEnv,
+  cwd = path.join(repositoryRoot, "apps/web"),
+) {
+  // Own the listener directly. Terminating a package-manager wrapper can leave Vite running.
+  const child = fork(path.join(repositoryRoot, "apps/web/server/benchmark-preview.mjs"), {
+    cwd,
+    env,
+    execArgv: [],
+  });
+  const signal = deadlineSignal(30_000);
+  try {
+    // A successful HTTP probe alone could be a previous run answering on the same port.
+    await Promise.race([
+      once(child, "message", { signal }),
+      once(child, "exit", { signal }).then(() => {
+        throw new Error(`Web preview failed to start on port ${env.WEB_PORT}`);
+      }),
+    ]);
+    return child;
+  } catch (error) {
+    if (child.pid) await stopProcess(child);
+    throw error;
+  }
 }
 
 export async function waitForUrl(url: string) {

@@ -1,10 +1,18 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { benchmarkEnvironment, safeName, stopProcess, waitForUrl } from "./performance-stack.js";
+import {
+  benchmarkEnvironment,
+  safeName,
+  startPreview,
+  stopProcess,
+  waitForUrl,
+} from "./performance-stack.js";
 
 describe("benchmarkEnvironment", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -32,6 +40,36 @@ describe("benchmarkEnvironment", () => {
     expect(process.env).toMatchObject(billing);
   });
 });
+
+it("only benchmarks its own preview and releases the listener after a run", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), "preview-"));
+  const other = createServer((_request, response) => response.end("other"));
+  try {
+    await mkdir(path.join(root, "dist"));
+    await writeFile(path.join(root, "dist/index.html"), "benchmark");
+    other.listen(0, "127.0.0.1");
+    await once(other, "listening");
+    const port = (other.address() as AddressInfo).port;
+    const env = { ...process.env, WEB_PORT: String(port) };
+    await expect(startPreview(env, root)).rejects.toThrow(
+      `Web preview failed to start on port ${port}`,
+    );
+    other.close();
+    await once(other, "close");
+    const preview = await startPreview(env, root);
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/`);
+      expect(await response.text()).toBe("benchmark");
+    } finally {
+      await stopProcess(preview);
+    }
+    other.listen(port, "127.0.0.1");
+    await once(other, "listening");
+  } finally {
+    other.close();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 15_000);
 
 describe("stopProcess", () => {
   it("returns for a child that exited normally", async () => {
