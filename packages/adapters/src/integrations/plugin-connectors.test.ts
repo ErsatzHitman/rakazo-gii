@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -919,7 +919,10 @@ describe("example plugins", () => {
       .filter((entry) => entry.isFile())
       .map((entry) => {
         const path = join(entry.parentPath, entry.name);
-        return { path: relative(root, path), content: readFileSync(path, "utf8") };
+        return {
+          path: relative(root, path).split(sep).join("/"),
+          content: readFileSync(path, "utf8"),
+        };
       });
     const plugin = parsePluginDirectory({ files, resolvedSha: SHA });
     expect(plugin).toMatchObject({ format: "agent-plugins", name, skipped: [] });
