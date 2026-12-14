@@ -5,6 +5,7 @@ import path from "node:path";
 import type { createApp } from "@rakazo/api/app";
 import { loadRootEnv } from "@rakazo/core/node/load-root-env";
 import type { runAsSystem as RunAsSystem } from "@rakazo/db";
+import { bestEffort } from "@rakazo/logging";
 import { createModelConnectionFixtureFetch } from "../model-connection-fixture.js";
 import { pinLocalSecretStore } from "../pin-secret-store.js";
 import { PluginMarketplaceFixture } from "../plugin-marketplace-fixture.js";
@@ -278,11 +279,16 @@ async function main() {
           },
         );
       } catch (error) {
-        const failedRuns = await handles.prisma.run.findMany({
-          where: { status: "failed" },
-          select: { id: true, error: true },
-        });
-        if (failedRuns.length) console.error("Failed agent runs:", failedRuns);
+        const failedRuns = await bestEffort(
+          "read failed runs after Playwright failure",
+          runAsSystem("e2e failure diagnostics", () =>
+            handles.prisma.run.findMany({
+              where: { status: "failed" },
+              select: { id: true, error: true },
+            }),
+          ),
+        );
+        if (failedRuns?.length) console.error("Failed agent runs:", failedRuns);
         throw error;
       }
       // The API connects as the runtime login, where such a call returns nothing.
