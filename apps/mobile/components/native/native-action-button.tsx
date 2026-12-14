@@ -118,7 +118,8 @@ export function NativeActionButton({
       onAccessibilityAction={onAccessibilityAction}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={busy ? { ...state, busy } : state}
+      // Android only refreshes the busy announcement when the key is present.
+      accessibilityState={{ ...state, busy }}
       disabled={inactive}
       hitSlop={compact || small ? 8 : undefined}
       android_ripple={androidRipple(withAlpha(look.label, 0.2))}
