@@ -26,11 +26,14 @@ test("photo working avatars show a visible ring while idle avatars stay plain", 
   expect(pictureOverflow).toBe("hidden");
   expect(ringAnimation).toBe("rakazo-avatar-spin");
   expect(ringColor).toBe(workingColor);
-  expect(pictureAnimation).toBe("rakazo-avatar-breathe");
+  expect(pictureAnimation).toBe("none");
+  await expect(picture).toHaveCSS("box-shadow", `${workingColor} 0px 0px 0px 2px`);
+  const firstRingTransform = await ring.evaluate((el) => getComputedStyle(el).transform);
   const firstPictureTransform = await picture.evaluate((el) => getComputedStyle(el).transform);
   await page.waitForTimeout(300);
   const secondPictureTransform = await picture.evaluate((el) => getComputedStyle(el).transform);
-  expect(secondPictureTransform).not.toBe(firstPictureTransform);
+  expect(secondPictureTransform).toBe(firstPictureTransform);
+  expect(await ring.evaluate((el) => getComputedStyle(el).transform)).not.toBe(firstRingTransform);
 
   const idle = page.locator(".avatar-idle");
   await expect(idle).toHaveAttribute("data-working", "false");
