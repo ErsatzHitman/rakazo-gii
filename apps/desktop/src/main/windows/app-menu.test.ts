@@ -1,7 +1,9 @@
+import { EventEmitter } from "node:events";
 import { deferred, flush } from "@rakazo/core/test-async";
 import type { BrowserWindow, MenuItemConstructorOptions } from "electron";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { desktop } from "../desktop-state.js";
+import { DesktopUpdateController } from "../updates/auto-update.js";
 import { applicationMenuInstaller, installUpdate } from "./app-menu.js";
 
 const mocks = vi.hoisted(() => ({
@@ -28,8 +30,10 @@ vi.mock("../setup/setup-window.js", () => ({
 vi.mock("../this-computer/stop-local-stack.js", () => ({
   quitAndStopBotsItem: () => ({ visible: false }),
 }));
-vi.mock("../updates/auto-update.js", () => ({ updaterSupport: () => ({ supported: true }) }));
+vi.mock("../system/monitoring.js", () => ({ reportDesktopError: vi.fn() }));
 vi.mock("./app-window.js", () => ({ remoteServerOrigin: () => null }));
+
+const updaterEnvironment = { packaged: true, version: "0.16.0" };
 
 function item(label: string, items = mocks.template): MenuItemConstructorOptions | undefined {
   for (const entry of items) {
@@ -67,7 +71,7 @@ describe("the Settings menu item", () => {
     desktop.localStack = { managedStackRunning: () => false } as typeof desktop.localStack;
     applicationMenuInstaller({
       revokeLocalComputerAccess: async () => {},
-      updaterEnvironment: {} as never,
+      updaterEnvironment,
     })();
     item("Settings…")!.click!(undefined as never, undefined, {} as never);
   }
@@ -105,7 +109,7 @@ describe("the Check for Updates menu item", () => {
     mocks.showMessageBox.mockResolvedValue({ response: 0, checkboxChecked: false });
     applicationMenuInstaller({
       revokeLocalComputerAccess: async () => {},
-      updaterEnvironment: {} as never,
+      updaterEnvironment,
     })();
     item("Check for Updates…")!.click!(undefined as never, undefined, {} as never);
     await vi.waitFor(() => expect(mocks.showMessageBox).toHaveBeenCalledOnce());
@@ -151,6 +155,84 @@ describe("the Check for Updates menu item", () => {
       main,
       expect.objectContaining({ message: "Rakazo is up to date." }),
     );
+  });
+});
+
+describe("Restart to Update from the menu", () => {
+  async function readyMenu() {
+    const events = new EventEmitter();
+    const quitAndInstall = vi.fn();
+    desktop.desktopUpdater = new DesktopUpdateController(
+      updaterEnvironment,
+      async () => ({
+        autoDownload: true,
+        autoInstallOnAppQuit: false,
+        autoRunAppAfterInstall: true,
+        allowDowngrade: false,
+        allowPrerelease: false,
+        disableWebInstaller: true,
+        on: events.on.bind(events),
+        checkForUpdates: async () => {},
+        downloadUpdate: async () => {},
+        quitAndInstall,
+      }),
+      undefined,
+      () => {
+        desktop.quitting = false;
+      },
+    );
+    await desktop.desktopUpdater.check(false);
+    events.emit("update-downloaded", { version: "0.17.0" });
+    desktop.localStack = { managedStackRunning: () => false } as typeof desktop.localStack;
+    mocks.showMessageBox.mockResolvedValue({ response: 0 });
+    applicationMenuInstaller({ revokeLocalComputerAccess: async () => {}, updaterEnvironment })();
+    const restart = async () => {
+      item("Restart to Update…")!.click!(undefined as never, undefined, {} as never);
+      await flush();
+    };
+    return { events, quitAndInstall, restart };
+  }
+
+  it("warns once when staging fails after Restart returned, and permits a fresh retry", async () => {
+    const { events, quitAndInstall, restart } = await readyMenu();
+    await restart();
+    expect(quitAndInstall).toHaveBeenCalledOnce();
+    expect(mocks.showMessageBox).toHaveBeenCalledOnce();
+    const warning = deferred<{ response: number }>();
+    mocks.showMessageBox.mockReturnValueOnce(warning.promise);
+    events.emit("error", new Error("ENOSPC"));
+    events.emit("error", new Error("duplicate error"));
+    await restart();
+    warning.resolve({ response: 1 });
+    await flush();
+    expect(mocks.showMessageBox).toHaveBeenCalledTimes(2);
+    expect(mocks.showMessageBox).toHaveBeenLastCalledWith({
+      type: "warning",
+      message: "Could not install the update.",
+      detail: "Free up disk space to install updates.",
+    });
+    await restart();
+    expect(quitAndInstall).toHaveBeenCalledTimes(2);
+    events.emit("error", new Error("ENOSPC"));
+    await flush();
+    expect(mocks.showMessageBox).toHaveBeenCalledTimes(4);
+  });
+
+  it("warns once for a synchronous failure and leaves a renderer retry to the renderer", async () => {
+    const { events, quitAndInstall, restart } = await readyMenu();
+    quitAndInstall.mockImplementationOnce(() => {
+      throw new Error("ENOSPC");
+    });
+    await restart();
+    expect(mocks.showMessageBox).toHaveBeenCalledTimes(2);
+    expect(mocks.showMessageBox).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: "warning" }),
+    );
+    await installUpdate();
+    expect(quitAndInstall).toHaveBeenCalledTimes(2);
+    events.emit("error", new Error("ENOSPC"));
+    await flush();
+    expect(mocks.showMessageBox).toHaveBeenCalledTimes(2);
   });
 });
 

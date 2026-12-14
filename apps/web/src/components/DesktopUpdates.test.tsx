@@ -117,6 +117,34 @@ it("shows a delayed install failure after Later, but keeps the failure dismissed
   await later();
 });
 
+it("keeps delayed failures with the original installer when another Restart is ignored", async () => {
+  const update = await render(ready);
+  await refresh();
+  await later();
+  const ignored = { ...ready, installAccepted: false };
+  const accepted = { ...ready, installAccepted: true };
+  update.install
+    .mockResolvedValueOnce(ignored)
+    .mockResolvedValueOnce(accepted)
+    .mockResolvedValueOnce(ignored);
+
+  // The native menu already started this attempt and will show its own warning.
+  await click();
+  update.state.mockResolvedValue({ ...ready, message: "Staging failed" });
+  await refresh();
+  await refresh();
+  expect(status()).toBe("Staging failed");
+  expect(notice()).toBeNull();
+
+  // Settings owns the retry even after a second tap while staging.
+  await click();
+  await click();
+  await refresh();
+  await refresh();
+  expect(notice()?.textContent).toContain("Staging failed");
+  await later();
+});
+
 it("keeps a manual offline explanation until a newer check replaces the silent background result", async () => {
   const update = await render();
   update.check.mockResolvedValue({ ...idle, message: "Could not reach the update server." });

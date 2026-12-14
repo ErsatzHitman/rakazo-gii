@@ -1,4 +1,5 @@
 import type { DesktopMenuCommand, DesktopUpdateState } from "@rakazo/contracts";
+import { bestEffort } from "@rakazo/logging";
 import { app, dialog, Menu } from "electron";
 import { desktop } from "../desktop-state.js";
 import { desktopLocale, t } from "../i18n.js";
@@ -9,14 +10,17 @@ import { updaterSupport } from "../updates/auto-update.js";
 import { remoteServerOrigin } from "./app-window.js";
 import { revealSecondInstanceWindow, secondInstanceWindow } from "./second-instance.js";
 
-let menuUpdateCheck: Promise<void> | null = null;
+let menuUpdateCheck: Promise<unknown> | null = null;
+async function trackMenuUpdate(work: Promise<unknown>) {
+  menuUpdateCheck = work;
+  await bestEffort("desktop update menu", work);
+  // A failure alert can take over before the original menu command returns.
+  if (menuUpdateCheck === work) menuUpdateCheck = null;
+}
 /** Works before sign-in, unlike the settings section, and answers with native alerts. */
 function checkForUpdatesFromMenu() {
   // One request at a time, so repeated clicks cannot stack alerts.
-  menuUpdateCheck ??= runMenuUpdateCheck().finally(() => {
-    menuUpdateCheck = null;
-  });
-  return menuUpdateCheck;
+  if (!menuUpdateCheck && !desktop.quitting) void trackMenuUpdate(runMenuUpdateCheck());
 }
 /** Only attach a sheet to a window the user can see; a hidden or minimized parent hides the alert. */
 function alertParent() {
@@ -50,14 +54,15 @@ async function runMenuUpdateCheck() {
       noLink: true,
     });
     if (response !== 0) return;
-    const result = await installUpdate();
-    if (result.message) {
-      await alert({
-        type: "warning",
-        message: t("Could not install the update."),
-        detail: result.message,
-      });
-    }
+    await installUpdate((detail) => {
+      void trackMenuUpdate(
+        alert({
+          type: "warning",
+          message: t("Could not install the update."),
+          detail,
+        }),
+      );
+    });
   } else if (state.message) {
     // Offline and other failed checks settle back to idle with a message.
     await alert({
@@ -72,7 +77,7 @@ async function runMenuUpdateCheck() {
     });
   }
 }
-export async function installUpdate() {
+export async function installUpdate(onFailure?: (detail: string) => void) {
   if (desktop.desktopUpdater.state().phase !== "ready") return desktop.desktopUpdater.state();
   desktop.quitting = true;
   await leftBehindStopSettled();
@@ -82,7 +87,7 @@ export async function installUpdate() {
     app.quit();
     return desktop.desktopUpdater.state();
   }
-  const state = await desktop.desktopUpdater.install();
+  const state = await desktop.desktopUpdater.install(onFailure);
   // A failed install stays ready for retry but reports a message. Restore normal
   // window behavior while the user keeps working after that failure.
   if (state.phase !== "ready" || state.message !== null) desktop.quitting = false;

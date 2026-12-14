@@ -969,6 +969,22 @@ describe("DesktopUpdateController", () => {
       expect(controller.installBeforeQuit()).toBeNull();
     });
 
+    it("reports failures only to the caller that started that install", async () => {
+      const { fake, controller } = await readyController("0.1.0");
+      const notify = vi.fn();
+      const ignored = vi.fn();
+      expect(await controller.install(notify)).toMatchObject({ installAccepted: true });
+      expect(await controller.install(ignored)).toMatchObject({ installAccepted: false });
+      fake.emit("error", new Error("ENOSPC"));
+      expect(notify).toHaveBeenCalledExactlyOnceWith("Free up disk space to install updates.");
+      expect(ignored).not.toHaveBeenCalled();
+
+      const quitting = controller.installBeforeQuit();
+      fake.emit("error", new Error("ENOSPC"));
+      await expect(quitting).resolves.toBeUndefined();
+      expect(notify).toHaveBeenCalledOnce();
+    });
+
     it("lets the app quit when staging never finishes", async () => {
       const { controller } = await readyController("0.1.0");
       vi.useFakeTimers();
