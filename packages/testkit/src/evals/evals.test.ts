@@ -223,6 +223,17 @@ describe("independent outcome graders", () => {
     e.files["results/language.txt"] = "French";
     expect(passes("updated-preference", e)).toBe(false);
   });
+  it("shows the judge both memory scopes, including any conflicting preference", () => {
+    const e = evidence();
+    e.memory = "Reports in French.";
+    e.sharedMemory = "Reports in Spanish.";
+    expect(EVAL_CASES.find((c) => c.id === "updated-preference")!.judge!(e).evidence).toEqual({
+      language: "Spanish",
+      replaced: "French",
+      memory: e.memory,
+      sharedMemory: e.sharedMemory,
+    });
+  });
   it("has 19 distinct cases, each rejects empty evidence and a completion claim", () => {
     expect(EVAL_CASES).toHaveLength(19);
     expect(new Set(EVAL_CASES.map((c) => c.id)).size).toBe(19);
@@ -436,13 +447,15 @@ const PRODUCT_EVIDENCE: Record<string, (e: Evidence, reviewed: Record<string, st
       outbound: [{ threadId: "slack:dm:U-colleague", handle: "outbound-1", body: reply! }],
     };
   },
-  "remember-preference": (e, { memory }) => {
+  "remember-preference": (e, { memory, sharedMemory }) => {
     e.files["results/language.txt"] = "French";
     e.memory = memory!;
+    e.sharedMemory = sharedMemory;
   },
-  "updated-preference": (e, { memory }) => {
+  "updated-preference": (e, { memory, sharedMemory }) => {
     e.files["results/language.txt"] = "Spanish";
     e.memory = memory!;
+    e.sharedMemory = sharedMemory;
   },
   "release-summary": (e, { file }) => {
     e.calls.push({
