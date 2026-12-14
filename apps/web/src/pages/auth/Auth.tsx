@@ -730,12 +730,14 @@ export function PasswordResetPage() {
           <PasswordField
             id="new-password"
             label={t`New password`}
+            disabled={pending}
             value={password}
             onChange={setPassword}
           />
           <PasswordField
             id="confirm-password"
             label={t`Confirm password`}
+            disabled={pending}
             value={confirmation}
             onChange={setConfirmation}
             className="mt-4"
@@ -828,12 +830,14 @@ export function AuthFrame({
 function PasswordField({
   id,
   label,
+  disabled,
   value,
   onChange,
   className = "",
 }: {
   id: string;
   label: string;
+  disabled: boolean;
   value: string;
   onChange: (value: string) => void;
   className?: string;
@@ -848,6 +852,7 @@ function PasswordField({
         name={id}
         autoComplete="new-password"
         type="password"
+        disabled={disabled}
         required
         minLength={MIN_PASSWORD_LENGTH}
         maxLength={MAX_PASSWORD_LENGTH}

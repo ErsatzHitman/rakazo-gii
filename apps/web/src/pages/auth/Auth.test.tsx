@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { deferred } from "@rakazo/core/test-async";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -201,14 +202,21 @@ it("stops offering a password reset when the server disables password sign-in", 
   expect(host.querySelector('a[href="/sign-in"]')).not.toBeNull();
 });
 
-it("keeps both passwords for a retry after a network failure", async () => {
-  vi.mocked(authClient.resetPassword).mockRejectedValueOnce(new Error());
+it("locks both passwords during reset and restores them for editing after a network failure", async () => {
+  const reset = deferred<never>();
+  vi.mocked(authClient.resetPassword).mockReturnValueOnce(reset.promise);
   await submitReset();
+  const password = host.querySelector<HTMLInputElement>("#new-password")!;
+  const confirmation = host.querySelector<HTMLInputElement>("#confirm-password")!;
+  expect(password.disabled).toBe(true);
+  expect(confirmation.disabled).toBe(true);
+
+  await act(async () => reset.reject(new Error()));
   expect(host.querySelector('[role="alert"]')?.textContent).toBe("Could not reach the server");
-  expect(host.querySelector<HTMLInputElement>("#new-password")?.value).toBe("example-password12");
-  expect(host.querySelector<HTMLInputElement>("#confirm-password")?.value).toBe(
-    "example-password12",
-  );
+  expect(password.disabled).toBe(false);
+  expect(confirmation.disabled).toBe(false);
+  expect(password.value).toBe("example-password12");
+  expect(confirmation.value).toBe("example-password12");
   expect(button("Reset password").disabled).toBe(false);
 });
 
