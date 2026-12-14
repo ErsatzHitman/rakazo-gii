@@ -172,7 +172,7 @@ export function ShellSidebar({
           query ||
           (activityMode && (activityFilterCount > 0 || activityFiltersExpanded))
         ) ? null : (
-          <InputGroup data-testid="sidebar-search" className="mx-3 mb-3 w-auto">
+          <InputGroup data-testid="sidebar-search" className="mx-2.5 mb-3 w-auto">
             <InputGroupAddon>
               <Search size={16} strokeWidth={1.8} aria-hidden="true" />
             </InputGroupAddon>
