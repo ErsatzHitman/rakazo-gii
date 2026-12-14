@@ -42,6 +42,8 @@ const KUBERNETES_SANDBOX =
 
 /** Read by code but never passed to the api or worker containers, with the reason. */
 const LOCAL_VM = "Mac VM computers, which only the desktop app's native stack runs";
+const LOCAL_MEETING_SEARCH =
+  "meeting archive search paths set in the desktop app's own environment on the employee's PC";
 const PROTECTED_BROWSER_HOST =
   "the protected sign-in launcher uses host paths and runs on the container engine host";
 const NOT_PASSED: Record<string, string> = {
@@ -79,6 +81,9 @@ const NOT_PASSED: Record<string, string> = {
   LOCAL_VM_COMPUTER_IMAGE: LOCAL_VM,
   LOCAL_VM_CPUS: LOCAL_VM,
   LOCAL_VM_MEMORY: LOCAL_VM,
+  MEETING_SEARCH_CLI: LOCAL_MEETING_SEARCH,
+  MEETING_SEARCH_NODE: LOCAL_MEETING_SEARCH,
+  MEETING_SEARCH_EMBED_MODEL: LOCAL_MEETING_SEARCH,
   KUBERNETES_SANDBOX_COMPUTER_IMAGE: KUBERNETES_SANDBOX,
   KUBERNETES_SANDBOX_HOME_CLAIM: KUBERNETES_SANDBOX,
   KUBERNETES_SANDBOX_HOME_COLOCATE_LABELS: KUBERNETES_SANDBOX,
