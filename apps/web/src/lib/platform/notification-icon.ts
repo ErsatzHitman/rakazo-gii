@@ -16,7 +16,8 @@ function rasterize(svgUrl: string): Promise<string | undefined> {
         const canvas = document.createElement("canvas");
         canvas.width = ICON_SIZE;
         canvas.height = ICON_SIZE;
-        const context = canvas.getContext("2d");
+        // Every icon is read back immediately. Avoid waiting on the space transition's GPU work.
+        const context = canvas.getContext("2d", { willReadFrequently: true });
         if (!context) return resolve(undefined);
         context.drawImage(image, 0, 0, ICON_SIZE, ICON_SIZE);
         resolve(canvas.toDataURL("image/png"));
