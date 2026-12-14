@@ -74,7 +74,7 @@ async function main() {
 
     const files = await rpc<{ path: string }[]>(baseUrl, cookie, "computer/files", {
       botId: bot.id,
-      path: "/",
+      path: ".",
     });
     if (files.some((file) => path.posix.basename(file.path) === "recovery.txt")) {
       throw new Error("API wrote the recovery file before worker restart");
