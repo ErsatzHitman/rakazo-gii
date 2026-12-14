@@ -52,6 +52,21 @@ describe("ticket board off for the account", () => {
   );
 });
 
+it("never falls back to bot assignment for an invalid capture", async () => {
+  const findUnique = vi.fn();
+  const prisma = {
+    user: { findUnique: async () => ({ labs: ["board"] }) },
+    board: { findUnique },
+  };
+  const client = createRouterClient(createRouter({ prisma, env: {} } as unknown as RouterDeps), {
+    context: { actor },
+  });
+  const input = { title: "Review", mode: "capture", sourceKey: "note:1", assigneeBotId: "bot-1" };
+  // @ts-expect-error A malformed wire request combines capture and assignment.
+  await expect(client.tickets.create(input)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  expect(findUnique).not.toHaveBeenCalled();
+});
+
 it("rejects an out-of-range ticket reference before querying tickets", async () => {
   const findFirst = vi.fn(async () => null);
   const prisma = {

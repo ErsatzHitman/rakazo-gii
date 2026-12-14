@@ -4,7 +4,7 @@ import type { Actor } from "@rakazo/contracts";
 import { deferred } from "@rakazo/core/test-async";
 import type { PrismaClient } from "@rakazo/db";
 import { allocateTicketNumber, createDb, ensureBoard, runAsSystem, runAsTenant } from "@rakazo/db";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RouterDeps } from "../router.js";
 import { createRouter } from "../router.js";
 
@@ -21,8 +21,8 @@ describe.skipIf(!enabled)("board prefix rename (PostgreSQL)", () => {
   const userId = `board-rename-user-${suffix}`;
   const spaceId = `board-rename-space-${suffix}`;
 
-  const client = () =>
-    createRouterClient(createRouter({ prisma, env: {} } as unknown as RouterDeps), {
+  const client = (ticketChanges?: RouterDeps["ticketChanges"]) =>
+    createRouterClient(createRouter({ prisma, env: {}, ticketChanges } as unknown as RouterDeps), {
       context: { actor },
     });
 
@@ -56,10 +56,16 @@ describe.skipIf(!enabled)("board prefix rename (PostgreSQL)", () => {
           createdByUserId: userId,
         },
       });
+      actor = { spaceId, userId, email: `${userId}@rakazo.test`, isDeploymentOwner: false };
+    }),
+  );
+
+  beforeEach(() =>
+    runAsSystem("empty board fixture", async () => {
+      await prisma.board.deleteMany({ where: { spaceId } });
       const board = await ensureBoard(prisma, spaceId);
       expect(board.nextNumber).toBe(1);
       boardId = board.id;
-      actor = { spaceId, userId, email: `${userId}@rakazo.test`, isDeploymentOwner: false };
     }),
   );
 
@@ -164,4 +170,68 @@ describe.skipIf(!enabled)("board prefix rename (PostgreSQL)", () => {
       await rename.catch(() => undefined);
     }
   }, 15_000);
+
+  it("uses the committed prefix when a rename holds the board lock before capture", async () => {
+    const renamed = deferred<number>();
+    const release = deferred();
+    const rename = runAsTenant(actor, () =>
+      prisma.$transaction(
+        async (tx) => {
+          const [backend] = await tx.$queryRaw<Array<{ pid: number }>>`
+          UPDATE boards SET "ticketPrefix" = 'OPS' WHERE id = ${boardId}
+          RETURNING pg_backend_pid() AS pid`;
+          renamed.resolve(backend!.pid);
+          await release.promise;
+        },
+        { timeout: 15_000 },
+      ),
+    );
+    const pid = await Promise.race([renamed.promise, rename]);
+    const tickets = client().tickets;
+    const input = { mode: "capture", title: "Review terms", sourceKey: "note:1" } as const;
+    const capture = tickets.create(input);
+    try {
+      await vi.waitFor(
+        async () => {
+          const { rowCount } = await db.pool.query(
+            `SELECT 1 FROM pg_stat_activity
+           WHERE $1::int = ANY(pg_blocking_pids(pid))
+             AND query LIKE '%SELECT%FROM boards%FOR UPDATE%'`,
+            [pid],
+          );
+          expect(rowCount).toBe(1);
+        },
+        { timeout: 3_000, interval: 25 },
+      );
+    } finally {
+      release.resolve();
+      await rename;
+      await capture;
+    }
+    const first = await capture;
+    expect(first.ref).toBe("OPS-1");
+    expect(await tickets.create(input)).toEqual(first);
+  }, 15_000);
+
+  it("captures concurrent retries once without assigning or waking a bot", async () => {
+    const changes = vi.fn(async () => {});
+    const tickets = client(changes).tickets;
+    const input = { mode: "capture", title: "Review terms", sourceKey: "note:1" } as const;
+    const [first, second] = await Promise.all([tickets.create(input), tickets.create(input)]);
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({ assigneeBotId: null, createdByUserId: userId });
+    expect(changes).toHaveBeenCalledExactlyOnceWith({
+      spaceId,
+      boardId,
+      ticketId: first.id,
+      assigneeBotId: null,
+      wakeAssignee: false,
+    });
+    const edited = await tickets.update({ id: first.id, title: "Reviewed terms" });
+    changes.mockClear();
+    expect(await tickets.create(input)).toEqual(edited);
+    expect(changes).not.toHaveBeenCalled();
+    const next = await tickets.create({ ...input, sourceKey: "note:2" });
+    expect(next.number).toBe(first.number + 1);
+  });
 });
