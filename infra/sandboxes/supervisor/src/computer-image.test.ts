@@ -357,7 +357,7 @@ describe("computer image", () => {
 });
 
 /**
- * A stand-in Docker daemon on a Unix socket for driving real dockerode. It reports every image
+ * A stand-in Docker daemon on a local socket for driving real dockerode. It reports every image
  * missing, answers or ignores the BuildKit session upgrade, and rejects, streams or finishes
  * /build. It is closed after each test, even one that times out.
  */
@@ -366,7 +366,10 @@ async function fakeDaemon(answer: {
   build: "reject" | "stream" | "finish" | "error";
 }) {
   const directory = mkdtempSync(path.join(tmpdir(), "rakazo-fake-docker-"));
-  const socketPath = path.join(directory, "docker.sock");
+  const socketPath =
+    process.platform === "win32"
+      ? `//./pipe/${path.basename(directory)}`
+      : path.join(directory, "docker.sock");
   const sessions: Socket[] = [];
   const requests: string[] = [];
   const daemon = http.createServer((request, response) => {
