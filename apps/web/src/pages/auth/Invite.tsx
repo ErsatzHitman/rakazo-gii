@@ -1,6 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
 import type { SpaceInvitePreview } from "@rakazo/contracts";
+import { isRetryableError } from "@rakazo/core";
 import { Button, cn } from "@rakazo/ui-web";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -21,7 +22,7 @@ type InviteState =
 
 /** A used, expired, or unknown token is the server refusing the request, not a failure to retry. */
 function isInvalidInvite(error: unknown): boolean {
-  return error instanceof ORPCError && error.status >= 400 && error.status < 500;
+  return error instanceof ORPCError && !isRetryableError(error);
 }
 
 export function InvitePage() {

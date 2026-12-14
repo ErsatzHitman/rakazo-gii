@@ -1,6 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import { ORPCError } from "@orpc/client";
 import type { OrganizationInvitationPreview } from "@rakazo/contracts";
+import { isRetryableError } from "@rakazo/core";
 import { Button, cn } from "@rakazo/ui-web";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -21,7 +22,7 @@ type JoinState =
 
 /** The server refusing: used, expired or unknown (no message), or another address's invitation. */
 function refusal(error: unknown): { message: string | null } | null {
-  if (!(error instanceof ORPCError) || error.status < 400 || error.status >= 500) return null;
+  if (!(error instanceof ORPCError) || isRetryableError(error)) return null;
   // Only "not found" means the invitation is gone; any other refusal says why in its own words.
   return { message: error.status === 404 ? null : errorText(error) };
 }
