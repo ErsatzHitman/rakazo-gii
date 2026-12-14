@@ -44,6 +44,14 @@ for (const theme of ["light", "dark"]) {
     const footer = page.getByTestId("sidebar-footer");
     const pill = footer.getByRole("button", { name: "Connect apps", exact: true });
     const tiles = pill.locator('span[aria-hidden="true"] > span');
+    await expect(tiles).toHaveCount(2);
+    for (const index of [0, 1]) {
+      await expect(tiles.nth(index).locator("img")).toHaveAttribute(
+        "src",
+        `https://logos.composio.dev/api/${apps[index]}`,
+      );
+    }
+    await page.getByRole("separator", { name: "Resize bots sidebar" }).press("End");
     await expect(tiles).toHaveCount(3);
     const images = tiles.locator("img");
     await expect(images).toHaveCount(apps.length);
@@ -73,12 +81,16 @@ for (const theme of ["light", "dark"]) {
         els.map((el) => {
           const style = getComputedStyle(el);
           const box = el.getBoundingClientRect();
+          // Compare the rendered sRGB pixel, regardless of the token's CSS color space.
+          const context = document.createElement("canvas").getContext("2d")!;
+          context.fillStyle = style.backgroundColor;
+          context.fillRect(0, 0, 1, 1);
           return {
             x: box.x,
             y: box.y,
             width: box.width,
             height: box.height,
-            background: style.backgroundColor,
+            background: Array.from(context.getImageData(0, 0, 1, 1).data),
             shadow: style.boxShadow,
             padding: style.padding,
             zIndex: style.zIndex,
@@ -89,7 +101,7 @@ for (const theme of ["light", "dark"]) {
         expect(box).toMatchObject({
           width: 24,
           height: 24,
-          background: "rgb(255, 255, 255)",
+          background: [255, 255, 255, 255],
           padding: "4px",
           zIndex: String(index),
         });
