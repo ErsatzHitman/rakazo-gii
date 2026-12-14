@@ -1,4 +1,4 @@
-import { resolveBotWorkspacePath } from "@rakazo/adapters";
+import { resolveBotWorkspacePath } from "@rakazo/adapters/computer-support";
 import type { EvalCase, Evidence } from "../cases.js";
 
 export const SUBAGENT_FIXTURE_VERSION = "subagents-v3";
