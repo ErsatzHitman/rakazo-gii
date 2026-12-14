@@ -11,6 +11,7 @@ import {
 import { Search, SlidersHorizontal } from "@rakazo/ui-web/icons";
 import type { ReactNode, Ref, UIEvent } from "react";
 import { useState } from "react";
+import type { NavigateFunction } from "react-router-dom";
 import { PasskeyOffer } from "../../../components/account/PasskeyOffer";
 import { useUsageHint } from "../../../components/settings/ProviderUsage";
 import { CreateOrganizationDialog } from "../../../components/spaces/CreateOrganizationDialog";
@@ -84,7 +85,7 @@ export function ShellSidebar({
   bots: Bot[];
   collapsedSidebarSections: ReadonlySet<string>;
   toggleSidebarSection: (key: string) => void;
-  navigate: (path: string) => void;
+  navigate: NavigateFunction;
   roster: ReactNode;
   footerLogos: Array<{ name: string; logo?: string | null }>;
   user: User | undefined;
@@ -300,7 +301,7 @@ function ShellSidebarFooter({
   boardEnabled: boolean;
   navLinks: NavLink[];
   closeMobileSidebar: () => void;
-  navigate: (path: string) => void;
+  navigate: NavigateFunction;
   openSettings: (section: SettingsSection) => void;
   openIntegrations: () => void;
   openSkills: () => void;
@@ -354,7 +355,7 @@ function ShellSidebarFooter({
         onLink={(link) => {
           setMenuOpen(false);
           closeMobileSidebar();
-          navigate(`/app/x/${link.id}`);
+          navigate(`/app/x/${link.id}`, { state: { returnToPrevious: true } });
         }}
         onSharedPages={() => {
           setMenuOpen(false);
