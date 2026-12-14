@@ -15,6 +15,9 @@ loadRootEnv();
 
 if (!process.env.VERIFY_PROVIDERS) pinLocalSecretStore();
 
+const repoRoot = path.resolve(import.meta.dirname, "../../../..");
+const vitestEntry = path.join(repoRoot, "node_modules/vitest/vitest.mjs");
+
 const integration = process.argv.includes("--integration");
 const e2e = process.argv.includes("--e2e");
 const sandboxArg = process.argv.find((arg) => arg.startsWith("--sandbox="));
@@ -144,14 +147,17 @@ async function main() {
         "packages/testkit/src/product/executor-lifecycle.test.ts",
         "packages/testkit/src/product/connections.test.ts",
         "packages/testkit/src/product/bot-secrets.test.ts",
-      ];
+      ].map((suite) => suite.replaceAll("\\", "/"));
       // --spec=<part of a path> runs only the matching suites.
-      const selected = e2eSpec ? suites.filter((suite) => suite.includes(e2eSpec)) : suites;
+      const spec = e2eSpec?.replaceAll("\\", "/");
+      const selected = spec ? suites.filter((suite) => suite.includes(spec)) : suites;
       if (!selected.length) throw new Error(`No integration suite matches ${e2eSpec}`);
       // Files run in parallel, each on its own copy of the migrated database (pin-test-env.ts).
+      // Run Vitest's Node entry directly: the Windows pnpm shim overflows the
+      // command line once every suite path is passed, and it forwards the same list again.
       await runProcess(
-        "pnpm",
-        ["exec", "vitest", "run", ...(shard ? ["--shard", shard] : []), ...selected],
+        process.execPath,
+        [vitestEntry, "run", ...(shard ? ["--shard", shard] : []), ...selected],
         {
           ...process.env,
           COPY_TEST_DATABASE: "1",
