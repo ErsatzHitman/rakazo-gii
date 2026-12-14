@@ -3,7 +3,15 @@ import { threadWindowMessages } from "@rakazo/core";
 import type { ReactElement, ReactNode } from "react";
 import { useMemo } from "react";
 import type { ListRenderItem } from "react-native";
-import { ActivityIndicator, FlatList, Platform, ScrollView, StyleSheet, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  PixelRatio,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+} from "react-native";
 import type { MobileMessage } from "../../lib/api/mobile-types";
 import { mobileTokens } from "../../lib/appearance/appearance";
 import type { ThreadColumnPadding } from "../../lib/thread/scroll/thread-edges";
@@ -13,6 +21,7 @@ import {
   ThreadMediaViewportIdleCheck,
   threadMediaViewport,
 } from "../../lib/thread/scroll/thread-media-viewport";
+import { LIVE_FOLLOW_DISTANCE } from "../../lib/thread/scroll/thread-scroll";
 import type { useThreadPaging } from "../../lib/thread/thread-paging";
 import { JumpToLatestButton } from "./thread-list-controls";
 import { ThreadScrollSurface } from "./thread-scroll-surface";
@@ -23,7 +32,6 @@ const styles = StyleSheet.create({
   list: { flex: 1 },
 });
 const messageListPosition = { minIndexForVisible: 0 };
-const liveMessageListPosition = { ...messageListPosition, autoscrollToTopThreshold: 80 };
 function threadItemKey(item: ThreadItem<MobileMessage>) {
   return item.kind === "voiceChat" ? item.key : item.message.id;
 }
@@ -49,12 +57,13 @@ export function ThreadMessageList({
   workingFooter,
   loadingNewer,
   showLatest,
+  children,
 }: {
   scroll: ThreadListScroll;
   pinnedListHandlers: ReturnType<typeof useThreadPaging>["pinnedListHandlers"];
   threadKey: string | undefined;
   headerClearance: { padding: number; minHeight: number };
-  /** Space under the list that the composer does not cover. */
+  /** Resting height of a floating dock. */
   bottomInset: number;
   /** Message inset. Applied to the content, never the scroll view frame. */
   columnPadding: ThreadColumnPadding;
@@ -71,6 +80,7 @@ export function ThreadMessageList({
   workingFooter: ReactNode;
   loadingNewer: boolean;
   showLatest: () => void;
+  children?: ReactNode;
 }) {
   const tokens = mobileTokens();
   const { showPinnedPage, pinnedTarget, pinnedNewerCursor, behavior, state } = scroll;
@@ -95,16 +105,25 @@ export function ThreadMessageList({
       mediaViewport.requestRefresh();
     },
   };
+  const isAndroid = Platform.OS === "android";
+  // Android compares integer pixels inclusively. Match onScroll's float32 math
+  // before flooring so a fractional pixel never pulls a detached reader back.
+  const autoscrollToTopThreshold = isAndroid
+    ? Math.floor(Math.fround(LIVE_FOLLOW_DISTANCE * PixelRatio.get()))
+    : LIVE_FOLLOW_DISTANCE;
+  const liveMessageListPosition = useMemo(
+    () => ({ ...messageListPosition, autoscrollToTopThreshold }),
+    [autoscrollToTopThreshold],
+  );
   const listContentStyle = useMemo(
     () => ({
       paddingBottom: headerClearance.padding,
       paddingTop: bottomInset + 16,
       // An inverted Android list mirrors with scale: -1, so asymmetric padding swaps sides.
-      paddingStart:
-        Platform.OS === "android" ? columnPadding.paddingEnd : columnPadding.paddingStart,
-      paddingEnd: Platform.OS === "android" ? columnPadding.paddingStart : columnPadding.paddingEnd,
+      paddingStart: isAndroid ? columnPadding.paddingEnd : columnPadding.paddingStart,
+      paddingEnd: isAndroid ? columnPadding.paddingStart : columnPadding.paddingEnd,
     }),
-    [headerClearance.padding, bottomInset, columnPadding],
+    [headerClearance.padding, bottomInset, columnPadding, isAndroid],
   );
 
   return (
@@ -112,7 +131,12 @@ export function ThreadMessageList({
     <View
       ref={scroll.helperViewport}
       collapsable={false}
-      style={{ flex: 1, minHeight: headerClearance.minHeight, position: "relative" }}
+      style={{
+        flex: 1,
+        minHeight: headerClearance.minHeight,
+        position: "relative",
+        ...(isAndroid && { overflow: "hidden" }),
+      }}
     >
       <ThreadMediaViewportIdleCheck viewport={mediaViewport} />
       <ThreadMediaViewportContext value={mediaViewport}>
@@ -185,6 +209,7 @@ export function ThreadMessageList({
           </ThreadScrollSurface>
         )}
       </ThreadMediaViewportContext>
+      {children}
       {showPinnedPage || state.detached ? (
         <JumpToLatestButton
           bottomInset={bottomInset}

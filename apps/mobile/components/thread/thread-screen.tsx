@@ -141,9 +141,8 @@ export function Thread({
   const _contentBottomInset = useContentBottomInset();
   const onCall = Boolean(botId) && call?.botId === botId;
   useDeviceCalendar(botId, focused && !onCall);
-  // The composer floats over the list, which scrolls underneath; this keeps the newest message
-  // clear of it. A read-only chat has no composer.
-  const [dockHeight, setDockHeight] = useState(0);
+  // The dock bounds the Android viewport and overlays the iOS list.
+  const [overlayInset, setOverlayInset] = useState(0);
   const keyboard = useThreadKeyboard();
   const avoidKeyboard = !rootAvoidsKeyboard && keyboard.avoiding;
   const isAndroid = Platform.OS === "android";
@@ -155,7 +154,6 @@ export function Thread({
   const androidKeyboardPadding = useAnimatedStyle(() => ({
     paddingBottom: isAndroid && avoidKeyboard ? -keyboardHeight.value : 0,
   }));
-  const bottomInset = dockHeight;
   const activeBotId = useRef(botId);
   activeBotId.current = botId;
   const {
@@ -267,7 +265,7 @@ export function Thread({
     threadKey,
     botId,
     anchor: headerClearance.anchor,
-    visibleBottomInset: bottomInset,
+    visibleBottomInset: overlayInset,
     latestRowKey: latestThreadRowKey(
       latestMessage?.id ?? null,
       feedback.unsentSends.map((attempt) => attempt.clientNonce),
@@ -522,15 +520,15 @@ export function Thread({
         })}
         style={{ flex: 1, backgroundColor: tokens.background }}
       >
-        {/* The keyboard's padding shrinks this, so the floating composer rides above it. */}
-        <View style={{ flex: 1 }}>
+        {/* Keep the tools against the keyboard even when landscape leaves almost no height. */}
+        <View style={{ flex: 1, justifyContent: isAndroid ? "flex-end" : "flex-start" }}>
           <NewestPageCards.Provider value={newestPages}>
             <ThreadMessageList
               scroll={scroll}
               pinnedListHandlers={paging.pinnedListHandlers}
               threadKey={threadKey}
               headerClearance={headerClearance}
-              bottomInset={bottomInset}
+              bottomInset={overlayInset}
               columnPadding={columnPadding}
               visibleMessages={visibleMessages}
               liveItems={liveItems}
@@ -542,61 +540,62 @@ export function Thread({
               workingFooter={workingFooter}
               loadingNewer={paging.loadingNewer}
               showLatest={showLatest}
-            />
-          </NewestPageCards.Provider>
-          {emptyThread ? (
-            <View
-              pointerEvents="none"
-              onLayout={({
-                nativeEvent: {
-                  layout: { height },
-                },
-              }) => {
-                // The keyboard can leave less than two lines on a landscape phone.
-                setEmptyLayout(height < 80 ? "hidden" : height < 208 ? "compact" : "full");
-              }}
-              style={{
-                position: "absolute",
-                top: headerClearance.padding,
-                bottom: bottomInset,
-                start: 0,
-                end: 0,
-                ...columnPadding,
-                justifyContent: "center",
-                alignItems: "center",
-                overflow: "hidden",
-              }}
             >
-              {titleBot && emptyLayout === "full" ? (
+              {emptyThread ? (
                 <View
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                  style={{ marginBottom: 20 }}
-                >
-                  <BotHalo color={titleBot.color} size={56}>
-                    <BotAvatar
-                      identity={titleBot.id}
-                      color={titleBot.color}
-                      avatarSet={titleBot.avatarSet}
-                      size={56}
-                    />
-                  </BotHalo>
-                </View>
-              ) : null}
-              {emptyLayout !== "hidden" ? (
-                <Text
-                  accessibilityRole="header"
+                  pointerEvents="none"
+                  onLayout={({
+                    nativeEvent: {
+                      layout: { height },
+                    },
+                  }) => {
+                    // The keyboard can leave less than two lines on a landscape phone.
+                    setEmptyLayout(height < 80 ? "hidden" : height < 208 ? "compact" : "full");
+                  }}
                   style={{
-                    ...(emptyLayout === "full" ? typeScale.title : typeScale.headline),
-                    color: tokens.foreground,
-                    textAlign: "center",
+                    position: "absolute",
+                    top: headerClearance.padding,
+                    bottom: overlayInset,
+                    start: 0,
+                    end: 0,
+                    ...columnPadding,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    overflow: "hidden",
                   }}
                 >
-                  {t`Start a conversation`}
-                </Text>
+                  {titleBot && emptyLayout === "full" ? (
+                    <View
+                      accessibilityElementsHidden
+                      importantForAccessibility="no-hide-descendants"
+                      style={{ marginBottom: 20 }}
+                    >
+                      <BotHalo color={titleBot.color} size={56}>
+                        <BotAvatar
+                          identity={titleBot.id}
+                          color={titleBot.color}
+                          avatarSet={titleBot.avatarSet}
+                          size={56}
+                        />
+                      </BotHalo>
+                    </View>
+                  ) : null}
+                  {emptyLayout !== "hidden" ? (
+                    <Text
+                      accessibilityRole="header"
+                      style={{
+                        ...(emptyLayout === "full" ? typeScale.title : typeScale.headline),
+                        color: tokens.foreground,
+                        textAlign: "center",
+                      }}
+                    >
+                      {t`Start a conversation`}
+                    </Text>
+                  ) : null}
+                </View>
               ) : null}
-            </View>
-          ) : null}
+            </ThreadMessageList>
+          </NewestPageCards.Provider>
           {headerHeight > 0 ? (
             // Ends halfway down the floating header's 44pt pills.
             <ThreadEdgeFade
@@ -621,7 +620,7 @@ export function Thread({
                 }}
               />
             }
-            onHeight={setDockHeight}
+            onHeight={setOverlayInset}
             replyTarget={replyTarget}
             replyAuthor={messageAuthorName(
               replyTarget ?? {},
