@@ -14,6 +14,7 @@ interface Item {
   role: Role;
   text: string;
   final: boolean;
+  truncated: boolean;
 }
 
 /** The cumulative text of each transcript item of one session. */
@@ -24,7 +25,11 @@ export class TranscriptBook {
   /** Adds a delta to the item's text. The event carries the whole text so far. */
   append(role: Role, itemId: string, delta: string): TranscriptEvent {
     const item = this.item(role, itemId);
-    if (!item.final) item.text = truncateUtf8(item.text + delta, MAX_TRANSCRIPT_ITEM_BYTES);
+    if (!item.final && !item.truncated) {
+      const text = item.text + delta;
+      item.text = truncateUtf8(text, MAX_TRANSCRIPT_ITEM_BYTES);
+      item.truncated = item.text.length < text.length;
+    }
     return { type: "transcript", role, itemId, text: item.text, final: item.final };
   }
 
@@ -53,7 +58,7 @@ export class TranscriptBook {
   private item(role: Role, itemId: string): Item {
     const existing = this.items.get(itemId);
     if (existing) return existing;
-    const item: Item = { role, text: "", final: false };
+    const item: Item = { role, text: "", final: false, truncated: false };
     this.items.set(itemId, item);
     if (this.items.size > MAX_REMEMBERED_ITEMS) {
       for (const id of this.items.keys()) {
