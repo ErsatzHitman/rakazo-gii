@@ -117,13 +117,17 @@ function findEntries(
     () => lines.flatMap((line, i) => (line.trim() === target ? [{ start: i, end: i }] : [])),
     () => quoted(lines, target),
     () => {
-      const loose = normalized(target);
+      // A wrapped quote can fit on fewer lines. Track the stored lines it
+      // actually touches, including any blank lines inside the match.
+      const indices: number[] = [];
+      const entries = lines.map(normalized).filter((line, i) => {
+        if (line) indices.push(i);
+        return line;
+      });
       const span = target.split("\n").length;
-      return lines.flatMap((line, i) =>
-        line.trim() && normalized(lines.slice(i, i + span).join("\n")).includes(loose)
-          ? [{ start: i, end: Math.min(i + span, lines.length) - 1 }]
-          : [],
-      );
+      return quoted(entries, normalized(target), " ")
+        .map(({ start, end }) => ({ start: indices[start]!, end: indices[end]! }))
+        .filter(({ start, end }) => end - start < span);
     },
   ];
   for (const tier of tiers) {
@@ -146,11 +150,12 @@ function findEntries(
   };
 }
 
-function quoted(lines: string[], target: string): EntryRange[] {
+function quoted(lines: string[], target: string, separator: "\n" | " " = "\n"): EntryRange[] {
   const text = lines.join("\n");
+  const searchable = separator === "\n" ? text : lines.join(separator);
   const lineAt = (offset: number) => text.slice(0, offset).split("\n").length - 1;
   const ranges = new Map<number, EntryRange>();
-  for (let at = text.indexOf(target); at !== -1; at = text.indexOf(target, at + 1)) {
+  for (let at = searchable.indexOf(target); at !== -1; at = searchable.indexOf(target, at + 1)) {
     const start = lineAt(at);
     if (!ranges.has(start)) ranges.set(start, { start, end: lineAt(at + target.length - 1) });
   }

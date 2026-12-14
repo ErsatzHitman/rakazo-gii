@@ -279,6 +279,12 @@ describe("editMemory", () => {
     });
   });
 
+  it("keeps the next entry when a quote wraps within a single fact", () => {
+    expect(editMemory("- NAV 105\n- Currency: AED\n", [remove("NAV\n105")])).toEqual({
+      content: "- Currency: AED\n",
+    });
+  });
+
   it("refuses a replace with no new content", () => {
     expect(editMemory(memory, [replace("London", " ")])).toMatchObject({
       error: expect.stringContaining("Use remove"),
