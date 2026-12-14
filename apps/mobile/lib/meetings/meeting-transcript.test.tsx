@@ -42,8 +42,8 @@ vi.mock("expo-router", () => ({
   useFocusEffect: (effect: () => undefined | (() => void)) => useEffect(effect, [effect]),
 }));
 vi.mock("../../components/settings/settings-group", () => ({
-  SettingsGroup: () => null,
-  SettingsRow: () => null,
+  SettingsGroup: ({ children }: { children: ReactNode }) => children,
+  SettingsRow: ({ title }: { title: string }) => <div>{title}</div>,
 }));
 vi.mock("../../components/ui/row-accessories", () => ({ RowIcon: () => null }));
 vi.mock("../../components/native/native-action-button", () => ({
@@ -123,6 +123,19 @@ const alerts = () => container.querySelectorAll('[role="alert"]');
 const spinner = () => container.querySelector('[role="progressbar"]');
 const retry = () =>
   [...container.querySelectorAll("button")].find((button) => button.textContent === "Retry");
+
+it("shows a local transcript without offering to share it with the Space", async () => {
+  mocks.rpc.mockResolvedValue({ ...fixture, artifactAvailable: false, localOnly: true });
+  await render();
+  expect(container.textContent).toContain(fixture.turns[0]?.text);
+  expect(container.textContent).not.toContain("Share transcript with Space");
+});
+
+it("still offers to share an unshared legacy transcript", async () => {
+  mocks.rpc.mockResolvedValue({ ...fixture, artifactAvailable: false });
+  await render();
+  expect(container.textContent).toContain("Share transcript with Space");
+});
 
 it("retries the same transcript after its first read fails", async () => {
   const first = deferred<typeof fixture>();

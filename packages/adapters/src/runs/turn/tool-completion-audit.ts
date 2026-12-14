@@ -5,6 +5,7 @@ import { RunHistoryWriteError } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { isToolPauseResult } from "../../approvals/approval-effect.js";
 import { sanitizeConnectorError } from "../../integrations/connector-safety.js";
+import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import type { ToolRefusal } from "./tool-refusal.js";
 import { refusalCode } from "./tool-refusal.js";
 import { isFailedToolResult, toolResultError } from "./tool-result-error.js";
@@ -73,6 +74,8 @@ export function toolCompletionAuditPayload(
     durationMs,
     outcome: outcome === "failed" ? "error" : (outcome ?? "paused"),
   };
+  // A remote failure may quote recorded speech. Keep only the outcome of meeting reads.
+  if (completion.name === READ_MEETING_TRANSCRIPT) return payload;
   if (error !== undefined) {
     payload.error = sanitizeConnectorError(error, secrets);
   }

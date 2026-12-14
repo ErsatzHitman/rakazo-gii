@@ -43,6 +43,7 @@ const bot = z.object({ botId: z.string().min(1).max(128) });
 const transcript = z.object({
   turns: z.array(MeetingTurnSchema),
   artifactAvailable: z.boolean().optional(),
+  localOnly: z.boolean().optional(),
 });
 
 export const meetingsRpc = {

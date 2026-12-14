@@ -53,6 +53,7 @@ vi.mock("@lingui/react/macro", () => ({
 }));
 vi.mock("@rakazo/i18n/meeting", () => ({
   meetingCalendarStatusLabel: () => "Joining",
+  meetingCaptureNotice: () => "Recording notice",
   meetingPlatformLabel: () => "Example meeting",
   meetingStatusLabel: () => "Finished",
   meetingTime: () => "10:00",

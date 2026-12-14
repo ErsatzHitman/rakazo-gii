@@ -77,13 +77,7 @@ export function meetingCalendarRoutes(ctx: RouterContext) {
       ),
       select: authed.meetingCalendar.select.handler(async ({ context: { actor }, input }) => {
         await repos.getBot(actor, input.botId);
-        await configured().updateSelection(
-          actor,
-          input.botId,
-          input.eventId,
-          input.scope,
-          input.shareTranscript,
-        );
+        await configured().updateSelection(actor, input.botId, input.eventId, input.scope);
       }),
       skip: authed.meetingCalendar.skip.handler(async ({ context: { actor }, input }) => {
         await repos.getBot(actor, input.botId);

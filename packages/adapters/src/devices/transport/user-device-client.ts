@@ -1,8 +1,15 @@
 import { USER_DEVICE_CONNECT_PATH } from "@rakazo/contracts";
 import { secureHttpOrigin } from "@rakazo/contracts/network-host";
+import { deadlineSignal } from "@rakazo/core";
 import WebSocket from "ws";
-import type { HostComputerFrame } from "../../computers/host/host-computer-protocol.js";
-import { HOST_COMPUTER_MAX_BYTES } from "../../computers/host/host-computer-protocol.js";
+import type {
+  HostComputerFrame,
+  HostComputerRequest,
+} from "../../computers/host/host-computer-protocol.js";
+import {
+  HOST_COMPUTER_MAX_BYTES,
+  hostComputerDeadlineMs,
+} from "../../computers/host/host-computer-protocol.js";
 import type { HostComputerCall } from "../../computers/host/host-computer-runner.js";
 import { createHostComputerRunner } from "../../computers/host/host-computer-runner.js";
 import type {
@@ -15,6 +22,7 @@ import {
   userDeviceServerMessage,
 } from "../../computers/host/user-device-protocol.js";
 import type { HostScreen } from "../../computers/screens/host-screen.js";
+import type { MeetingVaultRequest } from "../../meetings/meeting-vault-protocol.js";
 
 /** One frame or request plus its small envelope, in either direction. */
 export const USER_DEVICE_MAX_MESSAGE_BYTES = HOST_COMPUTER_MAX_BYTES + 4096;
@@ -35,6 +43,8 @@ export interface UserDeviceClientOptions {
   onRevoked: (reason?: UserDeviceRevokeReason) => void;
   /** Whether this computer lets the server's bots run anything. Asked before every request. */
   authorize: () => Promise<boolean>;
+  /** The main process supplies a private directory only for the active pairing's account. */
+  meetingVaultRoot?: (userId: string) => string | undefined;
   retryMs?: { min: number; max: number };
 }
 
@@ -101,12 +111,12 @@ export function startUserDeviceClient(options: UserDeviceClientOptions) {
       string,
       { call: HostComputerCall; cancelled: boolean; settled: boolean }
     >();
-    const authorizing = new Set<string>();
+    const authorizing = new Map<string, HostComputerRequest>();
     let alive = true;
     let openedAt = 0;
     let ping: NodeJS.Timeout | undefined;
     refuseWaiting = () => {
-      for (const id of authorizing)
+      for (const id of authorizing.keys())
         void send(id, { error: NOT_ALLOWED_MESSAGE }).catch(() => undefined);
       authorizing.clear();
     };
@@ -196,15 +206,47 @@ export function startUserDeviceClient(options: UserDeviceClientOptions) {
       });
     }
 
-    async function handle(id: string, request: unknown) {
-      authorizing.add(id);
-      const allowed = await options.authorize().catch(() => false);
-      if (!authorizing.delete(id) || socket !== ws) return;
+    async function runVault(
+      id: string,
+      request: MeetingVaultRequest,
+      root: string,
+      call: HostComputerCall,
+    ) {
+      const signal = deadlineSignal(hostComputerDeadlineMs(request), call.signal);
+      try {
+        const { handleMeetingVault } = await import("../meeting-vault/meeting-vault.js");
+        signal.throwIfAborted();
+        const value = await handleMeetingVault(root, request, signal);
+        signal.throwIfAborted();
+        await send(id, { value });
+        if (!call.signal.aborted) await send(id, { done: true });
+      } catch {
+        if (!call.signal.aborted) await send(id, { error: "Meeting vault operation failed" });
+      }
+      return "finished" as const;
+    }
+
+    async function handle(id: string, request: HostComputerRequest) {
+      authorizing.set(id, request);
+      const vaultRoot =
+        request.method === "meetingVault" ? options.meetingVaultRoot?.(request.userId) : undefined;
+      const allowed =
+        (request.method !== "meetingVault" || vaultRoot) &&
+        (await options.authorize().catch(() => false));
+      // A cancelled request's id may already belong to a different request.
+      if (
+        authorizing.get(id) !== request ||
+        stopped ||
+        socket !== ws ||
+        ws.readyState !== WebSocket.OPEN
+      )
+        return;
+      authorizing.delete(id);
       if (!allowed) {
         await send(id, { error: NOT_ALLOWED_MESSAGE }).catch(() => undefined);
         return;
       }
-      const call = runner.begin();
+      const call = runner.begin(request.method);
       if (!call) {
         await send(id, { error: BUSY_MESSAGE }).catch(() => undefined);
         return;
@@ -212,10 +254,13 @@ export function startUserDeviceClient(options: UserDeviceClientOptions) {
       const entry = { call, cancelled: false, settled: false };
       calls.set(id, entry);
       try {
-        const outcome = await call.run(request, {
-          open() {},
-          write: (frame) => (call.signal.aborted ? undefined : send(id, frame)),
-        });
+        const outcome =
+          request.method === "meetingVault" && vaultRoot
+            ? await runVault(id, request, vaultRoot, call)
+            : await call.run(request, {
+                open() {},
+                write: (frame) => (call.signal.aborted ? undefined : send(id, frame)),
+              });
         let refusal: string | undefined;
         if (outcome === "invalid") refusal = "Local computer request is invalid";
         else if (outcome === "busy") refusal = BUSY_MESSAGE;

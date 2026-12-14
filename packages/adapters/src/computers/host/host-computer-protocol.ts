@@ -1,5 +1,6 @@
 import { boundedSandboxCommandTimeoutMs } from "@rakazo/core/node/sandbox-command";
 import { z } from "zod";
+import { meetingVaultRequest } from "../../meetings/meeting-vault-protocol.js";
 import { hostScreenMethods } from "../screens/host-screen.js";
 
 export const HOST_COMPUTER_MAX_BYTES = 12 * 1024 * 1024;
@@ -34,7 +35,8 @@ const directories = z.discriminatedUnion("action", [
   }),
 ]);
 const base = { botId: z.string().min(1).max(256), runId: z.string().min(1).max(256).optional() };
-export const hostComputerRequest = z.discriminatedUnion("method", [
+/** Only sandbox operations are available on the local HTTP host bridge. */
+export const hostSandboxRequest = z.discriminatedUnion("method", [
   z.object({
     ...base,
     method: z.enum([
@@ -65,6 +67,11 @@ export const hostComputerRequest = z.discriminatedUnion("method", [
   z.object({ ...base, method: z.literal("writeFile"), file }),
   z.object({ ...base, method: z.literal("screenObserve"), ...hostScreenMethods.screenObserve }),
   z.object({ ...base, method: z.literal("screenAct"), ...hostScreenMethods.screenAct }),
+]);
+export type HostSandboxRequest = z.infer<typeof hostSandboxRequest>;
+export const hostComputerRequest = z.discriminatedUnion("method", [
+  ...hostSandboxRequest.options,
+  meetingVaultRequest,
 ]);
 export type HostComputerRequest = z.infer<typeof hostComputerRequest>;
 export interface HostComputerEnvironment {

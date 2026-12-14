@@ -47,10 +47,16 @@ export default function MeetingTranscriptScreen() {
   const turns = transcript.error ? undefined : transcript.data?.turns;
   const loading = !turns && transcript.isFetching;
   const confirmDelete = () =>
-    Alert.alert(t`Delete this transcript?`, t`The transcript will be removed from Rakazo.`, [
-      { text: t`Cancel`, style: "cancel" },
-      { text: t`Delete transcript`, style: "destructive", onPress: () => removal.run() },
-    ]);
+    Alert.alert(
+      t`Delete this transcript?`,
+      transcript.data?.localOnly
+        ? t`The transcript will be deleted from your paired desktop.`
+        : t`The transcript will be removed from Rakazo.`,
+      [
+        { text: t`Cancel`, style: "cancel" },
+        { text: t`Delete transcript`, style: "destructive", onPress: () => removal.run() },
+      ],
+    );
   useScreenHeader({
     title: t`Transcript`,
     action: turns
@@ -102,7 +108,7 @@ export default function MeetingTranscriptScreen() {
         ) : undefined
       }
       ListFooterComponent={
-        transcript.data?.artifactAvailable === false ? (
+        turns && !transcript.data?.localOnly && transcript.data?.artifactAvailable === false ? (
           <View style={styles.footer}>
             <SettingsGroup>
               <SettingsRow

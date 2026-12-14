@@ -149,6 +149,21 @@ describe("native host computer transport", () => {
     ).toBe(400);
   });
 
+  it("rejects private meeting requests even with host authentication and consent", async () => {
+    const response = await fetch(`${url}/computer`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        method: "meetingVault",
+        userId: "user",
+        spaceId: "space",
+        botId: "bot",
+        operation: { kind: "read", meetingId: "meeting" },
+      }),
+    });
+    expect(response.status).toBe(400);
+  });
+
   it("streams real host commands and preserves literal arguments and environment removals", async () => {
     const payload = "$(echo unsafe); & |";
     const events = await collect(

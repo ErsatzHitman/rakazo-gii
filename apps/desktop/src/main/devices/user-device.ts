@@ -13,6 +13,7 @@ import {
   USER_DEVICE_PAIR_PATH,
   USER_DEVICE_PATH,
   USER_DEVICE_SESSION_PATH,
+  userDevicePairRequest,
 } from "@rakazo/contracts";
 import { secureHttpOrigin } from "@rakazo/contracts/network-host";
 import { isRetryableError, parseRetryAfter } from "@rakazo/core";
@@ -46,9 +47,39 @@ export interface SavedConsent {
 
 const optionalString = (value: unknown) => (typeof value === "string" ? value : null);
 
+function originKey(origin: string) {
+  return createHash("sha256").update(origin).digest("hex").slice(0, 32);
+}
+
 function deviceFile(userDataDir: string, origin: string, suffix = "") {
-  const key = createHash("sha256").update(origin).digest("hex").slice(0, 32);
-  return path.join(userDataDir, "devices", `${key}${suffix}.json`);
+  return path.join(userDataDir, "devices", `${originKey(origin)}${suffix}.json`);
+}
+
+/** A pairing hint survives sign-out. It never carries a token or grants access. */
+async function previousDeviceId(userDataDir: string, origin: string) {
+  const raw = await readPrivateFile(
+    deviceFile(userDataDir, origin, ".previous"),
+    MAX_DEVICE_FILE_BYTES,
+  );
+  if (raw === null) return undefined;
+  try {
+    const saved = JSON.parse(raw);
+    if (saved?.origin === origin)
+      return userDevicePairRequest.shape.previousDeviceId.safeParse(saved.deviceId).data;
+  } catch {
+    return undefined;
+  }
+}
+
+async function rememberDeviceId(userDataDir: string, origin: string, deviceId: string | null) {
+  if (!deviceId || deviceId === (await previousDeviceId(userDataDir, origin))) return;
+  await bestEffort(
+    "remember desktop pairing",
+    writePrivateFile(
+      deviceFile(userDataDir, origin, ".previous"),
+      JSON.stringify({ origin, deviceId }),
+    ),
+  );
 }
 
 export async function readPairedDevice(
@@ -154,7 +185,10 @@ export function createUserDeviceAccess(deps: {
   connect: (
     origin: string,
     token: string,
-    events: Pick<UserDeviceClientOptions, "onRevoked" | "authorize" | "serverHeaders">,
+    events: Pick<
+      UserDeviceClientOptions,
+      "onRevoked" | "authorize" | "serverHeaders" | "meetingVaultRoot"
+    >,
   ) => { close(): void; cancelAll(): void };
 }) {
   let current: string | null = null;
@@ -190,6 +224,16 @@ export function createUserDeviceAccess(deps: {
     };
     const connection = deps.connect(origin, token, {
       serverHeaders: deps.serverHeaders,
+      meetingVaultRoot: (userId) => {
+        if (
+          client !== active ||
+          current !== origin ||
+          !userId ||
+          paired.get(origin)?.userId !== userId
+        )
+          return undefined;
+        return path.join(deps.userDataDir, `meeting-vault-${originKey(origin)}`);
+      },
       onRevoked: (reason) => {
         if (client === active) client = undefined;
         paired.delete(origin);
@@ -354,7 +398,11 @@ export function createUserDeviceAccess(deps: {
         method: "POST",
         credentials: "include",
         headers: { ...deps.serverHeaders(origin), "content-type": "application/json" },
-        body: JSON.stringify({ ...(await deps.device()), pairingKey }),
+        body: JSON.stringify({
+          ...(await deps.device()),
+          pairingKey,
+          previousDeviceId: await previousDeviceId(deps.userDataDir, origin),
+        }),
         redirect: "error",
         signal: AbortSignal.timeout(15_000),
       });
@@ -404,6 +452,7 @@ export function createUserDeviceAccess(deps: {
       return;
     }
     pairingKeys.delete(origin);
+    await rememberDeviceId(deps.userDataDir, origin, device.deviceId);
     paired.set(origin, { deviceId: device.deviceId, userId: device.userId });
     if (current === origin) start(origin, device.token);
   }
@@ -436,6 +485,8 @@ export function createUserDeviceAccess(deps: {
         readPairedDevice(deps.userDataDir, origin, deps.cipher),
         readDeviceConsent(deps.userDataDir, origin),
       ]);
+      // Backfill installations paired before the separate hint was kept.
+      if (device) await rememberDeviceId(deps.userDataDir, origin, device.deviceId);
       if (selection !== generation) return;
       if (consent.get(origin)?.consent !== "declined") consent.set(origin, choice);
       if (device) {

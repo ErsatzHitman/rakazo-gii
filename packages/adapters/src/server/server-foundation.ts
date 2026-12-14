@@ -22,6 +22,7 @@ import { bestEffort, getLogger } from "@rakazo/logging";
 import { createProductAnalytics } from "../analytics/product-analytics.js";
 import type { ApnsVoipConfig } from "../calls/apns-voip.js";
 import { createApnsActivityProvider, createApnsVoipProvider } from "../calls/apns-voip-config.js";
+import type { UserDeviceGateway } from "../computers/host/user-device-protocol.js";
 import { meetingCalendarScope } from "../meetings/calendar/calendar-notifications.js";
 import { MeetingCalendarService } from "../meetings/calendar/calendar-service.js";
 import { configuredMeetingMedia } from "../meetings/meeting-media-grant.js";
@@ -214,6 +215,7 @@ export function configuredMessaging(input: {
 /** The configured meeting and calendar providers and the services over them. */
 export async function createMeetingServices(input: {
   prisma: PrismaClient;
+  userDevices?: UserDeviceGateway;
   jobs: JobPublisher;
   events: ThreadEvents;
   webOrigin: string;
@@ -223,6 +225,7 @@ export async function createMeetingServices(input: {
   const media = provider && configuredMeetingMedia();
   const meetings = new MeetingService({
     prisma,
+    userDevices: input.userDevices,
     jobs,
     events,
     provider,

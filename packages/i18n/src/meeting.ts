@@ -78,11 +78,12 @@ export function meetingCalendarActions(event: CalendarEventState): MeetingCalend
   return event.recurring ? ["once", "series"] : ["once"];
 }
 
-export function meetingCalendarSharingNotice(actions: readonly MeetingCalendarAction[]) {
-  if (!actions.includes("once") && !actions.includes("series")) return;
+export function meetingCaptureNotice(actions?: readonly MeetingCalendarAction[]) {
+  if (actions && !actions.includes("once") && !actions.includes("series")) return;
   return i18n._({
-    id: "Choosing a join option shares transcripts with this Space.",
-    message: "Choosing a join option shares transcripts with this Space.",
+    id: "Get permission to record. Transcripts are saved only on your paired desktop. Keep it connected.",
+    message:
+      "Get permission to record. Transcripts are saved only on your paired desktop. Keep it connected.",
   });
 }
 

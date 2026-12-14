@@ -9,8 +9,8 @@ import type { MeetingCalendarAction } from "@rakazo/i18n/meeting";
 import {
   meetingCalendarActionLabel,
   meetingCalendarActions,
-  meetingCalendarSharingNotice,
   meetingCalendarStatusLabel,
+  meetingCaptureNotice,
   meetingPlatformLabel,
 } from "@rakazo/i18n/meeting";
 import { useIsFocused, useLocalSearchParams } from "expo-router";
@@ -96,7 +96,6 @@ export default function MeetingCalendarScreen() {
             botId,
             eventId: action.eventId,
             scope: action.kind,
-            shareTranscript: true,
           });
       }
     },
@@ -112,7 +111,7 @@ export default function MeetingCalendarScreen() {
 
   function pick(event: UpcomingEvent, title: string) {
     const availableActions = meetingCalendarActions(event);
-    const message = meetingCalendarSharingNotice(availableActions);
+    const message = meetingCaptureNotice(availableActions);
     const actions = availableActions.map((kind) => ({
       kind,
       label: meetingCalendarActionLabel(kind),

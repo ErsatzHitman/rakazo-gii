@@ -1,6 +1,11 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { canLeaveMeeting } from "@rakazo/contracts";
-import { meetingPlatformLabel, meetingStatusLabel, meetingTime } from "@rakazo/i18n/meeting";
+import {
+  meetingCaptureNotice,
+  meetingPlatformLabel,
+  meetingStatusLabel,
+  meetingTime,
+} from "@rakazo/i18n/meeting";
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Input } from "@rakazo/ui-web";
 import { ArrowLeft, ChevronRight } from "@rakazo/ui-web/icons";
 import { useQuery } from "@tanstack/react-query";
@@ -29,7 +34,7 @@ export default function MeetingsDialog({
   const list = useQuery(read);
   useEventListener(window, "focus", () => void list.refetch({ cancelRefetch: false }));
   const join = useSave({
-    save: (url: string, rpc) => rpc.meetings.join({ botId, url, shareTranscript: true }),
+    save: (url: string, rpc) => rpc.meetings.join({ botId, url }),
     stale: [read.queryKey],
     onSaved: () => setUrl(""),
   });
@@ -104,10 +109,11 @@ export default function MeetingsDialog({
                       <Trans>Join meeting</Trans>
                     </Button>
                   </div>
-                  <p id="meeting-capture-notice" className="text-body-sm text-muted-foreground">
-                    <Trans>
-                      Get permission to record and share the transcript with this Space.
-                    </Trans>
+                  <p
+                    id="meeting-capture-notice"
+                    className="text-body-sm text-pretty text-muted-foreground"
+                  >
+                    {meetingCaptureNotice()}
                   </p>
                 </form>
               ) : list.isPending ? (

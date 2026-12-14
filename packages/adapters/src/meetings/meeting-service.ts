@@ -14,8 +14,10 @@ import { ClientError } from "@rakazo/core";
 import type { Prisma, PrismaClient, ThreadEvents } from "@rakazo/db";
 import { LeaseHeldError, runAsSystem, runAsSystemInTransaction, withLease } from "@rakazo/db";
 import { bestEffort } from "@rakazo/logging";
+import type { UserDeviceGateway } from "../computers/host/user-device-protocol.js";
 import { parseMeetingUrl } from "./meeting-link.js";
 import { meetingTranscriptArtifact, readMeetingTurns } from "./meeting-transcript.js";
+import { connectedMeetingDesktop, requestMeetingVault } from "./meeting-vault.js";
 
 const MINUTE = 60_000;
 const DAY_MS = 24 * 60 * MINUTE;
@@ -33,6 +35,7 @@ const errors = {
   admission: "The bot wasn’t admitted to the meeting.",
   capture: "The bot didn’t receive permission to capture the meeting.",
   transcript: "The meeting transcript couldn’t be created.",
+  desktop: "The transcript couldn’t be saved to your computer.",
   join: "The bot couldn’t join the meeting.",
 };
 
@@ -57,6 +60,7 @@ export class MeetingService {
     private readonly deps: {
       prisma: PrismaClient;
       provider?: MeetingProvider;
+      userDevices?: UserDeviceGateway;
       jobs: JobPublisher;
       events: ThreadEvents;
       spaceIds?: ReadonlySet<string>;
@@ -114,14 +118,15 @@ export class MeetingService {
     };
   }
 
-  async join(actor: Actor, botId: string, input: string, shareTranscript = false) {
+  async join(actor: Actor, botId: string, input: string) {
     this.requireEnabled(actor.spaceId);
     const bot = await this.bot(actor, botId);
     const meeting = parseMeetingUrl(input);
     if (!this.provider().describe().capabilities.platforms.includes(meeting.platform)) {
       throw new ClientError("BAD_REQUEST", "This meeting platform is unavailable.");
     }
-    const { prisma, jobs } = this.deps;
+    const { prisma, jobs, userDevices } = this.deps;
+    const localDeviceId = await connectedMeetingDesktop(userDevices, actor.userId);
     const activeKey = createHash("sha256")
       .update(JSON.stringify([actor.spaceId, bot.id, meeting.platform, meeting.key]))
       .digest("hex");
@@ -157,7 +162,7 @@ export class MeetingService {
               platform: meeting.platform,
               provider: this.provider().describe().id,
               meetingUrl: meeting.url,
-              shareTranscript,
+              localDeviceId,
               status: "joining",
               activeKey,
               expiresAt,
@@ -212,6 +217,15 @@ export class MeetingService {
 
   async transcript(actor: Actor, sessionId: string) {
     const row = await this.session(actor, sessionId, true);
+    if (row.status === "ready" && row.localDeviceId) {
+      const result = await requestMeetingVault(this.deps.userDevices, row, row.localDeviceId, {
+        kind: "read",
+        meetingId: row.id,
+      });
+      if (result.kind !== "transcript")
+        throw new ClientError("NOT_FOUND", "This transcript isn’t on your computer.");
+      return { botId: row.botId, turns: result.turns, localOnly: true };
+    }
     if (row.status !== "ready" || row.transcript === null) {
       throw new ClientError("NOT_FOUND", "The meeting transcript is unavailable.");
     }
@@ -231,6 +245,7 @@ export class MeetingService {
 
   async shareTranscript(actor: Actor, sessionId: string) {
     const row = await this.session(actor, sessionId, true);
+    if (row.localDeviceId) throw new ClientError("FORBIDDEN", "Local transcripts are private.");
     if (row.status !== "ready" || row.transcript === null)
       throw new ClientError("NOT_FOUND", "The meeting transcript is unavailable.");
     const artifact = meetingTranscriptArtifact(row, readMeetingTurns(row.id, row.transcript));
@@ -249,10 +264,16 @@ export class MeetingService {
   async deleteTranscript(actor: Actor, sessionId: string) {
     const row = await this.session(actor, sessionId);
     if (row.status !== "ready") return;
+    if (row.localDeviceId) {
+      await requestMeetingVault(this.deps.userDevices, row, row.localDeviceId, {
+        kind: "delete",
+        meetingId: row.id,
+      });
+    }
     const artifactDeleted = await this.deps.prisma.$transaction(async (tx) => {
       const { count } = await tx.meetingSession.updateMany({
         where: { id: sessionId, status: "ready" },
-        data: { transcript: null, status: "ended" },
+        data: { transcript: null, localDeviceId: null, status: "ended" },
       });
       if (!count) return false;
       const deleted = await tx.artifact.deleteMany({
@@ -585,27 +606,56 @@ export class MeetingService {
     }
     const bot = await prisma.bot.findUnique({ where: { id: row.botId }, select: { name: true } });
     const turns = await provider.downloadTranscript(artifact.id, signal, { selfName: bot?.name });
-    const artifactAdded = await prisma.$transaction(async (tx) => {
+    // Scheduled calls have no desktop at booking time. Pin one before sending any content,
+    // so a crash after the write cannot cause another computer to receive a second copy.
+    let localDeviceId = row.localDeviceId;
+    let saved = false;
+    try {
+      if (!localDeviceId) {
+        localDeviceId = await connectedMeetingDesktop(this.deps.userDevices, row.userId);
+        const pinned = await prisma.meetingSession.updateMany({
+          where: { id: row.id, userId: row.userId, status: "processing", localDeviceId: null },
+          data: { localDeviceId, shareTranscript: false },
+        });
+        if (!pinned.count) return;
+      }
+      if (await this.member(row)) {
+        await requestMeetingVault(
+          this.deps.userDevices,
+          row,
+          localDeviceId,
+          {
+            kind: "save",
+            meetingId: row.id,
+            endedAt: (row.closedAt ?? row.createdAt).toISOString(),
+            platform: row.platform,
+            turns,
+          },
+          signal,
+        );
+        saved = true;
+      }
+    } catch (error) {
+      if (!(error instanceof ClientError) || error.kind !== "SERVICE_UNAVAILABLE") throw error;
+    }
+    await prisma.$transaction(async (tx) => {
       const { count } = await tx.meetingSession.updateMany({
         where: { id: row.id, status: "processing", recordingId: row.recordingId },
         data: {
-          status: "ready",
-          transcript: JSON.stringify(turns),
+          status: saved ? "ready" : "failed",
+          transcript: null,
+          shareTranscript: false,
           transcriptId: artifact.id,
-          error: null,
+          error: saved ? null : errors.desktop,
         },
       });
       if (count) {
-        if (row.shareTranscript) {
-          await tx.artifact.create({ data: meetingTranscriptArtifact(row, turns) });
-        }
         const cleanup = workJob(row.id, "cleanup", new Date(Date.now() + BACKUP_AFTER));
         cleanup.payload.detached = { provider: row.provider, recordingId: row.recordingId! };
         await jobs.enqueueIn(tx, cleanup);
       }
-      return Boolean(count && row.shareTranscript);
     });
-    await this.notify(row.spaceId, artifactAdded);
+    await this.notify(row.spaceId);
     await this.cleanupRecording({ ...row, recordingId: row.recordingId }, signal);
     await jobs.cancel(workKey(row.id, "cleanup"));
   }
@@ -733,7 +783,11 @@ function nextObservation(
   actions: JobAction[];
 } {
   const actions: JobAction[] = [];
-  if (row.status === "ready" || (row.status === "ended" && row.transcriptId)) return { actions };
+  if (
+    row.status === "ready" ||
+    (row.transcriptId && (row.status === "ended" || row.status === "failed"))
+  )
+    return { actions };
   if (!event.status) return { actions };
   if (event.recordingId && row.recordingId && event.recordingId !== row.recordingId)
     return { actions };
@@ -763,6 +817,8 @@ function nextObservation(
         row.receivedAt && row.receivedAt > event.occurredAt ? row.receivedAt : event.occurredAt,
       closedAt,
       ...(closedAt ? { activeKey: null } : {}),
+      // Existing recurring reservations may still carry a legacy sharing preference.
+      shareTranscript: false,
       recordingId: event.recordingId ?? row.recordingId,
       transcriptId: event.transcriptId ?? row.transcriptId,
       ...(event.error ? { error: errors[event.error] } : {}),

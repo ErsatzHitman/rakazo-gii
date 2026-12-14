@@ -1,4 +1,10 @@
 import type { ProcessEvent } from "@rakazo/adapter-kit";
+import type { MeetingTurn } from "@rakazo/contracts";
+import { snippetAroundMatch } from "@rakazo/core";
+import type {
+  MeetingVaultRequest,
+  MeetingVaultResult,
+} from "../../meetings/meeting-vault-protocol.js";
 import type { HostScreenObservation } from "../screens/host-screen.js";
 import type { HostComputerEnvironment, HostComputerRequest } from "./host-computer-protocol.js";
 import type { UserDevice, UserDeviceGateway } from "./user-device-protocol.js";
@@ -12,6 +18,38 @@ export const USER_DEVICE_EMULATOR_OUTPUT = "fixture-mac\n";
  */
 export class UserDeviceEmulator implements UserDeviceGateway {
   readonly requests: Array<{ userId: string; request: HostComputerRequest }> = [];
+  private readonly meetings = new Map<string, MeetingTurn[]>();
+
+  private vault({ userId, spaceId, botId, operation }: MeetingVaultRequest): MeetingVaultResult {
+    const key = (meetingId: string) => JSON.stringify([userId, spaceId, botId, meetingId]);
+    switch (operation.kind) {
+      case "save":
+        this.meetings.set(key(operation.meetingId), structuredClone(operation.turns));
+        return { kind: "saved" };
+      case "delete":
+        return { kind: this.meetings.delete(key(operation.meetingId)) ? "deleted" : "missing" };
+      case "read": {
+        const turns = this.meetings.get(key(operation.meetingId));
+        return turns ? { kind: "transcript", turns: structuredClone(turns) } : { kind: "missing" };
+      }
+      case "search": {
+        const hits: (MeetingTurn & { meetingId: string })[] = [];
+        const query = operation.query.toLowerCase();
+        for (const meetingId of new Set(operation.meetingIds)) {
+          for (const turn of this.meetings.get(key(meetingId)) ?? []) {
+            if (
+              !turn.text.toLowerCase().includes(query) &&
+              !turn.speaker.toLowerCase().includes(query)
+            )
+              continue;
+            hits.push({ ...turn, meetingId, text: snippetAroundMatch(turn.text, query, 600) });
+            if (hits.length >= operation.limit) return { kind: "results", hits };
+          }
+        }
+        return { kind: "results", hits };
+      }
+    }
+  }
 
   async connected(_userId: string, deviceId?: string): Promise<UserDevice | null> {
     if (deviceId !== undefined && deviceId !== "emulated-device") return null;
@@ -38,10 +76,17 @@ export class UserDeviceEmulator implements UserDeviceGateway {
   async *request<T>(
     userId: string,
     request: HostComputerRequest,
-    _signal: AbortSignal,
+    signal: AbortSignal,
     deviceId?: string,
   ): AsyncIterable<T> {
     if (!(await this.connected(userId, deviceId))) throw new Error("Computer unavailable");
+    if (request.method === "meetingVault") {
+      signal.throwIfAborted();
+      if (userId !== request.userId) throw new Error("Computer unavailable");
+      // The test harness exposes the request log. Keep meeting content out of it.
+      yield this.vault(request) as T;
+      return;
+    }
     this.requests.push({ userId, request });
     if (request.method === "environment") {
       const environment: HostComputerEnvironment = {

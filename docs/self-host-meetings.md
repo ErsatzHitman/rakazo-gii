@@ -2,7 +2,9 @@
 
 A meeting bot can join Zoom, Google Meet, or Microsoft Teams work meetings and bring back a speaker-labeled transcript. Open **Meetings** in the bot chat and enter the attendee link. Use a meeting where you're allowed to capture audio and create a transcript. Admit the bot from the waiting room when prompted and grant the meeting platform's capture permission.
 
-For new joins from updated clients, the speaker-labeled transcript is shared with the Space and appears in **Artifacts** for that bot. Ask the bot about the call in its regular chat. It can see that the meeting ended while the transcript is still processing and can read the transcript once ready. The member who started the meeting can open or delete the original in **Meetings**. Deleting the original also removes its artifact. To add an older transcript, open it and select **Share transcript with Space**. Meetings are available in web, desktop and mobile.
+Run `pnpm db:migrate` and update both the API and worker, then update the paired desktop app. Keep paired computers enabled (`USER_DEVICES_ENABLED`) on both processes. A manual join uses the owner's default connected desktop at join time. Calendar auto-join selects the owner's connected desktop when the transcript is ready. The desktop must stay connected and grant access. If delivery fails there is no offline copy on the server.
+
+New transcripts are private to the person who sent the bot. **Meetings** on web, desktop and mobile reads and deletes the files through that desktop. Older transcripts and their shared artifacts keep their original storage and access rules. There is no automatic migration of past calls.
 
 ## Configure a deployment
 
@@ -21,7 +23,27 @@ Separate Space IDs with commas. App-wide access includes Spaces created after de
 
 Configure the status webhook to use `/api/meetings/events` on your public API origin. Subscribe to bot lifecycle events, `recording.done`, `recording.failed`, `transcript.done`, and `transcript.failed`. The operator's workspace incurs per-minute capture and transcription costs. Each Space can use or reserve up to 20 meetings per UTC day. A meeting can record for up to two hours.
 
-The server configures audio-only capture and 24-hour provider retention. Once Rakazo imports the transcript it requests removal of the provider copy of the recording. Rakazo stores the transcript under the Space's content-encryption policy.
+The server configures audio-only capture and 24-hour provider retention. It handles the transcript in memory, sends it to the paired desktop and requests removal of the provider recording. PostgreSQL retains session metadata and the desktop reference. The archive is not sent to personal memory. Asking about a call in private chat sends selected passages to the configured chat model. Answers can contain meeting information and are stored like other chat messages.
+
+## Desktop archive and search
+
+Use the desktop app paired to the organization server. A server sandbox or the screen-only connection on a standalone local stack cannot receive transcripts. New meetings are saved under Electron's `userData/meeting-vault-<server hash>/<account, Space and bot hash>/<meeting hash>/`. Each folder contains:
+
+- `transcript.md`: timestamped, speaker-labeled speech.
+- `summary.md` and `decisions.md`: highlights quoted from throughout the call and explicit decision statements recognized in English. These are extracts, not a complete record of every decision.
+- `turns.json`: the source used for exact transcript reads and citations. Editing a Markdown file does not change this source.
+
+Use **Delete transcript** to remove the meeting files and clear the local search index. Deleting a server account does not erase files from the PC.
+
+Local keyword search works without setup. To enable ranked search, install `@tobilu/qmd` on the employee's PC. Set these in the desktop application's environment and restart it:
+
+| Desktop setting | Value |
+| --- | --- |
+| `MEETING_SEARCH_CLI` | Absolute path to the installed `@tobilu/qmd/dist/cli/qmd.js` file, not a shell wrapper. |
+| `MEETING_SEARCH_NODE` | Absolute path to a compatible Node executable, especially when using native modules installed for Node rather than Electron. |
+| `MEETING_SEARCH_EMBED_MODEL` | Optional absolute path to a local GGUF embedding model for semantic search. No model is downloaded by the app. |
+
+The desktop refreshes a separate `.meeting-index` for each archive on save and deletion. It does not use the user's other QMD collections. When search times out or the index is unavailable, the desktop still checks the authorized local transcripts for matching words. For recall, use the meeting owner's direct chat or voice call with their own bot in a Space where they are the only member. Live calls delegate lookup to the same assistant. The voice provider can receive the spoken answer.
 
 ## Test without joining an external meeting
 
@@ -49,7 +71,7 @@ To also offer Outlook, set `MEETING_CALENDAR_OUTLOOK_CLIENT_ID` and `MEETING_CAL
 
 Send `calendar.update` and `calendar.sync_events` webhooks to `/api/meetings/calendar/webhook` on the public API origin. Use the workspace signing secret. If your workspace uses legacy per-endpoint Svix secrets, set `MEETING_CALENDAR_WEBHOOK_SECRET` to the calendar endpoint's signing secret.
 
-In a bot's **Meetings** view, open **Auto-join**, connect a calendar, and choose a single meeting or its recurring series. **Skip this meeting** overrides a series for that occurrence. **Stop joining this series** also clears individually selected occurrences for that bot in the series. The **Scheduled** label confirms the provider has reserved a bot. Guest admission and capture permissions still apply. Rakazo reserves meetings within the next 14 days and extends a recurring series as that window moves. Each Space can use or reserve up to 20 meetings per UTC day. A manual join also counts meetings in the past 24 hours. **Space limit reached** marks a selected event that still needs a reservation. Linked calendars with the same selected bot share one scheduled participant per occurrence. The session owner's selection controls whether the final transcript appears in the Space's Artifacts. If they withdraw before the bot starts joining, Rakazo can pass the reservation to an active member who still has that occurrence booked.
+In a bot's **Meetings** view, open **Auto-join**, connect a calendar, and choose a single meeting or its recurring series. **Skip this meeting** overrides a series for that occurrence. **Stop joining this series** also clears individually selected occurrences for that bot in the series. The **Scheduled** label confirms the provider has reserved a bot. Guest admission and capture permissions still apply. Rakazo reserves meetings within the next 14 days and extends a recurring series as that window moves. Each Space can use or reserve up to 20 meetings per UTC day. A manual join also counts meetings in the past 24 hours. **Space limit reached** marks a selected event that still needs a reservation. Linked calendars with the same selected bot share one scheduled participant per occurrence. Only the session owner's computer receives the transcript. If they withdraw before the bot starts joining, Rakazo can pass the reservation to an active member who still has that occurrence booked.
 
 Before removing the credentials for a calendar platform or switching meeting providers, disconnect the calendars associated with the old credentials. Account, organization, and Space deletion require confirmed calendar cleanup before cancelling billing or removing content. If billing cancellation fails and you keep the account or organization, reconnect the calendar and select its meetings again.
 

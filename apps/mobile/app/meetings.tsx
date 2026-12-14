@@ -1,7 +1,12 @@
 import { useLingui } from "@lingui/react/macro";
 import { canLeaveMeeting } from "@rakazo/contracts";
 import { showCalendarStatusRetry } from "@rakazo/core";
-import { meetingPlatformLabel, meetingStatusLabel, meetingTime } from "@rakazo/i18n/meeting";
+import {
+  meetingCaptureNotice,
+  meetingPlatformLabel,
+  meetingStatusLabel,
+  meetingTime,
+} from "@rakazo/i18n/meeting";
 import { typeScale } from "@rakazo/ui-tokens";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useContext, useState } from "react";
@@ -49,7 +54,7 @@ export default function MeetingsScreen() {
   );
 
   const join = useSave({
-    save: (url: string, send) => send("meetings/join", { botId, url, shareTranscript: true }),
+    save: (url: string, send) => send("meetings/join", { botId, url }),
     stale: [read.queryKey],
     onSaved: () => setUrl(""),
   });
@@ -63,7 +68,7 @@ export default function MeetingsScreen() {
   useScreenHeader({ title: t`Meetings` });
 
   const joinCard = list.data?.enabled ? (
-    <SettingsGroup footer={t`Get permission to record and share the transcript with this Space.`}>
+    <SettingsGroup footer={meetingCaptureNotice()}>
       <SettingsInputRow
         key="link"
         accessibilityLabel={t`Meeting link`}

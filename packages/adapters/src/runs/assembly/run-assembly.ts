@@ -1,7 +1,12 @@
 import { bestEffort } from "@rakazo/logging";
 import { resolveRunMediaSources } from "../../media/media-sources.js";
 import { hostedMediaWithinAllowance } from "../../media/media-usage.js";
-import { isMeetingChat, recentChatMeetings } from "../../meetings/meeting-chat.js";
+import {
+  hasPersonalMeetings,
+  isMeetingChat,
+  isPersonalMeetingChat,
+  recentChatMeetings,
+} from "../../meetings/meeting-chat.js";
 import { recentMeetingContext } from "../../meetings/meeting-chat.prompt.js";
 import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import type { RunExecutorServices, RunHold } from "../lifecycle/run-attempt.js";
@@ -44,12 +49,26 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     ownerComputerRoutine: records.ownerComputerRoutine,
     nonOwnerChatRun: records.nonOwnerChatRun,
   });
-  const meetings = meetingChat
-    ? ((await bestEffort(
+  const [sharedMeetings, personal] = await Promise.all([
+    meetingChat &&
+      bestEffort(
         "load recent meetings for the run",
         recentChatMeetings(hold.deps.prisma, hold.run),
-      )) ?? [])
-    : [];
+      ),
+    meetingChat &&
+      capabilities.ownerStartedRun &&
+      isPersonalMeetingChat(
+        hold.run,
+        records.thread,
+        capabilities.sourceMessage,
+        records.bot.userId,
+      ) &&
+      bestEffort(
+        "check personal meeting availability",
+        hasPersonalMeetings(hold.deps.prisma, hold.run),
+      ),
+  ]);
+  const meetings = sharedMeetings || [];
   const media = hold.deps.artifacts
     ? await resolveRunMediaSources(
         {
@@ -69,7 +88,7 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     connected,
     turnContext,
     capabilities,
-    meetingTranscriptsAvailable: meetings.some(({ status }) => status === "ready"),
+    meetingTranscriptsAvailable: !!personal || meetings.some(({ status }) => status === "ready"),
   });
   const computerInstructions = await loadComputerInstructions(hold, {
     records,
@@ -89,7 +108,7 @@ export async function assembleRunTurn(services: RunExecutorServices, hold: RunHo
     capabilities,
     tools,
     computerInstructions,
-    meetingChat,
+    meetingChat: meetingChat && (personal ? "personal" : "shared"),
     media,
   });
   const canReadTranscript = tools.tools.some(({ name }) => name === READ_MEETING_TRANSCRIPT);

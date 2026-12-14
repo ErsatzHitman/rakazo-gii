@@ -3556,6 +3556,8 @@ model MeetingSession {
   recordingId  String?
   transcriptId String?
   transcript   String?   @db.Text
+  /// The paired desktop holding the only copy of a local transcript.
+  localDeviceId String?
   shareTranscript Boolean @default(false)
   sharedArtifact Artifact?
   error        String?

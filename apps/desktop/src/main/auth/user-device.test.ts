@@ -130,6 +130,7 @@ describe("remote computer access", () => {
       cancelled: number;
       revoke: (reason?: "session-ended") => void;
       authorize: () => Promise<boolean>;
+      meetingVaultRoot?: (userId: string) => string | undefined;
     }[] = [];
     const access = createUserDeviceAccess({
       userDataDir: userData,
@@ -151,6 +152,7 @@ describe("remote computer access", () => {
           cancelled: 0,
           revoke: events.onRevoked,
           authorize: events.authorize,
+          meetingVaultRoot: events.meetingVaultRoot,
         };
         clients.push(client);
         return {
@@ -756,6 +758,65 @@ describe("remote computer access", () => {
     });
     return { server, fetch };
   }
+
+  it("only resolves a vault for the active paired account, isolated by server origin", async () => {
+    const { server, fetch } = accountServer();
+    const { access, clients } = setup({ fetch });
+    server.account = "alice";
+    await access.select(origin);
+    await access.pair();
+    const first = clients[0]!.meetingVaultRoot!;
+    const directory = first("alice")!;
+    expect(path.dirname(directory)).toBe(userData);
+    expect(first("bob")).toBeUndefined();
+    await access.select(other);
+    await access.pair();
+    expect(first("alice")).toBeUndefined();
+    expect(clients[1]!.meetingVaultRoot!("alice")).not.toBe(directory);
+    await access.select(origin);
+    expect(clients[2]!.meetingVaultRoot!("alice")).toBe(directory);
+  });
+
+  it("does not infer a vault owner for a legacy pairing without an account", async () => {
+    const { access, clients } = setup();
+    await access.select(origin);
+    await access.setAllowed(origin, true);
+    expect(clients[0]!.meetingVaultRoot!("alice")).toBeUndefined();
+  });
+
+  it("remembers only the last device id for re-pairing at the same origin, including old installations", async () => {
+    await savePairedDevice(
+      userData,
+      origin,
+      { token: "old-token", deviceId: "legacy", userId: "alice" },
+      cipher,
+    );
+    const first = setup();
+    await first.access.select(origin);
+    first.access.close();
+    await deletePairedDevice(userData, origin);
+    const files = path.join(userData, "devices");
+    const [hint] = await readdir(files);
+    expect(JSON.parse(await readFile(path.join(files, hint!), "utf8"))).toEqual({
+      origin,
+      deviceId: "legacy",
+    });
+
+    const { access, requests } = setup();
+    await access.select(other);
+    await access.pair();
+    expect(JSON.parse(String(requests[0]!.init.body))).not.toHaveProperty("previousDeviceId");
+    await access.select(origin);
+    await access.pair();
+    expect(JSON.parse(String(requests[1]!.init.body)).previousDeviceId).toBe("legacy");
+    access.close();
+    await deletePairedDevice(userData, origin);
+
+    const next = setup();
+    await next.access.select(origin);
+    await next.access.pair();
+    expect(JSON.parse(String(next.requests[0]!.init.body)).previousDeviceId).toBe("device-1");
+  });
 
   it("keeps access for an account that signs out and back in, without asking again", async () => {
     const { server, fetch } = accountServer();

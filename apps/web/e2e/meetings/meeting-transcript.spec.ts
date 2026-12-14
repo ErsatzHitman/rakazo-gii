@@ -1,6 +1,6 @@
 import type { Locator } from "@playwright/test";
 import { expect, test } from "@playwright/test";
-import { captureScreenshot, completeOnboarding, signup } from "../helpers/helpers";
+import { captureScreenshot, completeOnboarding, rpc, signup } from "../helpers/helpers";
 
 const meetingUrl = "https://teams.microsoft.com/meet/123456789012?p=fake-passcode";
 const launchDecision = "We agreed to send the launch draft on Friday.";
@@ -11,17 +11,19 @@ async function expectSameHeight(input: Locator, button: Locator) {
   expect(await button.evaluate((element) => element.getBoundingClientRect().height)).toBe(height);
 }
 
-test("a bot joins a meeting and saves its transcript as an artifact", async ({
+test("a meeting transcript stays on the paired desktop and can be read and deleted", async ({
   page,
 }, testInfo) => {
   await signup(page, `meeting-${Date.now()}@rakazo.test`, "password12", "Meeting Tester");
   await completeOnboarding(page);
-  const chat = page.url();
   await page.getByRole("button", { name: "Meetings", exact: true }).click();
 
   const meetings = page.getByRole("dialog", { name: "Meetings" });
   const linkInput = meetings.getByRole("textbox", { name: "Meeting link" });
   const joinButton = meetings.getByRole("button", { name: "Join meeting" });
+  await expect(linkInput).toHaveAccessibleDescription(
+    /Transcripts are saved only on your paired desktop/,
+  );
   await linkInput.fill("invalid meeting link");
   await joinButton.click();
   await expect(
@@ -44,23 +46,18 @@ test("a bot joins a meeting and saves its transcript as an artifact", async ({
   await expect(transcript.getByText(launchDecision, { exact: true })).toBeVisible();
   await expect(transcript.getByText("Sam Chen", { exact: true })).toBeVisible();
   await expect(transcript.getByText("I will check the final copy.", { exact: true })).toBeVisible();
+  await expect(transcript.getByRole("button", { name: "Share transcript with Space" })).toHaveCount(
+    0,
+  );
   await captureScreenshot(page, testInfo, "meeting-transcript");
 
-  await page.keyboard.press("Escape");
-  await page.getByTestId("user-menu-trigger").click();
-  await page.getByRole("button", { name: "Artifacts", exact: true }).click();
-  await page.getByText(/^Meeting transcript .* UTC\.txt$/).click();
-  await expect(page.getByText(launchDecision, { exact: false })).toBeVisible();
-  await captureScreenshot(page, testInfo, "meeting-transcript-artifact");
-
-  await page.goto(chat);
-  await page.getByRole("button", { name: "Meetings", exact: true }).click();
-  await meetings.getByRole("button", { name: "View transcript" }).click();
+  const artifacts = await rpc<{ items: unknown[] }>(page, "artifacts/listSpace", {});
+  expect(artifacts.items).toHaveLength(0);
 
   await transcript.getByRole("button", { name: "Delete transcript" }).click();
-  await page
-    .getByRole("alertdialog", { name: "Delete this transcript?" })
-    .getByRole("button", { name: "Delete transcript" })
-    .click();
+  const confirmation = page.getByRole("alertdialog", { name: "Delete this transcript?" });
+  await expect(confirmation).toHaveAccessibleDescription(/deleted from your paired desktop/);
+  await confirmation.getByRole("button", { name: "Delete transcript" }).click();
+  await expect(meetings).toBeVisible();
   await expect(meetings.getByRole("button", { name: "View transcript" })).toHaveCount(0);
 });

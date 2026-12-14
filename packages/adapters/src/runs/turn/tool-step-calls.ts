@@ -168,7 +168,7 @@ export function keptTurnTranscript(transcript: string, secrets: string[]): strin
       kind === "arguments" || kind === "result"
         ? cleanToolText(text, secrets)
         : redactSecrets(text, secrets),
-    (name) => !SECRET_TOOL.test(name),
+    (name) => !SECRET_TOOL.test(name) && name !== READ_MEETING_TRANSCRIPT,
     (args) => redactToolArgsForReview(args, secrets),
   );
 }

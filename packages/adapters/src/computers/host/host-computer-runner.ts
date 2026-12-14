@@ -7,12 +7,16 @@ import { DesktopSandboxProvider } from "../../providers/computer/desktop/desktop
 import { WorkspacePathError } from "../screens/computer-support.js";
 import type { HostScreen } from "../screens/host-screen.js";
 import { HostScreenError } from "../screens/host-screen.js";
-import type { HostComputerFrame, HostComputerRequest } from "./host-computer-protocol.js";
+import type {
+  HostComputerFrame,
+  HostComputerRequest,
+  HostSandboxRequest,
+} from "./host-computer-protocol.js";
 import {
   HOST_COMPUTER_MAX_FILE_BYTES,
   hostComputerDeadlineMs,
   hostComputerFileTooLargeMessage,
-  hostComputerRequest,
+  hostSandboxRequest,
 } from "./host-computer-protocol.js";
 
 /** Where one request's frames go. A write may wait for the transport to drain. */
@@ -23,6 +27,13 @@ export interface HostComputerSink {
 }
 
 export type HostComputerOutcome = "invalid" | "disabled" | "busy" | "finished";
+
+// Reserve four slots for cancellation and shutdown. HTTP reserves before the method is known.
+function capacity(method?: HostComputerRequest["method"]) {
+  return !method || method === "cancelRunWork" || method === "stop" || method === "destroy"
+    ? 20
+    : 16;
+}
 
 export interface HostComputerCall {
   readonly signal: AbortSignal;
@@ -67,7 +78,7 @@ export function createHostComputerRunner(options: { root: string; screen?: HostS
   }
 
   async function* dispatch(
-    input: HostComputerRequest,
+    input: HostSandboxRequest,
     context: AdapterContext,
   ): AsyncIterable<unknown> {
     const computer = ref(input.botId);
@@ -170,9 +181,8 @@ export function createHostComputerRunner(options: { root: string; screen?: HostS
       abortAll();
     },
     /** Reserves a slot before the request body arrives, or null when execution capacity is full. */
-    begin(): HostComputerCall | null {
-      // Keep four bounded slots for cancellation and shutdown when commands fill execution capacity.
-      if (active.size >= 20) return null;
+    begin(method?: HostComputerRequest["method"]): HostComputerCall | null {
+      if (active.size >= capacity(method)) return null;
       const controller = new AbortController();
       active.set(controller, undefined);
       const signal = controller.signal;
@@ -182,14 +192,10 @@ export function createHostComputerRunner(options: { root: string; screen?: HostS
         abort,
         end: () => active.delete(controller),
         async run(input, sink) {
-          const parsed = hostComputerRequest.safeParse(input);
+          const parsed = hostSandboxRequest.safeParse(input);
           if (!parsed.success) return "invalid";
           if (!enabled || signal.aborted) return "disabled";
-          const lifecycle =
-            parsed.data.method === "cancelRunWork" ||
-            parsed.data.method === "stop" ||
-            parsed.data.method === "destroy";
-          if (!lifecycle && active.size > 16) return "busy";
+          if (active.size > capacity(parsed.data.method)) return "busy";
           active.set(controller, {
             botId: parsed.data.botId,
             runId: parsed.data.runId,

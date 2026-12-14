@@ -1,6 +1,10 @@
 import { createLogger, createTestSink, installLogger } from "@rakazo/logging";
 import { afterEach, describe, expect, it } from "vitest";
-import { logLoopGuardStop, logToolRefusal } from "./tool-completion-audit.js";
+import {
+  logLoopGuardStop,
+  logToolRefusal,
+  toolCompletionAuditPayload,
+} from "./tool-completion-audit.js";
 import { refusal } from "./tool-refusal.js";
 
 const target = {
@@ -19,6 +23,14 @@ function capture() {
 
 afterEach(() => {
   installLogger(createLogger({ service: "test", level: "off", sinks: [] }));
+});
+
+it("records a failed transcript lookup without the device's error text", () => {
+  const base = { name: "read_meeting_transcript", executionId: "read", durationMs: 20 };
+  expect(toolCompletionAuditPayload({ ...base, error: "quoted private text" })).toEqual({
+    ...base,
+    outcome: "error",
+  });
 });
 
 describe("tool refusal log", () => {

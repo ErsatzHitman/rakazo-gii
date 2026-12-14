@@ -39,27 +39,7 @@ export async function selectedCalendarRule(
         ...(event.seriesId ? [{ scope: "series", targetId: event.seriesId }] : []),
       ],
     },
-    select: { scope: true, targetId: true, botId: true, shareTranscript: true },
+    select: { scope: true, targetId: true, botId: true },
   });
   return matchCalendarRule(rules, event);
-}
-
-export async function syncScheduledTranscriptSharing(
-  tx: Pick<Prisma.TransactionClient, "meetingSession">,
-  owner: { userId: string; spaceId: string },
-  id: string,
-  shareTranscript: boolean,
-) {
-  // The session owner's choice governs the recording. Other bookings keep their own choice for a transfer.
-  await tx.meetingSession.updateMany({
-    where: {
-      id,
-      userId: owner.userId,
-      spaceId: owner.spaceId,
-      status: "scheduled",
-      receivedAt: null,
-      shareTranscript: !shareTranscript,
-    },
-    data: { shareTranscript },
-  });
 }

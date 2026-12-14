@@ -531,6 +531,7 @@ export async function resolveRunCapabilities(
             id: true,
             clientNonce: true,
             role: true,
+            authorUserId: true,
             blocks: true,
             threadId: true,
           },
@@ -540,9 +541,7 @@ export async function resolveRunCapabilities(
   const sourceClientNonce = isAppConnectionFollowUp(run)
     ? null
     : (sourceMessage?.clientNonce ?? null);
-  // A follow-up can be queued by a bot (group handoffs); only the user's own counts.
-  // A helper a scheduled run started, or its report, resolves to the routine as its conversation,
-  // whose prompt the owner wrote. What the helper reads and its brief are not the owner's words.
+  // A scheduled helper's conversation is the owner's routine, not the helper's report.
   const ownerStartedRun =
     !isScheduledLineage(run) &&
     isOwnerStartedRun(

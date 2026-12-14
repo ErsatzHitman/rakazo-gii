@@ -9,7 +9,9 @@ import type { PrismaClient } from "@rakazo/db";
 import { getLogger } from "@rakazo/logging";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
+import { requestMeetingVault } from "../../meetings/meeting-vault.js";
 import type { HostComputerRequest } from "./host-computer-protocol.js";
+import { UserDeviceEmulator } from "./user-device-emulator.js";
 import type { UserDeviceSocket } from "./user-device-gateway.js";
 import {
   createUserDeviceToken,
@@ -201,6 +203,38 @@ afterEach(async () => {
   await Promise.all(hubs.splice(0).map((hub) => hub.close()));
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+it("keeps scripted desktop searches inside the owner's meeting scope and out of the request log", async () => {
+  const emulator = new UserDeviceEmulator();
+  const owner = { userId: "owner", spaceId: "space", botId: "bot" };
+  const { deviceId } = (await emulator.connected(owner.userId))!;
+  const turn = { text: "Review the draft.", speaker: "Speaker", startMs: 0 };
+  await requestMeetingVault(emulator, owner, deviceId, {
+    kind: "save",
+    meetingId: "meeting",
+    endedAt: "2026-01-02T03:04:05Z",
+    platform: "zoom",
+    turns: [turn],
+  });
+  const search = (scope: typeof owner, meetingId = "meeting") =>
+    requestMeetingVault(emulator, scope, deviceId, {
+      kind: "search",
+      meetingIds: [meetingId],
+      query: "draft",
+      limit: 1,
+    });
+  expect(await search(owner)).toEqual({
+    kind: "results",
+    hits: [{ ...turn, meetingId: "meeting" }],
+  });
+  expect(await search(owner, "another")).toEqual({ kind: "results", hits: [] });
+  for (const field of ["userId", "spaceId", "botId"]) {
+    expect(await search({ ...owner, [field]: "another" })).toEqual({ kind: "results", hits: [] });
+  }
+  await requestMeetingVault(emulator, owner, deviceId, { kind: "delete", meetingId: "meeting" });
+  expect(await search(owner)).toEqual({ kind: "results", hits: [] });
+  expect(emulator.requests).toEqual([]);
 });
 
 describe("device tokens", () => {

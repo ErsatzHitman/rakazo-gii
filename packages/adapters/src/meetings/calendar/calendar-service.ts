@@ -19,12 +19,7 @@ import {
   meetingUtcDayStart,
 } from "../meeting-service.js";
 import { CalendarAuthorization, signCalendarConnectionRef } from "./calendar-authorization.js";
-import {
-  matchCalendarRule,
-  meetingBookingKey,
-  selectedCalendarRule,
-  syncScheduledTranscriptSharing,
-} from "./calendar-rules.js";
+import { matchCalendarRule, meetingBookingKey, selectedCalendarRule } from "./calendar-rules.js";
 
 const CONNECT_RECOVERY_MS = 10 * 60_000;
 const CONNECT_RETRY_MS = 30_000;
@@ -163,13 +158,7 @@ export class MeetingCalendarService {
     };
   }
 
-  async updateSelection(
-    actor: Owner,
-    botId: string,
-    eventId: string,
-    action: CalendarAction,
-    shareTranscript = false,
-  ) {
+  async updateSelection(actor: Owner, botId: string, eventId: string, action: CalendarAction) {
     this.requireEnabled(actor.spaceId);
     const { prisma, provider } = this.options;
     const connection = await this.connection(actor);
@@ -204,7 +193,7 @@ export class MeetingCalendarService {
       } else {
         const selected = {
           botId: action === "skip" ? null : botId,
-          shareTranscript: action !== "skip" && shareTranscript,
+          shareTranscript: false,
           eventStartsAt: scope === "event" ? event.startsAt : null,
           seriesId: scope === "event" ? event.seriesId : null,
         };
@@ -418,15 +407,6 @@ export class MeetingCalendarService {
                   previous.linked &&
                   previous.configDigest === configDigest
                 ) {
-                  if (previous.shareTranscript !== rule.shareTranscript)
-                    await this.reserve(
-                      connection,
-                      event,
-                      bot.id,
-                      link.platform,
-                      { ...reservation, linkedSessionId: previous.sessionId },
-                      lease,
-                    );
                   continue;
                 }
                 if (prior.activeKey !== key)
@@ -707,12 +687,10 @@ export class MeetingCalendarService {
       configDigest,
       expiresAt,
       key,
-      linkedSessionId,
     }: {
       expiresAt: Date;
       configDigest: string;
       key: string;
-      linkedSessionId?: string;
     },
     lease: HeldLease,
   ) {
@@ -729,13 +707,11 @@ export class MeetingCalendarService {
           if (!(await this.lockConnectedCalendar(tx, connection.id))) return null;
           const rule = await selectedCalendarRule(tx, connection.id, event);
           if (rule?.botId !== botId) return null;
-          const { shareTranscript } = rule;
           // Reserve the link with the session. Last-unlink cleanup locks the same
           // session row and keeps it while another calendar is being attached.
           const [existing] = await tx.$queryRaw<{ id: string; status: string }[]>`
             SELECT id, status FROM meeting_sessions WHERE "activeKey" = ${key} FOR UPDATE
           `;
-          if (linkedSessionId && existing?.id !== linkedSessionId) return null;
           if (existing?.status === "leaving") {
             await this.recordSkippedEvent(tx, connection.id, eventId, startsAt);
             return null;
@@ -748,7 +724,6 @@ export class MeetingCalendarService {
             return null;
           }
           const id = existing?.id ?? randomUUID();
-          if (existing) await syncScheduledTranscriptSharing(tx, connection, id, shareTranscript);
           if (!existing) {
             await tx.meetingSession.create({
               data: {
@@ -759,7 +734,6 @@ export class MeetingCalendarService {
                 provider: provider.id,
                 platform,
                 status: "scheduled",
-                shareTranscript,
                 activeKey: key,
                 expiresAt,
                 scheduledFor: startsAt,
@@ -783,14 +757,13 @@ export class MeetingCalendarService {
               sessionId: id,
               startsAt,
               configDigest,
-              shareTranscript,
             },
             update: {
               sessionId: id,
               startsAt,
               configDigest,
-              linked: Boolean(linkedSessionId),
-              shareTranscript,
+              linked: false,
+              shareTranscript: false,
             },
           });
           return id;
@@ -868,7 +841,6 @@ export class MeetingCalendarService {
       orderBy: [{ connectionId: "asc" }, { eventId: "asc" }],
       select: {
         linked: true,
-        shareTranscript: true,
         connection: { select: { userId: true, spaceId: true, disconnecting: true } },
       },
     });
@@ -887,7 +859,7 @@ export class MeetingCalendarService {
         ({ linked, connection }) =>
           linked && !connection.disconnecting && connection.spaceId === session.spaceId,
       )
-      .map(({ connection, shareTranscript }) => ({ userId: connection.userId, shareTranscript }));
+      .map(({ connection }) => ({ userId: connection.userId, shareTranscript: false }));
     if (bookers.some(({ userId }) => userId === session.userId)) return;
     const members = await tx.spaceMember.findMany({
       where: {
