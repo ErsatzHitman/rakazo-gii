@@ -1,13 +1,15 @@
-import { mkdtemp } from "node:fs/promises";
+import { once } from "node:events";
+import { mkdtemp, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import type { IngressProvider } from "@rakazo/adapter-kit";
 import { afterAll, describe, expect, it } from "vitest";
 import { createIngressProvider } from "./ingress-factory.js";
 
 const dir = await mkdtemp(join(tmpdir(), "ingress-conformance-"));
-const socketPath = join(dir, "local.sock");
+const socketPath =
+  process.platform === "win32" ? `//./pipe/${basename(dir)}` : join(dir, "local.sock");
 // A stand-in for the node's local API: running, under the expected name, allowed to use Funnel.
 const node = createServer((request, response) => {
   if (request.url !== "/localapi/v0/status") {
@@ -22,8 +24,12 @@ const node = createServer((request, response) => {
     }),
   );
 });
-await new Promise<void>((resolve) => node.listen(socketPath, resolve));
-afterAll(() => new Promise<void>((resolve) => node.close(() => resolve())));
+node.listen(socketPath);
+await once(node, "listening");
+afterAll(async () => {
+  await node[Symbol.asyncDispose]();
+  await rm(dir, { recursive: true, force: true });
+});
 
 const providers: Record<string, IngressProvider | undefined> = {
   manual: createIngressProvider({
