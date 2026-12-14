@@ -1,5 +1,6 @@
 import type { Request } from "@playwright/test";
 import { expect, test } from "@playwright/test";
+import { deferred } from "@rakazo/core/test-async";
 import {
   captureScreenshot,
   completeOnboarding,
@@ -461,7 +462,19 @@ test("changes and recovers an email password", async ({ page }, testInfo) => {
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
   await page.getByLabel("New password").fill(resetPassword);
   await page.getByLabel("Confirm password").fill(resetPassword);
-  await page.getByRole("button", { name: "Reset password" }).click();
+  const releaseReset = deferred();
+  await page.route("**/api/auth/reset-password", async (route) => {
+    await releaseReset.promise;
+    await route.continue();
+  });
+  try {
+    await page.getByRole("button", { name: "Reset password" }).click();
+    await expect(page.getByLabel("New password")).toBeDisabled();
+    await expect(page.getByLabel("Confirm password")).toBeDisabled();
+    await captureScreenshot(page, testInfo, "password-reset-pending");
+  } finally {
+    releaseReset.resolve();
+  }
   await expect(page.getByText("Password updated")).toBeVisible();
   await page.getByRole("link", { name: "Sign in" }).click();
   await openEmailSignIn(page);
