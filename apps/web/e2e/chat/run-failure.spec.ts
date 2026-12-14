@@ -109,7 +109,10 @@ test("a covered run error is not remembered until it is presented", async ({ pag
   await nextSendButton.evaluate((button) => (button as HTMLButtonElement).click());
   await expect(error).toContainText("The model provider returned an error.", { timeout: 30_000 });
 
-  await page.getByRole("button", { name: "Close navigation" }).click();
+  // The drawer covers the center of the scrim on a phone.
+  await page.getByRole("button", { name: "Close navigation" }).click({
+    position: { x: page.viewportSize()!.width - 16, y: 200 },
+  });
   await expect.poll(() => isPresented(error)).toBe(true);
   await expect.poll(() => seenRunErrorCount(page)).toBe(recordedErrorCount + 1);
   await captureScreenshot(page, testInfo, "covered-run-error-presented-after-drawer-close");
