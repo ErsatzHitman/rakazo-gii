@@ -204,7 +204,9 @@ export function ComputerKeyboardBar({
           prominence="secondary"
           fill
           selected={controlLatched}
-          onPress={() => latch(!control.current)}
+          onPress={() => {
+            if (active) latch(!control.current);
+          }}
           style={styles.wordKey}
         />
         {keys.slice(2).map((key) => (

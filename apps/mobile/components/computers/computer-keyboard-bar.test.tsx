@@ -424,13 +424,14 @@ describe("computer keyboard accessory", () => {
       await bar.type("a", "");
       await bar.key("Backspace");
       await act(async () => input.props.onSubmitEditing());
-      for (const key of ["Escape", "Tab", "Left", "Down", "Up", "Right"]) {
+      for (const key of ["Escape", "Tab", "Control", "Left", "Down", "Up", "Right"]) {
         await bar.click(key);
       }
       expect(bar.onCommand).not.toHaveBeenCalled();
 
       // A release that fails leaves the screen open; the keyboard stays closed until the toggle.
       await bar.setActive(true);
+      expect(bar.button("Control")!.getAttribute("aria-pressed")).toBe("false");
       expect(input.focus).toHaveBeenCalledTimes(1);
       await bar.click("Show keyboard");
       expect(input.focus).toHaveBeenCalledTimes(2);
