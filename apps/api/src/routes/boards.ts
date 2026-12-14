@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { ORPCError } from "@orpc/server";
 import { commentTicket, createTicket, updateTicket } from "@rakazo/adapters";
 import { parseTicketRef } from "@rakazo/contracts";
 import { escapeSearchWildcards } from "@rakazo/core";
 import type { Board as BoardRow, Prisma, PrismaClient } from "@rakazo/db";
 import {
+  allocateTicketNumber,
   ensureBoard,
   findTicket,
   IsolationError,
@@ -142,7 +144,44 @@ export function boardsRoutes(ctx: RouterContext) {
         return toTicketDto(row, board.ticketPrefix);
       }),
       create: boardEnabled.tickets.create.handler(async ({ context, input }) => {
-        await resolveSpaceBoard(deps.prisma, context.actor.spaceId, input.boardId);
+        const { spaceId, userId } = context.actor;
+        const board = await resolveSpaceBoard(deps.prisma, spaceId, input.boardId);
+        if (input.mode === "capture") {
+          const digest = createHash("sha256")
+            .update(JSON.stringify([spaceId, input.sourceKey]))
+            .digest("hex");
+          const id = `capture_${digest}`;
+          const { row, created } = await deps.prisma.$transaction(async (tx) => {
+            // Serialize with ticket numbering before checking for a concurrent retry.
+            await tx.$queryRaw`SELECT id FROM boards WHERE id = ${board.id} AND "spaceId" = ${spaceId} FOR UPDATE`;
+            const existing = await tx.ticket.findFirst({
+              where: { id, spaceId, boardId: board.id },
+            });
+            if (existing) return { row: existing, created: false };
+            const row = await tx.ticket.create({
+              data: {
+                id,
+                spaceId,
+                boardId: board.id,
+                number: await allocateTicketNumber(tx, board.id),
+                createdByUserId: userId,
+                title: input.title,
+                description: input.description,
+                priority: input.priority,
+              },
+            });
+            return { row, created: true };
+          });
+          if (created)
+            await ticketDeps.onTicketChange?.({
+              spaceId,
+              boardId: board.id,
+              ticketId: id,
+              assigneeBotId: null,
+              wakeAssignee: false,
+            });
+          return toTicketDto(row, board.ticketPrefix);
+        }
         await repos.getBot(context.actor, input.assigneeBotId);
         const result = await createTicket(ticketDeps, {
           ...input,

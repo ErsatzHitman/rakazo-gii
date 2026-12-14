@@ -21,8 +21,8 @@ describe.skipIf(!enabled)("board prefix rename (PostgreSQL)", () => {
   const userId = `board-rename-user-${suffix}`;
   const spaceId = `board-rename-space-${suffix}`;
 
-  const client = () =>
-    createRouterClient(createRouter({ prisma, env: {} } as unknown as RouterDeps), {
+  const client = (ticketChanges?: RouterDeps["ticketChanges"]) =>
+    createRouterClient(createRouter({ prisma, env: {}, ticketChanges } as unknown as RouterDeps), {
       context: { actor },
     });
 
@@ -164,4 +164,26 @@ describe.skipIf(!enabled)("board prefix rename (PostgreSQL)", () => {
       await rename.catch(() => undefined);
     }
   }, 15_000);
+
+  it("captures concurrent retries once without assigning or waking a bot", async () => {
+    const changes = vi.fn(async () => {});
+    const tickets = client(changes).tickets;
+    const input = { mode: "capture", title: "Review terms", sourceKey: "note:1" } as const;
+    const [first, second] = await Promise.all([tickets.create(input), tickets.create(input)]);
+    expect(first).toEqual(second);
+    expect(first).toMatchObject({ assigneeBotId: null, createdByUserId: userId });
+    expect(changes).toHaveBeenCalledExactlyOnceWith({
+      spaceId,
+      boardId,
+      ticketId: first.id,
+      assigneeBotId: null,
+      wakeAssignee: false,
+    });
+    const edited = await tickets.update({ id: first.id, title: "Reviewed terms" });
+    changes.mockClear();
+    expect(await tickets.create(input)).toEqual(edited);
+    expect(changes).not.toHaveBeenCalled();
+    const next = await tickets.create({ ...input, sourceKey: "note:2" });
+    expect(next.number).toBe(first.number + 1);
+  });
 });

@@ -55,7 +55,18 @@ export const artifactsRpc = {
   tickets: {
     list: oc.input(ListTicketsInput).output(ListTicketsOutput),
     get: oc.input(GetTicketInput).output(TicketSchema),
-    create: oc.input(CreateTicketInput).output(TicketSchema),
+    create: oc
+      .input(
+        z.union([
+          CreateTicketInput.extend({ mode: z.never().optional(), sourceKey: z.never().optional() }),
+          CreateTicketInput.omit({ assigneeBotId: true }).extend({
+            mode: z.literal("capture"),
+            sourceKey: z.string().trim().min(1).max(512).pipe(Id),
+            assigneeBotId: z.never().optional(),
+          }),
+        ]),
+      )
+      .output(TicketSchema),
     update: oc.input(UpdateTicketInput).output(TicketSchema),
     move: oc.input(MoveTicketInput).output(TicketSchema),
     comment: oc.input(CommentTicketInput).output(TicketCommentSchema),
