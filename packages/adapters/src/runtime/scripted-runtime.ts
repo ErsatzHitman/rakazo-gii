@@ -61,6 +61,7 @@ export class ScriptedAgentRuntime implements AgentRuntime {
       const hangMs = relaysOutcome
         ? undefined
         : hangDuration(peerMessage(prompt)?.text ?? prompt.replace(REPLY_CONTEXT, ""));
+      let afterWork: string | undefined;
       if (hangMs !== undefined) {
         // Long-running work happens on the computer, which starts it like any real run would;
         // a background helper has none and works with what it was given.
@@ -79,17 +80,22 @@ export class ScriptedAgentRuntime implements AgentRuntime {
           if (controller.signal.aborted || signal.aborted) break;
           yield { type: "progress", text: "still working…", activity: true };
         }
-        yield { type: "done", text: Number.isFinite(hangMs) ? "done." : "stopped" };
-        return;
+        // Match the instruction line only. Assembly appends per-turn context below it.
+        afterWork = /^work for \d+ seconds? then (.+)/i.exec(prompt)?.[1];
+        if (!afterWork) {
+          yield { type: "done", text: Number.isFinite(hangMs) ? "done." : "stopped" };
+          return;
+        }
       }
       const script =
         steeredPrompt !== undefined
           ? inferScript(
-              steeredPrompt,
+              afterWork ?? steeredPrompt,
               request.resumeFromCheckpoint,
               steering.map((item) => item.text).join("\n"),
             )
-          : (request.script ?? inferScript(request.prompt, request.resumeFromCheckpoint));
+          : (request.script ??
+            inferScript(afterWork ?? request.prompt, request.resumeFromCheckpoint));
       // Per-run call index so repeated tools (e.g. message_agent) get distinct
       // executionIds — delivery keys and effect replays key off this value.
       let toolCallSeq = 0;

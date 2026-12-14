@@ -27,8 +27,6 @@ async function main() {
       env,
       capture,
     );
-  let cookie: string | undefined;
-  let botId: string | undefined;
 
   try {
     compose([
@@ -47,7 +45,7 @@ async function main() {
     await waitForComposeHealth(compose, "web", 60_000);
 
     compose(["stop", "worker"]);
-    cookie = await signup(baseUrl);
+    const cookie = await signup(baseUrl);
     const bot = {
       id: (await rpc<{ botId: string }>(baseUrl, cookie, "onboarding/firstBot", {})).botId,
     };
@@ -57,26 +55,36 @@ async function main() {
       instructions: "Use the file tool when asked to write a file.",
       notifyOnFinish: false,
     });
-    botId = bot.id;
+    // The API starts turns itself. Interrupt a bounded turn so the worker must
+    // recover it from Postgres rather than racing the API's first attempt.
     const sent = await rpc<{ runId: string }>(baseUrl, cookie, "threads/send", {
       botId: bot.id,
-      text: "write a file in your home called notes/result.txt that says topology-recovery-ok",
+      text: "work for 10 seconds then write a file called recovery.txt that says topology-recovery-ok",
     });
+    await waitForRun(baseUrl, cookie, bot.id, sent.runId, 30_000, "running");
+    compose(["stop", "api"]);
+    compose(["start", "api"]);
+    await waitForHealth(baseUrl, 120_000);
     const queued = await rpc<ThreadSnapshot>(baseUrl, cookie, "threads/get", { botId: bot.id });
     if (queued.run?.id !== sent.runId || queued.run.status !== "queued") {
       throw new Error(
-        `run was not left queued while worker was stopped: ${JSON.stringify(queued.run)}`,
+        `expected interrupted run queued after API restart, got ${queued.run?.status ?? "no active run"}`,
       );
     }
 
-    compose(["start", "worker"]);
-    const completed = await waitForRun(baseUrl, cookie, bot.id, sent.runId, 90_000);
-    if (completed.runId !== sent.runId || completed.status !== "completed") {
-      throw new Error(`worker did not complete queued run: ${JSON.stringify(completed)}`);
+    const files = await rpc<{ path: string }[]>(baseUrl, cookie, "computer/files", {
+      botId: bot.id,
+      path: ".",
+    });
+    if (files.some((file) => path.posix.basename(file.path) === "recovery.txt")) {
+      throw new Error("API wrote the recovery file before worker restart");
     }
+
+    compose(["start", "worker"]);
+    await waitForRun(baseUrl, cookie, bot.id, sent.runId, 90_000);
     const file = await rpc<{ content: string }>(baseUrl, cookie, "computer/readFile", {
       botId: bot.id,
-      path: "notes/result.txt",
+      path: "recovery.txt",
     });
     if (file.content !== "topology-recovery-ok\n") {
       throw new Error(`unexpected sandbox file content: ${JSON.stringify(file.content)}`);
@@ -94,8 +102,6 @@ async function main() {
     });
     if (!screen.url) throw new Error("Docker computer did not expose a screen");
     assertComputerNetworkIsolation(compose, project);
-    await rpc(baseUrl, cookie, "bots/remove", { botId: bot.id });
-    botId = undefined;
 
     console.log(
       JSON.stringify(
@@ -109,7 +115,7 @@ async function main() {
             "supervisor",
             "docker-computer",
           ],
-          recovery: "queued while worker stopped, completed after worker restart",
+          recovery: "interrupted by API restart, queued until worker restart, then completed",
           runId: sent.runId,
         },
         null,
@@ -130,9 +136,7 @@ async function main() {
         `Topology kept running. Clean up with: docker compose -p ${project} -f ${composeFile} down -v`,
       );
     } else {
-      if (cookie && botId) {
-        await rpc(baseUrl, cookie, "bots/remove", { botId }).catch(() => undefined);
-      }
+      // The Chief cannot be deleted. Tear down its computer and the disposable stack.
       removeManagedComputers(compose, project);
       try {
         compose(["down", "--volumes", "--remove-orphans"]);
@@ -182,17 +186,23 @@ async function waitForRun(
   botId: string,
   runId: string,
   timeoutMs: number,
+  expected: "running" | "completed" = "completed",
 ) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     // Thread snapshots intentionally omit completed runs. Inspect persisted run
     // history so a reply from another run cannot stand in for this completion.
-    const recent = await rpc<RunsListOutput>(baseUrl, cookie, "runs/list", { filter: "recent" });
-    const run = recent.runs.find((run) => run.runId === runId && run.botId === botId);
-    if (run && isTerminal(run.status)) return run;
+    const history = await rpc<RunsListOutput>(baseUrl, cookie, "runs/list", {
+      filter: expected === "running" ? "active" : "recent",
+    });
+    const run = history.runs.find((run) => run.runId === runId && run.botId === botId);
+    if (run?.status === expected) return;
+    if (run && isTerminal(run.status)) {
+      throw new Error(`expected ${expected} run, got ${run.status}`);
+    }
     await delay(300);
   }
-  throw new Error(`timed out waiting for run ${runId}`);
+  throw new Error(`timed out waiting for ${expected} run`);
 }
 
 async function waitForHealth(baseUrl: string, timeoutMs: number) {
