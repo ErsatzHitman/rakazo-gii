@@ -151,13 +151,16 @@ export function boardsRoutes(ctx: RouterContext) {
             .update(JSON.stringify([spaceId, input.sourceKey]))
             .digest("hex");
           const id = `capture_${digest}`;
-          const { row, created } = await deps.prisma.$transaction(async (tx) => {
+          const { row, created, ticketPrefix } = await deps.prisma.$transaction(async (tx) => {
             // Serialize with ticket numbering before checking for a concurrent retry.
-            await tx.$queryRaw`SELECT id FROM boards WHERE id = ${board.id} AND "spaceId" = ${spaceId} FOR UPDATE`;
+            const [locked] = await tx.$queryRaw<Array<{ ticketPrefix: string }>>`
+              SELECT "ticketPrefix" FROM boards WHERE id = ${board.id} AND "spaceId" = ${spaceId} FOR UPDATE`;
+            if (!locked) throw new IsolationError();
             const existing = await tx.ticket.findFirst({
               where: { id, spaceId, boardId: board.id },
             });
-            if (existing) return { row: existing, created: false };
+            if (existing)
+              return { row: existing, created: false, ticketPrefix: locked.ticketPrefix };
             const row = await tx.ticket.create({
               data: {
                 id,
@@ -170,7 +173,7 @@ export function boardsRoutes(ctx: RouterContext) {
                 priority: input.priority,
               },
             });
-            return { row, created: true };
+            return { row, created: true, ticketPrefix: locked.ticketPrefix };
           });
           if (created)
             await ticketDeps.onTicketChange?.({
@@ -180,7 +183,7 @@ export function boardsRoutes(ctx: RouterContext) {
               assigneeBotId: null,
               wakeAssignee: false,
             });
-          return toTicketDto(row, board.ticketPrefix);
+          return toTicketDto(row, ticketPrefix);
         }
         await repos.getBot(context.actor, input.assigneeBotId);
         const result = await createTicket(ticketDeps, {
