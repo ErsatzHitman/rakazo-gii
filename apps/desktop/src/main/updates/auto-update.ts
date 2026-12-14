@@ -331,7 +331,7 @@ export class DesktopUpdateController {
   private emittedCheckErrors: Set<unknown> | null = null;
   private downloadPromise: Promise<DesktopUpdateState> | null = null;
   private checkWasRequested = false;
-  private installStarted = false;
+  private installation: { onFailure?: (detail: string) => void } | null = null;
   private quitInstallSettled: (() => void) | null = null;
   private readonly listeners = new Set<(state: DesktopUpdateState) => void>();
 
@@ -550,15 +550,18 @@ export class DesktopUpdateController {
 
   private fail(error: unknown) {
     this.verificationAttempt++;
-    const installFailed = this.installStarted;
-    if (installFailed) this.installStarted = false;
+    const installation = this.installation;
+    this.installation = null;
     this.push({
       type: "failed",
       error,
-      userInitiated: this.checkWasRequested || installFailed,
-      installFailed,
+      userInitiated: this.checkWasRequested || installation !== null,
+      installFailed: installation !== null,
     });
-    if (installFailed) this.onInstallFailure?.();
+    if (installation) {
+      this.onInstallFailure?.();
+      if (this.current.message) installation.onFailure?.(this.current.message);
+    }
     this.quitInstallSettled?.();
   }
 
@@ -571,20 +574,23 @@ export class DesktopUpdateController {
     return read !== undefined && read() !== this.environment.version;
   }
 
-  async install() {
-    if (this.installStarted || this.current.phase !== "ready") return this.current;
-    const updater = await this.updater();
-    if (updater === null || this.installStarted || this.current.phase !== "ready") {
-      return this.current;
+  /** Staging can fail after quitAndInstall returns. Only the caller starting it owns the failure. */
+  async install(onFailure?: (detail: string) => void) {
+    if (this.installation || this.current.phase !== "ready") {
+      return { ...this.current, installAccepted: false };
     }
-    this.installStarted = true;
+    const updater = await this.updater();
+    if (updater === null || this.installation || this.current.phase !== "ready") {
+      return { ...this.current, installAccepted: false };
+    }
+    this.installation = { onFailure };
     this.set({ ...this.current, message: null });
     try {
       updater.quitAndInstall();
     } catch (error) {
       this.fail(error);
     }
-    return this.current;
+    return { ...this.current, installAccepted: true };
   }
 
   /**
@@ -597,8 +603,8 @@ export class DesktopUpdateController {
     if (this.environment.installedVersion === undefined || updater === null) return null;
     // One attempt per quit: a failed staging lets the app quit instead of trying again.
     if (this.quitInstallSettled !== null) return null;
-    if (this.installStarted || this.current.phase !== "ready") return null;
-    this.installStarted = true;
+    if (this.installation || this.current.phase !== "ready") return null;
+    this.installation = {};
     if (this.installedElsewhere()) return null;
     return new Promise<void>((resolve) => {
       const timer = setTimeout(settle, INSTALL_BEFORE_QUIT_TIMEOUT_MS);
@@ -621,8 +627,8 @@ export class DesktopUpdateController {
   installOnQuit() {
     const updater = this.loadedUpdater;
     if (this.verifyDownload === undefined || updater === null) return;
-    if (this.installStarted || this.current.phase !== "ready") return;
-    this.installStarted = true;
+    if (this.installation || this.current.phase !== "ready") return;
+    this.installation = {};
     try {
       // Silent and without relaunching: the user chose to quit.
       updater.quitAndInstall(true, false);

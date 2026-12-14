@@ -69,6 +69,8 @@ function useDesktopUpdates() {
     setBusy(true);
     try {
       const next = await bridge[action]();
+      // An ignored tap neither claims a native install nor cancels our earlier attempt.
+      if ("installAccepted" in next && next.installAccepted === false) return;
       setResult({
         state: next,
         // During cooldown the controller returns its last check, which may be a background one.

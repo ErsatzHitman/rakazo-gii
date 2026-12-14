@@ -30,8 +30,8 @@ export interface RakazoDesktopUpdate {
   state: () => Promise<DesktopUpdateState>;
   check: () => Promise<DesktopUpdateState>;
   download: () => Promise<DesktopUpdateState>;
-  /** Quits and relaunches into the downloaded release; only useful once `phase` is `ready`. */
-  install: () => Promise<DesktopUpdateState>;
+  /** Only an accepted request owns the install attempt. Older shells omit the flag. */
+  install: () => Promise<DesktopUpdateState & { installAccepted?: boolean }>;
 }
 
 export interface RakazoDesktopOAuthCallback {
