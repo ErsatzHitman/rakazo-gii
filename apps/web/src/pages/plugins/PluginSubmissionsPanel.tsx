@@ -34,7 +34,7 @@ function ExternalLink({ href }: { href: string }) {
       href={href}
       target="_blank"
       rel="noreferrer"
-      className="inline-flex min-w-0 items-center gap-1 text-muted-foreground hover:text-foreground"
+      className="flex w-fit max-w-full items-center gap-1 text-muted-foreground hover:text-foreground"
     >
       <span className="truncate">{href.replace(/^https?:\/\//, "").replace(/\/$/, "")}</span>
       <ArrowUpRight size={14} className="shrink-0" />
@@ -110,36 +110,30 @@ export function PluginSubmissionsPanel() {
               key={submission.id}
               data-testid="plugin-submission"
               aria-label={submission.name}
-              className="space-y-3 px-4 py-4"
+              className="space-y-3 wrap-anywhere px-4 py-4"
             >
-              <div className="flex items-start gap-3">
+              <div className="flex flex-wrap items-start gap-3">
                 <PluginLogo
                   name={submission.name}
                   logo={submission.logo}
                   site={submission.website}
                 />
                 <div className="min-w-0 flex-1 space-y-0.5 text-body-sm">
-                  <h3 className="truncate text-body-lg font-medium text-foreground">
-                    {submission.name}
-                  </h3>
+                  <h3 className="text-body-lg font-medium text-foreground">{submission.name}</h3>
                   {submission.source ? <ExternalLink href={submission.source} /> : null}
                   {submission.claim ? (
                     <ExternalLink href={integrationPageUrl(submission.claim)} />
                   ) : null}
-                  {submission.website ? (
-                    <div>
-                      <ExternalLink href={submission.website} />
-                    </div>
-                  ) : null}
+                  {submission.website ? <ExternalLink href={submission.website} /> : null}
                   <a
                     href={`mailto:${submission.email}`}
-                    className="block truncate text-muted-foreground hover:text-foreground"
+                    className="block text-muted-foreground hover:text-foreground"
                   >
                     {submission.email}
                   </a>
                 </div>
                 {submission.status === "pending" ? (
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">
                     <Button
                       variant="secondary"
                       size="sm"

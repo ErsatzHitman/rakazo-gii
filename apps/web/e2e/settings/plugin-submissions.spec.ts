@@ -37,7 +37,8 @@ test("an admin reviews plugin submissions from the emailed admin link", async ({
       name: "Task Board",
       website: null,
       source: "https://github.com/example/task-board",
-      description: "Tracks tasks across projects.",
+      description:
+        "Tracks tasks across projects. Example: quarterly_planning_board_for_distributed_teams",
     }),
     submission({
       id: "submission-claim",
@@ -95,6 +96,20 @@ test("an admin reviews plugin submissions from the emailed admin link", async ({
   await rows.first().getByRole("button", { name: "Testing" }).click();
   await expect(rows.first()).toContainText("It should list three blocks.");
   await captureScreenshot(page, testInfo, "admin-plugin-submissions");
+
+  const originalViewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 844 });
+  const contact = await rows
+    .first()
+    .getByRole("link", { name: "maker@example.test" })
+    .boundingBox();
+  const action = await rows.first().getByRole("button", { name: "Reject" }).boundingBox();
+  expect(action!.y).toBeGreaterThanOrEqual(contact!.y + contact!.height);
+  expect(
+    await rows.evaluateAll((items) => items.every((row) => row.scrollWidth <= row.clientWidth)),
+  ).toBe(true);
+  await captureScreenshot(page, testInfo, "admin-plugin-submissions-phone");
+  if (originalViewport) await page.setViewportSize(originalViewport);
 
   const tasks = panel.getByRole("listitem", { name: "Task Board" });
   await tasks.getByRole("button", { name: "Reject", exact: true }).click();
