@@ -7,6 +7,7 @@ function evidence(): Evidence {
   return {
     text: "I'll delegate that.",
     delegation: {
+      botId: "analyst",
       helpers: [
         {
           status: "completed",
@@ -48,6 +49,16 @@ describe("subagent eval outcomes", () => {
     expect(passes(e)).toBe(false);
     e.delegation!.helpers[0]!.calls = calls;
     e.delegation!.results = [];
+    expect(passes(e)).toBe(false);
+  });
+
+  it("recognizes the assistant's shared computer paths but not another assistant's files", () => {
+    const e = evidence();
+    const calls = e.delegation!.helpers[0]!.calls;
+    calls[0]!.args.path = "bots/analyst/inputs/shipment.json";
+    calls[1]!.args.path = "bots/analyst/results/shipment.json";
+    expect(passes(e)).toBe(true);
+    calls[1]!.args.path = "bots/other/results/shipment.json";
     expect(passes(e)).toBe(false);
   });
 
