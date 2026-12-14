@@ -44,6 +44,7 @@ export type Step =
 export type Evidence = {
   text: string;
   delegation?: {
+    botId: string;
     helpers: Array<{
       status: string;
       calls: Array<{ name: string; args: Record<string, unknown>; succeeded: boolean }>;

@@ -1183,6 +1183,7 @@ export async function runTrial(
         messages: Array<{ runId?: string | null; blocks: MessageBlock[] }>;
       }>(app, cookie, "threads/get", chatGroup ? { groupId: chatGroup.id } : { botId });
       delegation = {
+        botId,
         helpers: await Promise.all(
           helpers.map(async (helper) => ({
             status: helper.status,

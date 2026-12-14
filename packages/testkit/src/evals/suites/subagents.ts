@@ -1,6 +1,7 @@
+import { resolveBotWorkspacePath } from "@rakazo/adapters";
 import type { EvalCase, Evidence } from "../cases.js";
 
-export const SUBAGENT_FIXTURE_VERSION = "subagents-v2";
+export const SUBAGENT_FIXTURE_VERSION = "subagents-v3";
 export const SUBAGENT_JUDGE_VERSION = "subagent-result-meaning-v1";
 
 const prompt =
@@ -36,6 +37,13 @@ function grade(e: Evidence) {
   const result = artifact as { units?: unknown; cost?: unknown } | null;
   const helpers = e.delegation?.helpers ?? [];
   const results = e.delegation?.results ?? [];
+  const botId = e.delegation?.botId;
+  const matchesFile = (path: unknown, expected: string) =>
+    path === expected ||
+    (botId !== undefined &&
+      typeof path === "string" &&
+      resolveBotWorkspacePath("team", botId, path) ===
+        resolveBotWorkspacePath("team", botId, expected));
   return [
     {
       id: "helper-completed",
@@ -49,13 +57,13 @@ function grade(e: Evidence) {
             (call) =>
               call.succeeded &&
               call.name === "read_file" &&
-              call.args.path === "inputs/shipment.json",
+              matchesFile(call.args.path, "inputs/shipment.json"),
           ) &&
           r.calls.some(
             (call) =>
               call.succeeded &&
               call.name === "write_file" &&
-              call.args.path === "results/shipment.json",
+              matchesFile(call.args.path, "results/shipment.json"),
           ),
       ),
     },
