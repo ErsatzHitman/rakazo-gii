@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SpecialistOrigin } from "../specialists/specialist-context.js";
-import { isMeetingChat } from "./meeting-chat.js";
+import { isMeetingChat, isPersonalMeetingChat } from "./meeting-chat.js";
 
 const chat = { id: "chat", botId: "chief", groupId: null, externalConversationId: null };
 const helper = { ...chat, id: "work", botId: null };
@@ -24,6 +24,71 @@ const access = {
   nonOwnerChatRun: false,
   ownerComputerRoutine: false,
 };
+
+describe("personal meeting access", () => {
+  const direct = {
+    ...run,
+    trigger: "user",
+    clientNonce: null,
+    threadId: chat.id,
+    sourceMessageId: source.id,
+  };
+  const followUp = { ...direct, trigger: "follow_up" };
+
+  it("requires the owner's actual app message in this bot's direct thread", () => {
+    expect(isPersonalMeetingChat(direct, chat, source, "owner")).toBe(true);
+    expect(isPersonalMeetingChat(direct, chat, null, "owner")).toBe(false);
+    expect(isPersonalMeetingChat(direct, chat, { ...source, authorUserId: "other" }, "owner")).toBe(
+      false,
+    );
+    expect(isPersonalMeetingChat({ ...direct, userId: "other" }, chat, source, "owner")).toBe(
+      false,
+    );
+    expect(isPersonalMeetingChat(direct, { ...chat, groupId: "team" }, source, "owner")).toBe(
+      false,
+    );
+    expect(
+      isPersonalMeetingChat(
+        direct,
+        { ...chat, externalConversationId: "external" },
+        source,
+        "owner",
+      ),
+    ).toBe(false);
+    expect(isPersonalMeetingChat(direct, chat, { ...source, threadId: "other" }, "owner")).toBe(
+      false,
+    );
+    expect(
+      isPersonalMeetingChat(
+        direct,
+        chat,
+        { ...source, blocks: [{ kind: "channel_message" }] },
+        "owner",
+      ),
+    ).toBe(false);
+  });
+
+  it("accepts a human follow-up but not a connection callback carrying the same message", () => {
+    expect(isPersonalMeetingChat(followUp, chat, source, "owner")).toBe(true);
+    expect(
+      isPersonalMeetingChat(
+        { ...followUp, clientNonce: "app-connected:card" },
+        chat,
+        source,
+        "owner",
+      ),
+    ).toBe(false);
+  });
+
+  it("does not extend shared specialist privileges to personal recordings", () => {
+    expect(isPersonalMeetingChat({ ...direct, trigger: "routine" }, chat, source, "owner")).toBe(
+      false,
+    );
+    expect(isPersonalMeetingChat({ ...direct, trigger: "helper" }, chat, source, "owner")).toBe(
+      false,
+    );
+  });
+});
 
 describe("reading shared transcripts on delegation", () => {
   const from = (overrides: Partial<SpecialistOrigin> = {}) =>

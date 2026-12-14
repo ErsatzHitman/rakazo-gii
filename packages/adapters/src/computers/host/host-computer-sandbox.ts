@@ -15,7 +15,7 @@ import { shouldSkipPortableWorkspaceFile } from "../../storage/workspace-save-po
 import type {
   HostComputerEnvironment,
   HostComputerFrame,
-  HostComputerRequest,
+  HostSandboxRequest,
 } from "./host-computer-protocol.js";
 import {
   HOST_COMPUTER_MAX_BYTES,
@@ -34,7 +34,7 @@ export class HostComputerSandbox implements SandboxProvider {
     return describeDesktopSandbox();
   }
 
-  private async *request<T>(input: HostComputerRequest, context: AdapterContext): AsyncIterable<T> {
+  private async *request<T>(input: HostSandboxRequest, context: AdapterContext): AsyncIterable<T> {
     if (!this.url || !this.token)
       throw new Error("Local computer access requires the desktop app. Enable it in the app menu.");
     const body = JSON.stringify({ ...input, runId: context.runId });
@@ -107,7 +107,7 @@ export class HostComputerSandbox implements SandboxProvider {
     }
   }
   /** One request outside a computer's lifecycle, such as screen control of this computer. */
-  stream<T>(input: HostComputerRequest, signal: AbortSignal): AsyncIterable<T> {
+  stream<T>(input: HostSandboxRequest, signal: AbortSignal): AsyncIterable<T> {
     return this.request<T>(input, {
       operationId: "host-computer",
       traceId: "host-computer",
@@ -117,7 +117,7 @@ export class HostComputerSandbox implements SandboxProvider {
       signal,
     });
   }
-  private async one<T>(input: HostComputerRequest, context: AdapterContext): Promise<T> {
+  private async one<T>(input: HostSandboxRequest, context: AdapterContext): Promise<T> {
     let result: T | undefined;
     for await (const value of this.request<T>(input, context)) result = value;
     return result as T;

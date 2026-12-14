@@ -288,7 +288,7 @@ export interface RunComputerContext {
 
 export interface RunSource {
   ownerStartedRun: boolean;
-  meetingChat: boolean;
+  meetingChat: false | "shared" | "personal";
   messagingChannelRun: boolean;
   channelId: string | undefined;
   historySearchBeforeSeq: number;

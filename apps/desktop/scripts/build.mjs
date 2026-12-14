@@ -1,3 +1,4 @@
+import { rm } from "node:fs/promises";
 import path from "node:path";
 import { build } from "esbuild";
 import { desktopLocaleCatalogFiles, emitDesktopLocaleCatalogs } from "./locale-catalogs.ts";
@@ -17,10 +18,14 @@ const zodEnglishLocaleOnly = {
 
 const localeTags = await emitDesktopLocaleCatalogs(path.join(root, "dist", "locales"));
 
+// Keep the meeting vault off the startup path. Do not ship stale chunks from earlier builds.
+await rm(path.join(root, "dist", "main-chunks"), { recursive: true, force: true });
 const result = await build({
   absWorkingDir: root,
   entryPoints: ["src/main/main.ts"],
-  outfile: path.join(root, "dist", "main.js"),
+  outdir: path.join(root, "dist"),
+  splitting: true,
+  chunkNames: "main-chunks/[name]-[hash]",
   bundle: true,
   charset: "utf8",
   platform: "node",

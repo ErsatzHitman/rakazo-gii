@@ -67,7 +67,7 @@ export async function createRunContext(
     capabilities: RunCapabilities;
     tools: SelectedRunTools;
     computerInstructions: ComputerInstructions;
-    meetingChat: boolean;
+    meetingChat: RunContext["source"]["meetingChat"];
     media: RunMediaSources;
   },
 ) {

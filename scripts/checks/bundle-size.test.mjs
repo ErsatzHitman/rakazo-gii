@@ -80,7 +80,25 @@ test("an over-budget web startup names the budget, the sizes, the largest files 
   );
 });
 
-test("an over-budget desktop bundle says how its one-file bundle can shrink", (t) => {
+test("desktop startup includes shared static imports only once and leaves out lazy modules", (t) => {
+  const root = fakeBuild(t);
+  const dist = path.join(root, "apps/desktop/dist");
+  mkdirSync(path.join(dist, "main-chunks"));
+  writeFileSync(
+    path.join(dist, "main.js"),
+    `import { x } from "./main-chunks/shared.js";
+import "./main-chunks/common.js";
+import("./main-chunks/lazy.js");`,
+  );
+  writeFileSync(path.join(dist, "main-chunks/shared.js"), `import "./common.js";`);
+  writeFileSync(path.join(dist, "main-chunks/common.js"), randomBytes(11_000));
+  const { failures } = checkBundleSizes(root, BUDGETS);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0], /Measured 11\.\d kB/);
+  assert.match(failures[0], /main-chunks\/common\.js/);
+});
+
+test("an over-budget desktop bundle says how the startup set can shrink", (t) => {
   const { failures } = checkBundleSizes(fakeBuild(t, { main: 20_000 }), BUDGETS);
   assert.equal(failures.length, 1);
   assert.match(failures[0], /^Over budget: desktop-main, /);

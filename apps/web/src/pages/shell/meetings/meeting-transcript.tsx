@@ -71,7 +71,7 @@ export function MeetingTranscript({
           </li>
         ))}
       </ol>
-      {transcript.data.artifactAvailable === false ? (
+      {!transcript.data.localOnly && transcript.data.artifactAvailable === false ? (
         <Button
           type="button"
           variant="outline"
@@ -102,7 +102,11 @@ export function MeetingTranscript({
         <ConfirmDialog
           title={t`Delete this transcript?`}
           confirmLabel={t`Delete transcript`}
-          description={t`The transcript will be removed from Rakazo.`}
+          description={
+            transcript.data.localOnly
+              ? t`The transcript will be deleted from your paired desktop.`
+              : t`The transcript will be removed from Rakazo.`
+          }
           busy={removal.pending}
           error={
             removal.error && errorDetails(removal.error, t`Could not delete transcript`).message

@@ -12,10 +12,19 @@ import { deferred } from "@rakazo/core/test-async";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WebSocket } from "ws";
 import { WebSocketServer } from "ws";
-import type { UserDeviceClient } from "./user-device-client.js";
+import * as vault from "../../devices/meeting-vault/meeting-vault.js";
+import type { MeetingVaultRequest } from "../../meetings/meeting-vault-protocol.js";
+import type { UserDeviceClient, UserDeviceClientOptions } from "./user-device-client.js";
 import { startUserDeviceClient, USER_DEVICE_MAX_MESSAGE_BYTES } from "./user-device-client.js";
 
 const token = "device-token";
+const readMeeting = {
+  method: "meetingVault",
+  userId: "owner",
+  spaceId: "space",
+  botId: "bot",
+  operation: { kind: "read", meetingId: "meeting" },
+} satisfies MeetingVaultRequest;
 const nodeEnv: Record<string, string> = process.versions.electron
   ? { ELECTRON_RUN_AS_NODE: "1" }
   : {};
@@ -66,6 +75,8 @@ describe("user device client", () => {
     serverUrl = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
   });
   afterEach(async () => {
+    vi.restoreAllMocks();
+    vi.unstubAllEnvs();
     client?.close();
     client = undefined;
     for (const ws of wss.clients) ws.terminate();
@@ -76,13 +87,17 @@ describe("user device client", () => {
     await rm(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 50 });
   });
 
-  function start(authorize: () => Promise<boolean> = async () => true) {
+  function start(
+    authorize: () => Promise<boolean> = async () => true,
+    meetingVaultRoot?: UserDeviceClientOptions["meetingVaultRoot"],
+  ) {
     client = startUserDeviceClient({
       serverUrl,
       token,
       root,
       onRevoked: revoked,
       authorize,
+      meetingVaultRoot,
       retryMs: { min: 20, max: 40 },
     });
   }
@@ -134,6 +149,99 @@ describe("user device client", () => {
       .map((frame) => frame.frame.value);
     expect(values).toContainEqual({ type: "stdout", data: "hi" });
     expect(values.at(-1)).toMatchObject({ type: "exit", code: 0 });
+  });
+
+  it("saves and reads a meeting through the paired socket with one value and one terminal frame", async () => {
+    vi.stubEnv("MEETING_SEARCH_CLI", undefined);
+    const directory = path.join(root, "private");
+    start(undefined, (userId) => (userId === "owner" ? directory : undefined));
+    const ws = await connection();
+    const received = frames(ws);
+    const turns = [{ speaker: "Speaker", startMs: 0, text: "Review the draft." }];
+    const request = {
+      ...readMeeting,
+      operation: {
+        kind: "save",
+        meetingId: "meeting",
+        endedAt: "2026-01-02T03:04:05Z",
+        platform: "zoom",
+        turns,
+      },
+    } satisfies MeetingVaultRequest;
+    ws.send(JSON.stringify({ type: "request", id: "save", request }));
+    await until(() => received.some(({ frame }) => "done" in frame || "error" in frame));
+    ws.send(JSON.stringify({ type: "request", id: "read", request: readMeeting }));
+    await until(() =>
+      received.some(({ id, frame }) => id === "read" && ("done" in frame || "error" in frame)),
+    );
+    expect(received).toEqual([
+      { type: "frame", id: "save", frame: { value: { kind: "saved" } } },
+      { type: "frame", id: "save", frame: { done: true } },
+      { type: "frame", id: "read", frame: { value: { kind: "transcript", turns } } },
+      { type: "frame", id: "read", frame: { done: true } },
+    ]);
+    expect(await realpath(directory)).toBe(directory);
+  });
+
+  it("requires both a matching local account and native consent before opening a vault", async () => {
+    const authorize = vi.fn(async () => false);
+    const handle = vi.spyOn(vault, "handleMeetingVault");
+    start(authorize, (userId) => (userId === "owner" ? root : undefined));
+    const ws = await connection();
+    const received = frames(ws);
+    for (const userId of ["other", "owner"])
+      ws.send(JSON.stringify({ type: "request", id: userId, request: { ...readMeeting, userId } }));
+    await until(() => received.length === 2);
+    expect(received.every(({ frame }) => "error" in frame)).toBe(true);
+    expect(authorize).toHaveBeenCalledOnce();
+    expect(handle).not.toHaveBeenCalled();
+  });
+
+  it("aborts in-flight vault work on cancellation and suppresses its late answer", async () => {
+    const pending = deferred<{ kind: "missing" }>();
+    const handle = vi.spyOn(vault, "handleMeetingVault").mockReturnValueOnce(pending.promise);
+    start(undefined, () => root);
+    const ws = await connection();
+    const received = frames(ws);
+    ws.send(JSON.stringify({ type: "request", id: "cancelled", request: readMeeting }));
+    await until(() => handle.mock.calls.length === 1);
+    const signal = handle.mock.calls[0]![2];
+    ws.send(JSON.stringify({ type: "cancel", id: "cancelled" }));
+    await until(() => signal.aborted);
+    pending.resolve({ kind: "missing" });
+    ws.send(JSON.stringify({ type: "request", id: "next", request: readMeeting }));
+    await until(() => received.some(({ id, frame }) => id === "next" && "done" in frame));
+    expect(received.some(({ id }) => id === "cancelled")).toBe(false);
+  });
+
+  it("keeps local vault errors private", async () => {
+    vi.spyOn(vault, "handleMeetingVault").mockRejectedValueOnce(new Error("private content"));
+    start(undefined, () => root);
+    const ws = await connection();
+    const received = frames(ws);
+    ws.send(JSON.stringify({ type: "request", id: "read", request: readMeeting }));
+    await until(() => received.length > 0);
+    expect(received).toEqual([
+      { type: "frame", id: "read", frame: { error: "Meeting vault operation failed" } },
+    ]);
+  });
+
+  it("replaces an oversized vault response with only one terminal error", async () => {
+    const turn = { speaker: "Speaker", startMs: 0, text: "界".repeat(32_000) };
+    vi.spyOn(vault, "handleMeetingVault").mockResolvedValueOnce({
+      kind: "transcript",
+      turns: Array(132).fill(turn),
+    });
+    start(undefined, () => root);
+    const ws = await connection();
+    const received = frames(ws);
+    ws.send(JSON.stringify({ type: "request", id: "read", request: readMeeting }));
+    await until(() => received.length > 0);
+    ws.send(JSON.stringify({ type: "request", id: "next", request: readMeeting }));
+    await until(() => received.some(({ id, frame }) => id === "next" && "done" in frame));
+    expect(received.filter(({ id }) => id === "read")).toEqual([
+      { type: "frame", id: "read", frame: { error: "Local computer response is too large" } },
+    ]);
   });
 
   it("stops a cancelled command without answering for it, and keeps serving", async () => {

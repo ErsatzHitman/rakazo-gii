@@ -25,6 +25,20 @@ function webStartupFiles(dist) {
   return [...files];
 }
 
+// Follow esbuild's static imports, counting shared chunks once and excluding dynamic imports.
+function desktopStartupFiles(dist) {
+  const files = new Set(["launch.js", "main.js", "preload.cjs", "setup-preload.cjs"]);
+  for (const file of files) {
+    const source = readFileSync(path.join(dist, file), "utf8");
+    for (const [, chunk] of source.matchAll(
+      /(?:\bfrom |^import )"(\.\/(?:main-chunks\/)?[\w-]+\.js)"/gm,
+    )) {
+      files.add(path.posix.join(path.posix.dirname(file), chunk));
+    }
+  }
+  return [...files];
+}
+
 const BUNDLES = {
   "web-startup": {
     label: "web startup (the JavaScript and CSS the app page loads before first paint, gzipped)",
@@ -38,9 +52,9 @@ const BUNDLES = {
     label: "desktop main process (the bundle and preload scripts Electron loads at launch)",
     dist: "apps/desktop/dist",
     build: "pnpm --filter @rakazo/desktop build",
-    files: () => ["launch.js", "main.js", "preload.cjs", "setup-preload.cjs"],
+    files: desktopStartupFiles,
     size: (bytes) => bytes.length,
-    fix: 'This bundle is one file, so a dynamic import() of bundled code does not shrink it. List a heavy, rarely used dependency under "external" in apps/desktop/scripts/build.mjs and load it with a dynamic import() where it is used, as electron-updater is',
+    fix: 'Load rarely used code with a dynamic import() or list an installed native dependency under "external" in apps/desktop/scripts/build.mjs',
   },
 };
 

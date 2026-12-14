@@ -10,6 +10,8 @@ export const USER_DEVICE_SESSION_PATH = `${USER_DEVICE_PATH}/self/session`;
 export const userDevicePairRequest = z.object({
   name: z.string().min(1).max(128),
   platform: z.enum(["darwin", "win32", "linux"]),
+  /** Previous pairing on this installation, for locating the owner's existing local meetings. */
+  previousDeviceId: z.string().min(1).max(256).optional(),
   /** A random request key reused when a pairing response is lost; never a bearer credential. */
   pairingKey: z
     .string()

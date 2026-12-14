@@ -66,11 +66,11 @@ describe.skipIf(!databaseUrl)("paired computers end with the sign-in that paired
   }
 
   /** What the desktop app does with the window's sign-in. */
-  async function pair(cookie: string, pairingKey?: string) {
+  async function pair(cookie: string, pairingKey?: string, previousDeviceId?: string) {
     const response = await handles.app.request(USER_DEVICE_PAIR_PATH, {
       method: "POST",
       headers: { "content-type": "application/json", cookie },
-      body: JSON.stringify({ name: "Desktop", platform: "darwin", pairingKey }),
+      body: JSON.stringify({ name: "Desktop", platform: "darwin", pairingKey, previousDeviceId }),
     });
     expect(response.status).toBe(201);
     return (await response.json()) as { deviceId: string; token: string; userId: string };
@@ -107,6 +107,44 @@ describe.skipIf(!databaseUrl)("paired computers end with the sign-in that paired
     const again = await pair(await owner.signIn());
     expect(again.userId).toBe(device.userId);
     expect(await revokedAt(again.deviceId)).toBeNull();
+  });
+
+  it("restores the local meeting route only for the same account after a fresh pairing", async () => {
+    const owner = await newAccount();
+    const cookie = await owner.signIn();
+    const { userId, deviceId } = await pair(cookie);
+    const { id } = await runAsSystem("seed local meeting metadata", async () => {
+      const { spaceId } = await handles.prisma.spaceMember.findFirstOrThrow({ where: { userId } });
+      const bot = await handles.prisma.bot.create({
+        data: { spaceId, userId, name: "Atlas", color: "ink" },
+      });
+      return handles.prisma.meetingSession.create({
+        data: {
+          userId,
+          spaceId: bot.spaceId,
+          botId: bot.id,
+          provider: "fixture",
+          platform: "zoom",
+          status: "ready",
+          expiresAt: new Date(),
+          closedAt: new Date(),
+          localDeviceId: deviceId,
+        },
+      });
+    });
+    const route = () =>
+      runAsSystem("check meeting desktop", () =>
+        handles.prisma.meetingSession.findUniqueOrThrow({
+          where: { id },
+          select: { localDeviceId: true },
+        }),
+      );
+    await auth("/sign-out", {}, cookie);
+    const other = await newAccount();
+    await pair(await other.signIn(), undefined, deviceId);
+    expect((await route()).localDeviceId).toBe(deviceId);
+    const again = await pair(await owner.signIn(), undefined, deviceId);
+    expect((await route()).localDeviceId).toBe(again.deviceId);
   });
 
   it("signing out everywhere ends every paired computer", async () => {

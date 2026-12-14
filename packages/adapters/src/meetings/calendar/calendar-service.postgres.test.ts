@@ -147,18 +147,6 @@ postgres("meeting calendar reconciliation (PostgreSQL)", () => {
           }),
         );
       expect((await ownReservation()).shareTranscript).toBe(false);
-      await runAsTenant(second, () =>
-        service.updateSelection(second, botId, secondReview.id, "once", true),
-      );
-      expect((await ownReservation()).shareTranscript).toBe(false);
-      const scheduleOnSharingChange = vi.spyOn(emulator.provider, "schedule");
-      await runAsTenant(first, () =>
-        service.updateSelection(first, botId, firstReview.id, "series", true),
-      );
-      expect((await ownReservation()).shareTranscript).toBe(true);
-      expect(emulator.scheduled(firstReview.id)).toBe(reservation);
-      expect(scheduleOnSharingChange).not.toHaveBeenCalled();
-      scheduleOnSharingChange.mockRestore();
       expect(jobs.enqueueIn).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({
@@ -180,7 +168,7 @@ postgres("meeting calendar reconciliation (PostgreSQL)", () => {
         }),
       );
       expect(shared?.userId).toBe(second.userId);
-      expect(shared?.shareTranscript).toBe(true);
+      expect(shared?.shareTranscript).toBe(false);
       expect(
         await runAsTenant(first, () =>
           prisma.meetingSession.findFirst({

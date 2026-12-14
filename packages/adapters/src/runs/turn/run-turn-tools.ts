@@ -1,6 +1,7 @@
 import { humanizeToolName, isBackgroundRunTrigger } from "@rakazo/core";
 import { getLogger } from "@rakazo/logging";
 import { isToolPauseResult } from "../../approvals/approval-effect.js";
+import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { returnBotMessageOutcome } from "../../messaging/bot-messages.js";
 import { clearRoutineBackoff } from "../../routines/routine-backoff.js";
 import { connectorStepNames } from "../../runtime/pi/tools/pi-runtime-tools.js";
@@ -55,7 +56,9 @@ function showToolStep(ctx: RunContext, event: RuntimeEvent<"tool">) {
   reply.earlyCompletions?.delete(event.executionId);
   if (ownStep) {
     reply.toolStepCalls.set(event.executionId, {
-      arguments: keptToolArguments(event.args, ctx.secrets),
+      // A follow-on search can quote the preceding passage.
+      arguments:
+        event.name === READ_MEETING_TRANSCRIPT ? "{}" : keptToolArguments(event.args, ctx.secrets),
     });
     if (early) keepToolStepResult(reply, early, ctx.secrets);
   }

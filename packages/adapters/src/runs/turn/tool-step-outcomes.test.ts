@@ -12,6 +12,7 @@ import {
   keepToolStepResult,
   keptToolArguments,
   keptToolResult,
+  keptTurnTranscript,
   runReplaysToolHistory,
   saveLatestStepScreenshot,
   TOOL_CALL_TEXT_MAX_CHARS,
@@ -21,6 +22,34 @@ import {
 const base = { name: "shell", executionId: "call-1", durationMs: 5 };
 
 describe("tool step outcomes", () => {
+  it("omits recorded turns whose next search might quote a personal passage", () => {
+    const transcript = JSON.stringify({
+      version: 1,
+      represents: ["request"],
+      messages: [
+        {
+          role: "assistant",
+          content: [
+            {
+              type: "toolCall",
+              id: "search",
+              name: "read_meeting_transcript",
+              arguments: { query: "private phrase" },
+            },
+          ],
+        },
+        {
+          role: "toolResult",
+          toolCallId: "search",
+          toolName: "read_meeting_transcript",
+          content: [{ type: "text", text: "omitted" }],
+        },
+        { role: "assistant", content: [{ type: "text", text: "Done." }], stopReason: "stop" },
+      ],
+    });
+    expect(keptTurnTranscript(transcript, [])).toBeUndefined();
+  });
+
   it("reads success, a thrown or reported error, and a pause from a completion", () => {
     expect(toolCompletionOutcome({ ...base, result: { content: [] } })).toBe("succeeded");
     expect(toolCompletionOutcome({ ...base, error: new Error("boom") })).toBe("failed");

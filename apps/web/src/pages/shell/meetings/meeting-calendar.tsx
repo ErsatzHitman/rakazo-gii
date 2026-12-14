@@ -5,8 +5,8 @@ import type { MeetingCalendarAction } from "@rakazo/i18n/meeting";
 import {
   meetingCalendarActionLabel,
   meetingCalendarActions,
-  meetingCalendarSharingNotice,
   meetingCalendarStatusLabel,
+  meetingCaptureNotice,
   meetingPlatformLabel,
 } from "@rakazo/i18n/meeting";
 import {
@@ -102,7 +102,6 @@ export function MeetingCalendar({
             botId,
             eventId: input.eventId,
             scope: input.action,
-            shareTranscript: true,
           });
       }
     },
@@ -181,7 +180,7 @@ export function MeetingCalendar({
                     const title = event.title || t`Untitled meeting`;
                     const status = meetingCalendarStatusLabel(event) ?? t`Choose`;
                     const actions = meetingCalendarActions(event);
-                    const sharingNotice = meetingCalendarSharingNotice(actions);
+                    const captureNotice = meetingCaptureNotice(actions);
                     return (
                       <li key={event.id} className="flex items-center justify-between gap-4 py-2">
                         <div className="min-w-0">
@@ -204,9 +203,9 @@ export function MeetingCalendar({
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
                             <DropdownMenuGroup>
-                              {sharingNotice ? (
+                              {captureNotice ? (
                                 <DropdownMenuLabel className="max-w-52 whitespace-normal">
-                                  {sharingNotice}
+                                  {captureNotice}
                                 </DropdownMenuLabel>
                               ) : null}
                               {actions.map((action) => {

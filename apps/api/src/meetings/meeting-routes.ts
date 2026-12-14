@@ -17,17 +17,17 @@ export function meetingRoutes({ authed, deps }: RouterContext) {
           service?.list(context.actor, input.botId) ?? { enabled: false, meetings: [] },
       ),
       join: authed.meetings.join.handler(({ input, context }) =>
-        requireMeetings().join(context.actor, input.botId, input.url, input.shareTranscript),
+        requireMeetings().join(context.actor, input.botId, input.url),
       ),
       leave: authed.meetings.leave.handler(({ input, context }) =>
         requireMeetings().leave(context.actor, input.id),
       ),
       transcript: authed.meetings.transcript.handler(async ({ input, context }) => {
-        const { turns, artifactAvailable } = await requireMeetings().transcript(
+        const { turns, artifactAvailable, localOnly } = await requireMeetings().transcript(
           context.actor,
           input.id,
         );
-        return { turns, artifactAvailable };
+        return { turns, artifactAvailable, localOnly };
       }),
       shareTranscript: authed.meetings.shareTranscript.handler(({ input, context }) =>
         requireMeetings().shareTranscript(context.actor, input.id),
@@ -36,7 +36,12 @@ export function meetingRoutes({ authed, deps }: RouterContext) {
         requireMeetings().deleteTranscript(context.actor, input.id),
       ),
       ask: authed.meetings.ask.handler(async ({ input, context }) => {
-        const { turns, botId } = await requireMeetings().transcript(context.actor, input.id);
+        const { turns, botId, localOnly } = await requireMeetings().transcript(
+          context.actor,
+          input.id,
+        );
+        if (localOnly)
+          throw new ClientError("BAD_REQUEST", "Ask about this meeting in your private chat.");
         if (!deps.meetingAnswers)
           throw new ClientError("SERVICE_UNAVAILABLE", "Meeting answers are unavailable.");
         return {

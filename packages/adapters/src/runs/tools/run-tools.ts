@@ -10,11 +10,7 @@ import {
   isTerminatingReplyResult,
 } from "../../approvals/approval-effect.js";
 import { argumentGiven } from "../../bots/update-bot-patch.js";
-import { listChatTranscripts, readChatMeeting } from "../../meetings/meeting-chat.js";
-import {
-  meetingTranscriptArgs,
-  READ_MEETING_TRANSCRIPT,
-} from "../../meetings/meeting-chat.tool-definition.js";
+import { READ_MEETING_TRANSCRIPT } from "../../meetings/meeting-chat.tool-definition.js";
 import { IMAGE_RETURNING_COMPUTER_TOOLS } from "../../models/model-vision.js";
 import { MODEL_CANNOT_SEE_MESSAGE } from "../../models/model-vision.prompt.js";
 import { personalCalendarTools } from "../../personal-calendar/personal-calendar.tool-definition.js";
@@ -43,6 +39,7 @@ import { fileTools } from "./run-tools-files.js";
 import { fleetTools } from "./run-tools-fleet.js";
 import { cloudAgentTool, connectorTool, integrationTools } from "./run-tools-integrations.js";
 import { mailTaskHandlers } from "./run-tools-mail-tasks.js";
+import { meetingTranscript } from "./run-tools-meetings.js";
 import { memoryTools } from "./run-tools-memory.js";
 import { messagingTools } from "./run-tools-messaging.js";
 import { officeTools } from "./run-tools-office.js";
@@ -79,20 +76,7 @@ const TOOL_HANDLERS = new Map<string, ToolHandler>([
   ...Object.entries(officeTools),
   ...Object.entries(mailTaskHandlers),
   ...Object.entries(optchatTools),
-  [
-    READ_MEETING_TRANSCRIPT,
-    async (ctx, call) => {
-      const input = meetingTranscriptArgs.safeParse(call.args);
-      if (!input.success || !ctx.source.meetingChat || (await ctx.trust.receivedOutsideMessage())) {
-        return call.finish({ error: "A meeting in this bot’s chat is required." });
-      }
-      const { meeting_id, offset, before } = input.data;
-      if (!meeting_id)
-        return call.finish(await listChatTranscripts(ctx.deps.prisma, ctx.run, before));
-      const transcript = await readChatMeeting(ctx.deps.prisma, ctx.run, meeting_id, offset);
-      return call.finish(transcript ?? { error: "The meeting transcript is unavailable." });
-    },
-  ],
+  [READ_MEETING_TRANSCRIPT, meetingTranscript],
   ...Object.entries(integrationTools),
   ...Object.entries(taskTools),
   ...Object.entries(wakeTools),

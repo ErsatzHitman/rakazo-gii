@@ -158,7 +158,7 @@ export function mountUserDeviceRoutes(app: Hono, deps: UserDeviceRouteDeps) {
         }
         const active = await tx.userDevice.count({ where: { userId, revokedAt: null } });
         if (active >= USER_DEVICE_LIMIT) return null;
-        return tx.userDevice.create({
+        const paired = await tx.userDevice.create({
           data: {
             userId,
             name: input.data.name,
@@ -168,6 +168,21 @@ export function mountUserDeviceRoutes(app: Hono, deps: UserDeviceRouteDeps) {
           },
           select: { id: true },
         });
+        const { previousDeviceId } = input.data;
+        if (
+          previousDeviceId &&
+          (await tx.userDevice.findFirst({
+            where: { id: previousDeviceId, userId, revokedAt: { not: null } },
+            select: { id: true },
+          }))
+        ) {
+          // Sign-out rotates the pairing, but the archive stays on this installation.
+          await tx.meetingSession.updateMany({
+            where: { userId, localDeviceId: previousDeviceId, status: "ready", transcript: null },
+            data: { localDeviceId: paired.id },
+          });
+        }
+        return paired;
       }),
     );
     if (!device) return c.json({ error: "Remove a computer before adding another" }, 409);
