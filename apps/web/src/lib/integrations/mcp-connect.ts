@@ -60,25 +60,25 @@ export async function connectMcpOauth(
 
 /** Adds a remote MCP server by URL, or reuses the one already added, and signs in to it. The
  * bot gets the server once the sign-in finishes, even when it finishes in this tab instead. */
-export async function connectMcpEndpoint(input: {
-  name: string;
-  endpoint: string;
-  botId?: string;
-}): Promise<McpOauthResult> {
-  const { server, signIn } = await rpc.mcp.servers.connect({
+export async function connectMcpEndpoint(
+  input: { name: string; endpoint: string; botId?: string },
+  client: RpcClient,
+  spaceId: string | null = selectedSpaceId(),
+): Promise<McpOauthResult> {
+  const { server, signIn } = await client.mcp.servers.connect({
     ...input,
     redirectUri: mcpOAuthRedirectUri(),
     capturesLoopback: capturesLoopback(),
   });
   if (signIn.status !== "authorization_required") return signIn.status;
   // The popup opens only now: on desktop its name carries the server id.
-  return await signInInPopup(server.id, signIn);
+  return await signInInPopup(server.id, signIn, client, spaceId);
 }
 
 async function signInInPopup(
   serverId: string,
   started: { sessionId: string; authorizationUrl: string },
-  client: RpcClient = rpc,
+  client: RpcClient,
   spaceId: string | null = selectedSpaceId(),
 ): Promise<McpOauthResult> {
   // The callback page finishes the sign-in in this Space, in a popup or after this tab leaves.

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { RakazoDesktopMcpOAuthCallback, RakazoDesktopOAuthCallback } from "@rakazo/contracts";
 import { beforeEach, expect, it, vi } from "vitest";
+import { rpc } from "../query/rpc";
 import { connectMcpEndpoint, connectMcpOauth, MCP_OAUTH_CHANNEL } from "./mcp-connect";
 
 const rpcMock = vi.hoisted(() => ({
@@ -125,7 +126,20 @@ it("treats a refusal of this attempt as a cancel and ignores a stale one", async
   }
 });
 
-it("opens a catalog server's desktop sign-in window once the server exists", async () => {
+it("opens a catalog server's desktop sign-in window and completes with the same client", async () => {
+  const connect = vi.fn().mockResolvedValue({
+    server: { id: "clx456" },
+    signIn: { status: "authorization_required", sessionId: "session-1", authorizationUrl },
+  });
+  const complete = vi.fn().mockResolvedValue({ ok: true });
+  const client = {
+    ...rpc,
+    mcp: {
+      ...rpc.mcp,
+      servers: { ...rpc.mcp.servers, connect },
+      oauth: { ...rpc.mcp.oauth, complete },
+    },
+  };
   let captured: ((callback: RakazoDesktopMcpOAuthCallback) => void) | undefined;
   window.rakazoDesktop = {
     platform: "darwin",
@@ -140,13 +154,16 @@ it("opens a catalog server's desktop sign-in window once the server exists", asy
   openPopup();
 
   try {
-    const connecting = connectMcpEndpoint({
-      name: "Tracker",
-      endpoint: "https://mcp.tracker.example/mcp",
-      botId: "bot-1",
-    });
+    const connecting = connectMcpEndpoint(
+      {
+        name: "Tracker",
+        endpoint: "https://mcp.tracker.example/mcp",
+        botId: "bot-1",
+      },
+      client,
+    );
     await vi.waitFor(() => expect(captured).toBeTypeOf("function"));
-    expect(rpcMock.mcp.servers.connect).toHaveBeenCalledWith({
+    expect(connect).toHaveBeenCalledWith({
       name: "Tracker",
       endpoint: "https://mcp.tracker.example/mcp",
       botId: "bot-1",
@@ -160,6 +177,11 @@ it("opens a catalog server's desktop sign-in window once the server exists", asy
 
     captured?.({ serverId: "clx456", code: "code-1", state: "session-1" });
     await expect(connecting).resolves.toBe("connected");
+    expect(complete).toHaveBeenCalledWith({
+      sessionId: "session-1",
+      code: "code-1",
+      state: "session-1",
+    });
   } finally {
     delete window.rakazoDesktop;
   }
@@ -173,7 +195,7 @@ it("returns a catalog server that needs no sign-in without opening a window", as
   const open = vi.spyOn(window, "open");
 
   await expect(
-    connectMcpEndpoint({ name: "Docs", endpoint: "https://docs.example/mcp" }),
+    connectMcpEndpoint({ name: "Docs", endpoint: "https://docs.example/mcp" }, rpc),
   ).resolves.toBe("authorization_not_requested");
   expect(open).not.toHaveBeenCalled();
 });
