@@ -8,7 +8,8 @@ test("ordinary accounts can add personal MCP connections without server setup", 
   await completeOnboarding(page);
   await page.goto("/integrations/setup");
   await expect(page.getByRole("heading", { name: "Add MCP server" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Search apps", exact: true })).toBeVisible();
+  const search = page.getByRole("textbox", { name: "Search apps", exact: true });
+  await expect(search).toBeVisible();
   await expect(page.getByRole("heading", { name: "Server integrations" })).toBeHidden();
   for (const name of ["Composio", "Pipedream", "Executor"]) {
     await expect(page.getByRole("button", { name, exact: true })).toBeHidden();
@@ -59,7 +60,7 @@ test("ordinary accounts can add personal MCP connections without server setup", 
       json: { json: { defined: false, code: "MCP_OAUTH_REDIRECT_MISMATCH", status: 400, message } },
     }),
   );
-  await page.getByRole("textbox", { name: "Search apps", exact: true }).fill("Notion");
+  await search.fill("Notion");
   await page.getByRole("button", { name: "Search integrations.sh", exact: true }).click();
   await expect(page.getByText("Notion", { exact: true })).toBeVisible();
   await expect(page.getByText("Keyed tool", { exact: true })).toBeHidden();
@@ -79,6 +80,11 @@ test("ordinary accounts can add personal MCP connections without server setup", 
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await expect(page.getByRole("button", { name: "Connected", exact: true })).toBeVisible();
   await captureScreenshot(page, testInfo, "personal-mcp-without-server-admin");
+  await search.fill("Calendar");
+  await expect(page.getByText("Notion", { exact: true })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Connected", exact: true })).toBeHidden();
+  await expect(page.getByText("No remote MCP servers found")).toBeHidden();
+  await captureScreenshot(page, testInfo, "personal-mcp-edited-search");
 });
 
 test("GitHub is discoverable without a managed app catalog", async ({ page }, testInfo) => {
