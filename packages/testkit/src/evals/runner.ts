@@ -708,9 +708,8 @@ export async function runTrial(
       if (Date.now() >= deadline) throw new EvalFailure("incomplete", "Trial time budget exceeded");
       if (stepIndex === scenario.steps.length - 1) settingsBefore = await settingsSnapshot();
       if ("newWorkspace" in step) {
-        priorMemory = (await rpc<Array<{ content: string }>>(app, cookie, "memory/list", { botId }))
-          .map((m) => m.content)
-          .join("\n");
+        const source = await memoryEvidence(app, cookie, botId);
+        priorMemory = [source.memory, source.sharedMemory].join("\n");
         await setupActor();
         continue;
       }
@@ -1251,15 +1250,7 @@ export async function runTrial(
       );
       seededAttachments[name] = { path, content };
     }
-    const memories = await rpc<Array<{ content: string }>>(handles.app, cookie, "memory/list", {
-      botId,
-    });
-    const sharedMemories = await rpc<Array<{ content: string }>>(
-      handles.app,
-      cookie,
-      "memory/list",
-      { scope: "user" },
-    );
+    const memories = await memoryEvidence(handles.app, cookie, botId);
     const pages = await prisma.page.findMany({
       where: { botId },
       orderBy: { createdAt: "asc" },
@@ -1313,8 +1304,7 @@ export async function runTrial(
       pages,
       routines,
       routinesCreated,
-      memory: memories.map((m) => m.content).join("\n"),
-      sharedMemory: sharedMemories.map((m) => m.content).join("\n"),
+      ...memories,
       approvalPending,
       clarificationPending,
       pendingApproval,
@@ -1517,6 +1507,15 @@ export async function runTrial(
     result.latencyMs = Date.now() - started;
   }
   return result;
+}
+
+async function memoryEvidence(app: App, cookie: string, botId: string) {
+  const read = async (scope: { botId: string } | { scope: "user" }) => {
+    const documents = await rpc<Array<{ content: string }>>(app, cookie, "memory/list", scope);
+    return documents.map((m) => m.content).join("\n");
+  };
+  const [memory, sharedMemory] = await Promise.all([read({ botId }), read({ scope: "user" })]);
+  return { memory, sharedMemory };
 }
 
 async function rpc<T>(app: App, cookie: string, proc: string, body: unknown = {}): Promise<T> {
