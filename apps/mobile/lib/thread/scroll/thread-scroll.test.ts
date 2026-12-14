@@ -306,6 +306,24 @@ describe("mobile thread initial scroll", () => {
     expect(behavior.isTrackingUserScroll()).toBe(false);
   });
 
+  it("does not flag a message again when the same drag reaches latest and reverses", () => {
+    const behavior = createScrollBehavior();
+    behavior.onLayout(600);
+    behavior.onContentSizeChanged(1200);
+    behavior.onContentChanged(false, latestThreadRowKey("m1"));
+    behavior.onUserDragStart();
+    behavior.onUserScroll(120);
+    behavior.onContentSizeChanged(1248);
+    behavior.onContentChanged(false, latestThreadRowKey("m2"));
+    expect(behavior.state().unread).toBe(true);
+    behavior.onUserScroll(80);
+    behavior.onUserScroll(0);
+    behavior.onUserScroll(96);
+    behavior.onUserDragEnd();
+    behavior.onUserMomentumEnd();
+    expect(behavior.state()).toEqual({ detached: true, unread: false });
+  });
+
   it("discards deferred following when switching threads", () => {
     const behavior = createScrollBehavior();
     behavior.onLayout();

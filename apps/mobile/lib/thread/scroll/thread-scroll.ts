@@ -157,6 +157,8 @@ export class ThreadScrollBehavior {
 
   onUserScroll(distanceFromEnd: number): ThreadScrollState {
     if (this.followingOwnSend) return this.state();
+    // Reaching latest consumes the arrival even if the drag reverses before release.
+    if (this.distanceFromEnd > 0 && distanceFromEnd <= 0) this.pendingFollow = false;
     const maxDistance =
       this.contentHeight === null || this.viewportHeight === null
         ? Number.POSITIVE_INFINITY
