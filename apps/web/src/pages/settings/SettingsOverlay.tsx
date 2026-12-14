@@ -141,11 +141,19 @@ export function SettingsOverlay({
   const cloud = useCloudComputers();
   const computer = useComputerDevices();
   const devices = computer.devicesRead;
-  // The overlay already reads on mount. Only a later visit refreshes successful lists;
-  // failed reads keep their Retry action and an in-flight read can serve both visits.
+  const hasCloud = !!cloud.data?.computers.length;
+  const hasDevices = !!devices.data?.length;
+  const hasLocal = !!computer.local.data;
+  // The overlay already reads on mount. On later visits refresh even stale rows:
+  // only failures without usable data offer Retry.
   const refreshComputers = useEffectEvent(() => {
-    for (const read of [cloud, devices, computer.local]) {
-      if (read.isEnabled && read.isSuccess) void read.refetch({ cancelRefetch: false });
+    for (const [read, hasData] of [
+      [cloud, hasCloud],
+      [devices, hasDevices],
+      [computer.local, hasLocal],
+    ] as const) {
+      if (read.isEnabled && (read.isSuccess || hasData))
+        void read.refetch({ cancelRefetch: false });
     }
   });
   const previousSection = useRef(requestedSection);
@@ -160,11 +168,11 @@ export function SettingsOverlay({
   const showComputer =
     showComputerSetup ||
     checkingComputers ||
-    (cloud.data?.computers.length ?? 0) > 0 ||
+    hasCloud ||
     cloud.isError ||
-    (devices.data?.length ?? 0) > 0 ||
+    hasDevices ||
     devices.isError ||
-    !!computer.local.data ||
+    hasLocal ||
     computer.plainHttp;
   const showUpdates = Boolean(desktopBridge()?.update);
   const section =
